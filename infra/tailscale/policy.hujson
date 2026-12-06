@@ -1,0 +1,67 @@
+// Tailnet policy for the agent platform (decisions B4, B32 to B34).
+// Applied by OpenTofu from infra/tailscale; Tailscale rejects the apply if any test fails.
+// Comments are whole lines starting with // so tests/test_tailscale_policy.py can parse this.
+// Default deny: anything not granted below is blocked.
+{
+  // Only tailnet admins (Chris) may put these tags on a device.
+  "tagOwners": {
+    "tag:mac": ["autogroup:admin"],
+    "tag:watchman": ["autogroup:admin"]
+  },
+
+  "grants": [
+    // Chris's own devices: SSH and Grafana on the Mac, SSH on the watchman. Nothing else.
+    {
+      "src": ["autogroup:admin"],
+      "dst": ["tag:mac"],
+      "ip": ["tcp:22", "tcp:3000"]
+    },
+    {
+      "src": ["autogroup:admin"],
+      "dst": ["tag:watchman"],
+      "ip": ["tcp:22"]
+    },
+    // The Mac reaches the watchman for: heartbeat to the dead-man's switch (9101),
+    // broker egress proxy for the execution agent only (3128), reporting-database egress
+    // proxy for the nightly push (3129), the watchman's metrics (9100), and ping.
+    {
+      "src": ["tag:mac"],
+      "dst": ["tag:watchman"],
+      "ip": ["tcp:9101", "tcp:3128", "tcp:3129", "tcp:9100", "icmp:*"]
+    },
+    // The watchman probes the Mac from outside: metrics (9100) and ping.
+    {
+      "src": ["tag:watchman"],
+      "dst": ["tag:mac"],
+      "ip": ["tcp:9100", "icmp:*"]
+    }
+  ],
+
+  // No Tailscale SSH: the Mac uses macOS sshd (keys only), the watchman uses OpenSSH.
+  "ssh": [],
+
+  "tests": [
+    {
+      "src": "tag:mac",
+      "proto": "tcp",
+      "accept": ["tag:watchman:9101", "tag:watchman:3128", "tag:watchman:3129", "tag:watchman:9100"],
+      "deny": ["tag:watchman:22", "tag:watchman:443", "tag:watchman:5432"]
+    },
+    {
+      "src": "tag:watchman",
+      "proto": "tcp",
+      "accept": ["tag:mac:9100"],
+      "deny": ["tag:mac:22", "tag:mac:3000", "tag:mac:8000", "tag:mac:4000", "tag:mac:2375"]
+    },
+    {
+      "src": "tag:mac",
+      "proto": "icmp",
+      "accept": ["tag:watchman:0"]
+    },
+    {
+      "src": "tag:watchman",
+      "proto": "icmp",
+      "accept": ["tag:mac:0"]
+    }
+  ]
+}
