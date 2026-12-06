@@ -32,7 +32,7 @@ files. Real values live in OCI Vault and are injected at runtime.
 | # | Increment | Status |
 |---|---|---|
 | 0 | Repo foundation: CI security pipeline, decision log, hygiene tests | In progress |
-| 1 | Mac base: Brewfile, Ansible, hardening, attestation tests | Not started |
+| 1 | Mac base: Brewfile, Ansible, hardening, attestation tests ([setup day](docs/mac-setup.md)) | Ready for the Mac |
 | 2 | Private network: Tailscale with ACL tests | Not started |
 | 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Not started |
 | 4 | Secrets: Vault as store of record, rotation drill | Not started |

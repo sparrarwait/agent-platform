@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/colima). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.colima</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ homebrew_prefix }}/bin/colima</string>
+    <string>start</string>
+    <string>--foreground</string>
+    <string>--vm-type</string>
+    <string>vz</string>
+    <string>--cpu</string>
+    <string>{{ colima_cpus }}</string>
+    <string>--memory</string>
+    <string>{{ colima_memory_gb }}</string>
+    <string>--disk</string>
+    <string>{{ colima_disk_gb }}</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>PATH</key>
+    <string>{{ homebrew_prefix }}/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/colima.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/colima.log</string>
+</dict>
+</plist>

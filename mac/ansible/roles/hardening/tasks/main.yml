@@ -1,0 +1,135 @@
+# Host hardening (plan component 1). Every setting here is re-checked nightly by
+# src/agent_platform/host/attest.py, so drift is reported, not just prevented once.
+
+- name: Read FileVault status
+  ansible.builtin.command: fdesetup status
+  register: filevault
+  changed_when: false
+
+- name: FileVault must already be on (it is turned on by hand so you see the recovery key)
+  ansible.builtin.assert:
+    that: "'FileVault is On' in filevault.stdout"
+    fail_msg: Turn on FileVault first (docs/mac-setup.md step 3), then re-run.
+
+- name: Read System Integrity Protection status
+  ansible.builtin.command: csrutil status
+  register: sip
+  changed_when: false
+
+- name: System Integrity Protection must be on
+  ansible.builtin.assert:
+    that: "'enabled' in sip.stdout"
+    fail_msg: SIP is off. Re-enable it from Recovery (csrutil enable) before continuing.
+
+- name: Read Gatekeeper status
+  ansible.builtin.command: spctl --status
+  register: gatekeeper
+  changed_when: false
+  failed_when: false
+
+- name: Turn Gatekeeper on
+  ansible.builtin.command: spctl --global-enable
+  become: true
+  when: "'assessments enabled' not in gatekeeper.stdout"
+  changed_when: true
+
+# Application firewall: on, stealth mode, and downloaded apps are not auto-allowed inbound.
+- name: Read firewall state
+  ansible.builtin.command: /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+  register: fw_state
+  changed_when: false
+
+- name: Turn the firewall on
+  ansible.builtin.command: /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+  become: true
+  when: "'enabled' not in fw_state.stdout"
+  changed_when: true
+
+- name: Read firewall stealth mode
+  ansible.builtin.command: /usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode
+  register: fw_stealth
+  changed_when: false
+
+- name: Turn stealth mode on
+  ansible.builtin.command: /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on
+  become: true
+  when: fw_stealth.stdout is not search('(enabled|is on)')
+  changed_when: true
+
+- name: Do not auto-allow downloaded signed apps to accept connections
+  ansible.builtin.command: /usr/libexec/ApplicationFirewall/socketfilterfw --setallowsignedapp off
+  become: true
+  changed_when: false # idempotent setter; the attestation suite checks the outcome
+
+# Login window: no guest, no automatic login, name-and-password fields instead of a user list.
+- name: Read login window settings
+  ansible.builtin.command: "defaults read /Library/Preferences/com.apple.loginwindow {{ item }}"
+  loop: [GuestEnabled, SHOWFULLNAME, autoLoginUser]
+  register: loginwindow
+  changed_when: false
+  failed_when: false
+
+- name: Disable the guest account
+  ansible.builtin.command: defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false
+  become: true
+  when: loginwindow.results[0].stdout != '0'
+  changed_when: true
+
+- name: Show name and password fields at the login window
+  ansible.builtin.command: defaults write /Library/Preferences/com.apple.loginwindow SHOWFULLNAME -bool true
+  become: true
+  when: loginwindow.results[1].stdout != '1'
+  changed_when: true
+
+- name: Remove automatic login
+  ansible.builtin.command: defaults delete /Library/Preferences/com.apple.loginwindow autoLoginUser
+  become: true
+  when: loginwindow.results[2].rc == 0
+  changed_when: true
+
+# Automatic updates
+- name: Read software update settings
+  ansible.builtin.command: "defaults read /Library/Preferences/com.apple.SoftwareUpdate {{ item.key }}"
+  loop: "{{ softwareupdate_settings | dict2items }}"
+  register: su_current
+  changed_when: false
+  failed_when: false
+
+- name: Apply software update settings
+  ansible.builtin.command: >-
+    defaults write /Library/Preferences/com.apple.SoftwareUpdate
+    {{ item.item.key }} -bool {{ item.item.value | ternary('true', 'false') }}
+  become: true
+  loop: "{{ su_current.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.stdout != (item.item.value | ternary('1', '0'))
+  changed_when: true
+
+# Power: never sleep, restart after a power cut, wake for network access.
+- name: Read power settings
+  ansible.builtin.command: pmset -g custom
+  register: pmset_current
+  changed_when: false
+
+- name: Apply power settings
+  ansible.builtin.command: "pmset -a {{ item.key }} {{ item.value }}"
+  become: true
+  loop: "{{ pmset_settings | dict2items }}"
+  when: pmset_current.stdout is not search('(?m)^\s*' ~ item.key ~ '\s+' ~ item.value ~ '\s*$')
+  changed_when: true
+
+# SSH: macOS sshd reads /etc/ssh/sshd_config.d/*. Remote Login is enabled by hand.
+- name: Install the SSH hardening drop-in
+  ansible.builtin.template:
+    src: sshd-platform.conf.j2
+    dest: /etc/ssh/sshd_config.d/100-platform.conf
+    owner: root
+    group: wheel
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  become: true
+
+- name: Turn off the AirPlay receiver (it listens on the network)
+  ansible.builtin.command: defaults -currentHost write com.apple.controlcenter AirplayRecieverEnabled -bool false
+  changed_when: false # idempotent setter for the admin user; the listener check catches drift

@@ -1,0 +1,50 @@
+# Settings for the Mac mini platform host. Nothing here is secret or personal: the repo is public.
+
+# The non-admin account that owns agent data and runs services (decision B27).
+platform_user: platform
+platform_user_fullname: Agent Platform
+platform_home: "/Users/{{ platform_user }}"
+platform_data_dirs:
+  - journal        # SQLite journal, the system of record
+  - marketdata     # daily market-data snapshots
+  - models         # model weights cache for vllm-metal
+  - staging        # files waiting for encrypted backup to OCI
+
+# Root-owned copy of the platform code that root-run jobs execute (never user-writable).
+deploy_root: /opt/agent-platform
+log_dir: /var/log/agent-platform
+homebrew_prefix: /opt/homebrew
+python_bin: "{{ homebrew_prefix }}/bin/python3.12"
+launchd_prefix: dev.agent-platform
+
+# SSH: key-only, admin only. Remote Login itself is switched on by hand (docs/mac-setup.md).
+ssh_password_authentication: false
+
+# Resource budget for the 32 GB, 12-core M6 (decision B31). Models run natively on the GPU,
+# so the Colima VM gets a fixed slice and can never starve them. tests/test_mac_ansible.py
+# checks the memory budget adds up.
+total_memory_gb: 32
+macos_reserve_gb: 5     # macOS, Tailscale, monitoring agents
+model_budget_gb: 16     # vllm-metal: a 4-bit 14B model or a 4-bit 30B-class MoE
+colima_memory_gb: 9     # agents, backtest workers, Prometheus/Loki/Grafana
+colima_cpus: 8          # overnight backtests use these; models mostly use the GPU
+colima_disk_gb: 60      # of 256 GB; model weights live outside the VM
+
+# Power: an always-on host must never sleep and must come back after a power cut.
+pmset_settings:
+  sleep: 0
+  disksleep: 0
+  displaysleep: 10
+  powernap: 0
+  autorestart: 1
+  womp: 1
+  tcpkeepalive: 1
+
+# Automatic updates. macOS restarts for updates are authenticated restarts, so FileVault
+# does not block them; an unplanned power cut does (see docs/mac-setup.md).
+softwareupdate_settings:
+  AutomaticCheckEnabled: true
+  AutomaticDownload: true
+  CriticalUpdateInstall: true
+  ConfigDataInstall: true
+  AutomaticallyInstallMacOSUpdates: true

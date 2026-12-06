@@ -1,0 +1,47 @@
+# The platform user (decision B27): a hidden, non-admin account that owns agent data and
+# runs services. Nobody logs in as it; the admin acts as it with `sudo -u platform -i`.
+
+- name: Create the platform user
+  ansible.builtin.user:
+    name: "{{ platform_user }}"
+    comment: "{{ platform_user_fullname }}"
+    shell: /bin/zsh
+    create_home: true
+    hidden: true
+    # A random password that is never stored or shown: the account is never logged into,
+    # and it is not given a Secure Token, so it cannot unlock FileVault.
+    password: "{{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}"
+    update_password: on_create
+  become: true
+  no_log: true
+
+- name: Check the platform user is not an administrator
+  ansible.builtin.command: "dseditgroup -o checkmember -m {{ platform_user }} admin"
+  register: platform_admin
+  changed_when: false
+  failed_when: false
+
+- name: Remove the platform user from the admin group
+  ansible.builtin.command: "dseditgroup -o edit -d {{ platform_user }} -t user admin"
+  become: true
+  when: platform_admin.rc == 0
+  changed_when: true
+
+- name: Lock down the platform home directory
+  ansible.builtin.file:
+    path: "{{ platform_home }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  become: true
+
+- name: Create the platform data directories (on the FileVault-encrypted volume)
+  ansible.builtin.file:
+    path: "{{ platform_home }}/data/{{ item }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  loop: "{{ ['.'] + platform_data_dirs }}"
+  become: true
