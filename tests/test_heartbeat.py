@@ -5,12 +5,19 @@ from __future__ import annotations
 import http.client
 import json
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.server import ThreadingHTTPServer
 
 import pytest
 
-from agent_platform.heartbeat import MAX_BODY, Heartbeat, InvalidHeartbeat, Monitor, make_handler, parse
+from agent_platform.heartbeat import (
+    MAX_BODY,
+    Heartbeat,
+    InvalidHeartbeat,
+    Monitor,
+    make_handler,
+    parse,
+)
 
 AT = "2026-12-06T22:00:00Z"
 
@@ -22,14 +29,19 @@ def body(**overrides) -> bytes:
 
 
 def hb(seq: int = 10, attest: bool = True) -> Heartbeat:
-    return Heartbeat("mac", datetime(2026, 12, 6, tzinfo=timezone.utc), attest, seq)
+    return Heartbeat("mac", datetime(2026, 12, 6, tzinfo=UTC), attest, seq)
 
 
 # --- validation -------------------------------------------------------------
 
+
 def test_parses_a_valid_heartbeat():
     parsed = parse(body())
-    assert parsed.host == "mac" and parsed.journal_seq == 10 and parsed.attest_passed is True
+    assert (
+        parsed.host == "mac"
+        and parsed.journal_seq == 10
+        and parsed.attest_passed is True
+    )
     assert parsed.at.tzinfo is not None
 
 
@@ -45,7 +57,9 @@ def test_parses_a_valid_heartbeat():
         body(journal_seq=1.5),
         body(at="yesterday"),
         body(at="2026-12-06T22:00:00"),  # no timezone
-        json.dumps({"host": "mac", "at": AT, "attest_passed": True}).encode(),  # missing field
+        json.dumps(
+            {"host": "mac", "at": AT, "attest_passed": True}
+        ).encode(),  # missing field
         body(extra="field"),
         b"x" * (MAX_BODY + 1),
     ],
@@ -56,6 +70,7 @@ def test_rejects_anything_unexpected(raw):
 
 
 # --- alert state machine ------------------------------------------------------
+
 
 def test_silence_alerts_once_then_recovers_once():
     m = Monitor(silence_after=300, started=0)
@@ -78,7 +93,9 @@ def test_failed_attestation_alerts_on_change_only():
     m = Monitor(silence_after=300, started=0)
     assert len(m.receive(hb(1, attest=False), now=1)) == 1
     assert m.receive(hb(2, attest=False), now=2) == []
-    assert m.receive(hb(3, attest=True), now=3) == ["RECOVERED: Mac attestation is passing again."]
+    assert m.receive(hb(3, attest=True), now=3) == [
+        "RECOVERED: Mac attestation is passing again."
+    ]
 
 
 def test_journal_going_backwards_alerts_once_and_recovers_when_caught_up():
@@ -99,19 +116,24 @@ def test_equal_sequence_is_not_backwards():
 
 # --- HTTP edge ----------------------------------------------------------------
 
+
 @pytest.fixture
 def server():
     sent: list[str] = []
     clock = {"now": 0.0}
     monitor = Monitor(silence_after=300, started=0)
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(monitor, sent.append, lambda: clock["now"]))
+    srv = ThreadingHTTPServer(
+        ("127.0.0.1", 0), make_handler(monitor, sent.append, lambda: clock["now"])
+    )
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     yield srv.server_address[1], sent, monitor
     srv.shutdown()
 
 
-def request(port: int, method: str, path: str, payload: bytes = b"", length: str | None = None):
+def request(
+    port: int, method: str, path: str, payload: bytes = b"", length: str | None = None
+):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     headers = {"Content-Length": length if length is not None else str(len(payload))}
     conn.request(method, path, body=payload, headers=headers)
@@ -123,7 +145,10 @@ def request(port: int, method: str, path: str, payload: bytes = b"", length: str
 def test_http_accepts_valid_and_alerts_on_failed_attestation(server):
     port, sent, _ = server
     assert request(port, "POST", "/heartbeat", body()) == 204
-    assert request(port, "POST", "/heartbeat", body(attest_passed=False, journal_seq=11)) == 204
+    assert (
+        request(port, "POST", "/heartbeat", body(attest_passed=False, journal_seq=11))
+        == 204
+    )
     assert len(sent) == 1 and "attestation failed" in sent[0]
 
 

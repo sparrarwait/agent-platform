@@ -21,17 +21,17 @@ Configuration (environment):
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
 import threading
 import time
 import urllib.parse
-import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Callable
 
 MAX_BODY = 4096
 log = logging.getLogger("heartbeat")
@@ -57,7 +57,12 @@ def parse(body: bytes) -> Heartbeat:
         data = json.loads(body)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise InvalidHeartbeat("not JSON") from exc
-    if not isinstance(data, dict) or set(data) != {"host", "at", "attest_passed", "journal_seq"}:
+    if not isinstance(data, dict) or set(data) != {
+        "host",
+        "at",
+        "attest_passed",
+        "journal_seq",
+    }:
         raise InvalidHeartbeat("expected exactly host, at, attest_passed, journal_seq")
     if data["host"] != "mac":
         raise InvalidHeartbeat("unknown host")
@@ -67,7 +72,7 @@ def parse(body: bytes) -> Heartbeat:
     if not isinstance(seq, int) or isinstance(seq, bool) or seq < 0:
         raise InvalidHeartbeat("journal_seq must be a non-negative integer")
     try:
-        at = datetime.fromisoformat(str(data["at"]).replace("Z", "+00:00"))
+        at = datetime.fromisoformat(str(data["at"]))
     except ValueError as exc:
         raise InvalidHeartbeat("at must be ISO 8601") from exc
     if at.tzinfo is None:
@@ -98,7 +103,9 @@ class Monitor:
 
             if not hb.attest_passed and not self.attest_failing:
                 self.attest_failing = True
-                alerts.append("ALERT: Mac attestation failed. A hardening check has drifted.")
+                alerts.append(
+                    "ALERT: Mac attestation failed. A hardening check has drifted."
+                )
             elif hb.attest_passed and self.attest_failing:
                 self.attest_failing = False
                 alerts.append("RECOVERED: Mac attestation is passing again.")
@@ -128,18 +135,30 @@ class Monitor:
 
 
 def telegram_sender(token: str, chat_id: str) -> Callable[[str], None]:
+    """Send alerts with a direct HTTPS connection to Telegram (no urllib.request, so no
+    other URL schemes are reachable)."""
     if not token.replace(":", "").replace("_", "").replace("-", "").isalnum():
         raise ValueError("Telegram token has unexpected characters")
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    path = f"/bot{token}/sendMessage"
 
     def send(text: str) -> None:
-        data = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode()
+        data = urllib.parse.urlencode({"chat_id": chat_id, "text": text})
+        conn = http.client.HTTPSConnection("api.telegram.org", timeout=10)
         try:
-            # Fixed https:// URL to Telegram; the token was checked above.
-            with urllib.request.urlopen(url, data=data, timeout=10) as resp:  # nosec B310
-                resp.read()
+            conn.request(
+                "POST",
+                path,
+                body=data,
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            response = conn.getresponse()
+            response.read()
+            if response.status != 200:
+                log.error("telegram returned HTTP %d", response.status)
         except OSError as exc:  # never let an alerting failure stop the monitor
             log.error("telegram send failed: %s", type(exc).__name__)
+        finally:
+            conn.close()
 
     return send
 
@@ -154,7 +173,7 @@ def make_handler(monitor: Monitor, notify: Callable[[str], None], clock=time.mon
             self.send_header("Content-Length", "0")
             self.end_headers()
 
-        def do_POST(self) -> None:  # noqa: N802 (http.server naming)
+        def do_POST(self) -> None:
             if self.path != "/heartbeat":
                 return self._reply(404)
             try:
@@ -172,7 +191,7 @@ def make_handler(monitor: Monitor, notify: Callable[[str], None], clock=time.mon
                 notify(alert)
             self._reply(204)
 
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             self._reply(405)
 
         def log_message(self, fmt: str, *args) -> None:
@@ -184,7 +203,9 @@ def make_handler(monitor: Monitor, notify: Callable[[str], None], clock=time.mon
 def load_telegram() -> Callable[[str], None]:
     creds = os.environ.get("CREDENTIALS_DIRECTORY")
     if not creds:
-        raise SystemExit("CREDENTIALS_DIRECTORY not set: run under systemd with LoadCredential=telegram")
+        raise SystemExit(
+            "CREDENTIALS_DIRECTORY not set: run under systemd with LoadCredential=telegram"
+        )
     with open(os.path.join(creds, "telegram"), encoding="utf-8") as fh:
         cfg = json.load(fh)
     return telegram_sender(cfg["token"], str(cfg["chat_id"]))
@@ -196,7 +217,9 @@ def main() -> None:
     if not bind:
         raise SystemExit("HEARTBEAT_BIND is required (the watchman's tailnet address)")
     port = int(os.environ.get("HEARTBEAT_PORT", "9101"))
-    monitor = Monitor(float(os.environ.get("HEARTBEAT_SILENCE_S", "300")), time.monotonic())
+    monitor = Monitor(
+        float(os.environ.get("HEARTBEAT_SILENCE_S", "300")), time.monotonic()
+    )
     notify = load_telegram()
 
     def watch() -> None:
