@@ -25,6 +25,7 @@ import http.client
 import json
 import logging
 import os
+import ssl
 import threading
 import time
 import urllib.parse
@@ -143,7 +144,11 @@ def telegram_sender(token: str, chat_id: str) -> Callable[[str], None]:
 
     def send(text: str) -> None:
         data = urllib.parse.urlencode({"chat_id": chat_id, "text": text})
-        conn = http.client.HTTPSConnection("api.telegram.org", timeout=10)
+        # Explicit verified TLS context. The Semgrep audit rule below warns about
+        # Python < 3.4.3 defaults; this runs on 3.12 with certificate checks on.
+        conn = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
+            "api.telegram.org", timeout=10, context=ssl.create_default_context()
+        )
         try:
             conn.request(
                 "POST",

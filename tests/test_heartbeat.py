@@ -168,3 +168,27 @@ def test_telegram_token_with_unexpected_characters_is_refused():
     with pytest.raises(ValueError):
         telegram_sender("123:abc/../evil", "1")
     telegram_sender("123456:AA-bb_CC", "1")  # a normal token shape is accepted
+
+
+def test_telegram_uses_verified_tls(monkeypatch):
+    import ssl
+
+    from agent_platform import heartbeat
+
+    seen = {}
+
+    class FakeConn:
+        def __init__(self, host, timeout, context):
+            seen.update(host=host, context=context)
+
+        def request(self, *a, **k):
+            raise OSError("offline")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(heartbeat.http.client, "HTTPSConnection", FakeConn)
+    heartbeat.telegram_sender("123:abc", "1")("hello")  # failure is logged, not raised
+    assert seen["host"] == "api.telegram.org"
+    assert seen["context"].verify_mode == ssl.CERT_REQUIRED
+    assert seen["context"].check_hostname is True
