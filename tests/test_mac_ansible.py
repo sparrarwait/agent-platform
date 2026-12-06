@@ -47,7 +47,15 @@ def module_of(task: dict) -> str:
 
 
 def render(template: Path, **extra) -> str:
-    env = jinja2.Environment(undefined=jinja2.StrictUndefined, keep_trailing_newline=True)
+    # Mirror Ansible's template module: these are config files (plist, sshd), not HTML, so
+    # nothing is escaped. select_autoescape still escapes .html/.xml templates if one appears.
+    env = jinja2.Environment(
+        undefined=jinja2.StrictUndefined,
+        keep_trailing_newline=True,
+        autoescape=jinja2.select_autoescape(
+            enabled_extensions=("html", "htm", "xml"), default_for_string=False, default=False
+        ),
+    )
     env.filters["ternary"] = lambda value, yes, no: yes if value else no
     context = {**VARS, "ansible_facts": {"user_id": "admin"}, **extra}
     # group_vars reference each other (e.g. platform_home uses platform_user); resolve them.
