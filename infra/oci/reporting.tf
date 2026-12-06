@@ -1,5 +1,5 @@
 # Reporting copy of the investment journal (requirement from the investment
-# design, decision B27). The Mac's SQLite journal stays the record; this is a
+# design, decision B35). The Mac's SQLite journal stays the record; this is a
 # one-way nightly copy for the APEX dashboard, Oracle Graph and OML. It is never
 # written back from and is never on the order path.
 #
