@@ -147,6 +147,6 @@ a small UPS makes power cuts rare.
 
 ## What comes next
 
-- Increment 2: Tailscale (`sudo brew services start tailscale`, then `sudo tailscale up`)
-  and the access policy with tests.
+- Increment 2: apply the Tailscale policy, then join the Mac with `tag:mac`
+  ([infra/tailscale/README.md](../infra/tailscale/README.md)).
 - Increment 5 onwards: monitoring, agent identity, the inline appliance and local models.
