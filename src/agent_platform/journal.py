@@ -136,12 +136,20 @@ class Journal:
         return Event(cur.lastrowid, at, actor, kind, json.loads(payload_json), prev, digest)
 
     def events(self, *, since: int = 0, kind: str | None = None) -> Iterator[Event]:
-        sql = "SELECT seq, at, actor, kind, payload, prev_hash, hash FROM events WHERE seq > ?"
-        args: list[Any] = [since]
-        if kind is not None:
-            sql += " AND kind = ?"
-            args.append(kind)
-        for seq, at, actor, k, payload, prev, digest in self._db.execute(sql + " ORDER BY seq", args):
+        # Two fixed statements rather than building SQL: every value is a bound parameter.
+        if kind is None:
+            rows = self._db.execute(
+                "SELECT seq, at, actor, kind, payload, prev_hash, hash FROM events"
+                " WHERE seq > ? ORDER BY seq",
+                (since,),
+            )
+        else:
+            rows = self._db.execute(
+                "SELECT seq, at, actor, kind, payload, prev_hash, hash FROM events"
+                " WHERE seq > ? AND kind = ? ORDER BY seq",
+                (since, kind),
+            )
+        for seq, at, actor, k, payload, prev, digest in rows:
             yield Event(seq, at, actor, k, json.loads(payload), prev, digest)
 
     def head(self) -> tuple[int, str]:
