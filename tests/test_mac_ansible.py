@@ -171,6 +171,7 @@ def test_attestation_and_playbook_agree():
     from agent_platform.host import attest
 
     assert attest.PLATFORM_USER == VARS["platform_user"]
+    assert attest.PLATFORM_GROUP == VARS["platform_group"]
     assert set(attest.DATA_DIRS) == set(VARS["platform_data_dirs"])
     assert attest.LAUNCHD_PREFIX == VARS["launchd_prefix"]
     for key, value in attest.PMSET_REQUIRED.items():

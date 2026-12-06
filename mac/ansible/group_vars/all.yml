@@ -3,6 +3,8 @@
 # The non-admin account that owns agent data and runs services (decision B27).
 platform_user: platform
 platform_user_fullname: Agent Platform
+# Group that may read platform logs and attestation results; only the platform user is in it.
+platform_group: agent-platform
 platform_home: "/Users/{{ platform_user }}"
 platform_data_dirs:
   - journal        # SQLite journal, the system of record

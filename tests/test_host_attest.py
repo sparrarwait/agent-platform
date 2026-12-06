@@ -182,3 +182,25 @@ def test_main_refuses_to_run_off_the_mac(monkeypatch, capsys):
 
 def test_parse_key_values_takes_first_value():
     assert attest.parse_key_values(" sleep  0 (sleep prevented by x)\nfoo\n") == {"sleep": "0"}
+
+
+def test_results_file_is_never_world_readable(tmp_path, monkeypatch):
+    path = tmp_path / "attest.json"
+    path.write_text("{}")
+    path.chmod(0o666)
+    monkeypatch.setattr(attest.grp, "getgrnam", lambda name: (_ for _ in ()).throw(KeyError(name)))
+    attest.share_with_platform_group(str(path))
+    assert path.stat().st_mode & 0o077 == 0, "without the group, only root may read it"
+
+
+def test_results_file_is_shared_with_the_platform_group_only(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    path = tmp_path / "attest.json"
+    path.write_text("{}")
+    calls = []
+    monkeypatch.setattr(attest.grp, "getgrnam", lambda name: SimpleNamespace(gr_gid=4242))
+    monkeypatch.setattr(attest.os, "chown", lambda p, uid, gid: calls.append((uid, gid)))
+    attest.share_with_platform_group(str(path))
+    assert calls == [(0, 4242)]
+    assert path.stat().st_mode & 0o777 == 0o640
