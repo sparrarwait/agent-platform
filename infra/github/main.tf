@@ -1,4 +1,13 @@
 # The repository itself and its security features (decisions B14, B20, B23).
+#
+# Trivy exceptions, each a deliberate decision:
+# - GIT-0001 (repository is public): public by decision B14, for free code and
+#   secret scanning; the hygiene tests keep secrets and identifiers out.
+# - GIT-0003 (vulnerability alerts): enabled by the separate
+#   github_repository_vulnerability_alerts resource below, because the
+#   provider has deprecated the attribute Trivy looks for.
+#trivy:ignore:GIT-0001
+#trivy:ignore:GIT-0003
 resource "github_repository" "this" {
   name        = var.repository
   description = "Multi-agent learning platform: base infrastructure (Mac mini + OCI)"
