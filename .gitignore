@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Local tools installed by scripts/install-ci-tools.sh
+.tools/
+
+# Never commit secrets or state (also enforced by tests/test_repo_hygiene.py)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.tfstate
+*.tfstate.backup
+*.tfvars
+.terraform/
+
+# macOS
+.DS_Store

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Install pinned, checksum-verified CI tools into ./.tools/bin (Linux x86_64 only).
+# Versions and SHA-256 sums are pinned here; Dependabot cannot update them, so bump by hand.
+set -euo pipefail
+
+GITLEAKS_VERSION="8.30.1"
+GITLEAKS_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+ACTIONLINT_VERSION="1.7.12"
+ACTIONLINT_SHA256="8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+
+dest="${PWD}/.tools/bin"
+mkdir -p "$dest"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+fetch() { # name url sha256
+  local name="$1" url="$2" sum="$3" file="$work/$1.tar.gz"
+  curl -fsSL --retry 3 -o "$file" "$url"
+  echo "$sum  $file" | sha256sum --check --quiet
+  tar -xzf "$file" -C "$work" "$name"
+  install -m 0755 "$work/$name" "$dest/$name"
+}
+
+fetch gitleaks \
+  "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+  "$GITLEAKS_SHA256"
+fetch actionlint \
+  "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+  "$ACTIONLINT_SHA256"
+
+if [ -n "${GITHUB_PATH:-}" ]; then echo "$dest" >> "$GITHUB_PATH"; fi
+echo "installed: $(ls "$dest" | tr '\n' ' ')"

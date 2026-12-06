@@ -1,0 +1,55 @@
+# agent-platform
+
+A multi-agent learning platform: an investment strategy orchestrator, news, email and
+newsletter agents, built on a Mac mini (primary compute) and Oracle Cloud Always Free
+(watchman, backups, secret store, stable outbound address).
+
+Claude is the top-level intelligence. As much work as possible is devolved to local,
+compressed models served with vLLM on Apple Silicon.
+
+> Not financial advice. This is a learning project with deliberately tiny stakes.
+
+## Principles
+
+1. Everything is code, and code is tested.
+2. Fail closed: a failed check refuses the action.
+3. A credential lives in exactly one place. Agents never hold raw secrets.
+4. No standing inbound access, at home or in the cloud.
+5. Every agent has a cryptographic identity and narrow authority.
+6. Watch from outside: the Mac and OCI monitor each other.
+7. Devolve by default; escalate to Claude on purpose, with a spend cap.
+8. Record every decision with the alternatives rejected ([DECISIONS.md](DECISIONS.md)).
+
+## What never goes in this repo
+
+This repository is public. It must never contain secrets, API keys, account numbers,
+cloud resource identifiers (OCIDs), IP addresses, home addresses, email rules or any
+other personal data. CI blocks known secret patterns, and the tests check for forbidden
+files. Real values live in OCI Vault and are injected at runtime.
+
+## Build plan
+
+| # | Increment | Status |
+|---|---|---|
+| 0 | Repo foundation: CI security pipeline, decision log, hygiene tests | In progress |
+| 1 | Mac base: Brewfile, Ansible, hardening, attestation tests | Not started |
+| 2 | Private network: Tailscale with ACL tests | Not started |
+| 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Not started |
+| 4 | Secrets: Vault as store of record, rotation drill | Not started |
+| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Not started |
+| 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Not started |
+| 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Not started |
+| 8 | Local models: vllm-metal, quantisation comparison | Not started |
+| 9 | Backups and restore drill | Not started |
+| 10 | ServiceNow: traces and evals to the employee instance | Not started |
+
+## Working on it
+
+```sh
+uv sync                 # install dev dependencies
+uv run pytest           # run the tests
+pre-commit install      # run secret scanning before every commit
+```
+
+The canary test needs `gitleaks` on your PATH (`brew install gitleaks`); it is skipped
+locally if missing and always runs in CI.

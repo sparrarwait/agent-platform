@@ -1,0 +1,21 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please use GitHub's private vulnerability reporting ("Report a vulnerability" on the
+Security tab). Do not open a public issue.
+
+## If a credential leaks
+
+1. Revoke it at the provider first.
+2. Rotate it in OCI Vault second.
+3. Investigate third, and record what happened in `DECISIONS.md` if it changes a decision.
+
+## Controls in this repository
+
+- Secret scanning: gitleaks in pre-commit and CI, plus GitHub secret scanning and push protection.
+- Static analysis: CodeQL and Semgrep.
+- Dependencies: Dependabot, OSV-Scanner.
+- Configuration: Trivy (infrastructure as code, containers), zizmor and actionlint (workflows).
+- Supply chain: actions pinned to commit SHAs (enforced by a test), OpenSSF Scorecard.
+- A canary test proves the secret scanner still fires.
