@@ -13,7 +13,14 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | Bucket `platform-backups` | Private, encrypted; a 30-day retention rule stops past copies being overwritten or deleted |
 | Autonomous Database `platform-reporting` (Always Free, 26ai) | One-way reporting copy of the journal for APEX, Graph and OML; ACL allows only the platform's NAT address; mTLS required |
 
-The watchman instance comes in the next PR, once this is applied.
+| Watchman instance (2 OCPU / 12 GB Arm, Ubuntu 24.04) | Tailnet member `tag:watchman`; proxies 3128 (Trading 212 only) and 3129 (reporting database only), node metrics on 9100; reads its Tailscale key from Vault |
+
+Before the first apply, in the Tailscale admin console create an auth key
+(**Settings → Keys → Generate auth key**: one-off, pre-approved, tag `tag:watchman`),
+then store it in the Vault as a secret named `tailscale-watchman-authkey`
+(**Identity & Security → Vault → platform → Secrets → Create secret**). The watchman
+reads it once at first boot. Also export `TF_VAR_admin_ssh_public_key` with your SSH
+public key (reached only over Tailscale).
 
 ## Apply from OCI Cloud Shell
 
@@ -59,6 +66,7 @@ moved to the bucket and the watchman can apply future changes itself.
 export TF_VAR_tenancy_ocid="$OCI_TENANCY"     # if empty, use the tenancy OCID from step 3
 export TF_VAR_alert_email="you@example.com"   # your address; never committed
 export TF_VAR_reporting_admin_password='...'  # 12-30 chars, generated in Bitwarden
+export TF_VAR_admin_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"
 ~/bin/tofu init
 ~/bin/tofu plan     # read it: everything should be "create", nothing "destroy"
 ~/bin/tofu apply
@@ -78,6 +86,8 @@ backend configuration and the one command to migrate).
 - The reporting database's access list accepts the NAT address on the free tier
   (Oracle's docs describe ACLs for Autonomous Database generally, not Always Free
   specifically).
+- If the watchman fails with "Out of host capacity", set `TF_VAR_watchman_ad_index=1` (or 2) and re-apply.
+- Dynamic groups: newer tenancies use identity domains; if the dynamic group fails to create, it moves to the Default domain in a follow-up.
 - Which OML features the free tier allows. The investment thread will run a small
   test once data is flowing.
 - The retention rule is created **unlocked**. Locking is permanent (not even Oracle

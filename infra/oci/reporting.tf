@@ -23,8 +23,8 @@ resource "oci_database_autonomous_database" "reporting" {
 
   admin_password = var.reporting_admin_password
 
-  # Only the platform's NAT address may connect: the watchman pushes from it,
-  # and Chris reaches APEX by using the watchman as a Tailscale exit node.
+  # Only the platform's NAT address may connect: the nightly push goes through
+  # the watchman's reporting proxy (port 3129), which leaves from it (B38).
   # ACLs also cover APEX, Database Actions, Graph Studio and OML Notebooks.
   whitelisted_ips             = [oci_core_nat_gateway.egress.nat_ip]
   is_mtls_connection_required = true

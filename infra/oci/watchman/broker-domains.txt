@@ -1,0 +1,3 @@
+# Port 3128: the execution agent's Trading 212 calls, and nothing else.
+demo.trading212.com
+live.trading212.com
