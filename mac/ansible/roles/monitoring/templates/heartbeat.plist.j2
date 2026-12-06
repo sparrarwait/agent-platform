@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/monitoring). Every 60 seconds. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.heartbeat</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ python_bin }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.host.heartbeat</string>
+    <string>--url</string>
+    <string>{{ heartbeat_url }}</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>StartInterval</key>
+  <integer>60</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/heartbeat.log</string>
+</dict>
+</plist>

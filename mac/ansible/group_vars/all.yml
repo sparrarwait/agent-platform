@@ -48,3 +48,12 @@ softwareupdate_settings:
   CriticalUpdateInstall: true
   ConfigDataInstall: true
   AutomaticallyInstallMacOSUpdates: true
+
+# Monitoring (decisions B8, B40, B41)
+monitoring_dir: "{{ platform_home }}/monitoring"
+platform_docker_env:
+  DOCKER_HOST: "unix://{{ platform_home }}/.colima/default/docker.sock"
+  HOME: "{{ platform_home }}"
+  PATH: "{{ homebrew_prefix }}/bin:/usr/bin:/bin"
+# The watchman's heartbeat receiver, by its Tailscale MagicDNS name (OCI thread, port 9101).
+heartbeat_url: http://watchman:9101/heartbeat

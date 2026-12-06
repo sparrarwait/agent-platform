@@ -1,0 +1,32 @@
+# Install and (re)load one launch daemon from a template.
+# Vars: daemon_name (label suffix), daemon_template (path to the .plist.j2).
+
+- name: "Install launch daemon {{ daemon_name }}"
+  ansible.builtin.template:
+    src: "{{ daemon_template }}"
+    dest: "/Library/LaunchDaemons/{{ launchd_prefix }}.{{ daemon_name }}.plist"
+    owner: root
+    group: wheel
+    mode: "0644"
+    validate: plutil -lint %s
+  become: true
+  register: daemon_plist
+
+- name: "Check whether {{ daemon_name }} is loaded"
+  ansible.builtin.command: "launchctl print system/{{ launchd_prefix }}.{{ daemon_name }}"
+  register: daemon_loaded
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: "Unload the old {{ daemon_name }} definition"
+  ansible.builtin.command: "launchctl bootout system/{{ launchd_prefix }}.{{ daemon_name }}"
+  when: daemon_plist.changed and daemon_loaded.rc == 0
+  changed_when: true
+  become: true
+
+- name: "Load {{ daemon_name }}"
+  ansible.builtin.command: "launchctl bootstrap system /Library/LaunchDaemons/{{ launchd_prefix }}.{{ daemon_name }}.plist"
+  when: daemon_plist.changed or daemon_loaded.rc != 0
+  changed_when: true
+  become: true

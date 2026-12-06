@@ -24,3 +24,6 @@ build/
 
 # macOS
 .DS_Store
+
+# Generated on the Mac by Ansible, never committed
+mac/monitoring/secrets/

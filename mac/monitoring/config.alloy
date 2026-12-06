@@ -1,0 +1,15 @@
+// Ship the platform's log files from the Mac (mounted read-only at /host/log) to Loki.
+local.file_match "platform_logs" {
+  path_targets = [{"__path__" = "/host/log/*.log", "host" = "mac"}]
+}
+
+loki.source.file "platform_logs" {
+  targets    = local.file_match.platform_logs.targets
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

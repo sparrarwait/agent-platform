@@ -249,7 +249,7 @@ def checks() -> list[Check]:
     out += [
         Check(f"Service {svc} is loaded", ("launchctl", "print", f"system/{LAUNCHD_PREFIX}.{svc}"),
               _matches(r"state = "), "re-run the playbook")
-        for svc in ("colima", "attest")
+        for svc in ("colima", "attest", "node-exporter", "heartbeat")
     ]
     return out
 
@@ -302,6 +302,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2)
+        os.chmod(args.json, 0o644)  # the heartbeat (platform user) reports it to the watchman
     return min(sum(not o.passed for o in outcomes), 125)
 
 

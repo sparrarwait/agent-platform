@@ -29,6 +29,7 @@ VARS = yaml.safe_load((ANSIBLE / "group_vars" / "all.yml").read_text())
 MODULE_KEYS_IGNORED = {
     "name", "become", "become_user", "when", "loop", "loop_control", "register", "changed_when",
     "failed_when", "no_log", "notify", "tags", "vars", "check_mode", "ignore_errors", "environment",
+    "until", "retries", "delay",
 }
 
 
@@ -69,7 +70,7 @@ def render(template: Path, **extra) -> str:
 
 def test_roles_have_tasks():
     assert {p.parent.parent.name for p in TASK_FILES} >= {
-        "hardening", "platform_user", "colima", "attestation"
+        "hardening", "platform_user", "colima", "attestation", "monitoring", "common"
     }
 
 
@@ -193,3 +194,28 @@ def test_brewfile_has_no_casks_or_third_party_taps():
     assert entries, "Brewfile is empty"
     bad = [l for l in entries if not l.startswith('brew "')]
     assert not bad, f"only core formulae; review and record any cask or tap first: {bad}"
+
+
+def _plist(role: str, name: str) -> dict:
+    return plistlib.loads(render(ROLES / role / "templates" / name).encode())
+
+
+def test_node_exporter_listens_on_loopback_only_as_platform_user():
+    plist = _plist("monitoring", "node-exporter.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    assert "--web.listen-address=127.0.0.1:9100" in plist["ProgramArguments"]
+
+
+def test_heartbeat_runs_every_minute_as_platform_user_from_root_owned_code():
+    plist = _plist("monitoring", "heartbeat.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    assert plist["StartInterval"] == 60
+    assert plist["WorkingDirectory"].startswith(VARS["deploy_root"])
+    args = plist["ProgramArguments"]
+    assert args[args.index("--url") + 1] == "http://watchman:9101/heartbeat"
+
+
+def test_colima_mounts_home_and_logs_read_only():
+    args = _plist("colima", "colima.plist.j2")["ProgramArguments"]
+    mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
+    assert mounts == [f"/Users/{VARS['platform_user']}:w", VARS["log_dir"]]

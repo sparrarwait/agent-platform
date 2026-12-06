@@ -1,0 +1,71 @@
+# Monitoring on the Mac (decisions B8, B40, B41): node metrics, the Prometheus/Loki/Grafana
+# stack in Colima, and the heartbeat to the watchman. Everything listens on 127.0.0.1.
+
+- name: Node exporter (Mac metrics on 127.0.0.1:9100)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: node-exporter
+    daemon_template: "{{ role_path }}/templates/node-exporter.plist.j2"
+
+- name: Heartbeat to the watchman every minute
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: heartbeat
+    daemon_template: "{{ role_path }}/templates/heartbeat.plist.j2"
+
+- name: Copy the monitoring stack to the platform user's home
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../monitoring/"
+    dest: "{{ monitoring_dir }}/"
+    owner: "{{ platform_user }}"
+    group: staff
+    # Readable inside the Colima VM by the containers' own users; the platform home
+    # (0700) keeps other macOS accounts out.
+    mode: u=rwX,go=rX
+  become: true
+
+- name: Create the secrets directory
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}/secrets"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0755"
+  become: true
+
+- name: Generate the Grafana admin password once (read it with sudo cat; never committed)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}"
+    dest: "{{ monitoring_dir }}/secrets/grafana_admin_password"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+    force: false
+  become: true
+  no_log: true
+
+- name: Wait for Colima's Docker engine
+  ansible.builtin.command: docker info
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  register: docker_info
+  until: docker_info.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false
+
+- name: Start or update the monitoring stack
+  ansible.builtin.command:
+    # The standalone binary: the platform user has no Docker CLI plugin configuration.
+    cmd: docker-compose up --detach --remove-orphans --wait
+    chdir: "{{ monitoring_dir }}"
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  register: compose_up
+  changed_when: compose_up.stderr is search('(Created|Recreated|Started)')
