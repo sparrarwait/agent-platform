@@ -20,3 +20,15 @@ output "state_bucket" {
   description = "Bucket that will hold OpenTofu state."
   value       = oci_objectstorage_bucket.tfstate.name
 }
+
+output "egress_ip" {
+  description = "Stable outbound address: allow-list it on Trading 212 API keys."
+  value       = oci_core_nat_gateway.egress.nat_ip
+  sensitive   = true
+}
+
+output "reporting_apex_url" {
+  description = "APEX for the reporting database (reachable only via the platform NAT address)."
+  value       = oci_database_autonomous_database.reporting.connection_urls[0].apex_url
+  sensitive   = true
+}

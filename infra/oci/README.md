@@ -9,7 +9,9 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | VCN, private subnet, NAT and service gateways | Outbound only; no inbound rules, no public IPs, no internet gateway |
 | Default security list taken over | Removes OCI's default "SSH from anywhere" rule |
 | Vault (DEFAULT, free) and an HSM master key | Single store of record for secrets (B5) |
-| Buckets `platform-tfstate`, `platform-backups` | Private, versioned, encrypted with the master key |
+| Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |
+| Bucket `platform-backups` | Private, encrypted; a 30-day retention rule stops past copies being overwritten or deleted |
+| Autonomous Database `platform-reporting` (Always Free, 26ai) | One-way reporting copy of the journal for APEX, Graph and OML; ACL allows only the platform's NAT address; mTLS required |
 
 The watchman instance comes in the next PR, once this is applied.
 
@@ -56,6 +58,7 @@ moved to the bucket and the watchman can apply future changes itself.
 ```sh
 export TF_VAR_tenancy_ocid="$OCI_TENANCY"     # if empty, use the tenancy OCID from step 3
 export TF_VAR_alert_email="you@example.com"   # your address; never committed
+export TF_VAR_reporting_admin_password='...'  # 12-30 chars, generated in Bitwarden
 ~/bin/tofu init
 ~/bin/tofu plan     # read it: everything should be "create", nothing "destroy"
 ~/bin/tofu apply
@@ -70,9 +73,20 @@ cd ~/agent-platform && ./scripts/oci-attest.sh
 Every line should say PASS. Then move state into the bucket (next PR adds the
 backend configuration and the one command to migrate).
 
+## Things to confirm on the first apply
+
+- The reporting database's access list accepts the NAT address on the free tier
+  (Oracle's docs describe ACLs for Autonomous Database generally, not Always Free
+  specifically).
+- Which OML features the free tier allows. The investment thread will run a small
+  test once data is flowing.
+- The retention rule is created **unlocked**. Locking is permanent (not even Oracle
+  Support can undo it), so it's a separate decision once backups have run cleanly.
+
 ## Tests
 
 - On every pull request: `tofu validate`, Trivy misconfiguration scan, and
   `tests/test_oci_network.py` (no ingress rules, no internet gateway, no public IPs,
-  private versioned encrypted buckets, free vault type).
+  private encrypted buckets that keep history, free vault type, reporting database
+  on the free tier with an ACL and mTLS).
 - After every apply: `scripts/oci-attest.sh` checks the live tenancy.

@@ -55,13 +55,26 @@ def test_every_subnet_forbids_public_ips():
         )
 
 
-def test_buckets_are_private_versioned_and_encrypted():
+def test_buckets_are_private_encrypted_and_keep_history():
     buckets = blocks("oci_objectstorage_bucket", tf_text())
     assert buckets, "expected buckets"
     for body in buckets:
         assert re.search(r'access_type\s*=\s*"NoPublicAccess"', body)
-        assert re.search(r'versioning\s*=\s*"Enabled"', body)
         assert "kms_key_id" in body
+        versioned = re.search(r'versioning\s*=\s*"Enabled"', body)
+        retained = "retention_rules" in body
+        assert versioned or retained, "each bucket must keep past copies (versioning or retention)"
+        assert not (versioned and retained), "OCI rejects retention rules on versioned buckets"
+
+
+def test_reporting_database_is_free_locked_down_and_one_way():
+    dbs = blocks("oci_database_autonomous_database", tf_text())
+    assert len(dbs) <= 2, "Always Free allows at most two Autonomous Databases"
+    for body in dbs:
+        assert re.search(r"is_free_tier\s*=\s*true", body), "must be Always Free"
+        assert re.search(r"is_mtls_connection_required\s*=\s*true", body)
+        assert "whitelisted_ips" in body, "no private endpoint on free tier: an ACL is required"
+        assert "0.0.0.0" not in body, "the ACL must not allow everyone"
 
 
 def test_vault_is_the_free_default_type():
