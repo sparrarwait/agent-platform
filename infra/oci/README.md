@@ -1,0 +1,78 @@
+# OCI base (step 3)
+
+Creates the platform's Oracle Cloud foundation in the London home region:
+
+| Resource | Purpose |
+|---|---|
+| Compartment `agent-platform` | One boundary for policies, budgets and clean-up |
+| Budget `free-tier-tripwire` ($1, actual and forecast alerts) | Any spend means something left Always Free |
+| VCN, private subnet, NAT and service gateways | Outbound only; no inbound rules, no public IPs, no internet gateway |
+| Default security list taken over | Removes OCI's default "SSH from anywhere" rule |
+| Vault (DEFAULT, free) and an HSM master key | Single store of record for secrets (B5) |
+| Buckets `platform-tfstate`, `platform-backups` | Private, versioned, encrypted with the master key |
+
+The watchman instance comes in the next PR, once this is applied.
+
+## Apply from OCI Cloud Shell
+
+Cloud Shell is the terminal inside the Oracle console (the `>_` icon at the top
+right). Nothing secret leaves Oracle, and nothing is installed on your own machine.
+
+**1. Install OpenTofu in Cloud Shell (once).** Checks the download before using it.
+
+```sh
+V=1.13.11
+ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+mkdir -p ~/bin && cd /tmp
+curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${V}/tofu_${V}_linux_${ARCH}.tar.gz"
+curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${V}/tofu_${V}_SHA256SUMS"
+grep "tofu_${V}_linux_${ARCH}.tar.gz$" "tofu_${V}_SHA256SUMS" | sha256sum -c
+tar -xzf "tofu_${V}_linux_${ARCH}.tar.gz" -C ~/bin tofu
+~/bin/tofu version
+```
+
+**2. Get the code.**
+
+```sh
+cd ~ && git clone https://github.com/sparrarwait/agent-platform.git
+cd ~/agent-platform/infra/oci
+```
+
+**3. Give OpenTofu a way to sign in.** Cloud Shell's own sign-in works for the
+`oci` command but isn't guaranteed to work for OpenTofu. The reliable route is an
+API key created inside Cloud Shell, so the private key never leaves Oracle:
+
+```sh
+oci setup config        # accept the defaults; paste your user OCID and tenancy OCID when asked
+cat ~/.oci/oci_api_key_public.pem
+```
+
+Then in the console: **Profile (top right) → My profile → Tokens and keys → Add API key
+→ Paste a public key**, paste it, and click **Add**. Delete this key once state has
+moved to the bucket and the watchman can apply future changes itself.
+
+**4. Plan and apply.**
+
+```sh
+export TF_VAR_tenancy_ocid="$OCI_TENANCY"     # if empty, use the tenancy OCID from step 3
+export TF_VAR_alert_email="you@example.com"   # your address; never committed
+~/bin/tofu init
+~/bin/tofu plan     # read it: everything should be "create", nothing "destroy"
+~/bin/tofu apply
+```
+
+**5. Check the door is shut.**
+
+```sh
+cd ~/agent-platform && ./scripts/oci-attest.sh
+```
+
+Every line should say PASS. Then move state into the bucket (next PR adds the
+backend configuration and the one command to migrate).
+
+## Tests
+
+- On every pull request: `tofu validate`, Trivy misconfiguration scan, and
+  `tests/test_oci_network.py` (no ingress rules, no internet gateway, no public IPs,
+  private versioned encrypted buckets, free vault type).
+- After every apply: `scripts/oci-attest.sh` checks the live tenancy.

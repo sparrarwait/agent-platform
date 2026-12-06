@@ -6,6 +6,7 @@ These tests enforce decisions B14 (public repo), B20 (SHA-pinned actions) and th
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import subprocess
 from pathlib import Path
@@ -95,6 +96,14 @@ def test_no_forbidden_files_tracked():
     assert not bad, f"these files must never be committed: {bad}"
 
 
+def _harmless_ip(text: str) -> bool:
+    """Private ranges (10/8, 172.16/12, 192.168/16) and loopback reveal nothing."""
+    if text in ALLOWED_IPS:
+        return True
+    addr = ipaddress.ip_address(text)
+    return addr.is_private and not addr.is_link_local
+
+
 def _scannable(path: str) -> bool:
     return path not in SKIP_CONTENT_SCAN and not path.startswith(SKIP_CONTENT_DIRS)
 
@@ -112,6 +121,6 @@ def test_no_cloud_identifiers_or_ip_addresses():
                 findings.append(f"{rel}:{lineno}: OCI identifier")
             for match in IPV4.finditer(line):
                 octets = [int(g) for g in match.groups()]
-                if all(o <= 255 for o in octets) and match.group(0) not in ALLOWED_IPS:
+                if all(o <= 255 for o in octets) and not _harmless_ip(match.group(0)):
                     findings.append(f"{rel}:{lineno}: IP address {match.group(0)}")
     assert not findings, "keep identifiers out of the public repo:\n" + "\n".join(findings)
