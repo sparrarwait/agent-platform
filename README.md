@@ -23,7 +23,7 @@ compressed models served with vLLM on Apple Silicon.
 ## What never goes in this repo
 
 This repository is public. It must never contain secrets, API keys, account numbers,
-cloud resource identifiers (OCIDs), IP addresses, home addresses, email rules or any
+cloud resource identifiers (OCIDs), public IP addresses, home addresses, email rules or any
 other personal data. CI blocks known secret patterns, and the tests check for forbidden
 files. Real values live in OCI Vault and are injected at runtime.
 

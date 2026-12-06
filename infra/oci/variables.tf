@@ -1,0 +1,50 @@
+# Nothing identifying is committed: the tenancy ID and alert email are passed
+# in as environment variables (TF_VAR_tenancy_ocid, TF_VAR_alert_email).
+
+variable "tenancy_ocid" {
+  description = "Tenancy OCID. In Cloud Shell: export TF_VAR_tenancy_ocid=\"$OCI_TENANCY\"."
+  type        = string
+  sensitive   = true
+}
+
+variable "alert_email" {
+  description = "Where budget alerts go."
+  type        = string
+  sensitive   = true
+}
+
+variable "region" {
+  description = "Home region (decision B19). It can never change."
+  type        = string
+  default     = "uk-london-1"
+}
+
+variable "oci_auth" {
+  description = "Provider auth method: APIKey, SecurityToken or InstancePrincipal."
+  type        = string
+  default     = "APIKey"
+}
+
+variable "oci_profile" {
+  description = "Profile in the OCI config file."
+  type        = string
+  default     = "DEFAULT"
+}
+
+variable "budget_usd" {
+  description = "Monthly budget tripwire in US dollars. Any spend means something left the free tier."
+  type        = number
+  default     = 1
+}
+
+variable "vcn_cidr" {
+  description = "Private address range for the platform network."
+  type        = string
+  default     = "10.20.0.0/16"
+}
+
+variable "private_subnet_cidr" {
+  description = "Private subnet for platform hosts. No public addresses."
+  type        = string
+  default     = "10.20.1.0/24"
+}
