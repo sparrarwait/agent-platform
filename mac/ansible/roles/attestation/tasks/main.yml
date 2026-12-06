@@ -1,0 +1,54 @@
+# Deploy a root-owned copy of the attestation code and run it nightly (decision B30).
+# Root only ever executes files that root owns, never anything in a user's home.
+
+- name: Create the deploy and log directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ deploy_root }}", group: wheel, mode: "0755" }
+    - { path: "{{ deploy_root }}/lib", group: wheel, mode: "0755" }
+    - { path: "{{ log_dir }}", group: admin, mode: "0750" }
+  become: true
+
+- name: Copy the platform package (root-owned, read-only to everyone else)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../src/agent_platform"
+    dest: "{{ deploy_root }}/lib/"
+    owner: root
+    group: wheel
+    mode: u=rwX,go=rX
+  become: true
+
+- name: Install the nightly attestation daemon
+  ansible.builtin.template:
+    src: attest.plist.j2
+    dest: "/Library/LaunchDaemons/{{ launchd_prefix }}.attest.plist"
+    owner: root
+    group: wheel
+    mode: "0644"
+    validate: plutil -lint %s
+  become: true
+  register: attest_plist
+
+- name: Check whether the attestation daemon is loaded
+  ansible.builtin.command: "launchctl print system/{{ launchd_prefix }}.attest"
+  register: attest_loaded
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Unload the old attestation daemon definition
+  ansible.builtin.command: "launchctl bootout system/{{ launchd_prefix }}.attest"
+  when: attest_plist.changed and attest_loaded.rc == 0
+  changed_when: true
+  become: true
+
+- name: Load the attestation daemon
+  ansible.builtin.command: "launchctl bootstrap system /Library/LaunchDaemons/{{ launchd_prefix }}.attest.plist"
+  when: attest_plist.changed or attest_loaded.rc != 0
+  changed_when: true
+  become: true

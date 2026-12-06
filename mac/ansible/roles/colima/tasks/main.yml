@@ -1,0 +1,32 @@
+# Colima runs the agent containers as the platform user, with a fixed CPU and memory slice
+# (decision B31) so overnight backtests cannot starve the natively-run models.
+
+- name: Install the Colima launch daemon
+  ansible.builtin.template:
+    src: colima.plist.j2
+    dest: "/Library/LaunchDaemons/{{ launchd_prefix }}.colima.plist"
+    owner: root
+    group: wheel
+    mode: "0644"
+    validate: plutil -lint %s
+  become: true
+  register: colima_plist
+
+- name: Check whether the Colima daemon is loaded
+  ansible.builtin.command: "launchctl print system/{{ launchd_prefix }}.colima"
+  register: colima_loaded
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Unload the old Colima daemon definition
+  ansible.builtin.command: "launchctl bootout system/{{ launchd_prefix }}.colima"
+  when: colima_plist.changed and colima_loaded.rc == 0
+  changed_when: true
+  become: true
+
+- name: Load the Colima daemon
+  ansible.builtin.command: "launchctl bootstrap system /Library/LaunchDaemons/{{ launchd_prefix }}.colima.plist"
+  when: colima_plist.changed or colima_loaded.rc != 0
+  changed_when: true
+  become: true

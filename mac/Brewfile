@@ -1,0 +1,25 @@
+# Software for the Mac mini platform host (decision B2). Installed by mac/bootstrap.sh
+# with `brew bundle`. Keep this list short: every formula is attack surface.
+
+# Language runtimes and the repo's toolchain
+brew "python@3.12"   # runs the attestation suite and agents' tooling
+brew "uv"            # Python environments from uv.lock (hash-checked)
+brew "git"
+brew "gh"            # GitHub CLI: applies infra/github and opens PRs
+brew "jq"
+brew "sqlite"        # the journal (system of record)
+
+# Containers: agents run in a Colima VM; models run natively (B10)
+brew "colima"
+brew "docker"        # CLI only; the engine runs inside Colima
+brew "docker-compose"
+
+# Network and infrastructure
+brew "tailscale"     # open-source tailscaled, runs as a system daemon (B4)
+brew "opentofu"      # infra/github and infra/oci (B3)
+brew "oci-cli"       # OCI Vault reads during bootstrap (B5)
+
+# Security tooling
+brew "gitleaks"
+brew "pre-commit"
+brew "bitwarden-cli" # read recovery material without copying it into files (B16)

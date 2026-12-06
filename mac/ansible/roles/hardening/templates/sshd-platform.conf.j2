@@ -1,0 +1,14 @@
+# Managed by Ansible (mac/ansible/roles/hardening). Local edits are overwritten.
+PermitRootLogin no
+PasswordAuthentication {{ ssh_password_authentication | ternary('yes', 'no') }}
+KbdInteractiveAuthentication {{ ssh_password_authentication | ternary('yes', 'no') }}
+PubkeyAuthentication yes
+AllowUsers {{ ansible_facts['user_id'] }}
+AllowAgentForwarding no
+AllowTcpForwarding no
+X11Forwarding no
+PermitUserEnvironment no
+MaxAuthTries 3
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2

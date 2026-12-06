@@ -1,0 +1,18 @@
+# Mac mini platform host: increment 1 (README build plan).
+#   uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-become-pass
+# Add --check --diff to see what would change without changing it.
+- name: Configure the Mac mini platform host
+  hosts: localhost
+  gather_facts: true
+  pre_tasks:
+    - name: Refuse to run anywhere but macOS on Apple Silicon
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['system'] == 'Darwin'
+          - ansible_facts['architecture'] == 'arm64'
+        fail_msg: This playbook only configures the Mac mini platform host.
+  roles:
+    - hardening
+    - platform_user
+    - attestation # creates the log directory the Colima daemon writes to
+    - colima
