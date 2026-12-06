@@ -21,6 +21,7 @@ EXPECTED = {
     (ADMIN, MAC, "tcp", "22"),
     (ADMIN, MAC, "tcp", "3000"),
     (ADMIN, WATCHMAN, "tcp", "22"),
+    (ADMIN, WATCHMAN, "tcp", "3129"),  # APEX through the reporting proxy
     (MAC, WATCHMAN, "tcp", "9101"),
     (MAC, WATCHMAN, "tcp", "3128"),
     (MAC, WATCHMAN, "tcp", "3129"),
@@ -92,6 +93,11 @@ def test_no_legacy_acls_or_tailscale_ssh():
 
 def test_watchman_cannot_log_in_to_the_mac():
     assert (WATCHMAN, MAC, "tcp", "22") not in allowed()
+
+
+def test_only_the_mac_can_use_the_broker_proxy():
+    users = {s for (s, d, proto, p) in allowed() if d == WATCHMAN and p == "3128"}
+    assert users == {MAC}, "the broker route is for the execution agent on the Mac only"
 
 
 def test_broker_and_reporting_routes_are_separate_ports():

@@ -34,13 +34,14 @@ def test_instances_have_no_public_ip_and_modern_metadata_service():
 def test_broker_proxy_reaches_only_trading212():
     hosts = domains("broker-domains.txt")
     assert hosts, "broker allow-list is empty"
-    assert all(h.lstrip(".").endswith("trading212.com") for h in hosts), hosts
+    assert set(hosts) <= {"demo.trading212.com", "live.trading212.com"}, hosts
 
 
 def test_reporting_proxy_reaches_only_london_autonomous_database():
     hosts = domains("reporting-domains.txt")
     assert hosts
-    assert all(".adb.uk-london-1." in h for h in hosts), hosts
+    allowed = {".adb.uk-london-1.oraclecloud.com", ".adb.uk-london-1.oraclecloudapps.com"}
+    assert set(hosts) <= allowed, hosts
 
 
 def test_squid_listens_only_on_the_tailnet_and_denies_by_default():

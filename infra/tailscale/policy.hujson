@@ -16,10 +16,12 @@
       "dst": ["tag:mac"],
       "ip": ["tcp:22", "tcp:3000"]
     },
+    // Chris's devices may also use the reporting proxy (3129), so a browser pointed at it
+    // reaches APEX on the reporting database, whose ACL only allows OCI's NAT address.
     {
       "src": ["autogroup:admin"],
       "dst": ["tag:watchman"],
-      "ip": ["tcp:22"]
+      "ip": ["tcp:22", "tcp:3129"]
     },
     // The Mac reaches the watchman for: heartbeat to the dead-man's switch (9101),
     // broker egress proxy for the execution agent only (3128), reporting-database egress
