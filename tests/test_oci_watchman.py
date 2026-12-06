@@ -1,0 +1,89 @@
+"""Static checks on the watchman: free-tier size, no public exposure, and proxies
+that only reach their own hostnames (decisions B32, B38)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from test_oci_network import blocks, tf_text
+
+WATCHMAN = Path(__file__).resolve().parent.parent / "infra" / "oci" / "watchman"
+
+
+def domains(name: str) -> list[str]:
+    lines = (WATCHMAN / name).read_text().splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+def test_arm_instances_fit_the_always_free_allowance():
+    ocpus = memory = 0.0
+    for body in blocks("oci_core_instance", tf_text()):
+        if "VM.Standard.A1.Flex" in body:
+            ocpus += float(re.search(r"ocpus\s*=\s*([\d.]+)", body).group(1))
+            memory += float(re.search(r"memory_in_gbs\s*=\s*([\d.]+)", body).group(1))
+    assert ocpus <= 2 and memory <= 12, f"A1 total {ocpus} OCPU / {memory} GB exceeds 2 / 12"
+
+
+def test_instances_have_no_public_ip_and_modern_metadata_service():
+    for body in blocks("oci_core_instance", tf_text()):
+        assert re.search(r"assign_public_ip\s*=\s*false", body)
+        assert re.search(r"are_legacy_imds_endpoints_disabled\s*=\s*true", body)
+
+
+def test_broker_proxy_reaches_only_trading212():
+    hosts = domains("broker-domains.txt")
+    assert hosts, "broker allow-list is empty"
+    assert set(hosts) <= {"demo.trading212.com", "live.trading212.com"}, hosts
+
+
+def test_reporting_proxy_reaches_only_london_autonomous_database():
+    hosts = domains("reporting-domains.txt")
+    assert hosts
+    allowed = {".adb.uk-london-1.oraclecloud.com", ".adb.uk-london-1.oraclecloudapps.com"}
+    assert set(hosts) <= allowed, hosts
+
+
+def test_squid_listens_only_on_the_tailnet_and_denies_by_default():
+    conf = (WATCHMAN / "squid.conf").read_text()
+    ports = re.findall(r"^http_port\s+(\S+)", conf, re.MULTILINE)
+    assert ports and all(p.startswith("TAILNET_IP:") for p in ports), ports
+    rules = re.findall(r"^http_access\s+(.+)$", conf, re.MULTILINE)
+    assert rules[-1].strip() == "deny all", "the last rule must deny everything else"
+    assert "deny !CONNECT" in rules[0], "plain HTTP must be refused first"
+
+
+def test_each_port_is_tied_to_its_own_list():
+    conf = (WATCHMAN / "squid.conf").read_text()
+    for line in re.findall(r"^http_access allow (.+)$", conf, re.MULTILINE):
+        if "port_broker" in line:
+            assert "broker_hosts" in line and "reporting_hosts" not in line
+        elif "port_reporting" in line:
+            assert "reporting_hosts" in line and "broker_hosts" not in line
+        else:
+            raise AssertionError(f"allow rule not tied to a port: {line}")
+
+
+def test_cloud_init_renders_to_valid_yaml():
+    import yaml
+
+    files = {
+        "squid_conf": "squid.conf",
+        "broker_domains": "broker-domains.txt",
+        "reporting_domains": "reporting-domains.txt",
+        "ts_proxy_bind_script": "bind-to-tailnet.sh",
+    }
+
+    def indent(match: re.Match) -> str:
+        width, name = int(match.group(1)), match.group(2)
+        lines = (WATCHMAN / files[name]).read_text().split("\n")
+        return lines[0] + "".join("\n" + (" " * width + l if l else l) for l in lines[1:])
+
+    text = (WATCHMAN / "cloud-init.yaml.tftpl").read_text()
+    text = re.sub(r"\$\{indent\((\d+), (\w+)\)\}", indent, text)
+    text = re.sub(r"\$\{\w+\}", "placeholder", text)
+    doc = yaml.safe_load(text)
+    assert doc["runcmd"], "cloud-init has no commands"
+    contents = {f["path"]: f["content"] for f in doc["write_files"]}
+    assert "http_access deny all" in contents["/etc/squid/squid.conf.tmpl"]
+    assert any("advertise-tags=tag:watchman" in str(c) for c in doc["runcmd"])

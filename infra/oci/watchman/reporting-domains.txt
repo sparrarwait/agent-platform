@@ -1,0 +1,4 @@
+# Port 3129: the nightly push to the reporting database (SQL*Net over TLS on
+# 1522, and APEX/REST on 443) in the London region.
+.adb.uk-london-1.oraclecloud.com
+.adb.uk-london-1.oraclecloudapps.com

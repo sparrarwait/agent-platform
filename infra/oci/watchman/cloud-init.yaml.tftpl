@@ -1,0 +1,50 @@
+#cloud-config
+# Watchman first boot. Rebuild instead of editing in place.
+package_update: true
+package_upgrade: true
+packages:
+  - squid
+  - prometheus-node-exporter
+  - unattended-upgrades
+  - python3-venv
+  - jq
+
+write_files:
+  - path: /etc/squid/squid.conf.tmpl
+    permissions: "0644"
+    content: |
+      ${indent(6, squid_conf)}
+  - path: /etc/squid/broker-domains.txt
+    permissions: "0644"
+    content: |
+      ${indent(6, broker_domains)}
+  - path: /etc/squid/reporting-domains.txt
+    permissions: "0644"
+    content: |
+      ${indent(6, reporting_domains)}
+  - path: /usr/local/sbin/bind-to-tailnet.sh
+    permissions: "0755"
+    content: |
+      ${indent(6, ts_proxy_bind_script)}
+
+runcmd:
+  # Nothing listens until it is bound to the tailnet address.
+  - systemctl stop squid prometheus-node-exporter
+  # Ubuntu's host firewall: deny all inbound except on the tailnet interface.
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow in on tailscale0
+  - ufw --force enable
+  # Tailscale from its signed apt repository.
+  - curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+  - echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu noble main" > /etc/apt/sources.list.d/tailscale.list
+  - apt-get update && apt-get install -y tailscale
+  # Fetch the one-time auth key from Vault with the instance's own identity.
+  - python3 -m venv /opt/oci-cli && /opt/oci-cli/bin/pip install --quiet oci-cli
+  - >-
+    /opt/oci-cli/bin/oci secrets secret-bundle get-secret-bundle-by-name
+    --auth instance_principal --vault-id ${vault_id} --secret-name ${tailscale_secret}
+    | jq -r '.data."secret-bundle-content".content' | base64 -d > /run/ts-authkey
+  - tailscale up --auth-key=file:/run/ts-authkey --advertise-tags=tag:watchman --hostname=watchman
+  - shred -u /run/ts-authkey
+  - /usr/local/sbin/bind-to-tailnet.sh
