@@ -72,6 +72,10 @@ def test_cloud_init_renders_to_valid_yaml():
         "broker_domains": "broker-domains.txt",
         "reporting_domains": "reporting-domains.txt",
         "ts_proxy_bind_script": "bind-to-tailnet.sh",
+        "heartbeat_py": "../../../src/agent_platform/heartbeat.py",
+        "heartbeat_unit": "heartbeat.service",
+        "heartbeat_secrets_unit": "heartbeat-secrets.service",
+        "fetch_telegram_script": "fetch-telegram-secret.sh",
     }
 
     def indent(match: re.Match) -> str:
@@ -87,3 +91,5 @@ def test_cloud_init_renders_to_valid_yaml():
     contents = {f["path"]: f["content"] for f in doc["write_files"]}
     assert "http_access deny all" in contents["/etc/squid/squid.conf.tmpl"]
     assert any("advertise-tags=tag:watchman" in str(c) for c in doc["runcmd"])
+    assert "def main()" in contents["/opt/heartbeat/heartbeat.py"]
+    assert "DynamicUser=yes" in contents["/etc/systemd/system/heartbeat.service"]

@@ -19,7 +19,12 @@ Before the first apply, in the Tailscale admin console create an auth key
 (**Settings → Keys → Generate auth key**: one-off, pre-approved, tag `tag:watchman`),
 then store it in the Vault as a secret named `tailscale-watchman-authkey`
 (**Identity & Security → Vault → platform → Secrets → Create secret**). The watchman
-reads it once at first boot. Also export `TF_VAR_admin_ssh_public_key` with your SSH
+reads it once at first boot.
+
+Also create a Vault secret named `telegram-alerts` holding
+`{"token": "<bot token from @BotFather>", "chat_id": "<your chat id>"}`. The
+heartbeat monitor on port 9101 uses it to alert you if the Mac goes quiet for 5 minutes,
+fails attestation, or its journal goes backwards. Also export `TF_VAR_admin_ssh_public_key` with your SSH
 public key (reached only over Tailscale).
 
 ## Apply from OCI Cloud Shell

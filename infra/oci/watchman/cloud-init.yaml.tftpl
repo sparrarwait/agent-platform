@@ -22,6 +22,26 @@ write_files:
     permissions: "0644"
     content: |
       ${indent(6, reporting_domains)}
+  - path: /opt/heartbeat/heartbeat.py
+    permissions: "0644"
+    content: |
+      ${indent(6, heartbeat_py)}
+  - path: /etc/systemd/system/heartbeat.service
+    permissions: "0644"
+    content: |
+      ${indent(6, heartbeat_unit)}
+  - path: /etc/systemd/system/heartbeat-secrets.service
+    permissions: "0644"
+    content: |
+      ${indent(6, heartbeat_secrets_unit)}
+  - path: /usr/local/sbin/fetch-telegram-secret.sh
+    permissions: "0755"
+    content: |
+      ${indent(6, fetch_telegram_script)}
+  - path: /etc/default/heartbeat-secrets
+    permissions: "0644"
+    content: |
+      VAULT_ID=${vault_id}
   - path: /usr/local/sbin/bind-to-tailnet.sh
     permissions: "0755"
     content: |
@@ -47,4 +67,6 @@ runcmd:
     | jq -r '.data."secret-bundle-content".content' | base64 -d > /run/ts-authkey
   - tailscale up --auth-key=file:/run/ts-authkey --advertise-tags=tag:watchman --hostname=watchman
   - shred -u /run/ts-authkey
+  - install -d -m 0700 /etc/heartbeat
+  - systemctl daemon-reload
   - /usr/local/sbin/bind-to-tailnet.sh

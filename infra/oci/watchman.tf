@@ -5,7 +5,8 @@
 #     3129 reporting: the reporting database's hostnames only (nightly push)
 #   Outbound traffic leaves through the NAT gateway's fixed address, which the
 #   broker keys and the reporting database's ACL allow-list.
-# - Node metrics on 9100. The heartbeat receiver (9101) arrives with monitoring.
+# - Node metrics on 9100, and the Mac's dead-man's switch on 9101 (B45):
+#   alerts to Telegram on silence, failed attestation or a journal going backwards.
 # Uses the whole Always Free Arm allowance: 2 OCPU, 12 GB.
 
 data "oci_identity_availability_domains" "ads" {
@@ -53,12 +54,16 @@ resource "oci_core_instance" "watchman" {
   metadata = {
     ssh_authorized_keys = var.admin_ssh_public_key
     user_data = base64encode(templatefile("${path.module}/watchman/cloud-init.yaml.tftpl", {
-      vault_id             = oci_kms_vault.platform.id
-      tailscale_secret     = local.tailscale_authkey_secret_name
-      squid_conf           = file("${path.module}/watchman/squid.conf")
-      broker_domains       = file("${path.module}/watchman/broker-domains.txt")
-      reporting_domains    = file("${path.module}/watchman/reporting-domains.txt")
-      ts_proxy_bind_script = file("${path.module}/watchman/bind-to-tailnet.sh")
+      vault_id               = oci_kms_vault.platform.id
+      tailscale_secret       = local.tailscale_authkey_secret_name
+      squid_conf             = file("${path.module}/watchman/squid.conf")
+      broker_domains         = file("${path.module}/watchman/broker-domains.txt")
+      reporting_domains      = file("${path.module}/watchman/reporting-domains.txt")
+      ts_proxy_bind_script   = file("${path.module}/watchman/bind-to-tailnet.sh")
+      heartbeat_py           = file("${path.module}/../../src/agent_platform/heartbeat.py")
+      heartbeat_unit         = file("${path.module}/watchman/heartbeat.service")
+      heartbeat_secrets_unit = file("${path.module}/watchman/heartbeat-secrets.service")
+      fetch_telegram_script  = file("${path.module}/watchman/fetch-telegram-secret.sh")
     }))
   }
 
@@ -73,6 +78,7 @@ resource "oci_core_instance" "watchman" {
 # instance identity: no key file on the host.
 locals {
   tailscale_authkey_secret_name = "tailscale-watchman-authkey"
+  telegram_secret_name          = "telegram-alerts"
 }
 
 resource "oci_identity_dynamic_group" "watchman" {
@@ -84,9 +90,10 @@ resource "oci_identity_dynamic_group" "watchman" {
 
 resource "oci_identity_policy" "watchman" {
   compartment_id = oci_identity_compartment.platform.id
-  name           = "watchman-reads-its-secret"
-  description    = "The watchman may read only its Tailscale auth key"
+  name           = "watchman-reads-its-secrets"
+  description    = "The watchman may read only its Tailscale auth key and the Telegram alert credentials"
   statements = [
     "Allow dynamic-group ${oci_identity_dynamic_group.watchman.name} to read secret-bundles in compartment id ${oci_identity_compartment.platform.id} where target.secret.name = '${local.tailscale_authkey_secret_name}'",
+    "Allow dynamic-group ${oci_identity_dynamic_group.watchman.name} to read secret-bundles in compartment id ${oci_identity_compartment.platform.id} where target.secret.name = '${local.telegram_secret_name}'",
   ]
 }
