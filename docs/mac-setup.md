@@ -45,7 +45,15 @@ Open Terminal and paste:
 xcode-select --install
 ```
 
-Click Install and wait for it to finish. Then:
+Click Install and wait for it to finish.
+
+Install Homebrew from its signed installer package: open
+<https://github.com/Homebrew/brew/releases/latest>, download the `.pkg` file, and
+double-click it. macOS checks Apple's signature and notarisation before it runs. (The
+bootstrap deliberately does not run Homebrew's `curl | bash` installer: CI's Semgrep scan
+blocks that pattern, because it runs unverified code from the internet.)
+
+Then:
 
 ```sh
 git clone https://github.com/sparrarwait/agent-platform.git ~/agent-platform
@@ -53,7 +61,7 @@ cd ~/agent-platform
 ./mac/bootstrap.sh
 ```
 
-It installs Homebrew (it asks before changing anything), the packages in
+It installs the packages in
 [mac/Brewfile](../mac/Brewfile), the locked Python environment, then runs the Ansible
 playbook. Type your password when it asks for the "BECOME password". It ends by running
 the attestation suite, which must print `All checks passed.`

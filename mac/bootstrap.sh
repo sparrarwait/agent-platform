@@ -28,10 +28,10 @@ if ! xcode-select -p >/dev/null 2>&1; then
 fi
 
 say "Homebrew"
-if ! command -v brew >/dev/null 2>&1 && [ ! -x /opt/homebrew/bin/brew ]; then
-  # Homebrew's official installer. It prints what it will do and asks before changing anything.
-  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-fi
+# Installed by hand from Homebrew's signed, notarised .pkg (docs/mac-setup.md step 5), so this
+# script never pipes code from the internet into a shell.
+[ -x /opt/homebrew/bin/brew ] \
+  || die "install Homebrew from its signed .pkg first (docs/mac-setup.md step 5), then re-run"
 eval "$(/opt/homebrew/bin/brew shellenv)"
 export HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_INSECURE_REDIRECT=1
 brew analytics off

@@ -173,7 +173,9 @@ def test_attestation_and_playbook_agree():
 def test_bootstrap_script_is_strict_and_parses():
     script = MAC / "bootstrap.sh"
     assert os.access(script, os.X_OK), "bootstrap.sh must be executable"
-    assert "set -euo pipefail" in script.read_text()
+    text = script.read_text()
+    assert "set -euo pipefail" in text
+    assert not re.search(r"curl[^\n]*\|\s*(ba)?sh|bash -c \"\$\(curl", text), "never pipe downloads into a shell"
     subprocess.run(["bash", "-n", str(script)], check=True)
 
 
