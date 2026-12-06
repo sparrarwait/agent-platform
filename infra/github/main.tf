@@ -1,0 +1,86 @@
+# The repository itself and its security features (decisions B14, B20, B23).
+resource "github_repository" "this" {
+  name        = var.repository
+  description = "Multi-agent learning platform: base infrastructure (Mac mini + OCI)"
+  visibility  = "public"
+
+  has_issues      = true
+  has_projects    = false
+  has_wiki        = false
+  has_discussions = false
+
+  # One merge style keeps history linear and readable.
+  allow_squash_merge     = true
+  allow_merge_commit     = false
+  allow_rebase_merge     = false
+  delete_branch_on_merge = true
+
+  security_and_analysis {
+    secret_scanning {
+      status = "enabled"
+    }
+    secret_scanning_push_protection {
+      status = "enabled"
+    }
+  }
+
+  # Deleting the repo by accident would lose the decision log and history.
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "github_repository_vulnerability_alerts" "this" {
+  repository = github_repository.this.name
+  enabled    = true
+}
+
+resource "github_repository_dependabot_security_updates" "this" {
+  repository = github_repository.this.name
+  enabled    = true
+
+  depends_on = [github_repository_vulnerability_alerts.this]
+}
+
+# Protects main: no deletion, no force pushes, changes only by pull request
+# with the required checks green. Nobody can bypass it, including the owner.
+resource "github_repository_ruleset" "protect_main" {
+  name        = "protect-main"
+  repository  = github_repository.this.name
+  target      = "branch"
+  enforcement = "active"
+
+  conditions {
+    ref_name {
+      include = ["~DEFAULT_BRANCH"]
+      exclude = []
+    }
+  }
+
+  rules {
+    deletion         = true
+    non_fast_forward = true
+
+    pull_request {
+      required_approving_review_count = 0
+    }
+
+    required_status_checks {
+      strict_required_status_checks_policy = false
+
+      dynamic "required_check" {
+        for_each = var.required_checks
+        content {
+          context        = required_check.value
+          integration_id = local.github_actions_app_id
+        }
+      }
+    }
+  }
+}
+
+locals {
+  # The GitHub Actions app, so a check with the same name from any other app
+  # cannot satisfy the rule.
+  github_actions_app_id = 15368
+}
