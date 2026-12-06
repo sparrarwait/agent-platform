@@ -1,6 +1,7 @@
 # Two private, versioned buckets encrypted with the Vault master key:
 # - tfstate: OpenTofu state for all OCI and GitHub infrastructure
-# - backups: encrypted, versioned off-site backups from the Mac (step 9)
+# - backups: encrypted nightly journal and Mac backups, kept 30 days and
+#   not overwritable (retention rule)
 # Always Free covers 20 GB in total.
 
 data "oci_objectstorage_namespace" "this" {
@@ -39,9 +40,22 @@ resource "oci_objectstorage_bucket" "backups" {
   namespace      = data.oci_objectstorage_namespace.this.namespace
   name           = "platform-backups"
   access_type    = "NoPublicAccess"
-  versioning     = "Enabled"
   kms_key_id     = oci_kms_key.master.id
   storage_tier   = "Standard"
+
+  # Past copies can't be overwritten or deleted for 30 days. OCI doesn't allow
+  # retention rules alongside versioning, so this bucket uses retention instead.
+  # The rule is not locked: locking is irreversible (even for Oracle Support),
+  # so it's a separate decision once the backup job has run cleanly.
+  versioning = "Disabled"
+
+  retention_rules {
+    display_name = "keep-30-days"
+    duration {
+      time_amount = 30
+      time_unit   = "DAYS"
+    }
+  }
 
   depends_on = [oci_identity_policy.object_storage_uses_vault]
 

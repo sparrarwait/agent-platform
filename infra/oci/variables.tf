@@ -48,3 +48,14 @@ variable "private_subnet_cidr" {
   type        = string
   default     = "10.20.1.0/24"
 }
+
+variable "reporting_admin_password" {
+  description = "ADMIN password for the reporting database. Generate it in Bitwarden and pass as TF_VAR_reporting_admin_password; it is only used at creation."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.reporting_admin_password) >= 12 && length(var.reporting_admin_password) <= 30
+    error_message = "Autonomous Database passwords must be 12 to 30 characters."
+  }
+}
