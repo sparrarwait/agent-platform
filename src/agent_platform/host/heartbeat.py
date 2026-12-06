@@ -15,10 +15,11 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import sqlite3
 import sys
-import urllib.request
+import urllib.parse
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -72,13 +73,21 @@ def encode(beat: dict[str, Any]) -> bytes:
 
 
 def send(url: str, body: bytes, timeout: float = 10.0) -> int:
-    if not url.startswith("http://") and not url.startswith("https://"):
-        raise ValueError("heartbeat URL must be http(s)")
-    req = urllib.request.Request(  # noqa: S310 - scheme checked above; tailnet-only target
-        url, data=body, method="POST", headers={"Content-Type": "application/json"}
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-        return resp.status
+    """POST the beat with http.client: no redirects, no proxies, no other URL schemes.
+
+    Plain HTTP is acceptable on the tailnet, where WireGuard already encrypts and
+    authenticates both ends (B4).
+    """
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError("heartbeat URL must be http(s)://host[:port]/path")
+    conn_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    conn = conn_cls(parts.hostname, parts.port, timeout=timeout)
+    try:
+        conn.request("POST", parts.path or "/", body=body, headers={"Content-Type": "application/json"})
+        return conn.getresponse().status
+    finally:
+        conn.close()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -93,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         status = send(args.url, body)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, http.client.HTTPException) as exc:
         # Not sending is itself the signal: the watchman alerts on silence.
         print(f"heartbeat not delivered: {exc}", file=sys.stderr)
         return 1
