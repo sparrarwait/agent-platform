@@ -176,9 +176,27 @@ B55:
   tests:
     - test_models_compare.py::test_remote_endpoints_are_refused
     - test_models_compare.py::test_run_scores_records_and_reports
+B56:
+  tests:
+    - test_host_attest.py::test_remote_login_or_screen_sharing_listening_is_drift
+    - test_tailscale_policy.py::test_nothing_can_ssh_to_any_server
+  review: The screen locks immediately when idle. No test checks this yet.
+B57:
+  tests:
+    - test_mac_ansible.py::test_pmset_never_sleeps_and_restarts_after_power_loss
+    - test_mac_ansible.py::test_attestation_daemon_runs_root_owned_code_in_isolated_mode
+  review: No test yet checks the journal's synchronous = FULL, containers' unless-stopped, or that the execution agent reconciles before ordering after a restart (it isn't built yet).
 B58:
   tests: [test_oci_watchman.py::test_watchman_has_no_ssh_and_uses_run_command]
 B59:
   tests:
     - test_decisions.py::test_every_live_decision_says_how_it_is_enforced
     - test_decisions.py::test_enforcement_entries_name_real_tests
+B60:
+  tests: [test_oci_network.py::test_state_backend_is_the_private_bucket_and_names_no_namespace]
+  review: State has been migrated to the bucket with scripts/oci-state-to-bucket.sh and the local copy shredded. Only Chris can check this.
+B61:
+  tests:
+    - test_oci_network.py::test_mac_identity_reads_only_its_named_secrets
+    - test_oci_network.py::test_no_live_trading212_secret_until_the_live_tier
+  review: The Anthropic workspace's monthly spend limit is $5. Only Chris can check this.

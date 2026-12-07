@@ -70,6 +70,9 @@ moved to the bucket and the watchman can apply future changes itself.
 export TF_VAR_tenancy_ocid="$OCI_TENANCY"     # if empty, use the tenancy OCID from step 3
 export TF_VAR_alert_email="you@example.com"   # your address; never committed
 export TF_VAR_reporting_admin_password='...'  # 12-30 chars, generated in Bitwarden
+cd ~/agent-platform/infra/oci
+# First apply only: keep state on Cloud Shell's disk until the bucket exists.
+printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
 ~/bin/tofu init
 ~/bin/tofu plan     # read it: everything should be "create", nothing "destroy"
 ~/bin/tofu apply
@@ -81,8 +84,52 @@ export TF_VAR_reporting_admin_password='...'  # 12-30 chars, generated in Bitwar
 cd ~/agent-platform && ./scripts/oci-attest.sh
 ```
 
-Every line should say PASS. Then move state into the bucket (next PR adds the
-backend configuration and the one command to migrate).
+Every line should say PASS.
+
+**6. Move state into the bucket.** State holds the database password, so it
+shouldn't stay on Cloud Shell's disk. One command creates the bucket's S3-style
+credential, copies the state across, checks it arrived and shreds the local copy:
+
+```sh
+cd ~/agent-platform && ./scripts/oci-state-to-bucket.sh
+```
+
+From then on, start each Cloud Shell session with
+`~/bin/tofu -chdir=infra/oci init -backend-config=$HOME/.config/agent-platform/oci-backend.hcl`.
+
+## Secrets the Mac reads
+
+OpenTofu creates the Mac's identity and its permission to read two named secrets,
+but never the values (they would end up in state). Create each one once in Cloud
+Shell. The value is read from the keyboard, so it never lands in shell history:
+
+```sh
+comp=$(~/bin/tofu -chdir=infra/oci output -raw compartment_id)
+vault=$(~/bin/tofu -chdir=infra/oci output -raw vault_id)
+key=$(oci kms management key list --compartment-id "$comp" \
+  --service-endpoint "$(oci kms management vault get --vault-id "$vault" --query 'data."management-endpoint"' --raw-output)" \
+  --query "data[?\"display-name\"=='platform-master'].id | [0]" --raw-output)
+
+new_secret() {  # name, then paste the value and press Ctrl-D
+  oci vault secret create-base64 --compartment-id "$comp" --vault-id "$vault" --key-id "$key" \
+    --secret-name "$1" --secret-content-content "$(base64 -w0)" >/dev/null && echo "created $1"
+}
+new_secret t212-demo-api        # {"api_key":"...","api_secret":"..."} from Trading 212 (Practice account)
+new_secret anthropic-platform   # the Claude API key
+```
+
+- **Trading 212 demo key:** create it in the Practice account under Settings → API.
+  Allow-list the address from `tofu output -raw egress_ip`, and leave every
+  permission that moves money off.
+- **There is no live Trading 212 secret.** It gets a name and permission only when a
+  strategy reaches the live tier, as its own decision.
+- **Anthropic key:** create it in its own workspace at console.anthropic.com and set
+  that workspace's monthly spend limit to $5 before you paste the key (B50).
+- **The Mac's key pair:** the Mac makes its own and prints the public half. Paste it
+  into `TF_VAR_mac_api_public_key` and re-apply. The private key never leaves the Mac.
+
+To rotate a secret, run `oci vault secret update-base64 --secret-id ... --secret-content-content "$(base64 -w0)"`
+and revoke the old value at its source.
 
 ## Administering the watchman
 
@@ -107,6 +154,12 @@ cd ~/agent-platform && ./scripts/watchman-run.sh 'systemctl --failed; journalctl
 - Dynamic groups: newer tenancies use identity domains; if the dynamic group fails to create, it moves to the Default domain in a follow-up.
 - Which OML features the free tier allows. The investment thread will run a small
   test once data is flowing.
+- The state lock: if `oci-state-to-bucket.sh` fails on the lock file, Object Storage's
+  S3 API isn't honouring conditional writes. Set `use_lockfile = false` in
+  `backend.tf` (only one person applies, from Cloud Shell).
+- The Mac's user: in tenancies with identity domains, creating a user through this
+  API may insist on an email address. If so, it moves to the Default domain in a
+  follow-up.
 - The retention rule is created **unlocked**. Locking is permanent (not even Oracle
   Support can undo it), so it's a separate decision once backups have run cleanly.
 

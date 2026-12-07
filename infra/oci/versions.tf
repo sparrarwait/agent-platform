@@ -8,8 +8,7 @@ terraform {
     }
   }
 
-  # State is local for the first apply, in Cloud Shell's home directory.
-  # Once the state bucket below exists, it moves there (see README.md).
+  # State backend: see backend.tf.
 }
 
 provider "oci" {
