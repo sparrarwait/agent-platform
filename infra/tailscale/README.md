@@ -6,16 +6,16 @@ OpenTofu. Everything is denied unless a grant below allows it (decision B4).
 | From | To | Ports | Why |
 |---|---|---|---|
 | Chris's devices (`autogroup:admin`) | Mac (`tag:mac`) | 3000 | Grafana from his phone |
-| Chris's devices | Watchman (`tag:watchman`) | 22 | SSH |
-| Chris's devices | Watchman | 3129 | browser proxy to APEX on the reporting database |
+| Chris's devices | Watchman (`tag:watchman`) | 3129 | browser proxy to APEX on the reporting database |
 | Mac | Watchman | 9101 | heartbeat to the dead-man's switch |
 | Mac | Watchman | 3128 | broker egress proxy: Trading 212 only, execution agent only (B32) |
 | Mac | Watchman | 3129 | reporting egress proxy: the nightly journal push only (B32) |
 | Mac | Watchman | 9100, ping | the Mac watches OCI |
 | Watchman | Mac | 9100, ping | OCI watches the Mac |
 
-Nothing can reach Chris's own devices, and nothing can SSH to the Mac: Chris uses its own
-keyboard and screen, and Remote Login is off (B56).
+Nothing can reach Chris's own devices, and nothing can SSH to either server: Chris uses
+the Mac's own keyboard and screen with Remote Login off (B56), and the watchman has sshd
+disabled and is rebuilt from cloud-init, with OCI Run Command for emergencies (B58).
 
 ## Tests, twice
 

@@ -10,8 +10,8 @@
   },
 
   "grants": [
-    // Chris's own devices (his phone): Grafana on the Mac, SSH on the watchman. Nothing
-    // else. Chris works at the Mac's own keyboard, so nothing may SSH to it (B56).
+    // Chris's own devices (his phone): Grafana on the Mac. Nothing else. Chris works at
+    // the Mac's own keyboard, so nothing may SSH to it (B56).
     {
       "src": ["autogroup:admin"],
       "dst": ["tag:mac"],
@@ -22,7 +22,7 @@
     {
       "src": ["autogroup:admin"],
       "dst": ["tag:watchman"],
-      "ip": ["tcp:22", "tcp:3129"]
+      "ip": ["tcp:3129"]
     },
     // The Mac reaches the watchman for: heartbeat to the dead-man's switch (9101),
     // broker egress proxy for the execution agent only (3128), reporting-database egress
@@ -40,7 +40,8 @@
     }
   ],
 
-  // No Tailscale SSH: the Mac has Remote Login off (B56), the watchman uses OpenSSH.
+  // No SSH anywhere: the Mac has Remote Login off (B56); the watchman has sshd disabled and
+  // is changed by rebuilding from cloud-init, with OCI Run Command for break-glass (B58).
   "ssh": [],
 
   "tests": [
@@ -59,8 +60,8 @@
     {
       "src": "autogroup:admin",
       "proto": "tcp",
-      "accept": ["tag:mac:3000"],
-      "deny": ["tag:mac:22", "tag:mac:9100", "tag:mac:8000"]
+      "accept": ["tag:mac:3000", "tag:watchman:3129"],
+      "deny": ["tag:mac:22", "tag:mac:9100", "tag:mac:8000", "tag:watchman:22", "tag:watchman:9101"]
     },
     {
       "src": "tag:mac",
