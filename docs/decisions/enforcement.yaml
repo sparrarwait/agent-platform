@@ -176,7 +176,9 @@ B55:
   tests:
     - test_models_compare.py::test_remote_endpoints_are_refused
     - test_models_compare.py::test_run_scores_records_and_reports
-B56:
+B58:
+  tests: [test_oci_watchman.py::test_watchman_has_no_ssh_and_uses_run_command]
+B59:
   tests:
     - test_decisions.py::test_every_live_decision_says_how_it_is_enforced
     - test_decisions.py::test_enforcement_entries_name_real_tests
