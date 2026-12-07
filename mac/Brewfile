@@ -27,7 +27,7 @@ brew "node_exporter"
 # Network and infrastructure
 brew "tailscale"     # open-source tailscaled, runs as a system daemon (B4)
 brew "opentofu"      # infra/github and infra/oci (B3)
-brew "oci-cli"       # OCI Vault reads during bootstrap (B5)
+brew "oci-cli"       # Vault reads (B5); admin-account applies via browser session login (B96)
 
 # Security tooling
 brew "gitleaks"

@@ -26,12 +26,62 @@ Also create a Vault secret named `telegram-alerts` holding
 heartbeat monitor on port 9101 uses it to alert you if the Mac goes quiet for 5 minutes,
 fails attestation, or its journal goes backwards.
 
-## Apply from OCI Cloud Shell
+## Apply from the Mac (B96)
 
-Cloud Shell is the terminal inside the Oracle console (the `>_` icon at the top
-right). Nothing secret leaves Oracle, and nothing is installed on your own machine.
+Applies run from your **admin account** on the Mac, never the `platform` account.
+The Brewfile already installs `opentofu` and `oci-cli`. You sign in through the
+browser each time, and the session it gives OpenTofu expires within an hour (it can
+be extended with `oci session refresh` for up to 24 hours), so no key that can
+change the whole tenancy is kept on the Mac.
 
-**1. Install OpenTofu in Cloud Shell (once).** Checks the download before using it.
+**1. Sign in (each session).** A browser window opens on the Oracle sign-in page:
+
+```sh
+oci session authenticate --region uk-london-1 --profile-name agent-platform
+export OCI_CLI_AUTH=security_token OCI_CLI_PROFILE=agent-platform   # for the scripts
+```
+
+OpenTofu reads the same profile: `oci_auth` defaults to `SecurityToken` and
+`oci_profile` to `agent-platform`.
+
+**2. Set the inputs.** Nothing here is committed:
+
+```sh
+cd ~/agent-platform/infra/oci
+export TF_VAR_tenancy_ocid=$(awk -F= '/^\[agent-platform\]/{s=1;next} /^\[/{s=0} s&&$1=="tenancy"{print $2}' ~/.oci/config)
+export TF_VAR_alert_email="you@example.com"                  # your address
+export TF_VAR_reporting_admin_password="$(bw get password oci-reporting-admin)"   # from Bitwarden
+```
+
+**3. First apply only.** The state bucket doesn't exist yet, so keep state on the
+Mac's encrypted disk for this one run:
+
+```sh
+printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
+tofu init
+tofu plan     # read it: everything should be "create", nothing "destroy"
+tofu apply
+cd ~/agent-platform && ./scripts/oci-attest.sh   # every line should say PASS
+./scripts/oci-state-to-bucket.sh
+```
+
+The last command creates the bucket's S3-style credential in your admin account's
+`~/.aws/credentials`, copies the state across, checks it arrived and deletes the
+local copy. State holds the database password, so it shouldn't stay on disk.
+
+**4. Every apply after that:**
+
+```sh
+tofu init -backend-config="$HOME/.config/agent-platform/oci-backend.hcl"
+tofu plan
+tofu apply
+cd ~/agent-platform && ./scripts/oci-attest.sh
+```
+
+## Break-glass: apply from Cloud Shell
+
+If the Mac is down, Cloud Shell (the `>_` icon in the Oracle console) still works.
+Install OpenTofu there with its checksum checked, and use a temporary API key:
 
 ```sh
 V=1.13.11
@@ -41,78 +91,35 @@ curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${V}/tofu_$
 curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${V}/tofu_${V}_SHA256SUMS"
 grep "tofu_${V}_linux_${ARCH}.tar.gz$" "tofu_${V}_SHA256SUMS" | sha256sum -c
 tar -xzf "tofu_${V}_linux_${ARCH}.tar.gz" -C ~/bin tofu
-~/bin/tofu version
-```
-
-**2. Get the code.**
-
-```sh
 cd ~ && git clone https://github.com/sparrarwait/agent-platform.git
-cd ~/agent-platform/infra/oci
+oci setup config && cat ~/.oci/oci_api_key_public.pem
 ```
 
-**3. Give OpenTofu a way to sign in.** Cloud Shell's own sign-in works for the
-`oci` command but isn't guaranteed to work for OpenTofu. The reliable route is an
-API key created inside Cloud Shell, so the private key never leaves Oracle:
-
-```sh
-oci setup config        # accept the defaults; paste your user OCID and tenancy OCID when asked
-cat ~/.oci/oci_api_key_public.pem
-```
-
-Then in the console: **Profile (top right) → My profile → Tokens and keys → Add API key
-→ Paste a public key**, paste it, and click **Add**. Delete this key once state has
-moved to the bucket and the watchman can apply future changes itself.
-
-**4. Plan and apply.**
-
-```sh
-export TF_VAR_tenancy_ocid="$OCI_TENANCY"     # if empty, use the tenancy OCID from step 3
-export TF_VAR_alert_email="you@example.com"   # your address; never committed
-export TF_VAR_reporting_admin_password='...'  # 12-30 chars, generated in Bitwarden
-cd ~/agent-platform/infra/oci
-# First apply only: keep state on Cloud Shell's disk until the bucket exists.
-printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
-~/bin/tofu init
-~/bin/tofu plan     # read it: everything should be "create", nothing "destroy"
-~/bin/tofu apply
-```
-
-**5. Check the door is shut.**
-
-```sh
-cd ~/agent-platform && ./scripts/oci-attest.sh
-```
-
-Every line should say PASS.
-
-**6. Move state into the bucket.** State holds the database password, so it
-shouldn't stay on Cloud Shell's disk. One command creates the bucket's S3-style
-credential, copies the state across, checks it arrived and shreds the local copy:
-
-```sh
-cd ~/agent-platform && ./scripts/oci-state-to-bucket.sh
-```
-
-From then on, start each Cloud Shell session with
-`~/bin/tofu -chdir=infra/oci init -backend-config=$HOME/.config/agent-platform/oci-backend.hcl`.
+Add that public key under **Profile → My profile → Tokens and keys → Add API key**,
+then export `TF_VAR_oci_auth=APIKey`, `TF_VAR_oci_profile=DEFAULT`,
+`TF_VAR_tenancy_ocid="$OCI_TENANCY"`, `TF_VAR_alert_email` and
+`TF_VAR_reporting_admin_password` (typed from Bitwarden on your phone), and run the
+step 4 commands with `~/bin/tofu`. The state step also
+needs a credential here: run `./scripts/oci-state-to-bucket.sh --credential-only`.
+Delete the API key and that credential in the console when you're done.
 
 ## Secrets the Mac reads
 
 OpenTofu creates the Mac's identity and its permission to read two named secrets,
-but never the values (they would end up in state). Create each one once in Cloud
-Shell. The value is read from the keyboard, so it never lands in shell history:
+but never the values (they would end up in state). Create each one once from your
+admin account after signing in (step 1). The value is read from the keyboard, so it
+never lands in shell history:
 
 ```sh
-comp=$(~/bin/tofu -chdir=infra/oci output -raw compartment_id)
-vault=$(~/bin/tofu -chdir=infra/oci output -raw vault_id)
+comp=$(tofu -chdir=infra/oci output -raw compartment_id)
+vault=$(tofu -chdir=infra/oci output -raw vault_id)
 key=$(oci kms management key list --compartment-id "$comp" \
   --service-endpoint "$(oci kms management vault get --vault-id "$vault" --query 'data."management-endpoint"' --raw-output)" \
   --query "data[?\"display-name\"=='platform-master'].id | [0]" --raw-output)
 
 new_secret() {  # name, then paste the value and press Ctrl-D
   oci vault secret create-base64 --compartment-id "$comp" --vault-id "$vault" --key-id "$key" \
-    --secret-name "$1" --secret-content-content "$(base64 -w0)" >/dev/null && echo "created $1"
+    --secret-name "$1" --secret-content-content "$(base64 | tr -d '\n')" >/dev/null && echo "created $1"
 }
 new_secret t212-demo-api        # {"api_key":"...","api_secret":"..."} from Trading 212 (Practice account)
 new_secret anthropic-platform   # the Claude API key
@@ -128,17 +135,17 @@ new_secret anthropic-platform   # the Claude API key
 - **The Mac's key pair:** the Mac makes its own and prints the public half. Paste it
   into `TF_VAR_mac_api_public_key` and re-apply. The private key never leaves the Mac.
 
-To rotate a secret, run `oci vault secret update-base64 --secret-id ... --secret-content-content "$(base64 -w0)"`
+To rotate a secret, run `oci vault secret update-base64 --secret-id ... --secret-content-content "$(base64 | tr -d '\n')"`
 and revoke the old value at its source.
 
 ## Administering the watchman
 
 The watchman has no SSH at all. It is rebuilt, not repaired: change
-`watchman/cloud-init.yaml.tftpl` or the files beside it in a pull request, then in
-Cloud Shell run `~/bin/tofu apply -replace=oci_core_instance.watchman`.
+`watchman/cloud-init.yaml.tftpl` or the files beside it in a pull request, then from
+your admin account run `tofu apply -replace=oci_core_instance.watchman`.
 
 To look inside it (break-glass), send a command through the Oracle Cloud Agent from
-Cloud Shell. It runs as the agent's own user, is logged in OCI Audit, and needs no
+your admin account (or Cloud Shell). It runs as the agent's own user, is logged in OCI Audit, and needs no
 inbound access:
 
 ```sh
@@ -156,10 +163,13 @@ cd ~/agent-platform && ./scripts/watchman-run.sh 'systemctl --failed; journalctl
   test once data is flowing.
 - The state lock: if `oci-state-to-bucket.sh` fails on the lock file, Object Storage's
   S3 API isn't honouring conditional writes. Set `use_lockfile = false` in
-  `backend.tf` (only one person applies, from Cloud Shell).
+  `backend.tf` (only one person applies).
 - The Mac's user: in tenancies with identity domains, creating a user through this
   API may insist on an email address. If so, it moves to the Default domain in a
   follow-up.
+- The Mac's first secret fetch: Oracle maps fetching a secret by name to the same
+  permission as fetching it by ID, which the policy grants. If the fetch still
+  returns 404, the policy needs one more line scoped to the same two names.
 - The retention rule is created **unlocked**. Locking is permanent (not even Oracle
   Support can undo it), so it's a separate decision once backups have run cleanly.
 
