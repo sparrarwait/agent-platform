@@ -16,10 +16,10 @@ Status: **Agreed** (Chris has approved) · **Proposed** (awaiting review) · **S
 
 | # | Decision | Why | Rejected alternative | Status | Date |
 |---|---|---|---|---|---|
-| B1 | Mac mini (M6, 32 GB, 256 GB) is primary compute; OCI is watchman, backup site, stable outbound address and secret store | OCI's Always Free Arm allowance was halved to 2 OCPU / 12 GB in 2026, too small for model serving; the Mac has 32 GB of unified memory at 170 GB/s | OCI as primary host (the earlier project's shape) | Proposed | 2026-12-06 |
-| B2 | Ansible configures both the Mac and OCI Linux hosts | One tool for both; widely used in enterprises; testable | nix-darwin (powerful, steep learning curve, Mac only); shell scripts (hard to test and make idempotent) | Proposed | 2026-12-06 |
-| B3 | OpenTofu provisions OCI resources | Open-source licence; works with the OCI provider | Terraform (licence change to BSL); OCI Resource Manager (dropped with the earlier deployment) | Proposed | 2026-12-06 |
-| B10 | Colima runs agent containers; models run natively on macOS | Free and open source; a Linux container cannot reach the Mac's GPU | Docker Desktop (licence terms, heavier); OrbStack (closed source); Apple's `container` tool (young, revisit later) | Proposed | 2026-12-06 |
+| B1 | Mac mini (M6, 32 GB, 256 GB) is primary compute; OCI is watchman, backup site, stable outbound address, secret store and reporting site (the Autonomous Database in B35) | OCI's Always Free Arm allowance was halved to 2 OCPU / 12 GB in 2026, too small for model serving; the Mac has 32 GB of unified memory at 170 GB/s | OCI as primary host (the earlier project's shape) | Proposed | 2026-12-06 |
+| B2 | Ansible configures both the Mac and OCI Linux hosts | One tool for both; widely used in enterprises; testable | nix-darwin (powerful, steep learning curve, Mac only); shell scripts (hard to test and make idempotent) | Agreed | 2026-12-06 |
+| B3 | OpenTofu provisions OCI resources | Open-source licence; works with the OCI provider | Terraform (licence change to BSL); OCI Resource Manager (dropped with the earlier deployment) | Agreed | 2026-12-06 |
+| B10 | Colima runs agent containers; models run natively on macOS | Free and open source; a Linux container cannot reach the Mac's GPU | Docker Desktop (licence terms, heavier); OrbStack (closed source); Apple's `container` tool (young, revisit later) | Agreed | 2026-12-06 |
 | B15 | The Mac runs on Wi-Fi; the OCI watchman treats a dropout as an outage | Chris's setup; a cable is preferable for an always-on host and can be added later | Wired Ethernet now (not available) | Agreed | 2026-12-06 |
 | B19 | OCI tenancy stays in London (`uk-london-1`) on Pay As You Go, with a $1 budget tripwire | Home region can never change; PAYG reportedly exempts instances from idle reclamation; any spend means drift | Free-only account (idle reclamation risk); new tenancy in another region | Agreed | 2026-12-06 |
 
@@ -27,19 +27,19 @@ Status: **Agreed** (Chris has approved) · **Proposed** (awaiting review) · **S
 
 | # | Decision | Why | Rejected alternative | Status | Date |
 |---|---|---|---|---|---|
-| B4 | Tailscale mesh joins all hosts; no inbound ports at home or on OCI | Outbound-only connections; free Personal plan; access policy as code with built-in tests | Port forwarding on the home router; hand-managed WireGuard | Proposed | 2026-12-06 |
-| B5 | OCI Vault is the single store of record for runtime secrets | Free at this scale, HSM-backed, every read audited for 365 days; instance principals mean no key file on OCI hosts | macOS Keychain alone (no audit, Mac only); SOPS-encrypted files in git (a second copy of every secret, breaks X6) | Proposed | 2026-12-06 |
-| B6 | Agent identity is rooted in a Secure Enclave key on the Mac, issuing one-hour certificates | Keys cannot leave the machine; short lifetimes make revocation simple | SPIRE from day one (deferred, not rejected: macOS attestor unconfirmed, extra server); static API keys per agent | Proposed | 2026-12-06 |
-| B7 | Envoy + Open Policy Agent + LiteLLM form the inline appliance | One audited front door for model calls, outbound web and secret use; hostname allow-lists per agent; recognised enterprise pattern | A home-made Python proxy; agents calling the internet directly | Proposed | 2026-12-06 |
+| B4 | Tailscale mesh joins all hosts; no inbound ports at home or on OCI | Outbound-only connections; free Personal plan; access policy as code with built-in tests | Port forwarding on the home router; hand-managed WireGuard | Agreed | 2026-12-06 |
+| B5 | OCI Vault is the single store of record for runtime secrets | Free at this scale, HSM-backed, every read audited for 365 days; instance principals mean no key file on OCI hosts | macOS Keychain alone (no audit, Mac only); SOPS-encrypted files in git (a second copy of every secret, breaks X6) | Agreed | 2026-12-06 |
+| B6 | Agent identity is rooted in a Secure Enclave key on the Mac, issuing one-hour certificates | Keys cannot leave the machine; short lifetimes make revocation simple | SPIRE from day one (deferred, not rejected: macOS attestor unconfirmed, extra server); static API keys per agent | Agreed | 2026-12-06 |
+| B7 | Envoy + Open Policy Agent + LiteLLM form the inline appliance | One audited front door for model calls, outbound web and secret use; hostname allow-lists per agent; recognised enterprise pattern | A home-made Python proxy; agents calling the internet directly | Agreed | 2026-12-06 |
 | B16 | Bitwarden (free plan) holds account recovery codes, with a paper copy | Open source, free, cross-platform; Chris had no password manager | Apple Passwords (Apple-only); no manager (recovery codes would end up in files) | Proposed | 2026-12-06 |
 
 ## Monitoring and models
 
 | # | Decision | Why | Rejected alternative | Status | Date |
 |---|---|---|---|---|---|
-| B8 | OpenTelemetry everywhere; Prometheus, Loki and Grafana on the Mac | Vendor-neutral; aligns with ServiceNow AI Control Tower's agent observability (Traceloop) | Grafana Cloud free tier (data leaves the platform, usage caps) | Proposed | 2026-12-06 |
-| B9 | A watchman on OCI monitors the Mac, and the Mac monitors OCI | A host cannot report its own death | Monitoring on the Mac only | Proposed | 2026-12-06 |
-| B11 | vllm-metal serves local models | Real vLLM on Apple Silicon: OpenAI-compatible API, paged attention, MLX 4-bit and GGUF quantised models | Ollama (simpler, but not the vLLM and compression concepts being learned) | Proposed | 2026-12-06 |
+| B8 | OpenTelemetry everywhere; Prometheus, Loki and Grafana on the Mac | Vendor-neutral; aligns with ServiceNow AI Control Tower's agent observability (Traceloop) | Grafana Cloud free tier (data leaves the platform, usage caps) | Agreed | 2026-12-06 |
+| B9 | A watchman on OCI monitors the Mac, and the Mac monitors OCI | A host cannot report its own death | Monitoring on the Mac only | Agreed | 2026-12-06 |
+| B11 | vllm-metal serves local models | Real vLLM on Apple Silicon: OpenAI-compatible API, paged attention, MLX 4-bit and GGUF quantised models | Ollama (simpler, but not the vLLM and compression concepts being learned) | Agreed | 2026-12-06 |
 | B17 | Telegram carries urgent alerts, behind a small notifier interface | Five minutes to set up; easy to swap (carries I9) | ntfy (good, self-hostable, but one more thing to run) | Agreed | 2026-12-06 |
 | B18 | Data from this platform may flow to Chris's ServiceNow employee instance | Chris confirmed this is permitted (6 Dec 2026) | A Personal Developer Instance (may lack AI Control Tower) | Agreed | 2026-12-06 |
 
