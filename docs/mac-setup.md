@@ -167,6 +167,21 @@ Check that the heartbeat would send what you expect:
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.heartbeat --url http://watchman:9101/heartbeat --dry-run
 ```
 
+## 11. Create the root of trust
+
+The platform's root key lives in the Mac's Secure Enclave and can never be copied off it
+(decisions B6, B46). Build the helper and create the key once:
+
+```sh
+sudo mkdir -p /opt/agent-platform/bin /opt/agent-platform/identity
+sudo swiftc -O ~/agent-platform/mac/identity/se-sign.swift -o /opt/agent-platform/bin/se-sign
+sudo /opt/agent-platform/bin/se-sign create --key /opt/agent-platform/identity/root.key
+```
+
+It prints the root public key. Paste it to Claude: it goes in the repo as the pinned
+trust anchor (a public key is safe to publish). If the Mac is ever replaced, a new root is
+created the same way and the pinned key is changed in a pull request.
+
 ## What comes next
 
 - Increment 2: apply the Tailscale policy, then join the Mac with `tag:mac`

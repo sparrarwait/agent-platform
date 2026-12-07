@@ -1,0 +1,286 @@
+"""Crypto-bound agent identity (B6): increment 6's "done when".
+
+Unsigned, unknown, expired and replayed requests are refused, and a revoked agent is
+locked out within one certificate lifetime.
+"""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+
+from agent_platform.identity import registry as reg
+from agent_platform.identity.ca import (
+    Endorsement,
+    IdentityError,
+    Issuer,
+    SoftwareSigner,
+    TrustBundle,
+    verify_certificate,
+)
+from agent_platform.identity.requests import RequestVerifier, sign_request
+
+NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
+REGISTRY = reg.load()
+
+
+@pytest.fixture
+def root():
+    return SoftwareSigner()  # stands in for the Secure Enclave key
+
+
+@pytest.fixture
+def issuer(root):
+    return Issuer.start(root, REGISTRY, NOW)
+
+
+@pytest.fixture
+def trust(root, issuer):
+    return TrustBundle(root.public_key(), issuer.intermediate_cert, issuer.endorsement)
+
+
+def new_key():
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+# --- registry -----------------------------------------------------------------------------
+
+
+def test_registry_in_repo_is_valid():
+    assert {"news", "newsletter", "research", "execution"} <= set(REGISTRY.agents)
+    assert REGISTRY.certificate_lifetime_minutes <= 60
+
+
+def test_only_execution_can_reach_the_broker():
+    assert [a.name for a in REGISTRY.agents.values() if a.broker] == ["execution"]
+    assert REGISTRY.get("research").egress == ()
+
+
+def _raw():
+    import yaml
+
+    return yaml.safe_load(reg.DEFAULT_PATH.read_text())
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda d: d["agents"][2].update(egress=["live.trading212.com"]), "only an agent with broker"),
+        (lambda d: d["agents"][0].update(broker=True), "only one agent may have broker"),
+        (lambda d: d["agents"][0].update(egress=["*.example.com"]), "exact hostnames"),
+        (lambda d: d["agents"][0].update(name="News"), "bad agent name"),
+        (lambda d: d["agents"].append(dict(d["agents"][0])), "duplicate"),
+        (lambda d: d.update(certificate_lifetime_minutes=1440), "at most one hour"),
+        (lambda d: d["agents"][0].update(claude_budget_usd_month=50), "0 to 5"),
+        (lambda d: d["agents"][0].update(extra=1), "wrong keys"),
+        (lambda d: d.update(agents=[]), "non-empty"),
+    ],
+)
+def test_registry_mistakes_are_refused(mutate, message):
+    data = copy.deepcopy(_raw())
+    mutate(data)
+    with pytest.raises(reg.RegistryError, match=message):
+        reg.parse(data)
+
+
+# --- certificates -------------------------------------------------------------------------
+
+
+def test_issued_certificate_proves_the_agent(issuer, trust):
+    cert = issuer.issue("news", new_key().public_key(), NOW)
+    agent = verify_certificate(cert, trust, REGISTRY, NOW + timedelta(minutes=30))
+    assert agent.name == "news"
+    assert cert.not_valid_after_utc - NOW <= timedelta(hours=1)
+
+
+def test_unknown_agents_get_no_certificate(issuer):
+    with pytest.raises(IdentityError, match="not in the registry"):
+        issuer.issue("intruder", new_key().public_key(), NOW)
+
+
+def test_only_p256_keys(issuer):
+    with pytest.raises(IdentityError, match="P-256"):
+        issuer.issue("news", ec.generate_private_key(ec.SECP384R1()).public_key(), NOW)
+
+
+def test_certificate_expires_after_one_hour(issuer, trust):
+    cert = issuer.issue("news", new_key().public_key(), NOW)
+    with pytest.raises(IdentityError, match="expired"):
+        verify_certificate(cert, trust, REGISTRY, NOW + timedelta(minutes=61))
+
+
+def test_revoked_agent_is_locked_out(issuer, trust):
+    """Removing an agent from the registry refuses its still-valid certificate immediately."""
+    cert = issuer.issue("news", new_key().public_key(), NOW)
+    data = copy.deepcopy(_raw())
+    data["agents"] = [a for a in data["agents"] if a["name"] != "news"]
+    revoked = reg.parse(data)
+    with pytest.raises(IdentityError, match="unknown or revoked"):
+        verify_certificate(cert, trust, revoked, NOW + timedelta(minutes=5))
+
+
+def test_certificate_from_another_issuer_is_refused(root, trust):
+    rogue = Issuer.start(SoftwareSigner(), REGISTRY, NOW)
+    cert = rogue.issue("execution", new_key().public_key(), NOW)
+    with pytest.raises(IdentityError):
+        verify_certificate(cert, trust, REGISTRY, NOW)
+
+
+def test_intermediate_not_endorsed_by_the_root_is_refused(issuer):
+    other_root = SoftwareSigner()
+    trust = TrustBundle(other_root.public_key(), issuer.intermediate_cert, issuer.endorsement)
+    cert = issuer.issue("news", new_key().public_key(), NOW)
+    with pytest.raises(IdentityError, match="not signed by the root"):
+        verify_certificate(cert, trust, REGISTRY, NOW)
+
+
+def test_endorsement_cannot_be_moved_to_another_intermediate(root, issuer):
+    other = Issuer.start(root, REGISTRY, NOW)
+    trust = TrustBundle(root.public_key(), other.intermediate_cert, issuer.endorsement)
+    with pytest.raises(IdentityError, match="different intermediate"):
+        verify_certificate(other.issue("news", new_key().public_key(), NOW), trust, REGISTRY, NOW)
+
+
+def test_intermediate_expires_after_a_day(issuer, trust):
+    later = NOW + timedelta(hours=25)
+    cert = issuer.issue("news", new_key().public_key(), NOW)
+    with pytest.raises(IdentityError, match="not valid now"):
+        verify_certificate(cert, trust, REGISTRY, later)
+
+
+def test_endorsement_round_trips_and_rejects_garbage(issuer):
+    assert Endorsement.from_json(issuer.endorsement.to_json()) == issuer.endorsement
+    with pytest.raises(IdentityError):
+        Endorsement.from_json("{not json")
+
+
+def test_leaf_cannot_outlive_the_intermediate(root):
+    issuer = Issuer.start(root, REGISTRY, NOW)
+    late = NOW + timedelta(hours=23, minutes=30)
+    cert = issuer.issue("news", new_key().public_key(), late)
+    assert cert.not_valid_after_utc <= issuer.intermediate_cert.not_valid_after_utc
+
+
+# --- signed requests ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def agent(issuer):
+    key = new_key()
+    return key, issuer.issue("execution", key.public_key(), NOW)
+
+
+@pytest.fixture
+def verifier(trust):
+    return RequestVerifier(trust, REGISTRY)
+
+
+def test_signed_request_is_accepted(agent, verifier):
+    key, cert = agent
+    header = sign_request(key, cert, "POST", "/journal", b'{"x":1}', NOW)
+    assert verifier.verify(header, "POST", "/journal", b'{"x":1}', NOW).name == "execution"
+
+
+@pytest.mark.parametrize("header", [None, "", "garbage", '{"cert":"x"}'])
+def test_unsigned_or_malformed_requests_are_refused(verifier, header):
+    with pytest.raises(IdentityError):
+        verifier.verify(header, "POST", "/journal", b"", NOW)
+
+
+def test_replayed_request_is_refused(agent, verifier):
+    key, cert = agent
+    header = sign_request(key, cert, "POST", "/journal", b"{}", NOW)
+    verifier.verify(header, "POST", "/journal", b"{}", NOW)
+    with pytest.raises(IdentityError, match="replayed"):
+        verifier.verify(header, "POST", "/journal", b"{}", NOW + timedelta(seconds=5))
+
+
+def test_stale_request_is_refused(agent, verifier):
+    key, cert = agent
+    header = sign_request(key, cert, "POST", "/journal", b"{}", NOW - timedelta(minutes=5))
+    with pytest.raises(IdentityError, match="window"):
+        verifier.verify(header, "POST", "/journal", b"{}", NOW)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [("GET", "/journal", b"{}"), ("POST", "/orders", b"{}"), ("POST", "/journal", b'{"qty":100}')],
+)
+def test_tampered_request_is_refused(agent, verifier, method, path, body):
+    key, cert = agent
+    header = sign_request(key, cert, "POST", "/journal", b"{}", NOW)
+    with pytest.raises(IdentityError, match="does not match"):
+        verifier.verify(header, method, path, body, NOW)
+
+
+def test_stolen_certificate_without_its_key_is_useless(agent, verifier):
+    _, cert = agent
+    header = sign_request(new_key(), cert, "POST", "/journal", b"{}", NOW)
+    with pytest.raises(IdentityError, match="does not match"):
+        verifier.verify(header, "POST", "/journal", b"{}", NOW)
+
+
+def test_expired_certificate_request_is_refused(agent, verifier):
+    key, cert = agent
+    later = NOW + timedelta(minutes=90)
+    header = sign_request(key, cert, "POST", "/journal", b"{}", later)
+    with pytest.raises(IdentityError, match="expired"):
+        verifier.verify(header, "POST", "/journal", b"{}", later)
+
+
+# --- Secure Enclave helper ----------------------------------------------------------------
+
+
+def test_secure_enclave_helper_never_exports_the_private_key():
+    """The Swift helper may print the public key and signatures, never key material."""
+
+    source = (Path(__file__).resolve().parent.parent / "mac" / "identity" / "se-sign.swift").read_text()
+    assert "SecureEnclave.P256.Signing.PrivateKey" in source
+    assert "rawRepresentation" not in source and "x963Representation" not in source
+    assert source.count("dataRepresentation") == 2  # write the handle once, read it once
+    assert "refusing to overwrite" in source
+
+
+def test_secure_enclave_signer_reports_helper_failure(tmp_path):
+    from agent_platform.identity.ca import SecureEnclaveSigner
+
+    signer = SecureEnclaveSigner(Path("/usr/bin/false"), tmp_path / "root.key")
+    with pytest.raises(IdentityError, match="se-sign failed"):
+        signer.sign(b"x")
+
+
+def test_secure_enclave_signer_with_a_fake_helper(tmp_path):
+    """Drive SecureEnclaveSigner end to end with a stand-in helper backed by a software key."""
+    import stat
+    import sys
+
+    from cryptography.hazmat.primitives import serialization
+
+    from agent_platform.identity.ca import SecureEnclaveSigner
+
+    key = new_key()
+    pem = tmp_path / "k.pem"
+    pem.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                      serialization.NoEncryption()))
+    helper = tmp_path / "se-sign"
+    helper.write_text(f"""#!{sys.executable}
+import sys
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+k = serialization.load_pem_private_key(open({str(pem)!r}, "rb").read(), None)
+if sys.argv[1] == "pubkey":
+    sys.stdout.buffer.write(k.public_key().public_bytes(serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo))
+else:
+    sys.stdout.buffer.write(k.sign(sys.stdin.buffer.read(), ec.ECDSA(hashes.SHA256())))
+""")
+    helper.chmod(helper.stat().st_mode | stat.S_IXUSR)
+    signer = SecureEnclaveSigner(helper, tmp_path / "unused.key")
+    issuer = Issuer.start(signer, REGISTRY, NOW)
+    trust = TrustBundle(signer.public_key(), issuer.intermediate_cert, issuer.endorsement)
+    cert = issuer.issue("news", new_key().public_key(), NOW)
+    assert verify_certificate(cert, trust, REGISTRY, NOW).name == "news"

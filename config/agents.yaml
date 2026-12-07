@@ -1,0 +1,33 @@
+# Agent registry (decision B6): every agent the platform knows, what it may reach, and its
+# monthly Claude budget. The identity issuer only issues certificates to agents listed here,
+# and the appliance (increment 7) enforces the rest. Changes go through pull request review.
+#
+# Removing an agent locks it out within one certificate lifetime (one hour).
+
+trust_domain: platform
+certificate_lifetime_minutes: 60
+
+agents:
+  - name: news
+    description: Looks up topics of interest and writes a digest to the journal.
+    egress: []            # filled in when the news agent is built
+    claude_budget_usd_month: 0
+    broker: false
+
+  - name: newsletter
+    description: Consolidates the other agents' output into a weekly email.
+    egress: []
+    claude_budget_usd_month: 0
+    broker: false
+
+  - name: research
+    description: Runs overnight backtests. No broker access, ever.
+    egress: []
+    claude_budget_usd_month: 0
+    broker: false
+
+  - name: execution
+    description: The only agent that may reach Trading 212, through the watchman's broker proxy.
+    egress: ["demo.trading212.com"]
+    claude_budget_usd_month: 0
+    broker: true

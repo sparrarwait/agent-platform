@@ -12,6 +12,10 @@ resolution-markers = [
 name = "agent-platform"
 version = "0.0.1"
 source = { editable = "." }
+dependencies = [
+    { name = "cryptography" },
+    { name = "pyyaml" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -22,6 +26,10 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [
+    { name = "cryptography", specifier = ">=46" },
+    { name = "pyyaml", specifier = ">=6" },
+]
 
 [package.metadata.requires-dev]
 dev = [
