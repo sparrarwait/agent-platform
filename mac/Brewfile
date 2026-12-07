@@ -14,6 +14,13 @@ brew "colima"
 brew "docker"        # CLI only; the engine runs inside Colima
 brew "docker-compose"
 
+# Local models on the GPU (B52). vllm-metal is only published through the vLLM project's
+# own tap (pip installs are unsupported). This is the one third-party tap, reviewed and
+# listed in tests/test_mac_ansible.py; the formula is named in full so it can only come
+# from that tap.
+tap "vllm-project/vllm-metal", "https://github.com/vllm-project/vllm-metal"
+brew "vllm-project/vllm-metal/vllm-metal"
+
 # Monitoring: Mac metrics on 127.0.0.1:9100 (B8)
 brew "node_exporter"
 

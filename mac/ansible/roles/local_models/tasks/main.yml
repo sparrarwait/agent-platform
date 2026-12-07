@@ -1,0 +1,52 @@
+# Local models (decisions B52 to B55): vllm-metal as a launch daemon run by the platform
+# user, on 127.0.0.1 only. vllm-metal downloads the weights into the platform user's
+# private data directory on first start (8.7 GB for the 8-bit variant), then reuses them.
+
+- name: Refuse an unknown model variant
+  ansible.builtin.assert:
+    that: local_model_variant in local_model_variants
+    fail_msg: "local_model_variant must be one of {{ local_model_variants | list }}"
+
+- name: Create the model cache
+  ansible.builtin.file:
+    path: "{{ local_model_cache }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  become: true
+
+- name: Create the deployed config directory
+  ansible.builtin.file:
+    path: "{{ deploy_root }}/config"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+  become: true
+
+- name: Deploy the model comparison cases as JSON (read by agent_platform.models.compare)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../config/model-eval.yaml') | from_yaml | to_nice_json }}"
+    dest: "{{ deploy_root }}/config/model-eval.json"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+
+- name: vllm-metal serving the chosen model on 127.0.0.1
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: vllm
+    daemon_template: "{{ role_path }}/templates/vllm.plist.j2"
+
+- name: Wait until the model answers
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ local_model_port }}/v1/models"
+    return_content: true
+  register: models
+  until: models.status == 200 and local_model_served_name in models.content
+  retries: 120 # first start downloads the weights
+  delay: 15

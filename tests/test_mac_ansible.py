@@ -189,12 +189,44 @@ def test_bootstrap_script_is_strict_and_parses():
     subprocess.run(["bash", "-n", str(script)], check=True)
 
 
-def test_brewfile_has_no_casks_or_third_party_taps():
+# The only third-party taps allowed, each recorded in DECISIONS.md, with the formulae
+# each may supply. Anything else from outside homebrew/core fails the test.
+REVIEWED_TAPS = {
+    "vllm-project/vllm-metal": {
+        "url": "https://github.com/vllm-project/vllm-metal",
+        "formulae": {"vllm-project/vllm-metal/vllm-metal"},  # B52
+    },
+}
+
+
+def test_brewfile_has_no_casks_and_only_reviewed_taps():
     lines = [l.split("#")[0].strip() for l in (MAC / "Brewfile").read_text().splitlines()]
     entries = [l for l in lines if l]
     assert entries, "Brewfile is empty"
-    bad = [l for l in entries if not l.startswith('brew "')]
-    assert not bad, f"only core formulae; review and record any cask or tap first: {bad}"
+    allowed_formulae = set().union(*(t["formulae"] for t in REVIEWED_TAPS.values()))
+    bad = []
+    for entry in entries:
+        tap = re.fullmatch(r'tap "([^"]+)", "([^"]+)"', entry)
+        brew = re.fullmatch(r'brew "([^"]+)"', entry)
+        if tap:
+            name, url = tap.groups()
+            if REVIEWED_TAPS.get(name, {}).get("url") != url:
+                bad.append(entry)
+        elif brew:
+            name = brew.group(1)
+            if "/" in name and name not in allowed_formulae:
+                bad.append(entry)
+        else:
+            bad.append(entry)
+    assert not bad, f"only core formulae and reviewed taps; record any new one first: {bad}"
+
+
+def test_every_tapped_formula_has_its_tap_declared():
+    text = (MAC / "Brewfile").read_text()
+    for name, tap in REVIEWED_TAPS.items():
+        for formula in tap["formulae"]:
+            if f'brew "{formula}"' in text:
+                assert f'tap "{name}", "{tap["url"]}"' in text
 
 
 def _plist(role: str, name: str) -> dict:
@@ -220,3 +252,37 @@ def test_colima_mounts_home_and_logs_read_only():
     args = _plist("colima", "colima.plist.j2")["ProgramArguments"]
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
     assert mounts == [f"/Users/{VARS['platform_user']}:w", VARS["log_dir"]]
+
+
+def test_vllm_serves_the_chosen_variant_on_loopback_as_platform_user():
+    plist = _plist("local_models", "vllm.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    args = plist["ProgramArguments"]
+    assert args[:3] == [f"{VARS['homebrew_prefix']}/bin/vllm", "serve",
+                        VARS["local_model_variants"][VARS["local_model_variant"]]]
+    assert args[args.index("--host") + 1] == "127.0.0.1"
+    assert args[args.index("--port") + 1] == "8000"
+    assert args[args.index("--served-model-name") + 1] == "local"
+    env = plist["EnvironmentVariables"]
+    assert env["HF_HOME"].startswith(f"/Users/{VARS['platform_user']}/data/models/")
+    assert env["HF_HUB_DISABLE_TELEMETRY"] == "1" and env["VLLM_NO_USAGE_STATS"] == "1"
+
+
+def test_vllm_memory_share_stays_inside_the_model_budget():
+    share = float(VARS["local_model_gpu_memory_utilization"])
+    assert share * VARS["total_memory_gb"] <= VARS["model_budget_gb"]
+
+
+def test_model_variants_differ_only_in_bit_width():
+    variants = VARS["local_model_variants"]
+    assert set(variants) == {"4bit", "8bit"}
+    assert variants["4bit"].replace("4bit", "8bit") == variants["8bit"]
+
+
+def test_litellm_routes_to_the_served_model_name():
+    from agent_platform.appliance import render
+
+    text = (ROOT / "src" / "agent_platform" / "appliance" / "render.py").read_text()
+    assert f"host.docker.internal:{VARS['local_model_port']}/v1" in text
+    assert f"hosted_vllm/{VARS['local_model_served_name']}" in text
+    assert render  # imported cleanly

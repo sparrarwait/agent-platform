@@ -182,8 +182,33 @@ It prints the root public key. Paste it to Claude: it goes in the repo as the pi
 trust anchor (a public key is safe to publish). If the Mac is ever replaced, a new root is
 created the same way and the pinned key is changed in a pull request.
 
+## 12. Compare the 4-bit and 8-bit local models
+
+The bootstrap started vllm-metal with the 4-bit model (decisions B52 to B55). The first
+start downloads about 4.6 GB, so give it a few minutes. Check it answers, then score it:
+
+```sh
+curl -s http://127.0.0.1:8000/v1/models | jq '.data[].root'
+cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.models.compare run --label 4bit --journal /Users/platform/data/journal/journal.db
+```
+
+Switch to the 8-bit model (about 8.7 GB more to download), score it, and compare:
+
+```sh
+cd ~/agent-platform && uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-become-pass -e local_model_variant=8bit
+cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.models.compare run --label 8bit --journal /Users/platform/data/journal/journal.db
+```
+
+The report prints each variant's pass rate, latency and tokens per second, case by case.
+Paste it to Claude. The winner becomes the default in `mac/ansible/group_vars/all.yml`,
+and the playbook is run once more without `-e` if that is the 4-bit model.
+
+Things to confirm on the day, because they can only be tested on the real Mac: that
+Metal works for a launch daemon with nobody logged in, and that containers in Colima
+reach the model through `host.docker.internal:8000`.
+
 ## What comes next
 
 - Increment 2: apply the Tailscale policy, then join the Mac with `tag:mac`
   ([infra/tailscale/README.md](../infra/tailscale/README.md)).
-- Increment 5 onwards: monitoring, agent identity, the inline appliance and local models.
+- Next: secrets (Vault from the Keychain), then deploying the appliance with its daily certificates.

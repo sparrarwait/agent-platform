@@ -59,3 +59,20 @@ platform_docker_env:
   PATH: "{{ homebrew_prefix }}/bin:/usr/bin:/bin"
 # The watchman's heartbeat receiver, by its Tailscale MagicDNS name (OCI thread, port 9101).
 heartbeat_url: http://watchman:9101/heartbeat
+
+# Local models (decisions B52 to B55). vllm-metal serves one model at a time on
+# 127.0.0.1:8000 under the fixed name "local", which is what LiteLLM routes to.
+# The two candidates are the same model from the same converter at two bit widths, so the
+# comparison measures quantisation and nothing else. Switch with
+#   -e local_model_variant=8bit
+local_model_variants:
+  4bit: mlx-community/Qwen3-8B-4bit   # about 4.6 GB of weights
+  8bit: mlx-community/Qwen3-8B-8bit   # about 8.7 GB of weights
+local_model_variant: 4bit
+local_model_port: 8000
+local_model_served_name: local
+# Share of the 32 GB unified memory vllm-metal may take for weights and KV cache:
+# 0.5 is the 16 GB model budget above (the default, 0.92, would starve everything else).
+local_model_gpu_memory_utilization: 0.5
+local_model_max_len: 8192
+local_model_cache: "{{ platform_home }}/data/models/huggingface"
