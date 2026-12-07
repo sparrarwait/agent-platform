@@ -76,3 +76,17 @@ local_model_served_name: local
 local_model_gpu_memory_utilization: 0.5
 local_model_max_len: 8192
 local_model_cache: "{{ platform_home }}/data/models/huggingface"
+
+# Secrets from OCI Vault (decisions B59, B61, B80). The Mac has its own API-key-only OCI
+# user; its key pair is made here and only the public half leaves the Mac. The three OCIDs
+# below are not secret but are kept out of the public repo: on setup day put them in
+# mac/ansible/host_vars/localhost.yml (git-ignored), from the infra/oci outputs:
+#   oci_user_ocid: ...      (tofu output -raw mac_user_id)
+#   oci_tenancy_ocid: ...
+#   oci_vault_id: ...       (tofu output -raw vault_id)
+# Until all three are set the playbook only makes the key and prints the public half.
+oci_region: uk-london-1
+oci_dir: "{{ platform_home }}/.oci"
+oci_key_bits: 3072
+appliance_dir: "{{ platform_home }}/appliance"
+agents_dir: "{{ platform_home }}/agents"

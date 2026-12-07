@@ -16,15 +16,6 @@
     mode: "0700"
   become: true
 
-- name: Create the deployed config directory
-  ansible.builtin.file:
-    path: "{{ deploy_root }}/config"
-    state: directory
-    owner: root
-    group: wheel
-    mode: "0755"
-  become: true
-
 - name: Deploy the model comparison cases as JSON (read by agent_platform.models.compare)
   ansible.builtin.copy:
     content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../config/model-eval.yaml') | from_yaml | to_nice_json }}"
