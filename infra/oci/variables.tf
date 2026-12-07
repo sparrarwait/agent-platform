@@ -66,3 +66,14 @@ variable "watchman_ad_index" {
   type        = number
   default     = 0
 }
+
+variable "mac_api_public_key" {
+  description = "PEM public key the Mac generated for its Vault identity. Leave unset until the Mac is built."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.mac_api_public_key == null || can(regex("^-----BEGIN PUBLIC KEY-----", var.mac_api_public_key))
+    error_message = "Paste the PEM public key, starting with -----BEGIN PUBLIC KEY-----."
+  }
+}

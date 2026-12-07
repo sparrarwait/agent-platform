@@ -82,3 +82,40 @@ def test_vault_is_the_free_default_type():
         assert re.search(r'vault_type\s*=\s*"DEFAULT"', body), (
             "a VIRTUAL_PRIVATE vault is billed; use DEFAULT"
         )
+
+
+def test_state_backend_is_the_private_bucket_and_names_no_namespace():
+    backend = (OCI / "backend.tf").read_text()
+    assert re.search(r'backend\s+"s3"', backend)
+    assert re.search(r'bucket\s*=\s*"platform-tfstate"', backend)
+    # The endpoint carries the tenancy's namespace, so it must come from -backend-config.
+    assert "endpoints" not in backend and "oraclecloud.com" not in backend
+    for flag in ("skip_credentials_validation", "skip_requesting_account_id", "use_path_style"):
+        assert re.search(rf"{flag}\s*=\s*true", backend), flag
+    # The bootstrap override must never be committed.
+    assert not list(OCI.glob("*_override.tf"))
+    assert "*_override.tf" in (ROOT / ".gitignore").read_text().splitlines()
+
+
+def test_mac_identity_reads_only_its_named_secrets():
+    text = tf_text()
+    caps = blocks("oci_identity_user_capabilities_management", text)
+    assert len(caps) == 1
+    assert re.search(r"can_use_api_keys\s*=\s*true", caps[0])
+    for cap in ("auth_tokens", "console_password", "customer_secret_keys", "smtp_credentials"):
+        assert re.search(rf"can_use_{cap}\s*=\s*false", caps[0]), cap
+
+    (policy,) = [b for b in blocks("oci_identity_policy", text) if '"mac-reads-its-secrets"' in b]
+    assert "read secret-bundles" in policy
+    assert "target.secret.name" in policy
+    for verb in ("manage", "use ", "inspect"):
+        assert verb not in policy.split("statements", 1)[1], verb
+
+    secrets_tf = (OCI / "secrets.tf").read_text()
+    names = set(re.findall(r'^\s+\w+\s*=\s*"([a-z0-9-]+)"\s*#', secrets_tf, re.MULTILINE))
+    assert names == {"t212-demo-api", "anthropic-platform"}, names
+
+
+def test_no_live_trading212_secret_until_the_live_tier():
+    text = tf_text().lower()
+    assert not re.search(r"t212[-_]live|live[-_]t212|live\.trading212", text)

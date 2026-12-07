@@ -32,3 +32,9 @@ output "reporting_apex_url" {
   value       = oci_database_autonomous_database.reporting.connection_urls[0].apex_url
   sensitive   = true
 }
+
+output "mac_user_id" {
+  description = "The Mac's Vault identity (goes in its ~/.oci/config on the Mac)."
+  value       = oci_identity_user.mac.id
+  sensitive   = true
+}
