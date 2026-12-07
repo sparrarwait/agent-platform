@@ -69,8 +69,6 @@ B22:
   review: Settings live in infra/github; a plan from Chris's machine should show no drift.
 B23:
   tests: [test_decision_guards.py::test_b14_b23_repository_settings_code_keeps_the_agreed_settings]
-B24:
-  review: The bootstrap API key created in Cloud Shell has been deleted. Only Chris can check this.
 B25:
   tests:
     - test_oci_network.py::test_no_internet_gateway
@@ -224,3 +222,5 @@ B94:
 B95:
   tests: [test_secrets_fetch.py::test_there_is_no_live_trading_secret]
   review: The live account is a Stocks ISA funded with £30 a month. Only Chris can check this.
+B96:
+  review: No test yet checks that the OCI provider uses SecurityToken auth and that no API key file sits on the Mac; add one with the change that moves applies to the Mac.
