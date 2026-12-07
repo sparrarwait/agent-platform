@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/local_models). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.vllm</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ platform_home }}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>HF_HOME</key>
+    <string>{{ local_model_cache }}</string>
+    <key>HF_HUB_DISABLE_TELEMETRY</key>
+    <string>1</string>
+    <key>VLLM_NO_USAGE_STATS</key>
+    <string>1</string>
+    <key>DO_NOT_TRACK</key>
+    <string>1</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ homebrew_prefix }}/bin/vllm</string>
+    <string>serve</string>
+    <string>{{ local_model_variants[local_model_variant] }}</string>
+    <string>--served-model-name</string>
+    <string>{{ local_model_served_name }}</string>
+    <string>--host</string>
+    <string>127.0.0.1</string>
+    <string>--port</string>
+    <string>{{ local_model_port }}</string>
+    <string>--gpu-memory-utilization</string>
+    <string>{{ local_model_gpu_memory_utilization }}</string>
+    <string>--max-model-len</string>
+    <string>{{ local_model_max_len }}</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/vllm.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/vllm.log</string>
+</dict>
+</plist>
