@@ -1,10 +1,10 @@
 # Mac mini setup day
 
 Copy and paste, top to bottom. Budget about two hours, most of it waiting for downloads.
-Every step after step 5 is safe to re-run.
+Every step from step 5 on is safe to re-run.
 
-You need: the Mac on Wi-Fi, a keyboard and screen for the first hour, Bitwarden open on
-your phone or laptop, and a laptop on the same Wi-Fi for step 9.
+You need: the Mac on Wi-Fi with its own keyboard and screen (they stay: that is how you
+run the Mac, decision B56) and Bitwarden open on your phone.
 
 ## 1. Setup Assistant
 
@@ -29,13 +29,19 @@ Choose **Create a recovery key and do not use my iCloud account**. Write the rec
 on paper and store it in Bitwarden as a secure note. It must never go in a file on any
 computer. Wait for encryption to finish (the bootstrap checks this and stops otherwise).
 
-## 4. Turn on Remote Login (SSH) for your account only
+## 4. Lock the screen when you walk away
 
-System Settings > General > Sharing > Remote Login: On. Click the (i) and set
-"Allow access for" to **Only these users**: your admin account.
+You run the Mac at its own desk, so the screen lock is what stops anyone else using your
+admin account. System Settings > Lock Screen:
 
-(Apple requires this to be switched on by hand. The playbook then hardens it: keys only,
-no root, no forwarding.)
+- "Start Screen Saver when inactive": 5 minutes.
+- "Require password after screen saver begins or display is turned off": **Immediately**.
+
+Use this account only to look after the Mac. Day-to-day web browsing and email belong on
+another device, because anything the admin account opens runs next to the agents' data.
+
+Leave Remote Login (System Settings > General > Sharing) **off**. The playbook keeps it
+off, and the attestation fails if anything listens for SSH.
 
 ## 5. Run the bootstrap
 
@@ -72,31 +78,7 @@ To see what the playbook would change without changing anything:
 uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-become-pass --check --diff
 ```
 
-## 6. Add your laptop's SSH key
-
-Password login over SSH is off, so add your laptop's public key before you walk away.
-On the laptop:
-
-```sh
-ssh-keygen -t ed25519 -C "laptop to mac mini"
-```
-
-Then on the Mac, paste the laptop's `~/.ssh/id_ed25519.pub` line into
-`~/.ssh/authorized_keys`:
-
-```sh
-mkdir -p ~/.ssh && chmod 700 ~/.ssh && nano ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
-```
-
-If the laptop is a Mac on macOS 26 or later, a Secure Enclave key is better, because it
-cannot be copied off the laptop:
-
-```sh
-sc_auth create-ctk-identity -l ssh -k p-256-ne -t bio
-ssh-keygen -w /usr/lib/ssh-keychain.dylib -K -N ""
-```
-
-## 7. Prove the attestation catches drift
+## 6. Prove the attestation catches drift
 
 This is increment 1's "done when". Turn the firewall off, check it is reported, turn it back on:
 
@@ -108,7 +90,7 @@ sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
 
 Expect `FAIL  Firewall is on` and a non-zero exit code, then a clean run after.
 
-## 8. Apply the GitHub repository settings
+## 7. Apply the GitHub repository settings
 
 Secret scanning, push protection and Dependabot security updates are still off on the live
 repo, because [infra/github](../infra/github) has never been applied (decision B22).
@@ -127,25 +109,30 @@ unset GITHUB_TOKEN
 Read the plan before typing `yes`: it should only change repository settings. Then commit
 `infra/github/.terraform.lock.hcl` on a branch and open a pull request.
 
-## 9. Test a restart (the FileVault trade-off)
+## 8. Test a power cut
 
-FileVault locks the disk at every cold start, so after a **power cut** the Mac waits at
-the unlock screen and no agents run until it is unlocked (decision B28). Planned restarts
-for macOS updates unlock themselves.
+There is no UPS for now (decision B57), so practise what happens after a power cut.
+Pull the Mac's power cable for ten seconds, then plug it back in.
 
-Since macOS 26 you can unlock it over SSH from another computer **on the home network**
-(macOS 26.5 or later for Wi-Fi). Tailscale does not run until after the unlock, so this
-only works at home. Test it now, from your laptop on the same Wi-Fi:
+1. The Mac turns itself back on. That's `autorestart`, set by the playbook.
+2. It waits at the FileVault unlock screen. Nothing runs until you type your password at
+   the keyboard. Planned restarts for macOS updates unlock themselves; only power cuts
+   need you.
+3. After the unlock, launchd starts Colima, the containers, the model and the monitoring.
+   The attestation runs at boot and the heartbeat picks up its result within a minute.
+
+Check it came back:
 
 ```sh
-sudo shutdown -r now        # on the Mac
-ssh <admin>@<mac-name>.local  # from the laptop, about a minute later; enter your password to unlock
+sudo jq '.at, .passed' /var/log/agent-platform/attest-latest.json
 ```
 
-If this does not work over Wi-Fi, tell Claude: the fallback is a keyboard and screen, and
-a small UPS makes power cuts rare.
+While the Mac is down, the watchman stops getting heartbeats and alerts you on Telegram
+(decision B45), so a cut while you are away is not silent. The journal loses nothing it had
+committed, and the execution agent must check its open orders with the broker before it
+trades again.
 
-## 10. Monitoring over Tailscale
+## 9. Monitoring over Tailscale
 
 The bootstrap already started node metrics, the heartbeat and the Prometheus, Loki and
 Grafana stack. They all listen on 127.0.0.1 only. Once the Mac has joined Tailscale
@@ -158,7 +145,7 @@ sudo tailscale serve --bg --tcp=9100 tcp://localhost:9100   # Mac metrics, for t
 sudo cat /Users/platform/monitoring/secrets/grafana_admin_password
 ```
 
-Open `http://<mac-name>:3000` on your laptop or phone and sign in as `admin` with that
+Open `http://<mac-name>:3000` on the Mac (`http://localhost:3000`) or your phone and sign in as `admin` with that
 password. Save it in Bitwarden.
 
 Check that the heartbeat would send what you expect:
@@ -167,7 +154,7 @@ Check that the heartbeat would send what you expect:
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.heartbeat --url http://watchman:9101/heartbeat --dry-run
 ```
 
-## 11. Create the root of trust
+## 10. Create the root of trust
 
 The platform's root key lives in the Mac's Secure Enclave and can never be copied off it
 (decisions B6, B46). Build the helper and create the key once:
@@ -182,7 +169,7 @@ It prints the root public key. Paste it to Claude: it goes in the repo as the pi
 trust anchor (a public key is safe to publish). If the Mac is ever replaced, a new root is
 created the same way and the pinned key is changed in a pull request.
 
-## 12. Compare the 4-bit and 8-bit local models
+## 11. Compare the 4-bit and 8-bit local models
 
 The bootstrap started vllm-metal with the 4-bit model (decisions B52 to B55). The first
 start downloads about 4.6 GB, so give it a few minutes. Check it answers, then score it:

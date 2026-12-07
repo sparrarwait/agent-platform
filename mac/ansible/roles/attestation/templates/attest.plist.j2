@@ -17,6 +17,10 @@
   </array>
   <key>WorkingDirectory</key>
   <string>{{ deploy_root }}/lib</string>
+  <!-- Also attest at every boot, so after a power cut the heartbeat reports a fresh result
+       (decision B57) instead of the last nightly one. -->
+  <key>RunAtLoad</key>
+  <true/>
   <key>StartCalendarInterval</key>
   <dict>
     <key>Hour</key>
