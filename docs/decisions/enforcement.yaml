@@ -211,3 +211,16 @@ B80:
     - test_secrets_fetch.py::test_only_the_broker_agent_gets_the_trading_212_secret
     - test_secrets_fetch.py::test_run_delivers_private_files
     - test_secrets_fetch.py::test_a_failed_fetch_keeps_the_last_good_copy
+B90:
+  review: The investment agents aren't built yet. When they are, add a test that a symbol outside the screen's shortlist is dropped and logged.
+B91:
+  review: The test loop isn't built yet. When it is, add a test that the historical loop never calls a model, and that each agent choice records its model.
+B92:
+  review: Stops aren't built yet. When they are, add a test that lowering a stop is refused and that the starting level sits in 10 to 15%.
+B93:
+  review: config/agents.yaml gives broker access to Trading 212 only; check that no crypto venue is added.
+B94:
+  review: No market data provider is configured yet; check that no paid data subscription is added.
+B95:
+  tests: [test_secrets_fetch.py::test_there_is_no_live_trading_secret]
+  review: The live account is a Stocks ISA funded with £30 a month. Only Chris can check this.
