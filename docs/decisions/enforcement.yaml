@@ -209,6 +209,26 @@ B80:
     - test_secrets_fetch.py::test_only_the_broker_agent_gets_the_trading_212_secret
     - test_secrets_fetch.py::test_run_delivers_private_files
     - test_secrets_fetch.py::test_a_failed_fetch_keeps_the_last_good_copy
+B81:
+  tests:
+    - test_runtime_requirements.py::test_runtime_requirements_cover_exactly_the_runtime_dependencies
+    - test_runtime_requirements.py::test_every_pin_carries_hashes
+    - test_mac_ansible.py::test_runtime_packages_install_from_hashes_only
+B82:
+  tests:
+    - test_appliance.py::test_rotation_swaps_current_atomically_and_keeps_two_sets
+    - test_appliance.py::test_envoy_reads_certificates_through_sds_that_follows_current
+    - test_issuerd.py::test_server_certificate_never_outlives_the_refresh_margin
+  review: That Envoy really picks up a new set inside Colima's file share is checked on setup day.
+B83:
+  tests:
+    - test_issuerd.py::test_a_key_that_is_not_the_pinned_root_is_never_used
+    - test_issuerd.py::test_refreshes_reuse_the_intermediate_until_near_expiry
+    - test_mac_ansible.py::test_issuer_runs_as_platform_user_from_the_root_owned_venv
+B84:
+  tests:
+    - test_mac_ansible.py::test_kill_switch_starts_engaged_and_is_never_overwritten
+    - test_mac_ansible.py::test_appliance_only_starts_when_nothing_is_missing
 B90:
   review: The investment agents aren't built yet. When they are, add a test that a symbol outside the screen's shortlist is dropped and logged.
 B91:

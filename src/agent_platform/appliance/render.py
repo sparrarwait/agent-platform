@@ -30,6 +30,12 @@ MODEL_PORT = 10001
 EGRESS_PORT = 10000
 BROKER_PROXY_PORT = 3128
 TRUST_DIR = "/etc/appliance/trust"
+# The issuer swaps TRUST_DIR/current to a new directory every refresh (B82). Envoy reads
+# certificates through file-based SDS and watches TRUST_DIR, so it picks up the new set
+# without a restart; polling covers file events that do not cross the VM's file share.
+TRUST_CURRENT = f"{TRUST_DIR}/current"
+SDS_DIR = "/etc/envoy/sds"
+SDS_POLL = "30s"
 MAX_BODY_BYTES = 65536
 
 
@@ -47,6 +53,41 @@ def opa_data(registry: Registry) -> dict[str, Any]:
     }
 
 
+def _sds_ref(name: str, filename: str) -> dict[str, Any]:
+    return {
+        "name": name,
+        "sds_config": {
+            "path_config_source": {"path": f"{SDS_DIR}/{filename}", "poll_interval": SDS_POLL},
+            "resource_api_version": "V3",
+        },
+    }
+
+
+def sds_secrets() -> dict[str, dict[str, Any]]:
+    """The two file-based SDS resources: Envoy's server certificate and the agent CA."""
+    secret_type = "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret"
+    watched = {"path": TRUST_DIR}  # the swap of TRUST_DIR/current triggers a reload
+    return {
+        "server.yaml": {"resources": [{
+            "@type": secret_type,
+            "name": "appliance_server",
+            "tls_certificate": {
+                "certificate_chain": {"filename": f"{TRUST_CURRENT}/appliance.pem"},
+                "private_key": {"filename": f"{TRUST_CURRENT}/appliance.key"},
+                "watched_directory": watched,
+            },
+        }]},
+        "ca.yaml": {"resources": [{
+            "@type": secret_type,
+            "name": "agent_ca",
+            "validation_context": {
+                "trusted_ca": {"filename": f"{TRUST_CURRENT}/intermediate.pem"},
+                "watched_directory": watched,
+            },
+        }]},
+    }
+
+
 def _tls(registry: Registry) -> dict[str, Any]:
     """Downstream mutual TLS: only certificates from today's intermediate, agent IDs only."""
     return {
@@ -56,16 +97,15 @@ def _tls(registry: Registry) -> dict[str, Any]:
             "require_client_certificate": True,
             "common_tls_context": {
                 "tls_params": {"tls_minimum_protocol_version": "TLSv1_3"},
-                "tls_certificates": [{
-                    "certificate_chain": {"filename": f"{TRUST_DIR}/appliance.pem"},
-                    "private_key": {"filename": f"{TRUST_DIR}/appliance.key"},
-                }],
-                "validation_context": {
-                    "trusted_ca": {"filename": f"{TRUST_DIR}/intermediate.pem"},
-                    "match_typed_subject_alt_names": [{
-                        "san_type": "URI",
-                        "matcher": {"prefix": f"spiffe://{registry.trust_domain}/agent/"},
-                    }],
+                "tls_certificate_sds_secret_configs": [_sds_ref("appliance_server", "server.yaml")],
+                "combined_validation_context": {
+                    "default_validation_context": {
+                        "match_typed_subject_alt_names": [{
+                            "san_type": "URI",
+                            "matcher": {"prefix": f"spiffe://{registry.trust_domain}/agent/"},
+                        }],
+                    },
+                    "validation_context_sds_secret_config": _sds_ref("agent_ca", "ca.yaml"),
                 },
             },
         },
@@ -288,7 +328,9 @@ def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str
 
 def write(out: Path, registry: Registry, watchman_address: str) -> list[Path]:
     (out / "opa").mkdir(parents=True, exist_ok=True)
+    (out / "sds").mkdir(parents=True, exist_ok=True)
     files = {
+        **{out / "sds" / name: yaml.safe_dump(doc, sort_keys=False) for name, doc in sds_secrets().items()},
         out / "opa" / "data.json": json.dumps(opa_data(registry), indent=2, sort_keys=True),
         out / "envoy.yaml": yaml.safe_dump(envoy_config(registry, watchman_address), sort_keys=False),
         out / "litellm.yaml": yaml.safe_dump(litellm_config(registry), sort_keys=False),
@@ -302,8 +344,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.appliance.render")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--watchman-address", required=True)
+    parser.add_argument("--registry", type=Path, default=None, help="agents.yaml, or the deployed agents.json")
     args = parser.parse_args(argv)
-    for path in write(args.out, load(), args.watchman_address):
+    registry = load(args.registry) if args.registry else load()
+    for path in write(args.out, registry, args.watchman_address):
         print(path)
     return 0
 

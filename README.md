@@ -38,7 +38,7 @@ files. Real values live in OCI Vault and are injected at runtime.
 | 4 | Secrets: Vault as store of record, rotation drill | Mac key and fetcher ready; Vault side in the OCI thread |
 | 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Mac side ready; watchman receiver in the OCI thread |
 | 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Code and tests ready; root key created on setup day |
-| 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Policy, config and tests ready; deployed with the secrets step |
+| 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed by Ansible with rotating certificates; starts on setup day |
 | 8 | Local models: vllm-metal, quantisation comparison | Service, eval cases and harness ready; run on setup day |
 | 9 | Backups and restore drill | Not started |
 | 10 | ServiceNow: traces and evals to the employee instance | Not started |
