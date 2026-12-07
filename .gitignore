@@ -27,3 +27,7 @@ build/
 
 # Generated on the Mac by Ansible, never committed
 mac/monitoring/secrets/
+mac/appliance/generated/
+mac/appliance/trust/
+mac/appliance/secrets/
+mac/appliance/state/

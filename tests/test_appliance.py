@@ -1,0 +1,275 @@
+"""The inline appliance (B7, B49): increment 7's "done when".
+
+Off-list hosts are blocked, Claude needs a budget, broker access is the execution agent's
+alone, and the kill switch stops everything. The Rego policy itself is tested with
+`opa test`; Envoy's generated config is validated by Envoy itself in CI.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+
+from agent_platform.appliance import killswitch, render
+from agent_platform.appliance.trust import write_trust_dir
+from agent_platform.identity.ca import IdentityError, Issuer, SoftwareSigner, issue_system
+from agent_platform.identity.registry import load
+
+ROOT = Path(__file__).resolve().parent.parent
+APPLIANCE = ROOT / "mac" / "appliance"
+COMPOSE = yaml.safe_load((APPLIANCE / "compose.yaml").read_text())
+SERVICES = COMPOSE["services"]
+REGISTRY = load()
+WATCHMAN = "10.20.1.10"  # a private test address; the real one is passed in at deploy time
+NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
+IN_CI = os.environ.get("CI") == "true"
+
+
+@pytest.fixture(scope="module")
+def envoy():
+    return render.envoy_config(REGISTRY, WATCHMAN)
+
+
+def listeners(cfg):
+    return {lst["name"]: lst for lst in cfg["static_resources"]["listeners"]}
+
+
+def clusters(cfg):
+    return {c["name"]: c for c in cfg["static_resources"]["clusters"]}
+
+
+def hcm(listener):
+    return listener["filter_chains"][0]["filters"][0]["typed_config"]
+
+
+# --- OPA data ------------------------------------------------------------------------------
+
+
+def test_opa_data_mirrors_the_registry():
+    data = render.opa_data(REGISTRY)
+    assert set(data["agents"]) == set(REGISTRY.agents)
+    assert data["agents"]["research"] == {"egress": [], "claude_budget_usd_month": 0.0, "broker": False}
+    assert data["agents"]["execution"]["broker"] is True
+    assert set(data["broker_hosts"]) == {"demo.trading212.com", "live.trading212.com"}
+
+
+# --- Envoy ----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["models", "egress"])
+def test_listeners_require_agent_certificates(envoy, name):
+    tls = listeners(envoy)[name]["filter_chains"][0]["transport_socket"]["typed_config"]
+    assert tls["require_client_certificate"] is True
+    ctx = tls["common_tls_context"]
+    assert ctx["tls_params"]["tls_minimum_protocol_version"] == "TLSv1_3"
+    assert ctx["validation_context"]["trusted_ca"]["filename"].endswith("intermediate.pem")
+    [san] = ctx["validation_context"]["match_typed_subject_alt_names"]
+    assert san == {"san_type": "URI", "matcher": {"prefix": "spiffe://platform/agent/"}}
+
+
+@pytest.mark.parametrize("name", ["models", "egress"])
+def test_every_request_is_checked_by_opa_and_fails_closed(envoy, name):
+    filters = hcm(listeners(envoy)[name])["http_filters"]
+    assert filters[0]["name"] == "envoy.filters.http.ext_authz", "OPA must be the first filter"
+    cfg = filters[0]["typed_config"]
+    assert cfg["failure_mode_allow"] is False
+    assert cfg["grpc_service"]["envoy_grpc"]["cluster_name"] == "opa"
+    assert filters[-1]["name"] == "envoy.filters.http.router"
+
+
+def test_model_calls_carry_the_verified_agent_id(envoy):
+    [route] = hcm(listeners(envoy)["models"])["route_config"]["virtual_hosts"][0]["routes"]
+    assert route["route"]["cluster"] == "litellm"
+    [header] = route["request_headers_to_add"]
+    assert header["header"] == {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"}
+    assert header["append_action"] == "OVERWRITE_IF_EXISTS_OR_ADD", "agents must not be able to set it"
+
+
+def test_broker_host_goes_through_the_watchman_tunnel_only(envoy):
+    routes = hcm(listeners(envoy)["egress"])["route_config"]["virtual_hosts"][0]["routes"]
+    broker = [r for r in routes if r["match"].get("headers")]
+    assert [r["match"]["headers"][0]["string_match"]["exact"] for r in broker] == ["demo.trading212.com:443"]
+    assert broker[0]["route"]["cluster"] == "broker_demo_trading212_com"
+    internal = listeners(envoy)["broker_demo_trading212_com"]
+    tcp = internal["filter_chains"][0]["filters"][0]["typed_config"]
+    assert tcp["cluster"] == "watchman_broker_proxy"
+    assert tcp["tunneling_config"]["hostname"] == "demo.trading212.com:443"
+    addr = clusters(envoy)["watchman_broker_proxy"]["load_assignment"]["endpoints"][0]["lb_endpoints"][0]
+    assert addr["endpoint"]["address"]["socket_address"] == {"address": WATCHMAN, "port_value": 3128}
+
+
+def test_live_broker_has_no_route_until_the_registry_grants_it(envoy):
+    assert "broker_live_trading212_com" not in listeners(envoy)
+
+
+def test_watchman_address_must_be_an_ip():
+    with pytest.raises(ValueError):
+        render.envoy_config(REGISTRY, "watchman; rm -rf /")
+
+
+def test_admin_interface_is_loopback_only(envoy):
+    assert envoy["admin"]["address"]["socket_address"]["address"] == "127.0.0.1"
+
+
+# --- LiteLLM --------------------------------------------------------------------------------
+
+
+def test_litellm_has_a_global_spend_cap_and_no_inline_keys():
+    cfg = render.litellm_config(REGISTRY)
+    assert cfg["litellm_settings"]["max_budget"] == 5.0
+    for model in cfg["model_list"]:
+        key = model["litellm_params"].get("api_key")
+        assert key is None or key.startswith("os.environ/"), "keys come from the environment only"
+    assert cfg["model_list"][0]["model_name"] == "local", "local model first: devolve by default"
+
+
+def test_agent_budgets_cannot_exceed_the_cap():
+    from dataclasses import replace
+
+    agents = {n: replace(a, claude_budget_usd_month=3.0) for n, a in REGISTRY.agents.items()}
+    with pytest.raises(ValueError, match="over the"):
+        render.litellm_config(replace(REGISTRY, agents=agents))
+
+
+# --- kill switch ----------------------------------------------------------------------------
+
+
+def test_kill_switch_round_trip(tmp_path):
+    path = tmp_path / "killswitch" / "data.json"
+    killswitch.set_state(path, engaged=True)
+    assert killswitch.is_engaged(path)
+    assert json.loads(path.read_text()) == {"engaged": True}
+    killswitch.set_state(path, engaged=False)
+    assert not killswitch.is_engaged(path)
+
+
+@pytest.mark.parametrize("content", [None, "", "garbage", "{}", '{"engaged": "false"}', '{"engaged": 0}'])
+def test_kill_switch_fails_closed(tmp_path, content):
+    path = tmp_path / "data.json"
+    if content is not None:
+        path.write_text(content)
+    assert killswitch.is_engaged(path), "anything but an explicit false must count as engaged"
+
+
+def test_kill_switch_cli(tmp_path, capsys):
+    path = tmp_path / "ks" / "data.json"
+    assert killswitch.main(["on", "--file", str(path)]) == 0
+    assert "ENGAGED" in capsys.readouterr().out
+
+
+# --- trust directory ------------------------------------------------------------------------
+
+
+def test_trust_dir_is_written_privately_and_only_for_an_endorsed_intermediate(tmp_path):
+    root = SoftwareSigner()
+    issuer = Issuer.start(root, REGISTRY, NOW)
+    write_trust_dir(issuer, root.public_key(), tmp_path, NOW)
+    assert {p.name for p in tmp_path.iterdir()} == {
+        "intermediate.pem", "endorsement.json", "appliance.pem", "appliance.key"
+    }
+    assert all(p.stat().st_mode & 0o077 == 0 for p in tmp_path.iterdir())
+    with pytest.raises(IdentityError):
+        write_trust_dir(issuer, SoftwareSigner().public_key(), tmp_path / "other", NOW)
+
+
+def test_only_known_services_get_server_certificates():
+    issuer = Issuer.start(SoftwareSigner(), REGISTRY, NOW)
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    with pytest.raises(IdentityError):
+        issue_system(issuer, "anything", ec.generate_private_key(ec.SECP256R1()).public_key(), NOW)
+
+
+# --- compose topology -----------------------------------------------------------------------
+
+
+DIGEST_PIN = re.compile(r"^[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$")
+
+
+@pytest.mark.parametrize("name", SERVICES)
+def test_services_are_pinned_and_locked_down(name):
+    svc = SERVICES[name]
+    assert DIGEST_PIN.match(svc["image"]), name
+    assert svc.get("cap_drop") == ["ALL"] and "no-new-privileges:true" in svc["security_opt"], name
+    assert "ports" not in svc, f"{name}: the appliance publishes nothing to the Mac"
+    for volume in svc.get("volumes", []):
+        assert volume.endswith(":ro") and "docker.sock" not in volume, f"{name}: {volume}"
+
+
+def test_agents_network_has_no_way_out():
+    nets = COMPOSE["networks"]
+    assert nets["agents"]["internal"] is True
+    assert nets["control"]["internal"] is True
+    assert "internal" not in nets["egress"]
+
+
+def test_envoy_is_the_only_door_from_the_agents_network():
+    on_agents = [n for n, s in SERVICES.items() if "agents" in s["networks"]]
+    assert on_agents == ["envoy"]
+
+
+def test_opa_cannot_reach_the_internet():
+    assert SERVICES["opa"]["networks"] == ["control"]
+
+
+def test_opa_watches_policy_data_and_kill_switch():
+    cmd = SERVICES["opa"]["command"]
+    assert "--watch" in cmd and "/state" in cmd and "/policy" in cmd
+    assert "--set=plugins.envoy_ext_authz_grpc.path=appliance/authz/allow" in cmd
+
+
+@pytest.mark.parametrize("path", ["generated", "trust", "secrets", "state"])
+def test_runtime_directories_are_git_ignored(path):
+    out = subprocess.run(["git", "check-ignore", "-q", f"mac/appliance/{path}/x"], cwd=ROOT, check=False)
+    assert out.returncode == 0
+
+
+# --- the real tools, where available ----------------------------------------------------------
+
+
+def test_rego_policy_passes_opa_test():
+    opa = shutil.which("opa")
+    if opa is None:
+        if IN_CI:
+            pytest.fail("opa must be installed in CI (scripts/install-ci-tools.sh)")
+        pytest.skip("opa not installed (brew install opa)")
+    proc = subprocess.run([opa, "test", "-v", str(APPLIANCE / "policy")], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "FAIL" not in proc.stdout
+
+
+def _docker_ok() -> bool:
+    if not shutil.which("docker"):
+        return False
+    return subprocess.run(["docker", "info"], capture_output=True, check=False).returncode == 0
+
+
+def test_envoy_accepts_the_generated_config(tmp_path):
+    """Envoy's own validator, on the rendered config with real (test) certificates."""
+    if not _docker_ok():
+        if IN_CI:
+            pytest.fail("docker must be available in CI to validate the Envoy config")
+        pytest.skip("docker not available")
+    root = SoftwareSigner()
+    issuer = Issuer.start(root, REGISTRY, datetime.now(UTC))
+    write_trust_dir(issuer, root.public_key(), tmp_path / "trust", datetime.now(UTC))
+    for p in (tmp_path / "trust").iterdir():
+        p.chmod(0o644)  # readable by Envoy's container user in this throwaway check
+    (tmp_path / "envoy.yaml").write_text(yaml.safe_dump(render.envoy_config(REGISTRY, WATCHMAN)))
+    image = SERVICES["envoy"]["image"]
+    proc = subprocess.run(
+        ["docker", "run", "--rm", "--network", "none",
+         "-v", f"{tmp_path}/envoy.yaml:/etc/envoy/envoy.yaml:ro",
+         "-v", f"{tmp_path}/trust:/etc/appliance/trust:ro",
+         image, "--mode", "validate", "-c", "/etc/envoy/envoy.yaml"],
+        capture_output=True, text=True, check=False, timeout=300,
+    )
+    assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
