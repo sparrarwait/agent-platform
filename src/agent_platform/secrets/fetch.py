@@ -56,6 +56,10 @@ MAX_SECRET_BYTES = 4096
 class SecretError(Exception):
     """A secret could not be fetched or has the wrong shape. Messages never contain values."""
 
+    @property
+    def reason(self) -> str:
+        return str(self.args[0]) if self.args else type(self).__name__
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -70,7 +74,7 @@ class Settings:
 
 @dataclass(frozen=True)
 class Delivery:
-    secret: str
+    bundle: str  # the Vault bundle's name, never its value
     path: Path
     render: Callable[[bytes], bytes]
 
@@ -141,12 +145,12 @@ def run_command(cmd: Sequence[str]) -> Proc:
     return Proc(done.returncode, done.stdout, done.stderr)
 
 
-def fetch_secret(name: str, settings: Settings, runner: Runner = run_command) -> bytes:
-    if name not in ALLOWED_SECRETS:
-        raise SecretError(f"refusing to fetch an unlisted secret: {name!r}")
+def fetch_secret(bundle: str, settings: Settings, runner: Runner = run_command) -> bytes:
+    if bundle not in ALLOWED_SECRETS:
+        raise SecretError(f"refusing to fetch an unlisted secret: {bundle!r}")
     cmd = [
         str(settings.oci_bin), "secrets", "secret-bundle", "get-secret-bundle-by-name",
-        "--secret-name", name, "--vault-id", settings.vault_id,
+        "--secret-name", bundle, "--vault-id", settings.vault_id,
         "--stage", "CURRENT",
         "--config-file", str(settings.oci_config), "--profile", "DEFAULT",
         "--region", settings.region, "--auth", "api_key",
@@ -156,17 +160,17 @@ def fetch_secret(name: str, settings: Settings, runner: Runner = run_command) ->
     if proc.returncode != 0:
         # The CLI's error names the service status, never the secret value.
         status = re.search(rb'"status":\s*(\d{3})', proc.stderr)
-        raise SecretError(f"could not read {name} (exit {proc.returncode}"
+        raise SecretError(f"could not read {bundle} (exit {proc.returncode}"
                           f"{', HTTP ' + status.group(1).decode() if status else ''})")
     try:
         content = json.loads(proc.stdout)["data"]["secret-bundle-content"]
         if content.get("content-type") != "BASE64":
-            raise SecretError(f"{name}: unexpected content type")
+            raise SecretError(f"{bundle}: unexpected content type")
         value = base64.b64decode(content["content"], validate=True)
     except (ValueError, KeyError, TypeError, binascii.Error):
-        raise SecretError(f"{name}: unexpected answer from Vault") from None
+        raise SecretError(f"{bundle}: unexpected answer from Vault") from None
     if not value or len(value) > MAX_SECRET_BYTES:
-        raise SecretError(f"{name}: empty or oversized")
+        raise SecretError(f"{bundle}: empty or oversized")
     return value
 
 
@@ -197,15 +201,17 @@ def run(settings: Settings, reg: registry_mod.Registry, runner: Runner = run_com
     Each secret is fetched once and checked before anything is written, and one failure
     does not stop the others, so a broken Trading 212 secret never takes Claude down.
     """
-    problems, cache = [], {}
+    problems: list[str] = []
+    fetched: dict[str, bytes] = {}
     for delivery in plan(settings, reg):
         try:
-            if delivery.secret not in cache:
-                cache[delivery.secret] = fetch_secret(delivery.secret, settings, runner)
-            write_private(delivery.path, delivery.render(cache[delivery.secret]))
+            if delivery.bundle not in fetched:
+                fetched[delivery.bundle] = fetch_secret(delivery.bundle, settings, runner)
+            write_private(delivery.path, delivery.render(fetched[delivery.bundle]))
         except (SecretError, UnicodeDecodeError, OSError) as exc:
-            reason = str(exc) if isinstance(exc, SecretError) else type(exc).__name__
-            problems.append(f"{delivery.secret} -> {delivery.path}: {reason}")
+            # Messages are built from the bundle name, the path and the error class only.
+            reason = exc.reason if isinstance(exc, SecretError) else type(exc).__name__
+            problems.append(f"{delivery.bundle} -> {delivery.path}: {reason}")
     return problems
 
 

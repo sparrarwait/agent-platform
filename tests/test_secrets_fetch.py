@@ -57,11 +57,11 @@ GOOD = {fetch.ANTHROPIC: ANTHROPIC_KEY.encode(), fetch.T212_DEMO: json.dumps(T21
 
 def test_only_the_broker_agent_gets_the_trading_212_secret(settings, reg):
     deliveries = fetch.plan(settings, reg)
-    t212 = [d for d in deliveries if d.secret == fetch.T212_DEMO]
+    t212 = [d for d in deliveries if d.bundle == fetch.T212_DEMO]
     assert [d.path.parent.parent.name for d in t212] == ["execution"]
     brokers = [a.name for a in reg.agents.values() if a.broker]
     assert brokers == ["execution"]
-    assert [d.secret for d in deliveries].count(fetch.ANTHROPIC) == 1
+    assert [d.bundle for d in deliveries].count(fetch.ANTHROPIC) == 1
 
 
 def test_every_planned_secret_is_one_oci_may_read():
