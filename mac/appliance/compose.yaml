@@ -15,6 +15,7 @@ services:
     command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
     volumes:
       - ./generated/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./generated/sds:/etc/envoy/sds:ro
       - ./trust:/etc/appliance/trust:ro
     networks: [agents, control, egress]
     read_only: true

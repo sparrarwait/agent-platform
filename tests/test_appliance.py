@@ -12,14 +12,14 @@ import os
 import re
 import shutil
 import subprocess
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 import yaml
 
 from agent_platform.appliance import killswitch, render
-from agent_platform.appliance.trust import write_trust_dir
+from agent_platform.appliance.trust import FILES, write_trust_dir
 from agent_platform.identity.ca import IdentityError, Issuer, SoftwareSigner, issue_system
 from agent_platform.identity.registry import load
 
@@ -70,8 +70,10 @@ def test_listeners_require_agent_certificates(envoy, name):
     assert tls["require_client_certificate"] is True
     ctx = tls["common_tls_context"]
     assert ctx["tls_params"]["tls_minimum_protocol_version"] == "TLSv1_3"
-    assert ctx["validation_context"]["trusted_ca"]["filename"].endswith("intermediate.pem")
-    [san] = ctx["validation_context"]["match_typed_subject_alt_names"]
+    combined = ctx["combined_validation_context"]
+    assert combined["validation_context_sds_secret_config"]["name"] == "agent_ca"
+    assert ctx["tls_certificate_sds_secret_configs"][0]["name"] == "appliance_server"
+    [san] = combined["default_validation_context"]["match_typed_subject_alt_names"]
     assert san == {"san_type": "URI", "matcher": {"prefix": "spiffe://platform/agent/"}}
 
 
@@ -172,12 +174,46 @@ def test_trust_dir_is_written_privately_and_only_for_an_endorsed_intermediate(tm
     root = SoftwareSigner()
     issuer = Issuer.start(root, REGISTRY, NOW)
     write_trust_dir(issuer, root.public_key(), tmp_path, NOW)
-    assert {p.name for p in tmp_path.iterdir()} == {
-        "intermediate.pem", "endorsement.json", "appliance.pem", "appliance.key"
-    }
-    assert all(p.stat().st_mode & 0o077 == 0 for p in tmp_path.iterdir())
+    current = tmp_path / "current"
+    assert current.is_symlink() and not os.readlink(current).startswith("/"), "relative, for the container"
+    assert {p.name for p in current.iterdir()} == set(FILES)
+    assert all(p.stat().st_mode & 0o077 == 0 for p in current.iterdir())
+    assert current.resolve().stat().st_mode & 0o077 == 0
     with pytest.raises(IdentityError):
         write_trust_dir(issuer, SoftwareSigner().public_key(), tmp_path / "other", NOW)
+
+
+def test_rotation_swaps_current_atomically_and_keeps_two_sets(tmp_path):
+    root = SoftwareSigner()
+    issuer = Issuer.start(root, REGISTRY, NOW)
+    made = [write_trust_dir(issuer, root.public_key(), tmp_path, NOW + timedelta(minutes=20 * i)) for i in range(4)]
+    assert (tmp_path / "current").resolve() == made[-1].resolve()
+    assert sorted(p.name for p in tmp_path.iterdir() if p.name.startswith("set-")) == [m.name for m in made[-2:]]
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(".current-")]
+    certs = {(m / "appliance.pem").read_bytes() for m in made[-2:]}
+    assert len(certs) == 2, "every refresh issues a new server certificate"
+
+
+def test_a_symlinked_trust_dir_is_refused(tmp_path):
+    root = SoftwareSigner()
+    issuer = Issuer.start(root, REGISTRY, NOW)
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "trust").symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(OSError):
+        write_trust_dir(issuer, root.public_key(), tmp_path / "trust", NOW)
+
+
+def test_envoy_has_the_node_identity_sds_requires(envoy):
+    assert envoy["node"] == {"id": "appliance", "cluster": "appliance"}
+
+
+def test_envoy_reads_certificates_through_sds_that_follows_current():
+    secrets = render.sds_secrets()
+    server = secrets["server.yaml"]["resources"][0]["tls_certificate"]
+    ca = secrets["ca.yaml"]["resources"][0]["validation_context"]
+    for ref in (server["certificate_chain"], server["private_key"], ca["trusted_ca"]):
+        assert ref["filename"].startswith(f"{render.TRUST_DIR}/current/")
+    assert server["watched_directory"] == ca["watched_directory"] == {"path": render.TRUST_DIR}
 
 
 def test_only_known_services_get_server_certificates():
@@ -261,13 +297,15 @@ def test_envoy_accepts_the_generated_config(tmp_path):
     root = SoftwareSigner()
     issuer = Issuer.start(root, REGISTRY, datetime.now(UTC))
     write_trust_dir(issuer, root.public_key(), tmp_path / "trust", datetime.now(UTC))
-    for p in (tmp_path / "trust").iterdir():
-        p.chmod(0o644)  # readable by Envoy's container user in this throwaway check
-    (tmp_path / "envoy.yaml").write_text(yaml.safe_dump(render.envoy_config(REGISTRY, WATCHMAN)))
+    for p in (tmp_path / "trust").rglob("*"):
+        p.chmod(0o755 if p.is_dir() else 0o644)  # readable by Envoy's container user in this throwaway check
+    (tmp_path / "trust").chmod(0o755)
+    render.write(tmp_path / "generated", REGISTRY, WATCHMAN)
     image = SERVICES["envoy"]["image"]
     proc = subprocess.run(
         ["docker", "run", "--rm", "--network", "none",
-         "-v", f"{tmp_path}/envoy.yaml:/etc/envoy/envoy.yaml:ro",
+         "-v", f"{tmp_path}/generated/envoy.yaml:/etc/envoy/envoy.yaml:ro",
+         "-v", f"{tmp_path}/generated/sds:/etc/envoy/sds:ro",
          "-v", f"{tmp_path}/trust:/etc/appliance/trust:ro",
          image, "--mode", "validate", "-c", "/etc/envoy/envoy.yaml"],
         capture_output=True, text=True, check=False, timeout=300,

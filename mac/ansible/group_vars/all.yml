@@ -17,6 +17,8 @@ deploy_root: /opt/agent-platform
 log_dir: /var/log/agent-platform
 homebrew_prefix: /opt/homebrew
 python_bin: "{{ homebrew_prefix }}/bin/python3.12"
+# Root-owned virtual environment for code with third-party dependencies (decision B81).
+venv_python: "{{ deploy_root }}/venv/bin/python"
 launchd_prefix: dev.agent-platform
 
 # SSH: Remote Login is off (B56); this hardened config is a second layer if it is ever turned on.
@@ -90,3 +92,12 @@ oci_dir: "{{ platform_home }}/.oci"
 oci_key_bits: 3072
 appliance_dir: "{{ platform_home }}/appliance"
 agents_dir: "{{ platform_home }}/agents"
+
+# Identity and the appliance (decisions B46, B49, B81 to B84). The watchman's tailnet
+# address goes in mac/ansible/host_vars/localhost.yml (git-ignored) once it has joined:
+#   watchman_tailnet_ip: 100.x.y.z     (tailscale ip -4 watchman)
+# Envoy needs an IP address for its CONNECT tunnels. Until it is set, and until the root
+# key and the secrets exist, the playbook prepares the appliance but does not start it.
+identity_dir: "{{ platform_home }}/identity"
+se_sign_bin: "{{ deploy_root }}/bin/se-sign"
+identity_root_pub: "{{ deploy_root }}/identity/root.pub"

@@ -7,6 +7,7 @@ resource budget. The Mac itself is checked by src/agent_platform/host/attest.py.
 
 from __future__ import annotations
 
+import json
 import os
 import plistlib
 import re
@@ -314,3 +315,37 @@ def test_the_macs_ocids_stay_out_of_the_repo():
     for name, task in tasks():
         if name.startswith("secrets:") and module_of(task) == "ansible.builtin.slurp":
             assert task["ansible.builtin.slurp"]["src"].endswith("_public.pem")
+
+
+def test_issuer_runs_as_platform_user_from_the_root_owned_venv():
+    plist = _plist("appliance", "issuer.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    args = plist["ProgramArguments"]
+    assert args[0] == f"{VARS['deploy_root']}/venv/bin/python" and "-E" in args
+    assert args[args.index("-m") + 1] == "agent_platform.identity.issuerd"
+    assert args[args.index("--root-pub") + 1].startswith(VARS["deploy_root"]), "the pin is root-owned"
+    assert plist["KeepAlive"] is True and plist["RunAtLoad"] is True
+
+
+def _role_tasks(role: str) -> dict[str, dict]:
+    return {t["name"]: t for t in yaml.safe_load((ROLES / role / "tasks" / "main.yml").read_text())}
+
+
+def test_kill_switch_starts_engaged_and_is_never_overwritten():
+    task = next(t for n, t in _role_tasks("appliance").items() if n.startswith("Engage the kill switch"))
+    copy = task["ansible.builtin.copy"]
+    assert json.loads(copy["content"]) == {"engaged": True}
+    assert copy["force"] is False
+
+
+def test_appliance_only_starts_when_nothing_is_missing():
+    task = _role_tasks("appliance")["Start the appliance"]
+    assert task["when"] == "appliance_missing | length == 0"
+    assert task["become_user"] == "{{ platform_user }}"
+
+
+def test_runtime_packages_install_from_hashes_only():
+    task = next(t for n, t in _role_tasks("attestation").items() if n.startswith("Install the runtime packages"))
+    argv = task["ansible.builtin.command"]["argv"]
+    assert "--require-hashes" in argv and "--no-deps" in argv and "--only-binary=:all:" in argv
+    assert argv[0] == "{{ venv_python }}"

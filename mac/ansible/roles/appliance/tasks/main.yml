@@ -1,0 +1,111 @@
+# The inline appliance in Colima (decisions B7, B49, B82 to B84): Envoy, OPA and LiteLLM,
+# configured from the agent registry, with certificates kept fresh by the issuer daemon.
+# It starts only once everything it needs exists; until then this role prepares it and
+# says what is missing. The kill switch starts engaged.
+
+- name: Copy the appliance definition to the platform account
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../appliance/{{ item }}"
+    dest: "{{ appliance_dir }}/"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: u=rwX,go=rX
+  loop: [compose.yaml, policy]
+  become: true
+
+- name: Create the appliance's runtime directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ appliance_dir }}/generated", mode: "0755" }
+    - { path: "{{ appliance_dir }}/state", mode: "0755" }
+    - { path: "{{ appliance_dir }}/state/killswitch", mode: "0755" }
+    - { path: "{{ appliance_dir }}/trust", mode: "0700" }
+    - { path: "{{ appliance_dir }}/secrets", mode: "0700" }
+    - { path: "{{ identity_dir }}", mode: "0700" }
+  become: true
+
+- name: Engage the kill switch on first install (never overwritten; turn off by hand)
+  ansible.builtin.copy:
+    content: '{"engaged": true}'
+    dest: "{{ appliance_dir }}/state/killswitch/data.json"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+    force: false
+  become: true
+
+- name: Check what the appliance needs
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ identity_root_pub }}"
+    - "{{ identity_dir }}/root.key"
+    - "{{ se_sign_bin }}"
+    - "{{ appliance_dir }}/secrets/litellm.env"
+  register: appliance_inputs
+  become: true
+
+- name: Work out whether the appliance can start
+  ansible.builtin.set_fact:
+    identity_ready: "{{ appliance_inputs.results[:3] | map(attribute='stat.exists') | min }}"
+    appliance_missing: >-
+      {{ (appliance_inputs.results | rejectattr('stat.exists') | map(attribute='item') | list)
+         + ([] if watchman_tailnet_ip is defined else ['watchman_tailnet_ip in host_vars']) }}
+
+- name: Render Envoy, OPA and LiteLLM config from the registry
+  ansible.builtin.command:
+    argv:
+      - "{{ venv_python }}"
+      - -E
+      - -m
+      - agent_platform.appliance.render
+      - --out
+      - "{{ appliance_dir }}/generated"
+      - --watchman-address
+      - "{{ watchman_tailnet_ip }}"
+      - --registry
+      - "{{ deploy_root }}/config/agents.json"
+    chdir: "{{ deploy_root }}/lib"
+  changed_when: true
+  become: true
+  become_user: "{{ platform_user }}"
+  when: watchman_tailnet_ip is defined
+
+- name: Issuer daemon (keeps Envoy's certificates fresh)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: issuer
+    daemon_template: "{{ role_path }}/templates/issuer.plist.j2"
+  when: identity_ready | bool
+
+- name: Wait for the first trust set
+  ansible.builtin.stat:
+    path: "{{ appliance_dir }}/trust/current/appliance.pem"
+  register: trust_current
+  until: trust_current.stat.exists
+  retries: 12
+  delay: 5
+  become: true
+  when: identity_ready | bool
+
+- name: Say what the appliance is still waiting for
+  ansible.builtin.debug:
+    msg: "The appliance is prepared but not started. Missing: {{ appliance_missing | join(', ') }}"
+  when: appliance_missing | length > 0
+
+- name: Start the appliance
+  ansible.builtin.command:
+    argv: [docker-compose, --project-directory, "{{ appliance_dir }}", up, --detach, --remove-orphans, --wait]
+    chdir: "{{ appliance_dir }}"
+  environment: "{{ platform_docker_env }}"
+  changed_when: true
+  become: true
+  become_user: "{{ platform_user }}"
+  when: appliance_missing | length == 0

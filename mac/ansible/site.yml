@@ -18,4 +18,5 @@
     - colima
     - monitoring
     - secrets
+    - appliance
     - local_models

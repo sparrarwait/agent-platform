@@ -26,6 +26,45 @@
     mode: u=rwX,go=rX
   become: true
 
+# Code that needs third-party packages (identity, appliance rendering) runs from a
+# root-owned virtual environment with exactly the hash-checked wheels in
+# requirements/runtime.txt, exported from uv.lock (decision B81). No platform-account
+# process can change what it imports.
+- name: Create the runtime virtual environment
+  ansible.builtin.command:
+    argv: ["{{ python_bin }}", -m, venv, "{{ deploy_root }}/venv"]
+    creates: "{{ deploy_root }}/venv/bin/python"
+  changed_when: true
+  become: true
+
+- name: Copy the locked runtime requirements
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../requirements/runtime.txt"
+    dest: "{{ deploy_root }}/requirements-runtime.txt"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+  register: runtime_requirements
+
+- name: Install the runtime packages (hash-checked wheels only)
+  ansible.builtin.command:
+    argv:
+      - "{{ venv_python }}"
+      - -m
+      - pip
+      - install
+      - --require-hashes
+      - --no-deps
+      - "--only-binary=:all:"
+      - --no-input
+      - --disable-pip-version-check
+      - -r
+      - "{{ deploy_root }}/requirements-runtime.txt"
+  when: runtime_requirements.changed
+  changed_when: true
+  become: true
+
 - name: Install the nightly attestation daemon
   ansible.builtin.template:
     src: attest.plist.j2

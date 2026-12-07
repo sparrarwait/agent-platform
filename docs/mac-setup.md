@@ -203,20 +203,52 @@ Check that the heartbeat would send what you expect:
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.heartbeat --url http://watchman:9101/heartbeat --dry-run
 ```
 
-## 11. Create the root of trust
+## 11. Create the root of trust and start the appliance
 
 The platform's root key lives in the Mac's Secure Enclave and can never be copied off it
-(decisions B6, B46). Build the helper and create the key once:
+(decisions B6, B46). The helper that uses it is root-owned; the key handle belongs to the
+platform account, which runs the issuer daemon (B83). Build the helper, create the key
+once, and pin its public half where only root can change it:
 
 ```sh
 sudo mkdir -p /opt/agent-platform/bin /opt/agent-platform/identity
 sudo swiftc -O ~/agent-platform/mac/identity/se-sign.swift -o /opt/agent-platform/bin/se-sign
-sudo /opt/agent-platform/bin/se-sign create --key /opt/agent-platform/identity/root.key
+sudo -u platform /opt/agent-platform/bin/se-sign create --key /Users/platform/identity/root.key
+sudo -u platform /opt/agent-platform/bin/se-sign pubkey --key /Users/platform/identity/root.key \
+  | sudo tee /opt/agent-platform/identity/root.pub
 ```
 
-It prints the root public key. Paste it to Claude: it goes in the repo as the pinned
-trust anchor (a public key is safe to publish). If the Mac is ever replaced, a new root is
-created the same way and the pinned key is changed in a pull request.
+Paste that public key to Claude too: it goes in the repo as the pinned trust anchor for
+verifiers elsewhere (a public key is safe to publish). If the Mac is ever replaced, a new
+root is created the same way and both pins change.
+
+Add the watchman's tailnet address to `mac/ansible/host_vars/localhost.yml` (Envoy's
+broker tunnel needs an IP address, and identifiers stay out of the repo):
+
+```sh
+echo "watchman_tailnet_ip: $(tailscale ip -4 watchman)" >> ~/agent-platform/mac/ansible/host_vars/localhost.yml
+```
+
+Re-run the playbook. It starts the issuer daemon, waits for the first certificates, and
+starts Envoy, OPA and LiteLLM in Colima (B84). If anything is still missing it says what,
+and leaves the appliance stopped.
+
+```sh
+cd ~/agent-platform
+uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-become-pass
+sudo tail -n 3 /var/log/agent-platform/issuer.log
+```
+
+The kill switch starts **engaged**, so no agent traffic flows until you turn it off:
+
+```sh
+cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.appliance.killswitch status --file /Users/platform/appliance/state/killswitch/data.json
+```
+
+Things to confirm on the day, because they can only be tested on the real Mac: that the
+Secure Enclave answers a launch daemon with nobody logged in, that Envoy's container user
+can read the trust files through Colima's file share, and that Envoy picks up a new
+certificate set within a minute (`docker logs appliance-envoy-1`).
 
 ## 12. Compare the 4-bit and 8-bit local models
 
@@ -247,4 +279,4 @@ reach the model through `host.docker.internal:8000`.
 
 - Increment 2: apply the Tailscale policy, then join the Mac with `tag:mac`
   ([infra/tailscale/README.md](../infra/tailscale/README.md)).
-- Next: deploying the appliance with its daily certificates, using the secrets from step 8.
+- Next: the first agents, behind the appliance.
