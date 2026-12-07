@@ -119,7 +119,30 @@
   when: pmset_current.stdout is not search('(?m)^\s*' ~ item.key ~ '\s+' ~ item.value ~ '\s*$')
   changed_when: true
 
-# SSH: macOS sshd reads /etc/ssh/sshd_config.d/*. Remote Login is enabled by hand.
+# SSH: Remote Login stays off (B56). Chris works at the Mac's own keyboard and screen, so
+# nothing needs to log in over the network. The attestation fails if anything listens on 22.
+- name: Check whether Remote Login is disabled
+  ansible.builtin.command: launchctl print-disabled system
+  register: launchd_disabled
+  changed_when: false
+  become: true
+
+- name: Turn Remote Login off
+  ansible.builtin.command: launchctl disable system/com.openssh.sshd
+  when: launchd_disabled.stdout is not search('"com.openssh.sshd" => (disabled|true)')
+  changed_when: true
+  become: true
+
+- name: Stop sshd if it is running
+  ansible.builtin.command: launchctl bootout system/com.openssh.sshd
+  when: launchd_disabled.stdout is not search('"com.openssh.sshd" => (disabled|true)')
+  register: sshd_bootout
+  changed_when: sshd_bootout.rc == 0
+  failed_when: false # not loaded is fine
+  become: true
+
+# The hardened config stays as a second layer, in case Remote Login is ever switched on.
+# macOS sshd reads /etc/ssh/sshd_config.d/*.
 - name: Install the SSH hardening drop-in
   ansible.builtin.template:
     src: sshd-platform.conf.j2

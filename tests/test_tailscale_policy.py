@@ -18,9 +18,7 @@ ADMIN, MAC, WATCHMAN = "autogroup:admin", "tag:mac", "tag:watchman"
 
 # Every path that may exist on the tailnet. Changing access means changing this on purpose.
 EXPECTED = {
-    (ADMIN, MAC, "tcp", "22"),
     (ADMIN, MAC, "tcp", "3000"),
-    (ADMIN, WATCHMAN, "tcp", "22"),
     (ADMIN, WATCHMAN, "tcp", "3129"),  # APEX through the reporting proxy
     (MAC, WATCHMAN, "tcp", "9101"),
     (MAC, WATCHMAN, "tcp", "3128"),
@@ -93,6 +91,11 @@ def test_no_legacy_acls_or_tailscale_ssh():
 
 def test_watchman_cannot_log_in_to_the_mac():
     assert (WATCHMAN, MAC, "tcp", "22") not in allowed()
+
+
+def test_nothing_can_ssh_to_any_server():
+    # The Mac has Remote Login off (B56); the watchman has no SSH at all (B58).
+    assert not [g for g in allowed() if g[3] == "22"]
 
 
 def test_only_the_mac_can_use_the_broker_proxy():

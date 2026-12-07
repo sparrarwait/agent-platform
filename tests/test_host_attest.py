@@ -19,8 +19,6 @@ TAILNET_IP = str(attest.TAILNET_V4[1234])
 
 LSOF_HARDENED = f"""\
 COMMAND     PID     USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
-launchd       1     root   22u  IPv6 0x1111111111111111      0t0  TCP *:22 (LISTEN)
-launchd       1     root   23u  IPv4 0x2222222222222222      0t0  TCP *:22 (LISTEN)
 rapportd    512    admin    8u  IPv4 0x3333333333333333      0t0  TCP *:49152 (LISTEN)
 com.docke   900 platform    9u  IPv4 0x4444444444444444      0t0  TCP 127.0.0.1:2375 (LISTEN)
 vllm        950 platform   10u  IPv6 0x5555555555555555      0t0  TCP [::1]:8000 (LISTEN)
@@ -140,9 +138,12 @@ def test_loopback_and_tailnet_listeners_are_allowed():
     assert attest.unexpected_listeners(LSOF_HARDENED) == []
 
 
-def test_sshd_on_its_port_only():
-    lsof = LSOF_HARDENED + "launchd       1     root   24u  IPv4 0x9      0t0  TCP *:5900 (LISTEN)\n"
-    assert attest.unexpected_listeners(lsof) == ["launchd on *:5900"]
+def test_remote_login_or_screen_sharing_listening_is_drift():
+    lsof = LSOF_HARDENED + (
+        "launchd       1     root   22u  IPv6 0x1      0t0  TCP *:22 (LISTEN)\n"
+        "launchd       1     root   24u  IPv4 0x9      0t0  TCP *:5900 (LISTEN)\n"
+    )
+    assert attest.unexpected_listeners(lsof) == ["launchd on *:22", "launchd on *:5900"]
 
 
 @pytest.mark.parametrize(

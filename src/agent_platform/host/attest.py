@@ -49,11 +49,10 @@ SSHD_REQUIRED = {
 }
 
 # Processes allowed to listen on a non-loopback address, and on which ports ("*" = any).
-# launchd owns port 22 for Remote Login. rapportd is Apple's Continuity daemon: its port is
-# random, and the firewall's stealth mode hides it. Anything else listening is drift.
+# Remote Login is off (B56: Chris works at the Mac's own keyboard), so port 22 is drift too.
+# rapportd is Apple's Continuity daemon: its port is random, and the firewall's stealth
+# mode hides it. Anything else listening is drift.
 ALLOWED_LISTENERS: dict[str, set[str]] = {
-    "launchd": {"22"},
-    "sshd": {"22"},
     "rapportd": {"*"},
     "tailscaled": {"*"},
 }
@@ -195,7 +194,7 @@ def unexpected_listeners(lsof_output: str) -> list[str]:
 
 
 def _no_unexpected_listeners(r: Result) -> bool:
-    # Remote Login always listens, so a healthy answer is never empty: no header, no pass.
+    # tailscaled always listens, so a healthy answer is never empty: no header, no pass.
     return r.returncode == 0 and r.stdout.startswith("COMMAND") and not unexpected_listeners(r.stdout)
 
 
