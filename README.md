@@ -37,7 +37,7 @@ files. Real values live in OCI Vault and are injected at runtime.
 | 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Not started |
 | 4 | Secrets: Vault as store of record, rotation drill | Not started |
 | 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Mac side ready; watchman receiver in the OCI thread |
-| 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Not started |
+| 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Code and tests ready; root key created on setup day |
 | 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Not started |
 | 8 | Local models: vllm-metal, quantisation comparison | Not started |
 | 9 | Backups and restore drill | Not started |
