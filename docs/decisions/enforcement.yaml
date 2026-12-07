@@ -205,3 +205,9 @@ B61:
     - test_oci_network.py::test_mac_identity_reads_only_its_named_secrets
     - test_oci_network.py::test_no_live_trading212_secret_until_the_live_tier
   review: The Anthropic workspace's monthly spend limit is $5. Only Chris can check this.
+B80:
+  tests:
+    - test_mac_ansible.py::test_secrets_fetcher_runs_as_platform_user_at_boot_and_retries
+    - test_secrets_fetch.py::test_only_the_broker_agent_gets_the_trading_212_secret
+    - test_secrets_fetch.py::test_run_delivers_private_files
+    - test_secrets_fetch.py::test_a_failed_fetch_keeps_the_last_good_copy
