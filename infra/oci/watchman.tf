@@ -1,0 +1,99 @@
+# The watchman: the platform's one OCI host (decisions B1, B9, B32).
+# - Joins the tailnet as tag:watchman; no public IP, no inbound rules.
+# - Two single-purpose egress proxies, bound to its tailnet address only:
+#     3128 broker:    Trading 212 API hostnames only (execution agent's calls)
+#     3129 reporting: the reporting database's hostnames only (nightly push)
+#   Outbound traffic leaves through the NAT gateway's fixed address, which the
+#   broker keys and the reporting database's ACL allow-list.
+# - Node metrics on 9100, and the Mac's dead-man's switch on 9101 (B45):
+#   alerts to Telegram on silence, failed attestation or a journal going backwards.
+# Uses the whole Always Free Arm allowance: 2 OCPU, 12 GB.
+
+data "oci_identity_availability_domains" "ads" {
+  compartment_id = var.tenancy_ocid
+}
+
+data "oci_core_images" "ubuntu_arm" {
+  compartment_id           = oci_identity_compartment.platform.id
+  operating_system         = "Canonical Ubuntu"
+  operating_system_version = "24.04"
+  shape                    = "VM.Standard.A1.Flex"
+  sort_by                  = "TIMECREATED"
+  sort_order               = "DESC"
+}
+
+resource "oci_core_instance" "watchman" {
+  compartment_id      = oci_identity_compartment.platform.id
+  availability_domain = data.oci_identity_availability_domains.ads.availability_domains[var.watchman_ad_index].name
+  display_name        = "watchman"
+  shape               = "VM.Standard.A1.Flex"
+
+  shape_config {
+    ocpus         = 2
+    memory_in_gbs = 12
+  }
+
+  source_details {
+    source_type             = "image"
+    source_id               = data.oci_core_images.ubuntu_arm.images[0].id
+    boot_volume_size_in_gbs = 50
+  }
+
+  create_vnic_details {
+    subnet_id        = oci_core_subnet.private.id
+    assign_public_ip = false
+    hostname_label   = "watchman"
+  }
+
+  instance_options {
+    are_legacy_imds_endpoints_disabled = true
+  }
+
+  is_pv_encryption_in_transit_enabled = true
+
+  metadata = {
+    ssh_authorized_keys = var.admin_ssh_public_key
+    user_data = base64encode(templatefile("${path.module}/watchman/cloud-init.yaml.tftpl", {
+      vault_id               = oci_kms_vault.platform.id
+      tailscale_secret       = local.tailscale_authkey_secret_name
+      squid_conf             = file("${path.module}/watchman/squid.conf")
+      broker_domains         = file("${path.module}/watchman/broker-domains.txt")
+      reporting_domains      = file("${path.module}/watchman/reporting-domains.txt")
+      ts_proxy_bind_script   = file("${path.module}/watchman/bind-to-tailnet.sh")
+      heartbeat_py           = file("${path.module}/../../src/agent_platform/heartbeat.py")
+      heartbeat_unit         = file("${path.module}/watchman/heartbeat.service")
+      heartbeat_secrets_unit = file("${path.module}/watchman/heartbeat-secrets.service")
+      fetch_telegram_script  = file("${path.module}/watchman/fetch-telegram-secret.sh")
+    }))
+  }
+
+  lifecycle {
+    # A newer image or edited cloud-init should not silently rebuild the host.
+    # Rebuild deliberately with: tofu apply -replace=oci_core_instance.watchman
+    ignore_changes = [source_details[0].source_id, metadata["user_data"]]
+  }
+}
+
+# The watchman reads only its own Tailscale auth key from Vault, using its
+# instance identity: no key file on the host.
+locals {
+  tailscale_authkey_secret_name = "tailscale-watchman-authkey"
+  telegram_secret_name          = "telegram-alerts"
+}
+
+resource "oci_identity_dynamic_group" "watchman" {
+  compartment_id = var.tenancy_ocid
+  name           = "agent-platform-watchman"
+  description    = "The watchman instance"
+  matching_rule  = "ALL {instance.id = '${oci_core_instance.watchman.id}'}"
+}
+
+resource "oci_identity_policy" "watchman" {
+  compartment_id = oci_identity_compartment.platform.id
+  name           = "watchman-reads-its-secrets"
+  description    = "The watchman may read only its Tailscale auth key and the Telegram alert credentials"
+  statements = [
+    "Allow dynamic-group ${oci_identity_dynamic_group.watchman.name} to read secret-bundles in compartment id ${oci_identity_compartment.platform.id} where target.secret.name = '${local.tailscale_authkey_secret_name}'",
+    "Allow dynamic-group ${oci_identity_dynamic_group.watchman.name} to read secret-bundles in compartment id ${oci_identity_compartment.platform.id} where target.secret.name = '${local.telegram_secret_name}'",
+  ]
+}

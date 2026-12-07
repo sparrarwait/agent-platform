@@ -1,0 +1,32 @@
+[Unit]
+Description=Dead-man's switch for the Mac (heartbeat receiver, decision B45)
+After=network-online.target tailscaled.service heartbeat-secrets.service
+Wants=network-online.target
+Requires=heartbeat-secrets.service
+
+[Service]
+EnvironmentFile=/etc/default/heartbeat
+ExecStart=/usr/bin/python3 -I /opt/heartbeat/heartbeat.py
+LoadCredential=telegram:/etc/heartbeat/telegram.json
+Restart=always
+RestartSec=5
+
+# Runs as a throwaway user with no write access anywhere and no privileges.
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

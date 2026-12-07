@@ -59,3 +59,14 @@ variable "reporting_admin_password" {
     error_message = "Autonomous Database passwords must be 12 to 30 characters."
   }
 }
+
+variable "admin_ssh_public_key" {
+  description = "Chris's SSH public key for the watchman (reached over Tailscale only). Pass as TF_VAR_admin_ssh_public_key."
+  type        = string
+}
+
+variable "watchman_ad_index" {
+  description = "Availability domain for the watchman. Change it if A1 reports 'Out of host capacity'."
+  type        = number
+  default     = 0
+}

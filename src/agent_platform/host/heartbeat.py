@@ -42,9 +42,14 @@ def attest_passed(path: Path, now: datetime) -> bool:
 
 
 def journal_seq(path: Path) -> int:
-    """Head sequence of the journal, read-only. -1 means missing or unreadable."""
+    """Head sequence of the journal, read-only.
+
+    A missing or unreadable journal reports 0. The watchman only accepts non-negative
+    numbers (B45), and a journal that had events and now reads as 0 trips its
+    "sequence went backwards" alert, so a lost or corrupted journal is still reported.
+    """
     if not path.is_file():
-        return -1
+        return 0
     try:
         db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:
@@ -52,7 +57,7 @@ def journal_seq(path: Path) -> int:
         finally:
             db.close()
     except sqlite3.Error:
-        return -1
+        return 0
     return int(row[0])
 
 
