@@ -21,6 +21,7 @@ build/
 *.tfstate.backup
 *.tfvars
 .terraform/
+*_override.tf
 
 # macOS
 .DS_Store
