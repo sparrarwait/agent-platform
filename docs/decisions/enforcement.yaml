@@ -1,0 +1,213 @@
+# Which test proves each decision is being honoured.
+#
+# Every live (not superseded) decision in DECISIONS.md needs an entry. Use `tests` when a test
+# enforces it, written as `file.py::test_name`. Use `review` when nothing automatic can check
+# it yet, saying what a person checks instead; the weekly review lists every `review` entry,
+# so these are the gaps to close, not a way to skip the rule.
+#
+# tests/test_decisions.py fails the pull request if a decision has no entry, an entry names a
+# test that doesn't exist, or an entry points at a decision that doesn't exist.
+
+B1:
+  tests: [test_oci_watchman.py::test_arm_instances_fit_the_always_free_allowance]
+  review: The Mac is primary compute and OCI stays the watchman, backup site and secret store.
+B2:
+  tests: [test_mac_ansible.py::test_playbook_syntax]
+  review: The OCI Linux side is not yet configured with Ansible.
+B3:
+  review: The CI infra job runs `tofu validate` on every root module; no test asserts OpenTofu over Terraform.
+B4:
+  tests:
+    - test_oci_network.py::test_no_ingress_rules_anywhere
+    - test_tailscale_policy.py::test_grants_match_the_expected_matrix_exactly
+B5:
+  tests: [test_oci_network.py::test_vault_is_the_free_default_type]
+  review: Secrets reach agents only from Vault; increment 4 adds the rotation drill.
+B6:
+  tests:
+    - test_identity.py::test_certificate_expires_after_one_hour
+    - test_identity.py::test_secure_enclave_helper_never_exports_the_private_key
+B7:
+  tests:
+    - test_appliance.py::test_every_request_is_checked_by_opa_and_fails_closed
+    - test_appliance.py::test_envoy_is_the_only_door_from_the_agents_network
+B8:
+  tests: [test_mac_monitoring.py::test_telemetry_to_vendors_is_off]
+  review: No test yet checks that services emit OpenTelemetry.
+B9:
+  tests: [test_heartbeat.py::test_silence_alerts_once_then_recovers_once]
+  review: The Mac does not yet monitor OCI; only the watchman monitors the Mac.
+B10:
+  tests:
+    - test_mac_ansible.py::test_colima_daemon_runs_as_platform_user_with_fixed_resources
+    - test_mac_ansible.py::test_brewfile_has_no_casks_and_only_reviewed_taps
+B11:
+  tests: [test_mac_ansible.py::test_vllm_serves_the_chosen_variant_on_loopback_as_platform_user]
+B12:
+  tests: [test_decision_guards.py::test_b12_every_free_scanner_still_runs_in_ci]
+B13:
+  tests: [test_decision_guards.py::test_b13_no_workflow_uses_a_self_hosted_runner]
+B14:
+  tests: [test_decision_guards.py::test_b14_b23_repository_settings_code_keeps_the_agreed_settings]
+B15:
+  review: The Mac is on Wi-Fi; the watchman treats a dropout as an outage (covered by B45's silence alert).
+B16:
+  review: Recovery codes are in Bitwarden with a paper copy. Only Chris can check this.
+B17:
+  tests:
+    - test_heartbeat.py::test_telegram_uses_verified_tls
+    - test_heartbeat.py::test_telegram_token_with_unexpected_characters_is_refused
+B18:
+  review: Data flows to the ServiceNow employee instance only as permitted; increment 10 builds it.
+B19:
+  tests: [test_decision_guards.py::test_b19_oci_budget_tripwire_stays_at_one_dollar_with_alerts]
+B20:
+  tests: [test_repo_hygiene.py::test_actions_are_pinned_to_full_sha]
+B21:
+  tests: [test_canary.py::test_scanner_flags_a_planted_secret]
+B22:
+  review: Settings live in infra/github; a plan from Chris's machine should show no drift.
+B23:
+  tests: [test_decision_guards.py::test_b14_b23_repository_settings_code_keeps_the_agreed_settings]
+B24:
+  review: The bootstrap API key created in Cloud Shell has been deleted. Only Chris can check this.
+B25:
+  tests:
+    - test_oci_network.py::test_no_internet_gateway
+    - test_oci_network.py::test_every_subnet_forbids_public_ips
+B26:
+  tests: [test_repo_hygiene.py::test_no_cloud_identifiers_or_ip_addresses]
+B27:
+  tests: [test_mac_ansible.py::test_platform_user_is_not_an_admin_name]
+B28:
+  tests: [test_host_attest.py::test_hardened_mac_passes_every_check]
+B29:
+  tests:
+    - test_mac_ansible.py::test_only_builtin_modules_are_used
+    - test_mac_ansible.py::test_no_shell_module
+B30:
+  tests:
+    - test_mac_ansible.py::test_attestation_daemon_runs_root_owned_code_in_isolated_mode
+    - test_host_attest.py::test_every_check_fails_closed
+B31:
+  tests:
+    - test_mac_ansible.py::test_memory_budget_fits
+    - test_mac_monitoring.py::test_stack_fits_inside_the_colima_budget
+B32:
+  tests:
+    - test_tailscale_policy.py::test_broker_and_reporting_routes_are_separate_ports
+    - test_tailscale_policy.py::test_only_the_mac_can_use_the_broker_proxy
+B33:
+  tests: [test_tailscale_policy.py::test_tailscale_tests_agree_with_the_offline_evaluation]
+B34:
+  tests:
+    - test_tailscale_policy.py::test_only_admins_own_tags
+    - test_tailscale_policy.py::test_nothing_reaches_peoples_devices
+B35:
+  tests:
+    - test_oci_network.py::test_reporting_database_is_free_locked_down_and_one_way
+    - test_journal.py::test_export_since_feeds_the_nightly_push
+B37:
+  tests: [test_oci_network.py::test_buckets_are_private_encrypted_and_keep_history]
+B38:
+  tests:
+    - test_oci_watchman.py::test_each_port_is_tied_to_its_own_list
+    - test_oci_watchman.py::test_squid_listens_only_on_the_tailnet_and_denies_by_default
+B39:
+  tests:
+    - test_journal.py::test_history_cannot_be_rewritten_through_sqlite
+    - test_journal.py::test_tampering_behind_sqlites_back_is_detected
+    - test_journal.py::test_unattributed_writes_are_refused
+B40:
+  tests:
+    - test_host_attest.py::test_a_new_listener_on_the_network_is_drift
+    - test_mac_monitoring.py::test_ports_are_published_on_loopback_only
+B41:
+  tests:
+    - test_host_heartbeat.py::test_body_is_small
+    - test_host_heartbeat.py::test_attestation_fails_closed
+B42:
+  tests:
+    - test_mac_monitoring.py::test_images_are_pinned_by_digest
+    - test_mac_monitoring.py::test_containers_are_locked_down
+    - test_appliance.py::test_services_are_pinned_and_locked_down
+B45:
+  tests:
+    - test_heartbeat.py::test_silence_alerts_once_then_recovers_once
+    - test_heartbeat.py::test_failed_attestation_alerts_on_change_only
+    - test_heartbeat.py::test_journal_going_backwards_alerts_once_and_recovers_when_caught_up
+B46:
+  tests:
+    - test_identity.py::test_intermediate_not_endorsed_by_the_root_is_refused
+    - test_identity.py::test_intermediate_expires_after_a_day
+B47:
+  tests:
+    - test_identity.py::test_registry_mistakes_are_refused
+    - test_identity.py::test_only_execution_can_reach_the_broker
+    - test_identity.py::test_revoked_agent_is_locked_out
+B48:
+  tests:
+    - test_identity.py::test_replayed_request_is_refused
+    - test_identity.py::test_tampered_request_is_refused
+    - test_identity.py::test_stale_request_is_refused
+B49:
+  tests:
+    - test_appliance.py::test_agents_network_has_no_way_out
+    - test_appliance.py::test_kill_switch_fails_closed
+B50:
+  tests:
+    - test_appliance.py::test_litellm_has_a_global_spend_cap_and_no_inline_keys
+    - test_appliance.py::test_agent_budgets_cannot_exceed_the_cap
+B51:
+  tests:
+    - test_appliance.py::test_broker_host_goes_through_the_watchman_tunnel_only
+    - test_appliance.py::test_live_broker_has_no_route_until_the_registry_grants_it
+B52:
+  tests:
+    - test_mac_ansible.py::test_brewfile_has_no_casks_and_only_reviewed_taps
+    - test_mac_ansible.py::test_every_tapped_formula_has_its_tap_declared
+B53:
+  tests:
+    - test_mac_ansible.py::test_vllm_memory_share_stays_inside_the_model_budget
+    - test_mac_ansible.py::test_litellm_routes_to_the_served_model_name
+B54:
+  tests: [test_mac_ansible.py::test_model_variants_differ_only_in_bit_width]
+B55:
+  tests:
+    - test_models_compare.py::test_remote_endpoints_are_refused
+    - test_models_compare.py::test_run_scores_records_and_reports
+B56:
+  tests:
+    - test_host_attest.py::test_remote_login_or_screen_sharing_listening_is_drift
+    - test_tailscale_policy.py::test_nothing_can_ssh_to_any_server
+  review: The screen locks immediately when idle. No test checks this yet.
+B57:
+  tests:
+    - test_mac_ansible.py::test_pmset_never_sleeps_and_restarts_after_power_loss
+    - test_mac_ansible.py::test_attestation_daemon_runs_root_owned_code_in_isolated_mode
+  review: No test yet checks the journal's synchronous = FULL, containers' unless-stopped, or that the execution agent reconciles before ordering after a restart (it isn't built yet).
+B58:
+  tests: [test_oci_watchman.py::test_watchman_has_no_ssh_and_uses_run_command]
+B62:
+  tests:
+    - test_decisions.py::test_every_live_decision_says_how_it_is_enforced
+    - test_decisions.py::test_enforcement_entries_name_real_tests
+B59:
+  tests:
+    - test_mac_ansible.py::test_the_macs_ocids_stay_out_of_the_repo
+    - test_secrets_fetch.py::test_fingerprint_matches_openssl_md5_of_der
+  review: The private key exists only in ~platform/.oci on the Mac. Only Chris can check this.
+B60:
+  tests: [test_oci_network.py::test_state_backend_is_the_private_bucket_and_names_no_namespace]
+  review: State has been migrated to the bucket with scripts/oci-state-to-bucket.sh and the local copy shredded. Only Chris can check this.
+B61:
+  tests:
+    - test_oci_network.py::test_mac_identity_reads_only_its_named_secrets
+    - test_oci_network.py::test_no_live_trading212_secret_until_the_live_tier
+  review: The Anthropic workspace's monthly spend limit is $5. Only Chris can check this.
+B80:
+  tests:
+    - test_mac_ansible.py::test_secrets_fetcher_runs_as_platform_user_at_boot_and_retries
+    - test_secrets_fetch.py::test_only_the_broker_agent_gets_the_trading_212_secret
+    - test_secrets_fetch.py::test_run_delivers_private_files
+    - test_secrets_fetch.py::test_a_failed_fetch_keeps_the_last_good_copy
