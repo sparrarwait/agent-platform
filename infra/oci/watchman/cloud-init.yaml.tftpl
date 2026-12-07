@@ -50,6 +50,8 @@ write_files:
 runcmd:
   # Nothing listens until it is bound to the tailnet address.
   - systemctl stop squid prometheus-node-exporter
+  # No SSH at all: administration is by rebuild, or Run Command (B58).
+  - systemctl disable --now ssh.service ssh.socket
   # Ubuntu's host firewall: deny all inbound except on the tailnet interface.
   - ufw default deny incoming
   - ufw default allow outgoing

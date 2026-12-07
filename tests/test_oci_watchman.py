@@ -93,3 +93,14 @@ def test_cloud_init_renders_to_valid_yaml():
     assert any("advertise-tags=tag:watchman" in str(c) for c in doc["runcmd"])
     assert "def main()" in contents["/opt/heartbeat/heartbeat.py"]
     assert "DynamicUser=yes" in contents["/etc/systemd/system/heartbeat.service"]
+
+
+def test_watchman_has_no_ssh_and_uses_run_command():
+    body = blocks("oci_core_instance", tf_text())[0]
+    assert "ssh_authorized_keys" not in body, "no SSH keys on the watchman (B58)"
+    assert "Compute Instance Run Command" in body
+    cloud_init = (WATCHMAN / "cloud-init.yaml.tftpl").read_text()
+    assert "systemctl disable --now ssh.service ssh.socket" in cloud_init
+    policy = "\n".join(blocks("oci_identity_policy", tf_text()))
+    assert "instance-agent-command-execution-family" in policy
+    assert "request.instance.id = target.instance.id" in policy, "each instance runs only its own commands"

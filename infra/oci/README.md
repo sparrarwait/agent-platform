@@ -24,8 +24,7 @@ reads it once at first boot.
 Also create a Vault secret named `telegram-alerts` holding
 `{"token": "<bot token from @BotFather>", "chat_id": "<your chat id>"}`. The
 heartbeat monitor on port 9101 uses it to alert you if the Mac goes quiet for 5 minutes,
-fails attestation, or its journal goes backwards. Also export `TF_VAR_admin_ssh_public_key` with your SSH
-public key (reached only over Tailscale).
+fails attestation, or its journal goes backwards.
 
 ## Apply from OCI Cloud Shell
 
@@ -71,7 +70,6 @@ moved to the bucket and the watchman can apply future changes itself.
 export TF_VAR_tenancy_ocid="$OCI_TENANCY"     # if empty, use the tenancy OCID from step 3
 export TF_VAR_alert_email="you@example.com"   # your address; never committed
 export TF_VAR_reporting_admin_password='...'  # 12-30 chars, generated in Bitwarden
-export TF_VAR_admin_ssh_public_key="$(cat ~/.ssh/id_ed25519.pub)"
 ~/bin/tofu init
 ~/bin/tofu plan     # read it: everything should be "create", nothing "destroy"
 ~/bin/tofu apply
@@ -85,6 +83,20 @@ cd ~/agent-platform && ./scripts/oci-attest.sh
 
 Every line should say PASS. Then move state into the bucket (next PR adds the
 backend configuration and the one command to migrate).
+
+## Administering the watchman
+
+The watchman has no SSH at all. It is rebuilt, not repaired: change
+`watchman/cloud-init.yaml.tftpl` or the files beside it in a pull request, then in
+Cloud Shell run `~/bin/tofu apply -replace=oci_core_instance.watchman`.
+
+To look inside it (break-glass), send a command through the Oracle Cloud Agent from
+Cloud Shell. It runs as the agent's own user, is logged in OCI Audit, and needs no
+inbound access:
+
+```sh
+cd ~/agent-platform && ./scripts/watchman-run.sh 'systemctl --failed; journalctl -u heartbeat -n 50'
+```
 
 ## Things to confirm on the first apply
 
