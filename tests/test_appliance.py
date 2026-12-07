@@ -203,6 +203,10 @@ def test_a_symlinked_trust_dir_is_refused(tmp_path):
         write_trust_dir(issuer, root.public_key(), tmp_path / "trust", NOW)
 
 
+def test_envoy_has_the_node_identity_sds_requires(envoy):
+    assert envoy["node"] == {"id": "appliance", "cluster": "appliance"}
+
+
 def test_envoy_reads_certificates_through_sds_that_follows_current():
     secrets = render.sds_secrets()
     server = secrets["server.yaml"]["resources"][0]["tls_certificate"]

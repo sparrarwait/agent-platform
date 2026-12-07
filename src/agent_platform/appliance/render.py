@@ -287,6 +287,8 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
         })
 
     return {
+        # File-based SDS needs a node identity, even with no control plane.
+        "node": {"id": "appliance", "cluster": "appliance"},
         "bootstrap_extensions": [{
             "name": "envoy.bootstrap.internal_listener",
             "typed_config": {"@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"},
