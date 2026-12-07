@@ -14,6 +14,9 @@ brew "colima"
 brew "docker"        # CLI only; the engine runs inside Colima
 brew "docker-compose"
 
+# Monitoring: Mac metrics on 127.0.0.1:9100 (B8)
+brew "node_exporter"
+
 # Network and infrastructure
 brew "tailscale"     # open-source tailscaled, runs as a system daemon (B4)
 brew "opentofu"      # infra/github and infra/oci (B3)

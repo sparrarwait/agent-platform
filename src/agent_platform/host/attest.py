@@ -15,6 +15,7 @@ Standard library only, so root never imports anything from a user-writable locat
 from __future__ import annotations
 
 import argparse
+import grp
 import ipaddress
 import json
 import os
@@ -26,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 PLATFORM_USER = "platform"
+PLATFORM_GROUP = "agent-platform"  # the platform user's readers group (B27)
 PLATFORM_HOME = f"/Users/{PLATFORM_USER}"
 DATA_DIRS = ("journal", "marketdata", "models", "staging")
 LAUNCHD_PREFIX = "dev.agent-platform"
@@ -249,7 +251,7 @@ def checks() -> list[Check]:
     out += [
         Check(f"Service {svc} is loaded", ("launchctl", "print", f"system/{LAUNCHD_PREFIX}.{svc}"),
               _matches(r"state = "), "re-run the playbook")
-        for svc in ("colima", "attest")
+        for svc in ("colima", "attest", "node-exporter", "heartbeat")
     ]
     return out
 
@@ -280,6 +282,21 @@ def report(outcomes: Sequence[Outcome]) -> str:
     return "\n".join(lines)
 
 
+def share_with_platform_group(path: str) -> None:
+    """Let the heartbeat (platform user) read the results: root:agent-platform, mode 0640.
+
+    If the group is missing the file stays 0600, the heartbeat cannot read it, and it
+    reports attest_passed=false: fail closed.
+    """
+    os.chmod(path, 0o600)
+    try:
+        gid = grp.getgrnam(PLATFORM_GROUP).gr_gid
+    except KeyError:
+        return
+    os.chown(path, 0, gid)
+    os.chmod(path, 0o640)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", metavar="PATH", help="also write the results as JSON")
@@ -302,6 +319,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, indent=2)
+        share_with_platform_group(args.json)
     return min(sum(not o.passed for o in outcomes), 125)
 
 

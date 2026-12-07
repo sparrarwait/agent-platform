@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/monitoring). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.node-exporter</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ homebrew_prefix }}/bin/node_exporter</string>
+    <string>--web.listen-address=127.0.0.1:9100</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/node-exporter.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/node-exporter.log</string>
+</dict>
+</plist>

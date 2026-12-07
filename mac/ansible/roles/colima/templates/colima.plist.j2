@@ -20,6 +20,12 @@
     <string>{{ colima_memory_gb }}</string>
     <string>--disk</string>
     <string>{{ colima_disk_gb }}</string>
+    <!-- Mounts replace Colima's default, so list both: the platform home (writable) and
+         the log directory (read-only, for the log shipper). -->
+    <string>--mount</string>
+    <string>{{ platform_home }}:w</string>
+    <string>--mount</string>
+    <string>{{ log_dir }}</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>

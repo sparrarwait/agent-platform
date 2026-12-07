@@ -145,6 +145,28 @@ ssh <admin>@<mac-name>.local  # from the laptop, about a minute later; enter you
 If this does not work over Wi-Fi, tell Claude: the fallback is a keyboard and screen, and
 a small UPS makes power cuts rare.
 
+## 10. Monitoring over Tailscale
+
+The bootstrap already started node metrics, the heartbeat and the Prometheus, Loki and
+Grafana stack. They all listen on 127.0.0.1 only. Once the Mac has joined Tailscale
+([infra/tailscale/README.md](../infra/tailscale/README.md)), publish just two of them to
+the tailnet. The policy lets only you reach Grafana, and only the watchman reach metrics.
+
+```sh
+sudo tailscale serve --bg --tcp=3000 tcp://localhost:3000   # Grafana, for you
+sudo tailscale serve --bg --tcp=9100 tcp://localhost:9100   # Mac metrics, for the watchman
+sudo cat /Users/platform/monitoring/secrets/grafana_admin_password
+```
+
+Open `http://<mac-name>:3000` on your laptop or phone and sign in as `admin` with that
+password. Save it in Bitwarden.
+
+Check that the heartbeat would send what you expect:
+
+```sh
+cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.heartbeat --url http://watchman:9101/heartbeat --dry-run
+```
+
 ## What comes next
 
 - Increment 2: apply the Tailscale policy, then join the Mac with `tag:mac`

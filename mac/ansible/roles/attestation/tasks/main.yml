@@ -11,7 +11,9 @@
   loop:
     - { path: "{{ deploy_root }}", group: wheel, mode: "0755" }
     - { path: "{{ deploy_root }}/lib", group: wheel, mode: "0755" }
-    - { path: "{{ log_dir }}", group: admin, mode: "0750" }
+    # Readable by the platform group only: the heartbeat and the log shipper run as the
+    # platform user. Other accounts cannot list or read it.
+    - { path: "{{ log_dir }}", group: "{{ platform_group }}", mode: "0750" }
   become: true
 
 - name: Copy the platform package (root-owned, read-only to everyone else)

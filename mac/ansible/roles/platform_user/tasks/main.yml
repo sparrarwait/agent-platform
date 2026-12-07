@@ -1,6 +1,12 @@
 # The platform user (decision B27): a hidden, non-admin account that owns agent data and
 # runs services. Nobody logs in as it; the admin acts as it with `sudo -u platform -i`.
 
+- name: Create the platform readers group
+  ansible.builtin.group:
+    name: "{{ platform_group }}"
+    state: present
+  become: true
+
 - name: Create the platform user
   ansible.builtin.user:
     name: "{{ platform_user }}"
@@ -8,6 +14,8 @@
     shell: /bin/zsh
     create_home: true
     hidden: true
+    groups: "{{ platform_group }}"
+    append: true
     # A random password that is never stored or shown: the account is never logged into,
     # and it is not given a Secure Token, so it cannot unlock FileVault.
     password: "{{ lookup('ansible.builtin.password', '/dev/null', length=40, chars=['ascii_letters', 'digits']) }}"
