@@ -20,15 +20,20 @@ variable "region" {
 }
 
 variable "oci_auth" {
-  description = "Provider auth method: APIKey, SecurityToken or InstancePrincipal."
+  description = "Provider auth: SecurityToken (browser session from `oci session authenticate`, B96) or APIKey (Cloud Shell break-glass)."
   type        = string
-  default     = "APIKey"
+  default     = "SecurityToken"
+
+  validation {
+    condition     = contains(["SecurityToken", "APIKey"], var.oci_auth)
+    error_message = "Use SecurityToken on the Mac, or APIKey in Cloud Shell."
+  }
 }
 
 variable "oci_profile" {
-  description = "Profile in the OCI config file."
+  description = "Profile in ~/.oci/config: the one `oci session authenticate --profile-name` wrote."
   type        = string
-  default     = "DEFAULT"
+  default     = "agent-platform"
 }
 
 variable "budget_usd" {

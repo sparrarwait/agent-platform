@@ -119,3 +119,27 @@ def test_mac_identity_reads_only_its_named_secrets():
 def test_no_live_trading212_secret_until_the_live_tier():
     text = tf_text().lower()
     assert not re.search(r"t212[-_]live|live[-_]t212|live\.trading212", text)
+
+
+def test_applies_use_a_browser_session_not_a_stored_admin_key():
+    """B96: the provider signs in with an expiring session token by default, and nothing
+    in the Mac's setup creates an API key for the admin account."""
+    variables = (OCI / "variables.tf").read_text()
+    auth = re.search(r'variable\s+"oci_auth"\s*{(.*?)\n}', variables, re.S).group(1)
+    assert re.search(r'default\s*=\s*"SecurityToken"', auth)
+    assert "InstancePrincipal" not in auth
+    assert re.search(r'auth\s*=\s*var\.oci_auth', (OCI / "versions.tf").read_text())
+
+    assert re.search(r'^brew "oci-cli"', (ROOT / "mac" / "Brewfile").read_text(), re.M)
+    readme = (OCI / "README.md").read_text()
+    assert "oci session authenticate" in readme
+    mac_part = readme.split("## Break-glass", 1)[0]
+    assert "oci setup config" not in mac_part, "API key setup belongs to Cloud Shell break-glass only"
+
+    for path in (ROOT / "mac").rglob("*"):
+        if path.is_file() and path.suffix in {".yml", ".yaml", ".sh", ".j2", ""}:
+            text = path.read_text(errors="ignore")
+            assert "oci setup config" not in text and "oci setup keys" not in text, path
+
+    script = (ROOT / "scripts" / "oci-state-to-bucket.sh").read_text()
+    assert 'id -un)" = "platform"' in script, "the S3 state key must never go to the platform account"

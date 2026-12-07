@@ -223,4 +223,5 @@ B95:
   tests: [test_secrets_fetch.py::test_there_is_no_live_trading_secret]
   review: The live account is a Stocks ISA funded with £30 a month. Only Chris can check this.
 B96:
-  review: No test yet checks that the OCI provider uses SecurityToken auth and that no API key file sits on the Mac; add one with the change that moves applies to the Mac.
+  tests: [test_oci_network.py::test_applies_use_a_browser_session_not_a_stored_admin_key]
+  review: The bootstrap API key from any Cloud Shell break-glass has been deleted. Only Chris can check this.
