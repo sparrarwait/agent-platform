@@ -31,3 +31,4 @@ mac/appliance/generated/
 mac/appliance/trust/
 mac/appliance/secrets/
 mac/appliance/state/
+mac/ansible/host_vars/

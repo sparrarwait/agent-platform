@@ -17,4 +17,5 @@
     - attestation # creates the log directory the Colima daemon writes to
     - colima
     - monitoring
+    - secrets
     - local_models

@@ -287,3 +287,30 @@ def test_litellm_routes_to_the_served_model_name():
     assert f"host.docker.internal:{VARS['local_model_port']}/v1" in text
     assert f"hosted_vllm/{VARS['local_model_served_name']}" in text
     assert render  # imported cleanly
+
+
+def test_secrets_fetcher_runs_as_platform_user_at_boot_and_retries():
+    plist = _plist("secrets", "secrets.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    assert plist["RunAtLoad"] is True
+    assert plist["KeepAlive"] == {"SuccessfulExit": False}, "retry after a failure, not after success"
+    assert plist["ThrottleInterval"] >= 60
+    args = plist["ProgramArguments"]
+    assert args[1:5] == ["-E", "-s", "-m", "agent_platform.secrets.fetch"]
+    assert plist["WorkingDirectory"].startswith(VARS["deploy_root"])
+
+
+def test_oci_config_names_the_macs_own_key_and_london():
+    fake = "ocid" + "1.user.oc1.." + "a" * 20  # built so the repo's OCID scan stays strict
+    text = render(ROLES / "secrets" / "templates" / "oci-config.j2", oci_user_ocid=fake,
+                  oci_tenancy_ocid=fake, oci_fingerprint={"stdout": "aa:bb"})
+    assert "region=uk-london-1" in text
+    assert f"key_file=/Users/{VARS['platform_user']}/.oci/oci_api_key.pem" in text
+
+
+def test_the_macs_ocids_stay_out_of_the_repo():
+    assert "mac/ansible/host_vars/" in (ROOT / ".gitignore").read_text().splitlines()
+    # The private key is only ever created and chmodded; only the public half is read back.
+    for name, task in tasks():
+        if name.startswith("secrets:") and module_of(task) == "ansible.builtin.slurp":
+            assert task["ansible.builtin.slurp"]["src"].endswith("_public.pem")
