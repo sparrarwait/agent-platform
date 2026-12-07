@@ -6,7 +6,6 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
 
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 HOST = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
@@ -47,8 +46,14 @@ class Registry:
 
 
 def load(path: Path = DEFAULT_PATH) -> Registry:
-    data = yaml.safe_load(path.read_text())
-    return parse(data)
+    """Load the YAML registry, or the JSON copy Ansible deploys on the Mac (stdlib only there)."""
+    if path.suffix == ".json":
+        import json  # noqa: PLC0415
+
+        return parse(json.loads(path.read_text()))
+    import yaml  # noqa: PLC0415 - only the repo's YAML original needs PyYAML
+
+    return parse(yaml.safe_load(path.read_text()))
 
 
 def parse(data: object) -> Registry:

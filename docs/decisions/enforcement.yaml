@@ -188,10 +188,15 @@ B57:
   review: No test yet checks the journal's synchronous = FULL, containers' unless-stopped, or that the execution agent reconciles before ordering after a restart (it isn't built yet).
 B58:
   tests: [test_oci_watchman.py::test_watchman_has_no_ssh_and_uses_run_command]
-B59:
+B62:
   tests:
     - test_decisions.py::test_every_live_decision_says_how_it_is_enforced
     - test_decisions.py::test_enforcement_entries_name_real_tests
+B59:
+  tests:
+    - test_mac_ansible.py::test_the_macs_ocids_stay_out_of_the_repo
+    - test_secrets_fetch.py::test_fingerprint_matches_openssl_md5_of_der
+  review: The private key exists only in ~platform/.oci on the Mac. Only Chris can check this.
 B60:
   tests: [test_oci_network.py::test_state_backend_is_the_private_bucket_and_names_no_namespace]
   review: State has been migrated to the bucket with scripts/oci-state-to-bucket.sh and the local copy shredded. Only Chris can check this.

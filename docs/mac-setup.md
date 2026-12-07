@@ -109,7 +109,49 @@ unset GITHUB_TOKEN
 Read the plan before typing `yes`: it should only change repository settings. Then commit
 `infra/github/.terraform.lock.hcl` on a branch and open a pull request.
 
-## 8. Test a power cut
+## 8. Connect the Mac to Vault
+
+The Mac reads its two runtime secrets (the Claude key and the Trading 212 demo key) from
+OCI Vault as its own OCI user, which can read those two and nothing else (decisions B59,
+B61, B80). The bootstrap already made the Mac's key pair and printed the public half.
+Print it again:
+
+```sh
+sudo cat /Users/platform/.oci/oci_api_key_public.pem
+```
+
+In OCI Cloud Shell, follow "Secrets the Mac reads" in [infra/oci/README.md](../infra/oci/README.md):
+create the two secrets, paste the public key into `TF_VAR_mac_api_public_key`, apply, and
+note three values:
+
+```sh
+tofu output -raw mac_user_id
+tofu output -raw vault_id
+echo "$OCI_TENANCY"
+```
+
+Back on the Mac, put them in `mac/ansible/host_vars/localhost.yml`, a file git ignores
+(identifiers stay out of the public repo):
+
+```yaml
+oci_user_ocid: <mac_user_id>
+oci_tenancy_ocid: <tenancy OCID>
+oci_vault_id: <vault_id>
+```
+
+Then re-run the playbook and check the fetch:
+
+```sh
+cd ~/agent-platform
+uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-become-pass
+sudo tail -n 3 /var/log/agent-platform/secrets.log
+```
+
+Expect `Delivered 2 secret file(s).` If it says `HTTP 404`, that secret has not been
+created yet, or the public key has not been applied. The fetcher tries again every five
+minutes and never prints a secret's value.
+
+## 9. Test a power cut
 
 There is no UPS for now (decision B57), so practise what happens after a power cut.
 Pull the Mac's power cable for ten seconds, then plug it back in.
@@ -132,7 +174,7 @@ While the Mac is down, the watchman stops getting heartbeats and alerts you on T
 committed, and the execution agent must check its open orders with the broker before it
 trades again.
 
-## 9. Monitoring over Tailscale
+## 10. Monitoring over Tailscale
 
 The bootstrap already started node metrics, the heartbeat and the Prometheus, Loki and
 Grafana stack. They all listen on 127.0.0.1 only. Once the Mac has joined Tailscale
@@ -154,7 +196,7 @@ Check that the heartbeat would send what you expect:
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.heartbeat --url http://watchman:9101/heartbeat --dry-run
 ```
 
-## 10. Create the root of trust
+## 11. Create the root of trust
 
 The platform's root key lives in the Mac's Secure Enclave and can never be copied off it
 (decisions B6, B46). Build the helper and create the key once:
@@ -169,7 +211,7 @@ It prints the root public key. Paste it to Claude: it goes in the repo as the pi
 trust anchor (a public key is safe to publish). If the Mac is ever replaced, a new root is
 created the same way and the pinned key is changed in a pull request.
 
-## 11. Compare the 4-bit and 8-bit local models
+## 12. Compare the 4-bit and 8-bit local models
 
 The bootstrap started vllm-metal with the 4-bit model (decisions B52 to B55). The first
 start downloads about 4.6 GB, so give it a few minutes. Check it answers, then score it:
@@ -198,4 +240,4 @@ reach the model through `host.docker.internal:8000`.
 
 - Increment 2: apply the Tailscale policy, then join the Mac with `tag:mac`
   ([infra/tailscale/README.md](../infra/tailscale/README.md)).
-- Next: secrets (Vault from the Keychain), then deploying the appliance with its daily certificates.
+- Next: deploying the appliance with its daily certificates, using the secrets from step 8.

@@ -11,6 +11,7 @@
   loop:
     - { path: "{{ deploy_root }}", group: wheel, mode: "0755" }
     - { path: "{{ deploy_root }}/lib", group: wheel, mode: "0755" }
+    - { path: "{{ deploy_root }}/config", group: wheel, mode: "0755" } # JSON copies of config/
     # Readable by the platform group only: the heartbeat and the log shipper run as the
     # platform user. Other accounts cannot list or read it.
     - { path: "{{ log_dir }}", group: "{{ platform_group }}", mode: "0750" }

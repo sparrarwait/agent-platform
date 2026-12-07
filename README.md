@@ -35,7 +35,7 @@ files. Real values live in OCI Vault and are injected at runtime.
 | 1 | Mac base: Brewfile, Ansible, hardening, attestation tests ([setup day](docs/mac-setup.md)) | Ready for the Mac |
 | 2 | Private network: Tailscale with ACL tests ([infra/tailscale](infra/tailscale)) | Ready to apply |
 | 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Code merged |
-| 4 | Secrets: Vault as store of record, rotation drill | Not started |
+| 4 | Secrets: Vault as store of record, rotation drill | Mac key and fetcher ready; Vault side in the OCI thread |
 | 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Mac side ready; watchman receiver in the OCI thread |
 | 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Code and tests ready; root key created on setup day |
 | 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Policy, config and tests ready; deployed with the secrets step |
