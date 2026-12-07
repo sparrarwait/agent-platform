@@ -51,8 +51,16 @@ resource "oci_core_instance" "watchman" {
 
   is_pv_encryption_in_transit_enabled = true
 
+  # Break-glass commands arrive through the Oracle Cloud Agent, which polls
+  # OCI outbound: no SSH, no inbound rule, every command audited (B58).
+  agent_config {
+    plugins_config {
+      name          = "Compute Instance Run Command"
+      desired_state = "ENABLED"
+    }
+  }
+
   metadata = {
-    ssh_authorized_keys = var.admin_ssh_public_key
     user_data = base64encode(templatefile("${path.module}/watchman/cloud-init.yaml.tftpl", {
       vault_id               = oci_kms_vault.platform.id
       tailscale_secret       = local.tailscale_authkey_secret_name
@@ -91,9 +99,11 @@ resource "oci_identity_dynamic_group" "watchman" {
 resource "oci_identity_policy" "watchman" {
   compartment_id = oci_identity_compartment.platform.id
   name           = "watchman-reads-its-secrets"
-  description    = "The watchman may read only its Tailscale auth key and the Telegram alert credentials"
+  description    = "The watchman may read its two secrets and run commands sent to it"
   statements = [
     "Allow dynamic-group ${oci_identity_dynamic_group.watchman.name} to read secret-bundles in compartment id ${oci_identity_compartment.platform.id} where target.secret.name = '${local.tailscale_authkey_secret_name}'",
     "Allow dynamic-group ${oci_identity_dynamic_group.watchman.name} to read secret-bundles in compartment id ${oci_identity_compartment.platform.id} where target.secret.name = '${local.telegram_secret_name}'",
+    # Lets the agent fetch Run Command requests addressed to it and post results.
+    "Allow dynamic-group ${oci_identity_dynamic_group.watchman.name} to use instance-agent-command-execution-family in compartment id ${oci_identity_compartment.platform.id} where request.instance.id = target.instance.id",
   ]
 }
