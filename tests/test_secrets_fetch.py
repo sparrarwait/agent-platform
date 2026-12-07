@@ -238,3 +238,12 @@ def test_module_imports_with_the_standard_library_only():
             "builtins.__import__ = guard\n"
             "import agent_platform.secrets.fetch, agent_platform.identity.registry\n")
     subprocess.run([sys.executable, "-c", code], check=True, cwd=ROOT / "src")
+
+
+def test_a_directory_others_can_open_is_refused(settings, reg):
+    shared = settings.appliance_dir / "secrets"
+    shared.mkdir(parents=True)
+    shared.chmod(0o755)
+    problems = fetch.run(settings, reg, vault(GOOD))
+    assert len(problems) == 1 and "open to other accounts" in problems[0]
+    assert not (shared / "litellm.env").exists()

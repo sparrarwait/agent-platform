@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -172,9 +173,11 @@ def fetch_secret(name: str, settings: Settings, runner: Runner = run_command) ->
 # --- files ---------------------------------------------------------------------------
 
 def write_private(path: Path, data: bytes) -> None:
-    """Write atomically with mode 0600, in a directory that is 0700."""
+    """Write atomically with mode 0600, in a directory only the owner can open."""
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    os.chmod(path.parent, 0o700)
+    if stat.S_IMODE(path.parent.stat().st_mode) & 0o077:
+        # Never loosen or silently fix: a directory others can open means someone changed it.
+        raise SecretError(f"{path.parent} is open to other accounts; make it 0700 first")
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
         os.fchmod(fd, 0o600)
