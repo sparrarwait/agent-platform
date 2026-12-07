@@ -16,7 +16,7 @@ Status: **Agreed** (Chris has approved) · **Proposed** (awaiting review) · **S
 
 | # | Decision | Why | Rejected alternative | Status | Date |
 |---|---|---|---|---|---|
-| B1 | Mac mini (M6, 32 GB, 256 GB) is primary compute; OCI is watchman, backup site, stable outbound address, secret store and reporting site (the Autonomous Database in B35) | OCI's Always Free Arm allowance was halved to 2 OCPU / 12 GB in 2026, too small for model serving; the Mac has 32 GB of unified memory at 170 GB/s | OCI as primary host (the earlier project's shape) | Proposed | 2026-12-06 |
+| B1 | Mac mini (M6, 32 GB, 256 GB) is primary compute; OCI is watchman, backup site, stable outbound address, secret store and reporting site (the Autonomous Database in B35) | OCI's Always Free Arm allowance was halved to 2 OCPU / 12 GB in 2026, too small for model serving; the Mac has 32 GB of unified memory at 170 GB/s | OCI as primary host (the earlier project's shape) | Agreed | 2026-12-06 |
 | B2 | Ansible configures both the Mac and OCI Linux hosts | One tool for both; widely used in enterprises; testable | nix-darwin (powerful, steep learning curve, Mac only); shell scripts (hard to test and make idempotent) | Agreed | 2026-12-06 |
 | B3 | OpenTofu provisions OCI resources | Open-source licence; works with the OCI provider | Terraform (licence change to BSL); OCI Resource Manager (dropped with the earlier deployment) | Agreed | 2026-12-06 |
 | B10 | Colima runs agent containers; models run natively on macOS | Free and open source; a Linux container cannot reach the Mac's GPU | Docker Desktop (licence terms, heavier); OrbStack (closed source); Apple's `container` tool (young, revisit later) | Agreed | 2026-12-06 |
