@@ -120,17 +120,24 @@ Print it again:
 sudo cat /Users/platform/.oci/oci_api_key_public.pem
 ```
 
-In OCI Cloud Shell, follow "Secrets the Mac reads" in [infra/oci/README.md](../infra/oci/README.md):
-create the two secrets, paste the public key into `TF_VAR_mac_api_public_key`, apply, and
-note three values:
+From your admin account, sign in and apply as in "Apply from the Mac" in
+[infra/oci/README.md](../infra/oci/README.md), then follow "Secrets the Mac reads" there:
+create the two secrets, give OpenTofu the Mac's public key, and apply again:
 
 ```sh
-tofu output -raw mac_user_id
-tofu output -raw vault_id
-echo "$OCI_TENANCY"
+export TF_VAR_mac_api_public_key="$(sudo cat /Users/platform/.oci/oci_api_key_public.pem)"
+tofu -chdir=infra/oci apply
 ```
 
-Back on the Mac, put them in `mac/ansible/host_vars/localhost.yml`, a file git ignores
+Then print the three values the Mac needs:
+
+```sh
+tofu -chdir=infra/oci output -raw mac_user_id; echo
+tofu -chdir=infra/oci output -raw vault_id; echo
+awk -F= '/^\[agent-platform\]/{s=1;next} /^\[/{s=0} s&&$1=="tenancy"{print $2}' ~/.oci/config
+```
+
+Put them in `mac/ansible/host_vars/localhost.yml`, a file git ignores
 (identifiers stay out of the public repo):
 
 ```yaml
