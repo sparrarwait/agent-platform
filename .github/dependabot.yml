@@ -24,3 +24,12 @@ updates:
         patterns: ["*"]
     cooldown:
       default-days: 7
+  - package-ecosystem: docker-compose
+    directory: /mac/appliance
+    schedule:
+      interval: weekly
+    groups:
+      appliance:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7

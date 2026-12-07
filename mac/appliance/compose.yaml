@@ -1,0 +1,77 @@
+# The inline appliance (decisions B7, B49): the only way out for agents.
+#
+#   agents network (internal: no route out)  ->  envoy  ->  egress network / watchman proxy
+#                                                  |
+#                                         opa (decides)   litellm (models, spend cap)
+#
+# Agents join the `agents` network from their own compose files and can reach nothing but
+# Envoy. Envoy asks OPA about every request and fails closed if OPA does not answer.
+# Generated files come from `python -m agent_platform.appliance.render`.
+name: appliance
+
+services:
+  envoy:
+    image: envoyproxy/envoy:distroless-v1.40.2@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded
+    command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes:
+      - ./generated/envoy.yaml:/etc/envoy/envoy.yaml:ro
+      - ./trust:/etc/appliance/trust:ro
+    networks: [agents, control, egress]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    restart: unless-stopped
+
+  opa:
+    image: openpolicyagent/opa:1.23.0-envoy-static@sha256:b6eb5f80d5328728838cda58083b72a144fe8782ca6d6b7d55d7436987a53a9b
+    command:
+      - run
+      - --server
+      - --addr=127.0.0.1:8181
+      - --set=plugins.envoy_ext_authz_grpc.addr=:9191
+      - --set=plugins.envoy_ext_authz_grpc.path=appliance/authz/allow
+      - --set=decision_logs.console=true
+      - --watch
+      - /policy
+      - /generated/opa
+      - /state
+    volumes:
+      - ./policy:/policy:ro
+      - ./generated/opa:/generated/opa:ro
+      - ./state:/state:ro
+    networks: [control]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    restart: unless-stopped
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-v1.66.0-stable@sha256:1ae3674b699ac5f4abfd55172359322270f35eaad9788e5ca02c0df9616623f2
+    command: ["--config", "/etc/litellm/config.yaml", "--port", "4000"]
+    volumes:
+      - ./generated/litellm.yaml:/etc/litellm/config.yaml:ro
+    env_file:
+      # ANTHROPIC_API_KEY, fetched from OCI Vault at start (secrets increment). Never committed.
+      - path: ./secrets/litellm.env
+        required: false
+    environment:
+      LITELLM_TELEMETRY: "False"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # vllm-metal on the Mac (127.0.0.1:8000)
+    networks: [control, egress]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    restart: unless-stopped
+
+networks:
+  agents:
+    name: agents
+    internal: true
+  control:
+    name: appliance-control
+    internal: true
+  egress:
+    name: appliance-egress

@@ -224,6 +224,33 @@ class Issuer:
         )
 
 
+SYSTEM_IDENTITIES = frozenset({"appliance"})
+
+
+def issue_system(issuer: Issuer, name: str, key: ec.EllipticCurvePublicKey, now: datetime) -> x509.Certificate:
+    """A server certificate for a platform service such as the appliance's Envoy."""
+    if name not in SYSTEM_IDENTITIES:
+        raise IdentityError(f"{name!r} is not a platform service")
+    spiffe = f"spiffe://{issuer.registry.trust_domain}/system/{name}"
+    lifetime = timedelta(minutes=issuer.registry.certificate_lifetime_minutes)
+    return (
+        x509.CertificateBuilder()
+        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
+        .issuer_name(issuer.intermediate_cert.subject)
+        .public_key(key)
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - CLOCK_SKEW)
+        .not_valid_after(min(now + lifetime, issuer.intermediate_cert.not_valid_after_utc))
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .add_extension(
+            x509.SubjectAlternativeName([x509.UniformResourceIdentifier(spiffe), x509.DNSName(name)]),
+            critical=False,
+        )
+        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+        .sign(issuer.intermediate.key, hashes.SHA256())
+    )
+
+
 @dataclass(frozen=True)
 class TrustBundle:
     """What a verifier needs: the pinned root key, today's intermediate and its endorsement."""

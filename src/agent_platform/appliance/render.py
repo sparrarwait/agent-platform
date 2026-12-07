@@ -1,0 +1,312 @@
+"""Render the inline appliance's configuration from the agent registry (decisions B7, B49).
+
+One source of truth (config/agents.yaml) becomes three configurations:
+
+- OPA data: each agent's egress allow-list, Claude budget and broker flag.
+- Envoy: mutual TLS listeners for model calls (10001) and outbound tunnels (10000), with
+  every request checked by OPA, and one internal tunnel per broker host to the watchman's
+  broker proxy (B32).
+- LiteLLM: the local model and Claude, with a global monthly spend cap.
+
+    python -m agent_platform.appliance.render --out /Users/platform/appliance/generated \\
+        --watchman-address <tailnet IP of the watchman>
+
+The watchman's address is passed in at deploy time, so no tailnet address is committed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import json
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from agent_platform.identity.registry import BROKER_HOSTS, Registry, load
+
+MODEL_PORT = 10001
+EGRESS_PORT = 10000
+BROKER_PROXY_PORT = 3128
+TRUST_DIR = "/etc/appliance/trust"
+MAX_BODY_BYTES = 65536
+
+
+def opa_data(registry: Registry) -> dict[str, Any]:
+    return {
+        "agents": {
+            a.name: {
+                "egress": list(a.egress),
+                "claude_budget_usd_month": a.claude_budget_usd_month,
+                "broker": a.broker,
+            }
+            for a in registry.agents.values()
+        },
+        "broker_hosts": sorted(BROKER_HOSTS),
+    }
+
+
+def _tls(registry: Registry) -> dict[str, Any]:
+    """Downstream mutual TLS: only certificates from today's intermediate, agent IDs only."""
+    return {
+        "name": "envoy.transport_sockets.tls",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext",
+            "require_client_certificate": True,
+            "common_tls_context": {
+                "tls_params": {"tls_minimum_protocol_version": "TLSv1_3"},
+                "tls_certificates": [{
+                    "certificate_chain": {"filename": f"{TRUST_DIR}/appliance.pem"},
+                    "private_key": {"filename": f"{TRUST_DIR}/appliance.key"},
+                }],
+                "validation_context": {
+                    "trusted_ca": {"filename": f"{TRUST_DIR}/intermediate.pem"},
+                    "match_typed_subject_alt_names": [{
+                        "san_type": "URI",
+                        "matcher": {"prefix": f"spiffe://{registry.trust_domain}/agent/"},
+                    }],
+                },
+            },
+        },
+    }
+
+
+def _ext_authz() -> dict[str, Any]:
+    return {
+        "name": "envoy.filters.http.ext_authz",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz",
+            "transport_api_version": "V3",
+            "failure_mode_allow": False,  # fail closed: OPA down means nothing gets through
+            "include_peer_certificate": True,
+            "with_request_body": {"max_request_bytes": MAX_BODY_BYTES, "allow_partial_message": False},
+            "grpc_service": {"envoy_grpc": {"cluster_name": "opa"}, "timeout": "0.5s"},
+        },
+    }
+
+
+def _router() -> dict[str, Any]:
+    return {
+        "name": "envoy.filters.http.router",
+        "typed_config": {"@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"},
+    }
+
+
+def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_connect: bool = False) -> dict:
+    config: dict[str, Any] = {
+        "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
+        "stat_prefix": stat_prefix,
+        "route_config": {"name": stat_prefix, "virtual_hosts": [{"name": stat_prefix, "domains": ["*"], "routes": routes}]},
+        "http_filters": filters,
+        "access_log": [{
+            "name": "envoy.access_loggers.stdout",
+            "typed_config": {"@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"},
+        }],
+    }
+    if upgrade_connect:
+        config["upgrade_configs"] = [{"upgrade_type": "CONNECT"}]
+        config["http2_protocol_options"] = {"allow_connect": True}
+    return {"name": "envoy.filters.network.http_connection_manager", "typed_config": config}
+
+
+def _listener(name: str, port: int, hcm: dict, registry: Registry) -> dict:
+    return {
+        "name": name,
+        "address": {"socket_address": {"address": "0.0.0.0", "port_value": port}},
+        "filter_chains": [{"filters": [hcm], "transport_socket": _tls(registry)}],
+    }
+
+
+def _cluster(name: str, host: str, port: int, http2: bool = False) -> dict:
+    cluster: dict[str, Any] = {
+        "name": name,
+        "type": "STRICT_DNS",
+        "connect_timeout": "2s",
+        "load_assignment": {
+            "cluster_name": name,
+            "endpoints": [{"lb_endpoints": [{"endpoint": {"address": {"socket_address": {"address": host, "port_value": port}}}}]}],
+        },
+    }
+    if http2:
+        cluster["typed_extension_protocol_options"] = {
+            "envoy.extensions.upstreams.http.v3.HttpProtocolOptions": {
+                "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions",
+                "explicit_http_config": {"http2_protocol_options": {}},
+            }
+        }
+    return cluster
+
+
+def broker_listener_name(host: str) -> str:
+    return "broker_" + host.replace(".", "_")
+
+
+def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
+    ipaddress.ip_address(watchman_address)  # refuse names and typos
+    egress_hosts = sorted({h for a in registry.agents.values() for h in a.egress})
+    broker_hosts = [h for h in egress_hosts if h in BROKER_HOSTS]
+
+    dns_cache = {
+        "name": "egress_dns",
+        "dns_lookup_family": "V4_ONLY",
+        "max_hosts": 256,
+    }
+    egress_routes: list[dict] = [
+        {
+            "match": {"connect_matcher": {}, "headers": [{"name": ":authority", "string_match": {"exact": f"{h}:443"}}]},
+            "route": {"cluster": broker_listener_name(h), "upgrade_configs": [{"upgrade_type": "CONNECT", "connect_config": {}}]},
+        }
+        for h in broker_hosts
+    ]
+    egress_routes.append({
+        "match": {"connect_matcher": {}},
+        "route": {"cluster": "egress_forward", "upgrade_configs": [{"upgrade_type": "CONNECT", "connect_config": {}}]},
+    })
+
+    listeners = [
+        _listener(
+            "models", MODEL_PORT,
+            _hcm("models", [{
+                "match": {"prefix": "/"},
+                "route": {"cluster": "litellm", "timeout": "300s"},
+                "request_headers_to_add": [{"header": {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"},
+                                            "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}],
+            }], [_ext_authz(), _router()]),
+            registry,
+        ),
+        _listener(
+            "egress", EGRESS_PORT,
+            _hcm("egress", egress_routes, [
+                _ext_authz(),
+                {
+                    "name": "envoy.filters.http.dynamic_forward_proxy",
+                    "typed_config": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.FilterConfig",
+                        "dns_cache_config": dns_cache,
+                    },
+                },
+                _router(),
+            ], upgrade_connect=True),
+            registry,
+        ),
+    ]
+    # One internal listener per broker host: it opens a CONNECT tunnel to that exact host
+    # through the watchman's broker proxy, so the broker sees OCI's fixed address (B32).
+    for h in broker_hosts:
+        listeners.append({
+            "name": broker_listener_name(h),
+            "internal_listener": {},
+            "filter_chains": [{"filters": [{
+                "name": "envoy.filters.network.tcp_proxy",
+                "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
+                    "stat_prefix": broker_listener_name(h),
+                    "cluster": "watchman_broker_proxy",
+                    "tunneling_config": {"hostname": f"{h}:443"},
+                },
+            }]}],
+        })
+
+    clusters = [
+        _cluster("opa", "opa", 9191, http2=True),
+        _cluster("litellm", "litellm", 4000),
+        _cluster("watchman_broker_proxy", watchman_address, BROKER_PROXY_PORT),
+        {
+            "name": "egress_forward",
+            "connect_timeout": "5s",
+            "lb_policy": "CLUSTER_PROVIDED",
+            "cluster_type": {
+                "name": "envoy.clusters.dynamic_forward_proxy",
+                "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig",
+                    "dns_cache_config": dns_cache,
+                },
+            },
+        },
+    ]
+    for h in broker_hosts:
+        clusters.append({
+            "name": broker_listener_name(h),
+            "load_assignment": {
+                "cluster_name": broker_listener_name(h),
+                "endpoints": [{"lb_endpoints": [{"endpoint": {"address": {
+                    "envoy_internal_address": {"server_listener_name": broker_listener_name(h)}
+                }}}]}],
+            },
+            "transport_socket": {
+                "name": "envoy.transport_sockets.internal_upstream",
+                "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.transport_sockets.internal_upstream.v3.InternalUpstreamTransport",
+                    "transport_socket": {
+                        "name": "envoy.transport_sockets.raw_buffer",
+                        "typed_config": {"@type": "type.googleapis.com/envoy.extensions.transport_sockets.raw_buffer.v3.RawBuffer"},
+                    },
+                },
+            },
+        })
+
+    return {
+        "bootstrap_extensions": [{
+            "name": "envoy.bootstrap.internal_listener",
+            "typed_config": {"@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"},
+        }],
+        "static_resources": {"listeners": listeners, "clusters": clusters},
+        "admin": {"address": {"socket_address": {"address": "127.0.0.1", "port_value": 9901}}},
+    }
+
+
+def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str, Any]:
+    """Local model first; Claude only through the Anthropic key from the environment."""
+    total = sum(a.claude_budget_usd_month for a in registry.agents.values())
+    if total > monthly_cap_usd:
+        raise ValueError(f"agent Claude budgets add up to ${total}, over the ${monthly_cap_usd} cap")
+    return {
+        "model_list": [
+            {
+                "model_name": "local",
+                "litellm_params": {"model": "hosted_vllm/local", "api_base": "http://host.docker.internal:8000/v1"},
+            },
+            {
+                "model_name": "claude-sonnet",
+                "litellm_params": {"model": "anthropic/claude-sonnet-5-5", "api_key": "os.environ/ANTHROPIC_API_KEY"},
+            },
+            {
+                "model_name": "claude-haiku",
+                "litellm_params": {"model": "anthropic/claude-haiku-5-5", "api_key": "os.environ/ANTHROPIC_API_KEY"},
+            },
+        ],
+        "litellm_settings": {
+            "max_budget": monthly_cap_usd,
+            "budget_duration": "30d",
+            "drop_params": True,
+            "telemetry": False,
+        },
+        "general_settings": {"disable_spend_logs": False},
+    }
+
+
+def write(out: Path, registry: Registry, watchman_address: str) -> list[Path]:
+    (out / "opa").mkdir(parents=True, exist_ok=True)
+    files = {
+        out / "opa" / "data.json": json.dumps(opa_data(registry), indent=2, sort_keys=True),
+        out / "envoy.yaml": yaml.safe_dump(envoy_config(registry, watchman_address), sort_keys=False),
+        out / "litellm.yaml": yaml.safe_dump(litellm_config(registry), sort_keys=False),
+    }
+    for path, text in files.items():
+        path.write_text(text)
+    return list(files)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="agent_platform.appliance.render")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--watchman-address", required=True)
+    args = parser.parse_args(argv)
+    for path in write(args.out, load(), args.watchman_address):
+        print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
