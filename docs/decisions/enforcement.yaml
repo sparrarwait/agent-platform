@@ -242,6 +242,12 @@ B94:
 B95:
   tests: [test_secrets_fetch.py::test_there_is_no_live_trading_secret]
   review: The live account is a Stocks ISA funded with £30 a month. Only Chris can check this.
+B97:
+  tests:
+    - test_compliance.py::test_control_map_is_valid
+    - test_compliance.py::test_report_is_up_to_date
+    - test_compliance.py::test_full_coverage_must_map_every_id_and_nothing_else
+    - test_compliance.py::test_a_stale_standards_check_fails
 B96:
   tests: [test_oci_network.py::test_applies_use_a_browser_session_not_a_stored_admin_key]
   review: The bootstrap API key from any Cloud Shell break-glass has been deleted. Only Chris can check this.
