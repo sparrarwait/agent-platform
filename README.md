@@ -43,6 +43,14 @@ files. Real values live in OCI Vault and are injected at runtime.
 | 9 | Backups and restore drill | Not started |
 | 10 | ServiceNow: traces and evals to the employee instance | Not started |
 
+## Standards
+
+NIST and NCSC controls (CSF 2.0, SSDF, SP 800-53, AI RMF, Cyber Essentials, Cloud Security
+Principles, the UK AI Cyber Security Code of Practice) are mapped to the decisions and tests that
+meet them in [docs/compliance/controls.yaml](docs/compliance/controls.yaml). The
+[compliance report](docs/compliance/REPORT.md) lists the gaps; CI keeps it current. After
+changing the map, run `uv run python -m agent_platform.compliance`.
+
 ## Working on it
 
 ```sh

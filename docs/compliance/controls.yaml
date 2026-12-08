@@ -1,0 +1,783 @@
+# NIST and NCSC controls mapped to this repository's decisions and tests.
+#
+# Each control is `<framework>:<id>` with a status (see src/agent_platform/compliance.py):
+#   met            a test in CI proves it (through a decision's tests, or `tests` here)
+#   partial        some of it is proven; `gap` says what is missing
+#   gap            nothing meets it yet; `gap` says what would
+#   review         only a person can check it; `note` says what to check
+#   inherited      the cloud provider meets it; `note` names their evidence
+#   not_applicable a one-person platform has no use for it; `note` says why
+#
+# Tests come from the decisions listed (docs/decisions/enforcement.yaml), so name a decision
+# where one exists and add `tests` only for evidence no decision carries.
+# tests/test_compliance.py fails the pull request if this map is invalid, names a test or
+# decision that doesn't exist, misses an id from a full-coverage framework, or if
+# docs/compliance/REPORT.md is stale. Regenerate it with:
+#   uv run python -m agent_platform.compliance
+#
+# Once a year (CI fails after 400 days), check each framework for a new version, update the
+# map, and bump `checked`.
+
+frameworks:
+  CSF:
+    title: NIST Cybersecurity Framework
+    version: "2.0 (Feb 2024)"
+    source: https://www.nist.gov/cyberframework
+    coverage: selection
+    checked: 2026-12-08
+    why: >-
+      38 of 106 subcategories: those a one-person platform with no staff, customers or suppliers
+      under contract can act on. The rest (workforce, supplier contracts, external
+      communications) add paperwork, not security, at this size.
+  SSDF:
+    title: NIST Secure Software Development Framework (SP 800-218)
+    version: "1.1 (Feb 2022)"
+    note: Version 1.2 (SP 800-218r1) has been an initial public draft since Dec 2025; remap when it is final.
+    source: https://csrc.nist.gov/projects/ssdf
+    coverage: full
+    checked: 2026-12-08
+    ids: [PO.1, PO.2, PO.3, PO.4, PO.5, PS.1, PS.2, PS.3, PW.1, PW.2, PW.4, PW.5, PW.6, PW.7, PW.8, PW.9, RV.1, RV.2, RV.3]
+  SP800-53:
+    title: NIST SP 800-53 Security and Privacy Controls
+    version: "Rev 5, release 5.2.0 (Aug 2025)"
+    source: https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
+    coverage: selection
+    checked: 2026-12-08
+    why: >-
+      34 base controls, mostly from the Low baseline, in the families this platform implements
+      in code (access, audit, configuration, contingency, identity, incident, risk, acquisition,
+      communications, integrity, supply chain). Organisational families (PL, PM, PS, PE, AT, MA,
+      MP) and control enhancements are left out; CSF covers their intent at this size.
+  AIRMF:
+    title: NIST AI Risk Management Framework (AI 100-1)
+    version: "1.0 (Jan 2023)"
+    note: The Cyber AI Profile (NIST IR 8596) is still a preliminary draft; consider it when final.
+    source: https://www.nist.gov/itl/ai-risk-management-framework
+    coverage: full
+    checked: 2026-12-08
+    ids: [GV.1, GV.2, GV.3, GV.4, GV.5, GV.6, MP.1, MP.2, MP.3, MP.4, MP.5, MS.1, MS.2, MS.3, MS.4, MG.1, MG.2, MG.3, MG.4]
+  GENAI:
+    title: NIST Generative AI Profile (AI 600-1) risks
+    version: "Jul 2024"
+    source: https://doi.org/10.6028/NIST.AI.600-1
+    coverage: selection
+    checked: 2026-12-08
+    why: >-
+      5 of the 12 risks: those an agent platform that trades a tiny ISA can act on. CBRN,
+      violent or hateful content, IP, harmful bias and environmental impact are about building
+      or publishing models, which this platform does not do.
+  CE:
+    title: NCSC Cyber Essentials
+    version: "v3.3 (Danzell, Apr 2026)"
+    note: Requirements for IT Infrastructure v3.3. MFA on cloud services and 14-day patching are automatic fails, so they are mapped as their own rows.
+    source: https://www.ncsc.gov.uk/cyberessentials/overview
+    coverage: full
+    checked: 2026-12-08
+    ids: [FW, SC, UAC, MP, SUM, MFA, PATCH14]
+  CSP:
+    title: NCSC Cloud Security Principles
+    version: "14 principles"
+    note: Written for judging a provider. OCI is the provider here; Oracle-side principles are inherited.
+    source: https://www.ncsc.gov.uk/collection/cloud/the-cloud-security-principles
+    coverage: full
+    checked: 2026-12-08
+    ids: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"]
+  AICOP:
+    title: UK Code of Practice for the Cyber Security of AI
+    version: "Jan 2025"
+    note: Published by DSIT with the NCSC; the basis of ETSI EN 304 223, and builds on the NCSC Guidelines for Secure AI System Development.
+    source: https://www.gov.uk/government/publications/ai-cyber-security-code-of-practice
+    coverage: full
+    checked: 2026-12-08
+    ids: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"]
+
+controls:
+  # --- NIST CSF 2.0 ---------------------------------------------------------------------
+  - id: CSF:GV.OC-03
+    title: Legal, regulatory and contractual requirements are understood and managed
+    status: review
+    note: ISA rules (B93, B95), Trading 212 terms and UK GDPR for any personal data. Re-read at each yearly standards check.
+  - id: CSF:GV.RM-01
+    title: Risk management objectives are established
+    status: met
+    decisions: [B62, B19, B50]
+    note: Every decision records its risk and rejected alternative; spend and budget tripwires bound the money at risk.
+  - id: CSF:GV.PO-01
+    title: Cybersecurity policy is established and enforced
+    status: met
+    decisions: [B62]
+    note: The README principles and DECISIONS.md are the policy; enforcement.yaml ties each rule to a test.
+  - id: CSF:GV.SC-07
+    title: Supplier risks are understood, recorded and prioritised
+    status: partial
+    decisions: [B20, B42, B52, B81]
+    gap: Dependencies and images are pinned, but there is no single list of suppliers (Oracle, Tailscale, Anthropic, Trading 212, GitHub) with what each can see and what happens if it fails.
+  - id: CSF:GV.OV-01
+    title: Strategy outcomes are reviewed to inform adjustments
+    status: review
+    note: The weekly review lists every `review` entry in enforcement.yaml and this report's gaps.
+  - id: CSF:ID.AM-01
+    title: Hardware inventories are maintained
+    status: met
+    decisions: [B1, B31, B34]
+    note: The Mac and the watchman are the only hosts; tailnet tags name each one.
+  - id: CSF:ID.AM-02
+    title: Software, services and systems inventories are maintained
+    status: met
+    decisions: [B10, B42, B52, B81]
+    tests: [test_runtime_requirements.py::test_every_runtime_package_is_pinned_to_the_locked_version]
+  - id: CSF:ID.AM-03
+    title: Authorised network communication and data flows are represented
+    status: met
+    decisions: [B4, B32, B47]
+  - id: CSF:ID.AM-07
+    title: Inventories of data and metadata are maintained
+    status: partial
+    decisions: [B39, B35]
+    gap: The journal and reporting copy are defined, but there is no data inventory naming each data set, where it lives, its sensitivity and its retention.
+  - id: CSF:ID.AM-08
+    title: Systems, hardware, software and data are managed through their life cycles
+    status: partial
+    decisions: [B42, B81]
+    gap: Nothing yet checks that macOS, the watchman image or the OCI provider are still supported versions.
+  - id: CSF:ID.RA-01
+    title: Vulnerabilities in assets are identified, validated and recorded
+    status: met
+    decisions: [B12, B21]
+  - id: CSF:ID.RA-05
+    title: Threats, vulnerabilities, likelihoods and impacts are used to prioritise risk responses
+    status: review
+    note: Decisions record threats informally in their reasons. No written threat model exists yet; see AICOP:3.
+  - id: CSF:ID.RA-09
+    title: The authenticity and integrity of hardware and software are assessed before use
+    status: met
+    decisions: [B20, B42, B81, B52]
+  - id: CSF:PR.AA-01
+    title: Identities and credentials are managed
+    status: met
+    decisions: [B6, B46, B47, B61]
+  - id: CSF:PR.AA-03
+    title: Users, services and hardware are authenticated
+    status: met
+    decisions: [B48, B49]
+    tests: [test_appliance.py::test_listeners_require_agent_certificates]
+  - id: CSF:PR.AA-05
+    title: Access permissions incorporate least privilege and separation of duties
+    status: met
+    decisions: [B27, B47, B61, B34]
+  - id: CSF:PR.AA-06
+    title: Physical access to assets is managed and protected
+    status: review
+    note: The Mac sits at home with FileVault on (B28). Only Chris can check where it sits and who can reach it.
+  - id: CSF:PR.AT-01
+    title: Personnel are given awareness and training
+    status: not_applicable
+    note: One person, who is building the platform to learn exactly this.
+  - id: CSF:PR.DS-01
+    title: Data at rest is protected
+    status: met
+    decisions: [B28, B37]
+    tests: [test_host_attest.py::test_results_file_is_never_world_readable]
+  - id: CSF:PR.DS-02
+    title: Data in transit is protected
+    status: met
+    decisions: [B4, B49]
+    tests: [test_heartbeat.py::test_telegram_uses_verified_tls]
+  - id: CSF:PR.DS-11
+    title: Backups of data are created, protected, maintained and tested
+    status: gap
+    decisions: [B37]
+    gap: Increment 9. The backups bucket exists with retention, but nothing copies the journal to it and no restore drill has run.
+  - id: CSF:PR.PS-01
+    title: Configuration management practices are established and applied
+    status: met
+    decisions: [B2, B22, B30]
+  - id: CSF:PR.PS-02
+    title: Software is maintained, replaced and removed commensurate with risk
+    status: partial
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
+    decisions: [B30]
+    gap: Dependabot covers Python, Actions and compose images. OpenTofu providers have no committed lock file and no update bot, and the nightly attestation does not check that macOS installs OS updates automatically (the playbook sets it).
+  - id: CSF:PR.PS-04
+    title: Log records are generated and made available for continuous monitoring
+    status: partial
+    decisions: [B8, B39]
+    gap: Loki and the journal exist; no test proves Envoy or OPA decision logs reach Loki, and OCI audit logs are not pulled anywhere.
+  - id: CSF:PR.PS-05
+    title: Installation and execution of unauthorised software are prevented
+    status: met
+    decisions: [B52, B30]
+    tests: [test_mac_ansible.py::test_nothing_is_piped_from_the_internet_in_tasks]
+    note: Gatekeeper is on and checked nightly; only reviewed Homebrew taps.
+  - id: CSF:PR.PS-06
+    title: Secure software development practices are integrated
+    status: met
+    decisions: [B12, B20, B62]
+  - id: CSF:PR.IR-01
+    title: Networks and environments are protected from unauthorised logical access
+    status: met
+    decisions: [B4, B25, B40, B49]
+  - id: CSF:PR.IR-03
+    title: Mechanisms achieve resilience requirements in normal and adverse situations
+    status: partial
+    decisions: [B57, B58]
+    gap: Restart after power loss is covered; no tested restore from backup (increment 9), and Wi-Fi is a single link (B15).
+  - id: CSF:DE.CM-01
+    title: Networks and network services are monitored for adverse events
+    status: met
+    decisions: [B40, B38]
+  - id: CSF:DE.CM-09
+    title: Computing hardware, software, runtime environments and their data are monitored
+    status: met
+    decisions: [B30, B41, B45]
+  - id: CSF:DE.AE-02
+    title: Potentially adverse events are analysed
+    status: partial
+    decisions: [B45]
+    gap: Alerts fire on silence, failed attestation and journal rollback. Nothing yet alerts on policy denials, spend spikes or repeated certificate failures.
+  - id: CSF:DE.AE-06
+    title: Information on adverse events is provided to authorised staff and tools
+    status: met
+    decisions: [B17, B45]
+  - id: CSF:RS.MA-01
+    title: The incident response plan is executed once an incident is declared
+    status: partial
+    tests: [test_compliance.py::test_security_policy_offers_private_reporting]
+    gap: SECURITY.md covers a leaked credential only. There is no playbook for a compromised agent, the Mac being stolen, or a rogue trade.
+  - id: CSF:RS.MI-01
+    title: Incidents are contained
+    status: met
+    decisions: [B49, B84]
+    tests: [test_appliance.py::test_kill_switch_cli]
+  - id: CSF:RC.RP-01
+    title: The recovery portion of the incident response plan is executed
+    status: partial
+    decisions: [B58]
+    gap: The watchman rebuilds from cloud-init; the Mac has no written rebuild-and-restore runbook beyond setup day.
+  - id: CSF:RC.RP-03
+    title: The integrity of backups and other restoration assets is verified
+    status: gap
+    gap: Increment 9. Add a restore drill that verifies the journal's hash chain after restoring.
+  - id: CSF:GV.RR-02
+    title: Roles, responsibilities and authorities are established and communicated
+    status: met
+    decisions: [B27, B47]
+    note: Human roles are Chris alone; agent roles and authority are the registry.
+  - id: CSF:ID.IM-01
+    title: Improvements are identified from evaluations
+    status: met
+    decisions: [B62]
+    tests: [test_compliance.py::test_control_map_is_valid]
+    note: This report is the evaluation; each gap is the improvement list.
+
+  # --- NIST SSDF 1.1 --------------------------------------------------------------------
+  - id: SSDF:PO.1
+    title: Define security requirements for software development
+    status: met
+    decisions: [B62]
+    note: Requirements are decisions; each one names its test.
+  - id: SSDF:PO.2
+    title: Implement roles and responsibilities
+    status: not_applicable
+    note: One developer plus Claude; every change is a reviewed pull request to Chris.
+  - id: SSDF:PO.3
+    title: Implement supporting toolchains
+    status: met
+    decisions: [B12, B13, B20]
+  - id: SSDF:PO.4
+    title: Define and use criteria for software security checks
+    status: met
+    decisions: [B12, B62]
+    note: Every scanner fails the build on findings; enforcement.yaml defines the pass criteria per decision.
+  - id: SSDF:PO.5
+    title: Implement and maintain secure environments for software development
+    status: met
+    decisions: [B13, B23]
+    tests:
+      - test_repo_hygiene.py::test_checkout_does_not_persist_credentials
+      - test_repo_hygiene.py::test_workflows_declare_top_level_permissions
+  - id: SSDF:PS.1
+    title: Protect all forms of code from unauthorised access and tampering
+    status: met
+    decisions: [B22, B23]
+  - id: SSDF:PS.2
+    title: Provide a mechanism for verifying software release integrity
+    status: partial
+    decisions: [B81]
+    gap: There are no releases; deployment installs from the repo with hash-checked dependencies. If releases start, sign them (e.g. Sigstore) and add provenance.
+  - id: SSDF:PS.3
+    title: Archive and protect each software release
+    status: review
+    note: Squash-merged main is the release record (B23). Check that main's ruleset still blocks force pushes.
+  - id: SSDF:PW.1
+    title: Design software to meet security requirements and mitigate security risks
+    status: met
+    decisions: [B7, B49, B48]
+  - id: SSDF:PW.2
+    title: Review the software design to verify compliance with requirements and risks
+    status: met
+    decisions: [B62]
+    note: Each design is a decision with rejected alternatives, approved by Chris, and linked to a test.
+  - id: SSDF:PW.4
+    title: Reuse existing, well-secured software when feasible
+    status: met
+    decisions: [B7, B11, B29]
+  - id: SSDF:PW.5
+    title: Create source code by adhering to secure coding practices
+    status: met
+    decisions: [B12]
+    tests: [test_mac_ansible.py::test_secrets_are_not_logged]
+  - id: SSDF:PW.6
+    title: Configure the compilation, interpreter and build processes to improve executable security
+    status: met
+    decisions: [B30, B81]
+  - id: SSDF:PW.7
+    title: Review and/or analyse human-readable code to identify vulnerabilities
+    status: met
+    decisions: [B12]
+    note: CodeQL and Semgrep on every pull request; Chris reviews every PR.
+  - id: SSDF:PW.8
+    title: Test executable code to identify vulnerabilities and verify compliance
+    status: met
+    decisions: [B62, B21]
+  - id: SSDF:PW.9
+    title: Configure software to have secure settings by default
+    status: met
+    decisions: [B49, B84, B42]
+  - id: SSDF:RV.1
+    title: Identify and confirm vulnerabilities on an ongoing basis
+    status: met
+    decisions: [B12]
+    tests:
+      - test_compliance.py::test_dependabot_watches_every_dependency_manifest
+      - test_compliance.py::test_security_policy_offers_private_reporting
+  - id: SSDF:RV.2
+    title: Assess, prioritise and remediate vulnerabilities
+    status: partial
+    decisions: [B12]
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
+    gap: No stated time to fix by severity. Cyber Essentials expects critical and high fixes within 14 days; record that as a decision.
+  - id: SSDF:RV.3
+    title: Analyse vulnerabilities to identify their root causes
+    status: review
+    note: SECURITY.md says to record a decision when an incident changes one. Check after any incident that this happened.
+
+  # --- NIST SP 800-53 Rev 5 (selection) -------------------------------------------------
+  - id: SP800-53:AC-2
+    title: Account management
+    status: met
+    decisions: [B27, B47, B61]
+  - id: SP800-53:AC-3
+    title: Access enforcement
+    status: met
+    decisions: [B7, B49]
+    tests: [test_appliance.py::test_opa_data_mirrors_the_registry]
+  - id: SP800-53:AC-6
+    title: Least privilege
+    status: met
+    decisions: [B27, B42, B61]
+  - id: SP800-53:AC-17
+    title: Remote access
+    status: met
+    decisions: [B4, B56, B58]
+  - id: SP800-53:AU-2
+    title: Event logging
+    status: partial
+    decisions: [B39, B8]
+    gap: The journal records agent actions; there is no list of which security events must be logged (policy denials, certificate issuance, Vault reads).
+  - id: SP800-53:AU-6
+    title: Audit record review, analysis and reporting
+    status: partial
+    decisions: [B45]
+    gap: Same as CSF DE.AE-02; no alert on policy denials or Vault read anomalies.
+  - id: SP800-53:AU-9
+    title: Protection of audit information
+    status: met
+    decisions: [B39]
+    note: OCI keeps Vault audit for 365 days (B5).
+  - id: SP800-53:CA-7
+    title: Continuous monitoring
+    status: met
+    decisions: [B30, B41, B45, B62]
+  - id: SP800-53:CM-2
+    title: Baseline configuration
+    status: met
+    decisions: [B2, B30, B22]
+  - id: SP800-53:CM-6
+    title: Configuration settings
+    status: met
+    decisions: [B28, B30, B56]
+  - id: SP800-53:CM-7
+    title: Least functionality
+    status: met
+    decisions: [B40, B56, B58]
+  - id: SP800-53:CM-8
+    title: System component inventory
+    status: met
+    decisions: [B42, B81, B52]
+  - id: SP800-53:CP-9
+    title: System backup
+    status: gap
+    decisions: [B37]
+    gap: Increment 9 (see CSF PR.DS-11).
+  - id: SP800-53:CP-10
+    title: System recovery and reconstitution
+    status: partial
+    decisions: [B57, B58]
+    gap: No tested restore of the Mac's data (see CSF RC.RP-01).
+  - id: SP800-53:IA-2
+    title: Identification and authentication (organisational users)
+    status: review
+    note: Chris's accounts (GitHub, OCI, Tailscale, Anthropic, Trading 212, Bitwarden) all use MFA or passkeys. Only Chris can check.
+  - id: SP800-53:IA-3
+    title: Device identification and authentication
+    status: met
+    decisions: [B34, B6]
+  - id: SP800-53:IA-5
+    title: Authenticator management
+    status: met
+    decisions: [B6, B46, B59, B96]
+  - id: SP800-53:IR-4
+    title: Incident handling
+    status: partial
+    decisions: [B49]
+    tests: [test_compliance.py::test_security_policy_offers_private_reporting]
+    gap: Same as CSF RS.MA-01.
+  - id: SP800-53:IR-8
+    title: Incident response plan
+    status: gap
+    gap: Write a one-page plan covering a leaked credential, a compromised agent, a stolen Mac and a rogue order, with the kill switch as step one.
+  - id: SP800-53:RA-3
+    title: Risk assessment
+    status: review
+    note: Decisions carry the risk reasoning; no standalone assessment. See AICOP:3 for the threat model gap.
+  - id: SP800-53:RA-5
+    title: Vulnerability monitoring and scanning
+    status: met
+    decisions: [B12, B21]
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
+  - id: SP800-53:SA-8
+    title: Security and privacy engineering principles
+    status: met
+    decisions: [B49, B62]
+  - id: SP800-53:SA-11
+    title: Developer testing and evaluation
+    status: met
+    decisions: [B62, B12]
+  - id: SP800-53:SA-22
+    title: Unsupported system components
+    status: gap
+    gap: Nothing checks that macOS, Ubuntu on the watchman, OpenTofu providers and container images are still supported.
+  - id: SP800-53:SC-7
+    title: Boundary protection
+    status: met
+    decisions: [B4, B25, B49, B38]
+  - id: SP800-53:SC-8
+    title: Transmission confidentiality and integrity
+    status: met
+    decisions: [B4, B49]
+  - id: SP800-53:SC-12
+    title: Cryptographic key establishment and management
+    status: met
+    decisions: [B6, B46, B82, B83]
+  - id: SP800-53:SC-13
+    title: Cryptographic protection
+    status: met
+    decisions: [B39, B46]
+    tests: [test_identity.py::test_only_p256_keys]
+  - id: SP800-53:SC-28
+    title: Protection of information at rest
+    status: met
+    decisions: [B28, B37]
+  - id: SP800-53:SI-2
+    title: Flaw remediation
+    status: partial
+    decisions: [B30]
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
+    gap: Same as CSF PR.PS-02 (OpenTofu providers, macOS install setting not attested).
+  - id: SP800-53:SI-3
+    title: Malicious code protection
+    status: partial
+    decisions: [B30]
+    gap: Gatekeeper and SIP are attested nightly; XProtect's automatic updates (ConfigDataInstall) are attested, but nothing scans container images at run time.
+  - id: SP800-53:SI-4
+    title: System monitoring
+    status: met
+    decisions: [B41, B45, B40]
+  - id: SP800-53:SI-7
+    title: Software, firmware and information integrity
+    status: met
+    decisions: [B39, B81, B42]
+  - id: SP800-53:SR-3
+    title: Supply chain controls and processes
+    status: partial
+    decisions: [B20, B42, B81, B52]
+    gap: OpenTofu providers float within `~> 9.15` with no committed `.terraform.lock.hcl`.
+
+  # --- NIST AI RMF 1.0 ------------------------------------------------------------------
+  - id: AIRMF:GV.1
+    title: Policies, processes and practices for AI risk are in place and transparent
+    status: met
+    decisions: [B62, B90]
+  - id: AIRMF:GV.2
+    title: Accountability structures are in place
+    status: met
+    decisions: [B47]
+    note: Chris is accountable; each agent's authority is in the registry.
+  - id: AIRMF:GV.3
+    title: Workforce diversity, equity, inclusion and accessibility inform AI risk
+    status: not_applicable
+    note: One person.
+  - id: AIRMF:GV.4
+    title: Organisational teams are committed to a culture of considering AI risk
+    status: not_applicable
+    note: One person.
+  - id: AIRMF:GV.5
+    title: Processes for engagement with relevant AI actors are in place
+    status: not_applicable
+    note: No external users or affected parties; the platform trades only Chris's own ISA.
+  - id: AIRMF:GV.6
+    title: Policies address risks from third-party software, data and models
+    status: partial
+    decisions: [B52, B54, B55]
+    gap: Local model weights come from mlx-community without a pinned revision or hash check.
+  - id: AIRMF:MP.1
+    title: Context is established and understood
+    status: met
+    decisions: [B95, B93, B90]
+  - id: AIRMF:MP.2
+    title: Categorisation of the AI system is performed
+    status: review
+    note: The agents decide within a mechanical shortlist (B90) on a tiny stake. Re-check when the stake or autonomy grows.
+  - id: AIRMF:MP.3
+    title: Capabilities, targeted usage, goals and expected benefits and costs are understood
+    status: met
+    decisions: [B50, B53]
+  - id: AIRMF:MP.4
+    title: Risks and benefits are mapped for all components, including third-party software and data
+    status: partial
+    decisions: [B47, B94]
+    gap: No per-agent note of what can go wrong if its model is wrong or manipulated.
+  - id: AIRMF:MP.5
+    title: Impacts to individuals, groups, communities, organisations and society are characterised
+    status: not_applicable
+    note: The only person affected is Chris, and losses are capped by the £30 a month stake.
+  - id: AIRMF:MS.1
+    title: Appropriate methods and metrics are identified and applied
+    status: met
+    decisions: [B55, B54]
+  - id: AIRMF:MS.2
+    title: AI systems are evaluated for trustworthy characteristics
+    status: met
+    decisions: [B55]
+    tests: [test_models_compare.py::test_shipped_case_file_loads_and_covers_every_check]
+    note: Eval cases include prompt-injection cases.
+  - id: AIRMF:MS.3
+    title: Mechanisms for tracking identified AI risks over time are in place
+    status: met
+    decisions: [B55, B39]
+    tests: [test_compliance.py::test_report_is_up_to_date]
+  - id: AIRMF:MS.4
+    title: Feedback about efficacy of measurement is gathered and assessed
+    status: review
+    note: Paper-trading results (B91) are the feedback; check them at the weekly review once agents run.
+  - id: AIRMF:MG.1
+    title: AI risks are prioritised, responded to and managed
+    status: met
+    decisions: [B90, B92, B49]
+  - id: AIRMF:MG.2
+    title: Strategies to maximise benefits and minimise negative impacts are planned
+    status: met
+    decisions: [B50, B95]
+  - id: AIRMF:MG.3
+    title: Risks and benefits from third-party entities are managed
+    status: partial
+    decisions: [B50]
+    gap: Same as GV.6 (model weights not pinned by hash).
+  - id: AIRMF:MG.4
+    title: Risk treatments, including response and recovery, are documented and monitored
+    status: partial
+    decisions: [B49]
+    gap: The kill switch exists; no written AI incident playbook (see SP800-53 IR-8).
+
+  # --- NIST AI 600-1 Generative AI Profile risks ----------------------------------------
+  - id: GENAI:InformationSecurity
+    title: Information security (prompt injection, data poisoning, model misuse)
+    status: met
+    decisions: [B49, B47, B55]
+  - id: GENAI:DataPrivacy
+    title: Data privacy
+    status: met
+    decisions: [B26, B34]
+    tests: [test_repo_hygiene.py::test_no_forbidden_files_tracked]
+  - id: GENAI:Confabulation
+    title: Confabulation
+    status: partial
+    decisions: [B90, B55]
+    gap: Agents can only pick from the mechanical shortlist, but no test yet checks that a made-up symbol is dropped (the B90 review note).
+  - id: GENAI:ValueChain
+    title: Value chain and component integration
+    status: partial
+    decisions: [B52, B81]
+    gap: Model weights are not pinned by revision and hash.
+  - id: GENAI:HumanAIConfiguration
+    title: Human-AI configuration (over-reliance, automation bias)
+    status: met
+    decisions: [B92, B50, B84]
+
+  # --- NCSC Cyber Essentials v3.3 -------------------------------------------------------
+  - id: CE:FW
+    title: Firewalls
+    status: met
+    decisions: [B25, B40, B4]
+    note: The macOS application firewall and stealth mode are attested nightly (B30).
+  - id: CE:SC
+    title: Secure configuration
+    status: met
+    decisions: [B30, B28, B56]
+    tests: [test_mac_monitoring.py::test_grafana_has_no_default_or_anonymous_login]
+  - id: CE:UAC
+    title: User access control
+    status: met
+    decisions: [B27, B61, B34]
+  - id: CE:MP
+    title: Malware protection
+    status: partial
+    decisions: [B30, B52]
+    gap: Same as SP800-53 SI-3.
+  - id: CE:SUM
+    title: Security update management (supported, licensed software only)
+    status: partial
+    decisions: [B30]
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
+    gap: Same as SP800-53 SA-22 and SI-2.
+  - id: CE:MFA
+    title: MFA on every cloud service that offers it (an automatic fail from v3.3)
+    status: review
+    note: GitHub, OCI, Tailscale, Anthropic, Trading 212, Telegram and Bitwarden all have MFA or passkeys on. Only Chris can check.
+  - id: CE:PATCH14
+    title: High and critical updates installed within 14 days (A6.4, A6.5)
+    status: partial
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
+    gap: Dependabot runs weekly with a 7-day cooldown, so updates arrive within 14 days but merging is manual. The attestation does not check AutomaticallyInstallMacOSUpdates, and there is no rule for how fast a PR must merge.
+
+  # --- NCSC Cloud Security Principles (OCI as provider; Tailscale and GitHub similar) ----
+  - id: CSP:1
+    title: Data in transit protection
+    status: met
+    decisions: [B4, B25]
+  - id: CSP:2
+    title: Asset protection and resilience
+    status: partial
+    decisions: [B19, B37]
+    note: Data stays in uk-london-1.
+    gap: Backups are not yet written to the bucket (increment 9).
+  - id: CSP:3
+    title: Separation between customers
+    status: inherited
+    note: OCI's tenancy isolation; Oracle's ISO 27001 and SOC 2 reports.
+  - id: CSP:4
+    title: Governance framework
+    status: inherited
+    note: Oracle's published security governance and certifications.
+  - id: CSP:5
+    title: Operational security
+    status: inherited
+    note: Oracle runs the cloud; our side is covered by CSP 14.
+  - id: CSP:6
+    title: Personnel security
+    status: inherited
+    note: Oracle's personnel vetting, per its compliance reports.
+  - id: CSP:7
+    title: Secure development
+    status: inherited
+    note: Oracle's secure development, per its compliance reports.
+  - id: CSP:8
+    title: Supply chain security
+    status: inherited
+    note: Oracle's sub-processors list and assurance.
+  - id: CSP:9
+    title: Secure user management
+    status: met
+    decisions: [B61, B96]
+  - id: CSP:10
+    title: Identity and authentication
+    status: met
+    decisions: [B96, B61, B59]
+  - id: CSP:11
+    title: External interface protection
+    status: met
+    decisions: [B25]
+    tests: [test_oci_network.py::test_no_ingress_rules_anywhere]
+  - id: CSP:12
+    title: Secure service administration
+    status: met
+    decisions: [B96, B58]
+  - id: CSP:13
+    title: Audit information and alerting for customers
+    status: partial
+    decisions: [B5, B19]
+    gap: OCI keeps audit records, but nothing alerts on unusual Vault reads or IAM changes.
+  - id: CSP:14
+    title: Secure use of the service
+    status: met
+    decisions: [B25, B37, B60, B96]
+
+  # --- UK AI Cyber Security Code of Practice --------------------------------------------
+  - id: AICOP:1
+    title: Raise awareness of AI security threats and risks
+    status: not_applicable
+    note: One person, who is building the platform to learn exactly this.
+  - id: AICOP:2
+    title: Design your AI system for security as well as functionality and performance
+    status: met
+    decisions: [B7, B49, B48]
+  - id: AICOP:3
+    title: Evaluate the threats and manage the risks to your AI system
+    status: gap
+    gap: No written threat model for the agents (prompt injection through news and email, a manipulated model, a stolen certificate). Write one before the news and email agents are built.
+  - id: AICOP:4
+    title: Enable human responsibility for AI systems
+    status: met
+    decisions: [B92, B84, B50]
+  - id: AICOP:5
+    title: Identify, track and protect your assets
+    status: partial
+    decisions: [B47, B53]
+    gap: Model weights and prompts are not inventoried with versions and hashes.
+  - id: AICOP:6
+    title: Secure your infrastructure
+    status: met
+    decisions: [B49, B4, B42]
+  - id: AICOP:7
+    title: Secure your supply chain
+    status: partial
+    decisions: [B52, B81, B20]
+    gap: Model weights not pinned by revision and hash; OpenTofu providers have no lock file.
+  - id: AICOP:8
+    title: Document your data, models and prompts
+    status: partial
+    decisions: [B54, B55]
+    gap: Models are documented; prompts and training-free data sources (news, email) are not yet, as those agents aren't built.
+  - id: AICOP:9
+    title: Conduct appropriate testing and evaluation
+    status: met
+    decisions: [B55, B54]
+  - id: AICOP:10
+    title: Communication and processes associated with end-users and affected entities
+    status: not_applicable
+    note: No end users other than Chris.
+  - id: AICOP:11
+    title: Maintain regular security updates, patches and mitigations
+    status: partial
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
+    gap: vllm-metal and model weights have no update watch.
+  - id: AICOP:12
+    title: Monitor your system's behaviour
+    status: partial
+    decisions: [B50, B45]
+    gap: Spend is capped, but nothing alerts on an agent's unusual call rate, denials or spend.
+  - id: AICOP:13
+    title: Ensure proper data and model disposal
+    status: gap
+    gap: No procedure for wiping model weights and agent data when a model or the Mac is retired.

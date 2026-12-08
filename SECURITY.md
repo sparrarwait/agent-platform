@@ -19,3 +19,4 @@ Security tab). Do not open a public issue.
 - Configuration: Trivy (infrastructure as code, containers), zizmor and actionlint (workflows).
 - Supply chain: actions pinned to commit SHAs (enforced by a test), OpenSSF Scorecard.
 - A canary test proves the secret scanner still fires.
+- Standards: NIST and NCSC controls mapped to tests, with a gap report ([docs/compliance](docs/compliance/REPORT.md)).
