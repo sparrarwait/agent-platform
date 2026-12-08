@@ -8,6 +8,10 @@ Claude is the top-level intelligence. As much work as possible is devolved to lo
 compressed models served with vLLM on Apple Silicon.
 
 > Not financial advice. This is a learning project with deliberately tiny stakes.
+>
+> Not tax advice either: [tax_check](src/agent_platform/tax_check.py) only raises a heads-up
+> when an action might have a UK tax consequence (ISA limits, leaving the ISA, gains or
+> dividends outside it), from the thresholds in [config/uk_tax.yaml](config/uk_tax.yaml).
 
 ## Principles
 

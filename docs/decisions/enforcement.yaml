@@ -245,3 +245,10 @@ B95:
 B96:
   tests: [test_oci_network.py::test_applies_use_a_browser_session_not_a_stored_admin_key]
   review: The bootstrap API key from any Cloud Shell break-glass has been deleted. Only Chris can check this.
+B98:
+  tests:
+    - test_tax_check.py::test_tax_thresholds_are_current
+    - test_tax_check.py::test_stale_thresholds_stop_every_action
+    - test_tax_check.py::test_isa_allowance_near_and_over
+    - test_tax_check.py::test_every_heads_up_carries_the_disclaimer
+  review: The checks aren't wired into trade execution yet (no order code exists). When it is, call tax_check.check before each order and transfer, and refuse on a `stop`.

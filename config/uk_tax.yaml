@@ -1,0 +1,58 @@
+# UK tax thresholds the tax heads-up checks use (src/agent_platform/tax_check.py, decision B98).
+#
+# NOT TAX ADVICE. These numbers only decide when the platform says "this might have a tax
+# consequence, look into it". They are not a tax calculation. Check gov.uk or ask an
+# accountant before acting on anything the checks raise.
+#
+# One file, one tax year. When the tax year ends (`valid_to`), CI fails and every check
+# raises a "rules are stale" alert until this file is updated:
+#   1. Check each `sources` link for the new tax year's figures.
+#   2. Update the numbers, `tax_year`, `valid_from`, `valid_to` and `checked`.
+#   3. Re-read `watch` and drop anything that has settled.
+# Also re-check after each Budget (CI fails if `checked` is over 200 days old).
+
+tax_year: 2026-27
+valid_from: 2026-04-06
+valid_to: 2027-04-05
+checked: 2026-12-08
+
+isa:
+  allowance: 20000            # all ISAs together, per tax year
+  lifetime_isa_allowance: 4000  # counts towards the £20,000
+  lifetime_isa_withdrawal_charge: 0.25  # unless first home, age 60+, or terminal illness
+  warn_at_fraction: 0.9       # heads-up once this share of the allowance is used
+  # Trading 212's Stocks ISA is flexible: money withdrawn can go back into the same ISA in
+  # the same tax year without using allowance. Set false if moving to a provider that isn't.
+  flexible: true
+  ineligible_assets: [crypto, crypto_etn]  # B93; crypto ETNs left Stocks ISAs on 6 Apr 2026
+
+cgt:                          # only applies outside an ISA
+  annual_exempt_amount: 3000
+  rates: {basic: 0.18, higher: 0.24}
+  report_if_proceeds_over: 50000  # Self Assessment capital gains pages needed above this
+  bed_and_breakfast_days: 30  # a sale matched with a repurchase within 30 days
+
+dividends:                    # only applies outside an ISA
+  allowance: 500
+  rates: {basic: 0.1075, higher: 0.3575, additional: 0.3935}
+  self_assessment_over: 10000  # above this, a Self Assessment return is needed
+
+sources:
+  - https://www.gov.uk/individual-savings-accounts
+  - https://www.gov.uk/guidance/capital-gains-tax-rates-and-allowances
+  - https://www.gov.uk/government/publications/rates-and-allowances-income-tax/income-tax-rates-and-allowances-current-and-past
+  - https://www.gov.uk/tax-on-dividends/how-to-report-tax-on-dividends
+  - https://assets.publishing.service.gov.uk/media/6a02e5df4fb0713aa63ea77c/SA108-Notes-2026.pdf
+  - https://www.gov.uk/government/publications/budget-2026-document/budget-2026-html
+
+# Changes announced but not settled. Nothing here changes the checks; re-read it when updating.
+watch:
+  - >-
+    Budget 28 Oct 2026 reversed the planned cut of the cash ISA limit to £12,000 from
+    6 Apr 2027. The anti-circumvention rules made for it (SI 2026/1018: a charge on interest
+    on cash held in a Stocks ISA, a money-market-fund condition, Stocks-to-Cash ISA transfer
+    limits) had not been confirmed as withdrawn when checked. Matters only if cash sits
+    uninvested in the ISA.
+  - >-
+    The overall £20,000 ISA allowance is reported to stay for 2027-28, and the Lifetime ISA
+    stays at £4,000 a year until April 2031 (press reports of the Budget, not gov.uk).
