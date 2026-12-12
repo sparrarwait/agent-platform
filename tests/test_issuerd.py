@@ -96,6 +96,7 @@ def test_pinned_root_must_be_p256(tmp_path):
     path.write_bytes(key.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
     with pytest.raises(IdentityError):
         issuerd.load_pinned_root(path)
-    good = SoftwareSigner().public_key()
+    # The real root is the Secure Enclave's P-256 key; software keys default to P-384 (B105).
+    good = SoftwareSigner(ec.generate_private_key(ec.SECP256R1())).public_key()
     path.write_bytes(good.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
     assert issuerd.load_pinned_root(path) == good

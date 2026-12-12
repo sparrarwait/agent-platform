@@ -6,7 +6,7 @@ Three layers:
    is to sign a short *endorsement* of the day's intermediate key. (The Secure Enclave can
    sign bytes but cannot drive an X.509 library, so the root endorses rather than issuing
    a certificate.)
-2. **Intermediate**: a software P-256 key held only in the issuer's memory, with a
+2. **Intermediate**: a software P-384 key held only in the issuer's memory, with a
    self-signed CA certificate valid for 24 hours. Envoy uses this certificate as its trust
    anchor for mutual TLS, and it is only loaded after its endorsement checks out.
 3. **Agent certificates**: one hour, one SPIFFE ID each, for a key the agent generated.
@@ -35,6 +35,8 @@ from agent_platform.identity.registry import Agent, Registry
 
 INTERMEDIATE_LIFETIME = timedelta(hours=24)
 CLOCK_SKEW = timedelta(seconds=60)
+# Certificates signed by the P-384 intermediate use SHA-384, the hash that matches the curve.
+CERT_HASH = hashes.SHA384()
 
 
 class IdentityError(Exception):
@@ -53,7 +55,9 @@ class SoftwareSigner:
     """An in-memory key. Used for the intermediate, and for the root in tests only."""
 
     def __init__(self, key: ec.EllipticCurvePrivateKey | None = None) -> None:
-        self.key = key or ec.generate_private_key(ec.SECP256R1())
+        # Software keys use P-384 (B105). Only the Secure Enclave root is P-256, the one
+        # curve the chip supports.
+        self.key = key or ec.generate_private_key(ec.SECP384R1())
 
     def public_key(self) -> ec.EllipticCurvePublicKey:
         return self.key.public_key()
@@ -186,7 +190,7 @@ class Issuer:
                 ),
                 critical=True,
             )
-            .sign(signer.key, hashes.SHA256())
+            .sign(signer.key, CERT_HASH)
         )
         return cls(registry, signer, cert, endorse(root, signer.public_key(), now))
 
@@ -220,7 +224,7 @@ class Issuer:
                 x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH, ExtendedKeyUsageOID.SERVER_AUTH]),
                 critical=False,
             )
-            .sign(self.intermediate.key, hashes.SHA256())
+            .sign(self.intermediate.key, CERT_HASH)
         )
 
 
@@ -247,7 +251,7 @@ def issue_system(issuer: Issuer, name: str, key: ec.EllipticCurvePublicKey, now:
             critical=False,
         )
         .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
-        .sign(issuer.intermediate.key, hashes.SHA256())
+        .sign(issuer.intermediate.key, CERT_HASH)
     )
 
 
@@ -269,7 +273,7 @@ def verify_certificate(cert: x509.Certificate, trust: TrustBundle, registry: Reg
     if cert.issuer != trust.intermediate_cert.subject:
         raise IdentityError("certificate was not issued by the current intermediate")
     try:
-        issuer_key.verify(cert.signature, cert.tbs_certificate_bytes, ec.ECDSA(hashes.SHA256()))
+        issuer_key.verify(cert.signature, cert.tbs_certificate_bytes, ec.ECDSA(CERT_HASH))
     except InvalidSignature as exc:
         raise IdentityError("certificate signature is invalid") from exc
     if not cert.not_valid_before_utc <= now <= cert.not_valid_after_utc:

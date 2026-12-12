@@ -32,7 +32,7 @@ def write_trust_dir(issuer: Issuer, root_public: ec.EllipticCurvePublicKey, out:
     out.mkdir(mode=0o700, parents=True, exist_ok=True)
     if out.is_symlink():
         raise OSError(f"{out} must be a real directory")
-    key = ec.generate_private_key(ec.SECP256R1())
+    key = ec.generate_private_key(ec.SECP384R1())  # software key: P-384 (B105)
     cert = issue_system(issuer, "appliance", key.public_key(), now)
     pem = serialization.Encoding.PEM
     files = {
