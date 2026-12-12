@@ -259,27 +259,27 @@ B98:
     - test_tax_check.py::test_every_heads_up_carries_the_disclaimer
   review: The checks aren't wired into trade execution yet (no order code exists). When it is, call tax_check.check before each order and transfer, and refuse on a `stop`.
 B99:
-  review: Proposed. When built, add tests that every rule file passes `promtool check rules`, every rule has a `tier` label of urgent or digest, Alertmanager is pinned and bound to 127.0.0.1, and the Mac's Telegram secret is not the watchman's.
+  review: Not built yet. When built, add tests that every rule file passes `promtool check rules`, every rule has a `tier` label of urgent or digest, Alertmanager is pinned and bound to 127.0.0.1, and the Mac's Telegram secret is not the watchman's.
 B100:
-  review: Proposed. When built, add a test that every dashboard JSON parses, uses only the provisioned data source UIDs, and that provisioning sets the dashboards read-only.
+  review: Not built yet. When built, add a test that every dashboard JSON parses, uses only the provisioned data source UIDs, and that provisioning sets the dashboards read-only.
 B101:
-  review: Proposed. When built, add tests that prometheus.yml scrapes Envoy, OPA, LiteLLM and vllm, that each new port is published on 127.0.0.1 only, and that Alloy's OTLP receiver binds to 127.0.0.1.
+  review: Not built yet. When built, add tests that prometheus.yml scrapes Envoy, OPA, LiteLLM and vllm, that each new port is published on 127.0.0.1 only, and that Alloy's OTLP receiver binds to 127.0.0.1.
 B102:
-  review: Proposed. When built, add tests that prometheus.yml scrapes the watchman on 9100 and that an urgent rule fires on 10 minutes of watchman silence.
+  review: Not built yet. When built, add tests that prometheus.yml scrapes the watchman on 9100 and that an urgent rule fires on 10 minutes of watchman silence.
 B103:
-  review: Proposed. When built, add tests that the ops agent has no egress, no broker access and a $1 budget in config/agents.yaml, and that OPA allows it only GET on the Prometheus and Loki query paths.
+  review: Not built yet. When built, add tests that the ops agent has no egress, no broker access and a $1 budget in config/agents.yaml, and that OPA allows it only GET on the Prometheus and Loki query paths.
 B104:
-  review: Proposed. When built, add OPA tests that the ops agent can set the kill switch to engaged and is refused when it tries to disengage it or reach anything else.
+  review: Not built yet. When built, add OPA tests that the ops agent can set the kill switch to engaged and is refused when it tries to disengage it or reach anything else.
 B105:
   tests:
     - test_identity.py::test_software_keys_are_p384_and_certificates_use_sha384
     - test_appliance.py::test_appliance_server_key_is_p384
   review: Agent keys and the Secure Enclave root are still P-256; revisit agent keys when the first agent is built.
 B106:
-  review: Proposed. When paper trading is built, add a test that the live strategy's schedule and rules are not changed by paper portfolio settings, and that every paper portfolio records its variant and model.
+  review: Not built yet. When paper trading is built, add a test that the live strategy's schedule and rules are not changed by paper portfolio settings, and that every paper portfolio records its variant and model.
 B107:
-  review: Proposed. When paper portfolios are built, add a test that the registry gives paper agents no Claude budget, so they can only use the local model.
+  review: Not built yet. When paper portfolios are built, add a test that the registry gives paper agents no Claude budget, so they can only use the local model.
 B108:
-  review: Proposed. When built, add tests that the utilisation dashboard JSON exists and that the watchman's batch unit runs at the lowest priority with the reserved slice; a person checks the weekly digest for time outside the band.
+  review: Not built yet. When built, add tests that the utilisation dashboard JSON exists and that the watchman's batch unit runs at the lowest priority with the reserved slice; a person checks the weekly digest for time outside the band.
 B109:
-  review: Proposed. A person checks that the reporting database holds no AI provider credentials (no DBMS_CLOUD_AI profile) and that no Agent Factory install exists, until a later decision allows one.
+  review: Not built yet. A person checks that the reporting database holds no AI provider credentials (no DBMS_CLOUD_AI profile) and that no Agent Factory install exists, until a later decision allows one.

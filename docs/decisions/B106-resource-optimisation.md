@@ -1,6 +1,6 @@
 # B106 to B109: Resource optimisation
 
-- **Status:** Proposed
+- **Status:** Agreed (signed off 2026-12-12)
 - **Date:** 2026-12-12
 
 ## Context
