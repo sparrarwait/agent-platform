@@ -275,3 +275,11 @@ B105:
     - test_identity.py::test_software_keys_are_p384_and_certificates_use_sha384
     - test_appliance.py::test_appliance_server_key_is_p384
   review: Agent keys and the Secure Enclave root are still P-256; revisit agent keys when the first agent is built.
+B106:
+  review: Proposed. When paper trading is built, add a test that the live strategy's schedule and rules are not changed by paper portfolio settings, and that every paper portfolio records its variant and model.
+B107:
+  review: Proposed. When paper portfolios are built, add a test that the registry gives paper agents no Claude budget, so they can only use the local model.
+B108:
+  review: Proposed. When built, add tests that the utilisation dashboard JSON exists and that the watchman's batch unit runs at the lowest priority with the reserved slice; a person checks the weekly digest for time outside the band.
+B109:
+  review: Proposed. A person checks that the reporting database holds no AI provider credentials (no DBMS_CLOUD_AI profile) and that no Agent Factory install exists, until a later decision allows one.
