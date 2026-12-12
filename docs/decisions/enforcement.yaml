@@ -270,3 +270,8 @@ B103:
   review: Proposed. When built, add tests that the ops agent has no egress, no broker access and a $1 budget in config/agents.yaml, and that OPA allows it only GET on the Prometheus and Loki query paths.
 B104:
   review: Proposed. When built, add OPA tests that the ops agent can set the kill switch to engaged and is refused when it tries to disengage it or reach anything else.
+B105:
+  tests:
+    - test_identity.py::test_software_keys_are_p384_and_certificates_use_sha384
+    - test_appliance.py::test_appliance_server_key_is_p384
+  review: Agent keys and the Secure Enclave root are still P-256; revisit agent keys when the first agent is built.
