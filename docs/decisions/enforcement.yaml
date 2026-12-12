@@ -258,6 +258,18 @@ B98:
     - test_tax_check.py::test_isa_allowance_near_and_over
     - test_tax_check.py::test_every_heads_up_carries_the_disclaimer
   review: The checks aren't wired into trade execution yet (no order code exists). When it is, call tax_check.check before each order and transfer, and refuse on a `stop`.
+B99:
+  review: Proposed. When built, add tests that every rule file passes `promtool check rules`, every rule has a `tier` label of urgent or digest, Alertmanager is pinned and bound to 127.0.0.1, and the Mac's Telegram secret is not the watchman's.
+B100:
+  review: Proposed. When built, add a test that every dashboard JSON parses, uses only the provisioned data source UIDs, and that provisioning sets the dashboards read-only.
+B101:
+  review: Proposed. When built, add tests that prometheus.yml scrapes Envoy, OPA, LiteLLM and vllm, that each new port is published on 127.0.0.1 only, and that Alloy's OTLP receiver binds to 127.0.0.1.
+B102:
+  review: Proposed. When built, add tests that prometheus.yml scrapes the watchman on 9100 and that an urgent rule fires on 10 minutes of watchman silence.
+B103:
+  review: Proposed. When built, add tests that the ops agent has no egress, no broker access and a $1 budget in config/agents.yaml, and that OPA allows it only GET on the Prometheus and Loki query paths.
+B104:
+  review: Proposed. When built, add OPA tests that the ops agent can set the kill switch to engaged and is refused when it tries to disengage it or reach anything else.
 B105:
   tests:
     - test_identity.py::test_software_keys_are_p384_and_certificates_use_sha384
