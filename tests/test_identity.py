@@ -30,7 +30,8 @@ REGISTRY = reg.load()
 
 @pytest.fixture
 def root():
-    return SoftwareSigner()  # stands in for the Secure Enclave key
+    # Stands in for the Secure Enclave key, which is P-256 like the real one.
+    return SoftwareSigner(ec.generate_private_key(ec.SECP256R1()))
 
 
 @pytest.fixture
@@ -105,6 +106,15 @@ def test_unknown_agents_get_no_certificate(issuer):
 def test_only_p256_keys(issuer):
     with pytest.raises(IdentityError, match="P-256"):
         issuer.issue("news", ec.generate_private_key(ec.SECP384R1()).public_key(), NOW)
+
+
+def test_software_keys_are_p384_and_certificates_use_sha384(issuer):
+    """B105: only the Secure Enclave root is P-256; every software key is P-384."""
+    assert SoftwareSigner().key.curve.name == "secp384r1"
+    assert issuer.intermediate_cert.public_key().curve.name == "secp384r1"
+    cert = issuer.issue("news", new_key().public_key(), NOW)
+    assert cert.signature_hash_algorithm.name == "sha384"
+    assert issuer.intermediate_cert.signature_hash_algorithm.name == "sha384"
 
 
 def test_certificate_expires_after_one_hour(issuer, trust):

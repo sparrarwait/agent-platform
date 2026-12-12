@@ -183,6 +183,17 @@ def test_trust_dir_is_written_privately_and_only_for_an_endorsed_intermediate(tm
         write_trust_dir(issuer, SoftwareSigner().public_key(), tmp_path / "other", NOW)
 
 
+def test_appliance_server_key_is_p384(tmp_path):
+    """B105: the appliance's server key is a software key, so it is P-384."""
+    from cryptography.hazmat.primitives import serialization
+
+    root = SoftwareSigner()
+    issuer = Issuer.start(root, REGISTRY, NOW)
+    write_trust_dir(issuer, root.public_key(), tmp_path, NOW)
+    key = serialization.load_pem_private_key((tmp_path / "current" / "appliance.key").read_bytes(), None)
+    assert key.curve.name == "secp384r1"
+
+
 def test_rotation_swaps_current_atomically_and_keeps_two_sets(tmp_path):
     root = SoftwareSigner()
     issuer = Issuer.start(root, REGISTRY, NOW)

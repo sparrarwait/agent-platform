@@ -258,3 +258,8 @@ B98:
     - test_tax_check.py::test_isa_allowance_near_and_over
     - test_tax_check.py::test_every_heads_up_carries_the_disclaimer
   review: The checks aren't wired into trade execution yet (no order code exists). When it is, call tax_check.check before each order and transfer, and refuse on a `stop`.
+B105:
+  tests:
+    - test_identity.py::test_software_keys_are_p384_and_certificates_use_sha384
+    - test_appliance.py::test_appliance_server_key_is_p384
+  review: Agent keys and the Secure Enclave root are still P-256; revisit agent keys when the first agent is built.
