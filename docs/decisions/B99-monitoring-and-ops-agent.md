@@ -1,6 +1,6 @@
 # B99 to B104: Finish the monitoring, then add one ops agent
 
-- **Status:** Proposed
+- **Status:** Agreed (signed off 2026-12-12)
 - **Date:** 2026-12-12
 
 ## Context
