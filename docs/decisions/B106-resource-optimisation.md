@@ -63,7 +63,8 @@ checked 12 Dec 2026):
 |---|---|---|
 | Live agent decisions | Mac, Claude through the appliance | The only place with broker access (B47) |
 | Paper portfolio decisions | Mac, local model | Free per call; the GPU is the Mac's strength |
-| Mechanical backtests and parameter sweeps (B91) | OCI Always Free, lowest priority | CPU-bound, free, no model needed |
+| Nightly mechanical backtest loop (B91, B110) | Mac, from a local Parquet copy | Must keep running if OCI or the network is down |
+| Large parameter sweeps (B91, B110) | OCI Always Free, lowest priority, reading the Parquet snapshots in Object Storage | CPU-bound, free, no model needed; can wait if OCI is down |
 | Analysis of results (cohorts, drawdown, model comparisons) | Autonomous Database (SQL, OML, Graph) | Free, and can't touch the record |
 | Release-review comparisons | Claude, within the cap | Needs the models being compared |
 | Monitoring, alerting, ops digest | Mac (B99 to B104) | Already decided |
@@ -98,9 +99,10 @@ used we need a decision on:
   cloud-init with no SSH, so batch jobs must arrive the same way (for example a pinned
   container started by a systemd unit with `Nice=19`, a `CPUWeight` floor for the
   watchman's own units, and memory limits). That needs a design before it's built.
-- Backtest inputs (market data) must reach OCI; results come back to the Mac's journal or
-  go straight to the reporting database. The journal itself never leaves the Mac except
-  as the nightly one-way copy (B35).
+- Sweep inputs reach OCI as the write-once Parquet snapshots already kept in Object
+  Storage (I7, B94); sweep results go back to Object Storage as Parquet and the Mac pulls
+  them into the journal (B110). The journal itself never leaves the Mac except as the
+  nightly one-way copy, which travels as Parquet through Object Storage (B35, B111).
 - Revisit B109 when the release-review runbook or Crazy Dave's idea portfolios need more
   model capacity than the local model gives.
 
