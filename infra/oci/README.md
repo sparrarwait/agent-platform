@@ -152,6 +152,27 @@ inbound access:
 cd ~/agent-platform && ./scripts/watchman-run.sh 'systemctl --failed; journalctl -u heartbeat -n 50'
 ```
 
+## Planned: data snapshots for DuckDB (M1, proposed)
+
+If the DuckDB plus Parquet decision (M1) is agreed, OCI's part is small and free:
+
+- **A third bucket, `platform-snapshots`:** private, encrypted with the master key, and
+  with a retention rule so a written snapshot can't be overwritten or deleted. It holds
+  the I7 snapshots as Parquet files. Like `platform-backups`, it can't have versioning
+  as well.
+- **A separate identity for the Mac's ingest job:** it can only hold customer secret
+  keys (the S3-style credential DuckDB uses), and its policy covers objects in that
+  one bucket. Retention makes the files write-once, so the job can add snapshots but
+  never change them. The Mac's Vault identity (B61) stays unable to hold S3 keys. The
+  key goes in Vault and is fetched like any other secret (X6).
+- **The Mac reads files in place** with DuckDB's `httpfs` extension against the
+  bucket's S3-compatible endpoint, which goes straight to Oracle (no watchman proxy).
+- **Space:** Always Free gives 20 GB of Object Storage in total, shared with state and
+  backups. Snapshots need a size budget, and the $1 tripwire catches any overspill.
+- No paid service. The OCI AI Data Platform was rejected at about £125 a month.
+
+This becomes an OCI decision (B62) and a pull request when M1 is agreed.
+
 ## Things to confirm on the first apply
 
 - The reporting database's access list accepts the NAT address on the free tier
