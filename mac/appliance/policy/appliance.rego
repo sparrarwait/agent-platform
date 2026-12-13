@@ -2,6 +2,7 @@
 # an agent makes, through OPA's Envoy ext_authz plugin. Default deny.
 #
 # data.agents     generated from config/agents.yaml by agent_platform.appliance.render
+# data.models     {name: {"claude": bool}}, generated from LiteLLM's model list
 # data.killswitch {"engaged": bool}, written by agent_platform.appliance.killswitch;
 #                 missing or unreadable counts as engaged
 package appliance.authz
@@ -29,8 +30,9 @@ engaged if not killswitch_off
 
 killswitch_off if data.killswitch.engaged == false
 
-# Model calls on the model listener (10001): any registered agent may use local models;
-# only an agent with a Claude budget may ask for a Claude model.
+# Model calls on the model listener (10001): only model names LiteLLM routes
+# (data.models, generated from the same list), local models for any registered agent, and
+# Claude models only for an agent with a Claude budget. An unknown name is refused.
 model_paths := {"/v1/chat/completions", "/v1/completions", "/v1/embeddings"}
 
 requested_model := input.parsed_body.model
@@ -45,11 +47,11 @@ allow if {
 }
 
 model_allowed if {
-	not startswith(requested_model, "claude")
+	data.models[requested_model].claude == false
 }
 
 model_allowed if {
-	startswith(requested_model, "claude")
+	data.models[requested_model].claude == true
 	agent.claude_budget_usd_month > 0
 }
 

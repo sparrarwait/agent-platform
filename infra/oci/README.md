@@ -194,6 +194,13 @@ not from a direct push. That Parquet goes in a **separate bucket,
 - Space: state and the backups' 30 days take very little. Snapshots and the feed
   share what's left, so the snapshot size budget is set with the feed in mind.
 
+B110 also runs large parameter sweeps on OCI Always Free compute. Before that is
+built, B112 also has to say how sweep code reaches the watchman (it has no SSH and is
+rebuilt from cloud-init, so the code would come from a pinned, hash-checked bundle in
+Object Storage), which unprivileged user runs it at the lowest priority with B108's
+reserved slice, and the one policy that lets the watchman write results to the
+snapshots bucket and nothing else.
+
 Both buckets and their identities become one new OCI decision (B112, the next
 number) and a pull request when M1 is agreed.
 

@@ -59,6 +59,10 @@ def test_opa_data_mirrors_the_registry():
     assert data["agents"]["research"] == {"egress": [], "claude_budget_usd_month": 0.0, "broker": False}
     assert data["agents"]["execution"]["broker"] is True
     assert set(data["broker_hosts"]) == {"demo.trading212.com", "live.trading212.com"}
+    routes = {m["model_name"] for m in render.litellm_config(REGISTRY)["model_list"]}
+    assert set(data["models"]) == routes
+    assert data["models"]["local"] == {"claude": False}
+    assert all(v["claude"] for k, v in data["models"].items() if k != "local")
 
 
 # --- Envoy ----------------------------------------------------------------------------------

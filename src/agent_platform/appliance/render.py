@@ -50,6 +50,12 @@ def opa_data(registry: Registry) -> dict[str, Any]:
             for a in registry.agents.values()
         },
         "broker_hosts": sorted(BROKER_HOSTS),
+        # Model names OPA allows, from LiteLLM's own route list, so the policy is an
+        # allow-list that can't drift from the routes (review finding L6).
+        "models": {
+            m["model_name"]: {"claude": m["litellm_params"]["model"].startswith("anthropic/")}
+            for m in litellm_config(registry)["model_list"]
+        },
     }
 
 
