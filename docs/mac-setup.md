@@ -1,5 +1,7 @@
 # Mac mini setup day
 
+This is the detail for phases 1 to 4 of the [day one readiness playbook](day-one-playbook.md), which sets the gates between them.
+
 Copy and paste, top to bottom. Budget about two hours, most of it waiting for downloads.
 Every step from step 5 on is safe to re-run. The order matters: Tailscale comes before
 OCI, because the watchman joins the tailnet the moment it boots, and the OCI secrets go
