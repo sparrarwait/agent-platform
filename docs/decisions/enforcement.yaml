@@ -290,3 +290,7 @@ B108:
   review: Not built yet. When built, add tests that the utilisation dashboard JSON exists and that the watchman's batch unit runs at the lowest priority with the reserved slice; a person checks the weekly digest for time outside the band.
 B109:
   review: Not built yet. A person checks that the reporting database holds no AI provider credentials (no DBMS_CLOUD_AI profile) and that no Agent Factory install exists, until a later decision allows one.
+B110:
+  review: Not built yet. When the backtest loop is built, add a test that the nightly loop reads market data only from the local Parquet path and has no OCI dependency, and that the watchman's sweep unit runs at the lowest priority and writes results only to its Object Storage prefix.
+B111:
+  review: Not built yet. When the export is built, replace test_journal.py::test_export_since_feeds_the_nightly_push with a test that the export writes Parquet to the reporting bucket, and add an OpenTofu test that the database's resource principal can only read that bucket and nothing can write from the database to the Mac.
