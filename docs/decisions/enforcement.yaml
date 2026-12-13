@@ -398,3 +398,39 @@ B110:
 B111:
   state: planned
   review: Not built yet. When the export is built, replace test_journal.py::test_export_since_feeds_the_nightly_push with a test that the export writes Parquet to the reporting bucket, and add an OpenTofu test that the database's resource principal can only read that bucket and nothing can write from the database to the Mac. Then remove the Mac's grant to the watchman's port 3129 in infra/tailscale (Chris's devices keep it for APEX).
+B113:
+  state: built
+  tests:
+    - test_context.py::test_every_registered_agent_has_a_context_budget
+    - test_context.py::test_local_budget_fits_the_served_window
+    - test_context.py::test_a_budget_over_the_window_is_refused
+    - test_context.py::test_over_budget_call_is_refused_not_truncated
+    - test_context.py::test_claude_context_matches_the_claude_spend_budget
+  review: The budgets and the checker are built; when agent code is built, add a test that every model call goes through context.check_call with a tokenizer count and journals a refusal.
+B114:
+  state: built
+  tests: [test_context.py::test_tool_loops_have_a_turn_cap]
+  review: The turn caps and their check are built; when the agent runner is built, add tests that it takes no history between runs and that execution and the veto pass never compact.
+B115:
+  state: planned
+  review: Not built yet. When the news agent and veto pass are built, add schema tests for claim records and a test that the veto prompt holds no record for a symbol outside the shortlist.
+B116:
+  state: built
+  tests: [test_context.py::test_tool_results_are_bounded]
+  review: The per-agent cap and its check are built; when each tool wrapper is built (Loki, Prometheus, journal, web fetch), add a test with an oversized fixture.
+B117:
+  state: built
+  tests: [test_context.py::test_stale_and_undated_items_are_left_out]
+  review: The age limits and freshness check are built; when the prompt builder is built, add a test that it rejects an undated block and states the run date.
+B118:
+  state: planned
+  review: Not built yet. Add long-context cases to config/model-eval.yaml before the 4-bit versus 8-bit choice on setup day (playbook 4.3), then a telemetry test that each call records its token counts.
+B119:
+  state: planned
+  review: Not built yet. When the first agent is built, add tests that every registered agent has a prompts/<agent>/ directory and that the prompt builder keeps the fixed order.
+B120:
+  state: built
+  tests:
+    - test_decisions.py::test_every_live_decision_says_how_it_is_enforced
+    - test_context.py::test_config_mistakes_fail_closed
+  review: In every review, check that each new decision names what it enforces, the test that proves it, and how its use is measured.

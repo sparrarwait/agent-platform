@@ -23,6 +23,8 @@ compressed models served with vLLM on Apple Silicon.
 6. Watch from outside: the Mac and OCI monitor each other.
 7. Devolve by default; escalate to Claude on purpose, with a spend cap.
 8. Record every decision with the alternatives rejected ([DECISIONS.md](DECISIONS.md)).
+9. Enforce and optimise at every level, at all times: every limit is checked in code that fails
+   closed, and every resource (context, tokens, spend, compute) is measured and used deliberately (B120).
 
 ## What never goes in this repo
 
