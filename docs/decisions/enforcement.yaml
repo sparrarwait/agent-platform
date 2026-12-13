@@ -229,6 +229,13 @@ B84:
   tests:
     - test_mac_ansible.py::test_kill_switch_starts_engaged_and_is_never_overwritten
     - test_mac_ansible.py::test_appliance_only_starts_when_nothing_is_missing
+B85:
+  tests:
+    - test_analytics.py::test_duckdb_fits_beside_the_always_on_containers
+    - test_analytics.py::test_duckdb_leaves_cpu_for_the_rest_of_the_mac
+    - test_analytics.py::test_the_journal_is_attached_read_only
+    - test_analytics.py::test_spill_directory_is_on_the_data_volume_and_not_backed_up
+  review: The first analytics agent's code applies settings_sql() on every DuckDB connection.
 B90:
   review: The investment agents aren't built yet. When they are, add a test that a symbol outside the screen's shortlist is dropped and logged.
 B91:

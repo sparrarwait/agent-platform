@@ -11,6 +11,7 @@ platform_data_dirs:
   - marketdata     # daily market-data snapshots
   - models         # model weights cache for vllm-metal
   - staging        # files waiting for encrypted backup to OCI
+  - duckdb-spill   # DuckDB scratch for queries bigger than memory; never backed up (B85)
 
 # Root-owned copy of the platform code that root-run jobs execute (never user-writable).
 deploy_root: /opt/agent-platform
