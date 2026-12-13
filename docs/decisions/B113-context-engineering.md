@@ -1,6 +1,6 @@
 # B113 to B120: Context engineering
 
-- **Status:** B113 to B119 Proposed; B120 Agreed (Chris, 13 Dec 2026)
+- **Status:** Agreed (signed off by Chris, 2026-12-13)
 - **Date:** 2026-12-13
 
 ## Context
