@@ -64,7 +64,7 @@ def test_each_port_is_tied_to_its_own_list():
             raise AssertionError(f"allow rule not tied to a port: {line}")
 
 
-def test_cloud_init_renders_to_valid_yaml():
+def render_cloud_init() -> dict:
     import yaml
 
     files = {
@@ -86,13 +86,32 @@ def test_cloud_init_renders_to_valid_yaml():
     text = (WATCHMAN / "cloud-init.yaml.tftpl").read_text()
     text = re.sub(r"\$\{indent\((\d+), (\w+)\)\}", indent, text)
     text = re.sub(r"\$\{\w+\}", "placeholder", text)
-    doc = yaml.safe_load(text)
+    return yaml.safe_load(text)
+
+
+def test_cloud_init_renders_to_valid_yaml():
+    doc = render_cloud_init()
     assert doc["runcmd"], "cloud-init has no commands"
     contents = {f["path"]: f["content"] for f in doc["write_files"]}
     assert "http_access deny all" in contents["/etc/squid/squid.conf.tmpl"]
     assert any("advertise-tags=tag:watchman" in str(c) for c in doc["runcmd"])
     assert "def main()" in contents["/opt/heartbeat/heartbeat.py"]
     assert "DynamicUser=yes" in contents["/etc/systemd/system/heartbeat.service"]
+
+
+def test_auth_key_fetch_retries_before_tailscale_up():
+    # A new Vault policy can take minutes to reach the instance; one failed read at first
+    # boot must not leave the watchman off the tailnet until it is rebuilt.
+    import subprocess
+
+    runcmd = [str(c) for c in render_cloud_init()["runcmd"]]
+    fetch = next(i for i, c in enumerate(runcmd) if "get-secret-bundle-by-name" in c)
+    up = next(i for i, c in enumerate(runcmd) if c.startswith("tailscale up"))
+    assert fetch < up
+    command = runcmd[fetch]
+    assert "for try in $(seq 1 20)" in command and "sleep 30" in command and "break" in command
+    assert "jq -er" in command, "a missing secret must fail jq, not write 'null' as the key"
+    subprocess.run(["sh", "-n", "-c", command], check=True)
 
 
 def test_watchman_has_no_ssh_and_uses_run_command():

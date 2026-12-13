@@ -1,7 +1,9 @@
 # Mac mini setup day
 
 Copy and paste, top to bottom. Budget about two hours, most of it waiting for downloads.
-Every step from step 5 on is safe to re-run.
+Every step from step 5 on is safe to re-run. The order matters: Tailscale comes before
+OCI, because the watchman joins the tailnet the moment it boots, and the OCI secrets go
+in between the two halves of the OCI apply.
 
 You need: the Mac on Wi-Fi with its own keyboard and screen (they stay: that is how you
 run the Mac, decision B56) and Bitwarden open on your phone.
@@ -109,7 +111,73 @@ unset GITHUB_TOKEN
 Read the plan before typing `yes`: it should only change repository settings. Then commit
 `infra/github/.terraform.lock.hcl` on a branch and open a pull request.
 
-## 8. Connect the Mac to Vault
+## 8. Join Tailscale
+
+The OCI watchman and the later steps all talk over the tailnet, so it comes first. Follow
+"Apply" in [infra/tailscale/README.md](../infra/tailscale/README.md) from your admin
+account: create the OAuth client, then `tofu init`, `tofu plan` and `tofu apply`. The
+first apply replaces Tailscale's default allow-all policy, so it must happen before any
+device is tagged. Then join the Mac:
+
+```sh
+sudo brew services start tailscale
+sudo tailscale up --advertise-tags=tag:mac
+```
+
+While you are in the Tailscale admin console, create the watchman's auth key for step 10:
+**Settings > Keys > Generate auth key**, one-off, pre-approved, tag `tag:watchman`. Keep
+the page open, or paste the key straight into step 10; don't save it anywhere else.
+
+## 9. OCI, part 1: everything except the watchman
+
+The watchman reads its Tailscale key from the Vault once, when it first boots, so the
+Vault and its secrets must exist first. Bitwarden's command line needs unlocking before
+the OCI steps can read the database password from it:
+
+```sh
+bw login          # once; then each session:
+export BW_SESSION="$(bw unlock --raw)"
+```
+
+From your admin account, follow "Apply from the Mac" in
+[infra/oci/README.md](../infra/oci/README.md) steps 1 to 3, but run the first apply
+without the watchman:
+
+```sh
+tofu apply -exclude=oci_core_instance.watchman
+```
+
+Then finish step 3 there (`oci-attest.sh` reports the watchman as missing at this
+point; everything else should pass) and move the state to the bucket.
+
+## 10. Create the secrets
+
+Follow "Secrets the Mac reads" in [infra/oci/README.md](../infra/oci/README.md). With
+its `new_secret` helper, create all four:
+
+```sh
+new_secret tailscale-watchman-authkey   # the auth key from step 8
+new_secret telegram-alerts              # {"token": "...", "chat_id": "..."} for the watchman's bot
+new_secret t212-demo-api                # {"api_key":"...","api_secret":"..."}, Practice account
+new_secret anthropic-platform           # the Claude key, from a $5-limited workspace
+```
+
+## 11. OCI, part 2: the watchman
+
+Now the full apply creates the watchman, which fetches its key and joins the tailnet:
+
+```sh
+cd ~/agent-platform/infra/oci
+tofu init -backend-config="$HOME/.config/agent-platform/oci-backend.hcl"
+tofu apply
+cd ~/agent-platform && ./scripts/oci-attest.sh   # every line should say PASS
+tailscale status | grep watchman                 # within about 5 minutes
+```
+
+If the watchman hasn't joined after 10 minutes, check the secret's name and rebuild it
+with `tofu apply -replace=oci_core_instance.watchman`.
+
+## 12. Connect the Mac to Vault
 
 The Mac reads its two runtime secrets (the Claude key and the Trading 212 demo key) from
 OCI Vault as its own OCI user, which can read those two and nothing else (decisions B59,
@@ -120,9 +188,8 @@ Print it again:
 sudo cat /Users/platform/.oci/oci_api_key_public.pem
 ```
 
-From your admin account, sign in and apply as in "Apply from the Mac" in
-[infra/oci/README.md](../infra/oci/README.md), then follow "Secrets the Mac reads" there:
-create the two secrets, give OpenTofu the Mac's public key, and apply again:
+Give OpenTofu the Mac's public key and apply again, from your admin account, signed in
+as in step 9:
 
 ```sh
 export TF_VAR_mac_api_public_key="$(sudo cat /Users/platform/.oci/oci_api_key_public.pem)"
@@ -158,34 +225,10 @@ Expect `Delivered 2 secret file(s).` If it says `HTTP 404`, that secret has not 
 created yet, or the public key has not been applied. The fetcher tries again every five
 minutes and never prints a secret's value.
 
-## 9. Test a power cut
-
-There is no UPS for now (decision B57), so practise what happens after a power cut.
-Pull the Mac's power cable for ten seconds, then plug it back in.
-
-1. The Mac turns itself back on. That's `autorestart`, set by the playbook.
-2. It waits at the FileVault unlock screen. Nothing runs until you type your password at
-   the keyboard. Planned restarts for macOS updates unlock themselves; only power cuts
-   need you.
-3. After the unlock, launchd starts Colima, the containers, the model and the monitoring.
-   The attestation runs at boot and the heartbeat picks up its result within a minute.
-
-Check it came back:
-
-```sh
-sudo jq '.at, .passed' /var/log/agent-platform/attest-latest.json
-```
-
-While the Mac is down, the watchman stops getting heartbeats and alerts you on Telegram
-(decision B45), so a cut while you are away is not silent. The journal loses nothing it had
-committed, and the execution agent must check its open orders with the broker before it
-trades again.
-
-## 10. Monitoring over Tailscale
+## 13. Monitoring over Tailscale
 
 The bootstrap already started node metrics, the heartbeat and the Prometheus, Loki and
-Grafana stack. They all listen on 127.0.0.1 only. Once the Mac has joined Tailscale
-([infra/tailscale/README.md](../infra/tailscale/README.md)), publish just two of them to
+Grafana stack. They all listen on 127.0.0.1 only. The Mac joined Tailscale in step 8, so publish just two of them to
 the tailnet. The policy lets only you reach Grafana, and only the watchman reach metrics.
 
 ```sh
@@ -203,7 +246,7 @@ Check that the heartbeat would send what you expect:
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.heartbeat --url http://watchman:9101/heartbeat --dry-run
 ```
 
-## 11. Create the root of trust and start the appliance
+## 14. Create the root of trust and start the appliance
 
 The platform's root key lives in the Mac's Secure Enclave and can never be copied off it
 (decisions B6, B46). The helper that uses it is root-owned; the key handle belongs to the
@@ -245,12 +288,21 @@ The kill switch starts **engaged**, so no agent traffic flows until you turn it 
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.appliance.killswitch status --file /Users/platform/appliance/state/killswitch/data.json
 ```
 
+When you are ready to let agents talk to anything, turn it off (and `on` stops everything
+again at once):
+
+```sh
+cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.appliance.killswitch off --file /Users/platform/appliance/state/killswitch/data.json
+```
+
+There are no agents yet, so leave it engaged on setup day.
+
 Things to confirm on the day, because they can only be tested on the real Mac: that the
 Secure Enclave answers a launch daemon with nobody logged in, that Envoy's container user
 can read the trust files through Colima's file share, and that Envoy picks up a new
 certificate set within a minute (`docker logs appliance-envoy-1`).
 
-## 12. Compare the 4-bit and 8-bit local models
+## 15. Compare the 4-bit and 8-bit local models
 
 The bootstrap started vllm-metal with the 4-bit model (decisions B52 to B55). The first
 start downloads about 4.6 GB, so give it a few minutes. Check it answers, then score it:
@@ -275,8 +327,53 @@ Things to confirm on the day, because they can only be tested on the real Mac: t
 Metal works for a launch daemon with nobody logged in, and that containers in Colima
 reach the model through `host.docker.internal:8000`.
 
+## 16. Test a power cut
+
+There is no UPS for now (decision B57), so practise what happens after a power cut. Do it
+last, so it tests the whole stack coming back.
+Pull the Mac's power cable for ten seconds, then plug it back in.
+
+1. The Mac turns itself back on. That's `autorestart`, set by the playbook.
+2. It waits at the FileVault unlock screen. Nothing runs until you type your password at
+   the keyboard. Planned restarts for macOS updates unlock themselves; only power cuts
+   need you.
+3. After the unlock, launchd starts Colima, the containers, the model and the monitoring.
+   The attestation runs at boot and the heartbeat picks up its result within a minute.
+
+Check it came back:
+
+```sh
+sudo jq '.at, .passed' /var/log/agent-platform/attest-latest.json
+```
+
+While the Mac is down, the watchman stops getting heartbeats and alerts you on Telegram
+(decision B45), so a cut while you are away is not silent. The journal loses nothing it had
+committed, and the execution agent must check its open orders with the broker before it
+trades again.
+
+## 17. Final checks
+
+Everything below should be true before you call setup day done:
+
+- `sudo jq '.passed' /var/log/agent-platform/attest-latest.json` prints `true`.
+- `./scripts/oci-attest.sh` prints `All checks passed.`
+- `sudo tail -n 1 /var/log/agent-platform/secrets.log` says `Delivered 2 secret file(s).`
+- Telegram got the watchman's "Mac down" and recovery messages during step 16.
+- Grafana opens from your phone over Tailscale.
+- The kill switch status says engaged.
+- `tofu plan` shows no changes in `infra/github`, `infra/tailscale` and `infra/oci`.
+
+## If a step goes wrong
+
+- **The playbook stops part way:** fix what it names and run it again. Every step from 5
+  on is safe to re-run.
+- **An OpenTofu apply fails part way:** run `tofu plan` again and read it. Never delete
+  state by hand; the state bucket keeps old versions if one needs restoring.
+- **The appliance misbehaves:** engage the kill switch (`killswitch on`) first, then look.
+- **Backups don't exist yet** (increment 9). Until they do, the journal has no copy off
+  the Mac, so don't put anything in it you can't recreate.
+
 ## What comes next
 
-- Increment 2: apply the Tailscale policy, then join the Mac with `tag:mac`
-  ([infra/tailscale/README.md](../infra/tailscale/README.md)).
+- Increment 9: backups and the restore drill.
 - Next: the first agents, behind the appliance.
