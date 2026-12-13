@@ -61,10 +61,6 @@ Rules for the loop:
 - [ ] **OCI signing gap accepted on paper.** OCI API keys must be RSA and the Secure
       Enclave holds only P-256, so the Mac's Vault key is an RSA-3072 software key on the
       FileVault disk (B59, B61). Wave 5's threat model names it as an accepted risk.
-- [ ] **Old M0 code located.** If `autoinvest-m0.tar.gz` from the old project still
-      exists, its adapters, `OrderGuard`, reconciliation and 90 tests save most of
-      wave 6a. If not, 6a is a rebuild.
-
 ## What gets deployed
 
 The whole inventory, by wave. "Built" means code and tests are merged and waiting for the
@@ -95,7 +91,7 @@ build.
 | | 4.5 `ops` agent | B47, B103, B104 | planned |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
-| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B95 | old code |
+| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B95 | rebuild |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
 | | 6d M3 agent veto, forward-only | B90, B91, S7, S8 | planned |
@@ -161,7 +157,10 @@ data to work on until wave 6b, so they wait for it.
 | 4.4 Dashboards | Build B100 and B101 | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
 | 4.5 `ops` agent | Build B103 and B104, register it | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused |
 
-`ops` is the first agent through the whole identity and appliance path, so it proves the
+The non-agent half of SRE (metrics, logs, alerts, the watchman) is already running from
+wave 2, outside the appliance. `ops` is an agent, so it needs identity and the appliance
+first (B47, B49, B103, B104), and the appliance won't start without the root of trust
+(B84): that is why 4.1 and 4.2 come before 4.5. `ops` is the first agent through the whole identity and appliance path, so it proves the
 platform before any agent that touches money. It is the only SRE agent agreed; more need
 their own decisions (wave 7).
 
@@ -197,6 +196,8 @@ gate, execute and journal in that order.
 ### 6a. M0 skeleton: venues, reconciliation, journal
 
 A strategy that deliberately does nothing, so everything except the decision is real.
+The old project's M0 code was not kept, so this is a rebuild from the design in the
+investment reference.
 
 - **Deploy:** the `Venue` interface with backtest, paper and Trading 212 demo
   implementations (A4); the `OrderGuard` write-ahead log (C1); reconcile or halt (A2,
