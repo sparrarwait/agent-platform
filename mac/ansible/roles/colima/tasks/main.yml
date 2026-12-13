@@ -1,6 +1,16 @@
 # Colima runs the agent containers as the platform user, with a fixed CPU and memory slice
 # (decision B31) so overnight backtests cannot starve the natively-run models.
 
+- name: Create the directories Colima shares with the VM (they must exist before it starts)
+  ansible.builtin.file:
+    path: "{{ platform_home }}/{{ item }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  loop: "{{ colima_mounts }}"
+  become: true
+
 - name: Install the Colima launch daemon
   ansible.builtin.template:
     src: colima.plist.j2

@@ -5,260 +5,351 @@
 # it yet, saying what a person checks instead; the weekly review lists every `review` entry,
 # so these are the gaps to close, not a way to skip the rule.
 #
+# `state` says how far each decision has got: `planned` (agreed, nothing built yet), `built`
+# (code and tests merged, not yet running on a real host or account) or `deployed`
+# (running, and checked on the live system). The compliance report uses it so a control
+# designed in code is never read as one that is in force (the 13 Dec 2026 review found the
+# repo's own GitHub settings agreed and tested but never applied).
+#
 # tests/test_decisions.py fails the pull request if a decision has no entry, an entry names a
 # test that doesn't exist, or an entry points at a decision that doesn't exist.
 
 B1:
+  state: built
   tests: [test_oci_watchman.py::test_arm_instances_fit_the_always_free_allowance]
   review: The Mac is primary compute and OCI stays the watchman, backup site and secret store.
 B2:
+  state: built
   tests: [test_mac_ansible.py::test_playbook_syntax]
   review: The OCI Linux side is not yet configured with Ansible.
 B3:
+  state: built
   review: The CI infra job runs `tofu validate` on every root module; no test asserts OpenTofu over Terraform.
 B4:
+  state: built
   tests:
     - test_oci_network.py::test_no_ingress_rules_anywhere
     - test_tailscale_policy.py::test_grants_match_the_expected_matrix_exactly
 B5:
+  state: built
   tests: [test_oci_network.py::test_vault_is_the_free_default_type]
   review: Secrets reach agents only from Vault; increment 4 adds the rotation drill.
 B6:
+  state: built
   tests:
     - test_identity.py::test_certificate_expires_after_one_hour
     - test_identity.py::test_secure_enclave_helper_never_exports_the_private_key
 B7:
+  state: built
   tests:
     - test_appliance.py::test_every_request_is_checked_by_opa_and_fails_closed
     - test_appliance.py::test_envoy_is_the_only_door_from_the_agents_network
 B8:
+  state: built
   tests: [test_mac_monitoring.py::test_telemetry_to_vendors_is_off]
   review: No test yet checks that services emit OpenTelemetry.
 B9:
+  state: built
   tests: [test_heartbeat.py::test_silence_alerts_once_then_recovers_once]
   review: The Mac does not yet monitor OCI; only the watchman monitors the Mac.
 B10:
+  state: built
   tests:
     - test_mac_ansible.py::test_colima_daemon_runs_as_platform_user_with_fixed_resources
     - test_mac_ansible.py::test_brewfile_has_no_casks_and_only_reviewed_taps
 B11:
+  state: built
   tests: [test_mac_ansible.py::test_vllm_serves_the_chosen_variant_on_loopback_as_platform_user]
 B12:
+  state: deployed
   tests: [test_decision_guards.py::test_b12_every_free_scanner_still_runs_in_ci]
 B13:
+  state: deployed
   tests: [test_decision_guards.py::test_b13_no_workflow_uses_a_self_hosted_runner]
 B14:
+  state: deployed
   tests: [test_decision_guards.py::test_b14_b23_repository_settings_code_keeps_the_agreed_settings]
 B15:
+  state: built
   review: The Mac is on Wi-Fi; the watchman treats a dropout as an outage (covered by B45's silence alert).
 B16:
+  state: built
   review: Recovery codes are in Bitwarden with a paper copy. Only Chris can check this.
 B17:
+  state: built
   tests:
     - test_heartbeat.py::test_telegram_uses_verified_tls
     - test_heartbeat.py::test_telegram_token_with_unexpected_characters_is_refused
 B18:
+  state: built
   review: Data flows to the ServiceNow employee instance only as permitted; increment 10 builds it.
 B19:
+  state: built
   tests: [test_decision_guards.py::test_b19_oci_budget_tripwire_stays_at_one_dollar_with_alerts]
 B20:
+  state: deployed
   tests: [test_repo_hygiene.py::test_actions_are_pinned_to_full_sha]
 B21:
+  state: deployed
   tests: [test_canary.py::test_scanner_flags_a_planted_secret]
 B22:
+  state: built
   review: Settings live in infra/github; a plan from Chris's machine should show no drift.
 B23:
+  state: deployed
   tests: [test_decision_guards.py::test_b14_b23_repository_settings_code_keeps_the_agreed_settings]
 B25:
+  state: built
   tests:
     - test_oci_network.py::test_no_internet_gateway
     - test_oci_network.py::test_every_subnet_forbids_public_ips
 B26:
+  state: built
   tests: [test_repo_hygiene.py::test_no_cloud_identifiers_or_ip_addresses]
 B27:
+  state: built
   tests: [test_mac_ansible.py::test_platform_user_is_not_an_admin_name]
 B28:
+  state: built
   tests: [test_host_attest.py::test_hardened_mac_passes_every_check]
 B29:
+  state: built
   tests:
     - test_mac_ansible.py::test_only_builtin_modules_are_used
     - test_mac_ansible.py::test_no_shell_module
 B30:
+  state: built
   tests:
     - test_mac_ansible.py::test_attestation_daemon_runs_root_owned_code_in_isolated_mode
     - test_host_attest.py::test_every_check_fails_closed
 B31:
+  state: built
   tests:
     - test_mac_ansible.py::test_memory_budget_fits
     - test_mac_monitoring.py::test_stack_fits_inside_the_colima_budget
 B32:
+  state: built
   tests:
     - test_tailscale_policy.py::test_broker_and_reporting_routes_are_separate_ports
     - test_tailscale_policy.py::test_only_the_mac_can_use_the_broker_proxy
 B33:
+  state: built
   tests: [test_tailscale_policy.py::test_tailscale_tests_agree_with_the_offline_evaluation]
 B34:
+  state: built
   tests:
     - test_tailscale_policy.py::test_only_admins_own_tags
     - test_tailscale_policy.py::test_nothing_reaches_peoples_devices
 B35:
+  state: built
   tests:
     - test_oci_network.py::test_reporting_database_is_free_locked_down_and_one_way
     - test_journal.py::test_export_since_feeds_the_nightly_push
 B37:
+  state: built
   tests: [test_oci_network.py::test_buckets_are_private_encrypted_and_keep_history]
 B38:
+  state: built
   tests:
     - test_oci_watchman.py::test_each_port_is_tied_to_its_own_list
     - test_oci_watchman.py::test_squid_listens_only_on_the_tailnet_and_denies_by_default
+    - test_oci_watchman.py::test_reporting_proxy_reaches_only_this_database
+    - test_oci_watchman.py::test_broker_proxy_reaches_only_trading212
+    - test_oci_watchman.py::test_auth_key_fetch_retries_before_tailscale_up
 B39:
+  state: built
   tests:
     - test_journal.py::test_history_cannot_be_rewritten_through_sqlite
     - test_journal.py::test_tampering_behind_sqlites_back_is_detected
     - test_journal.py::test_unattributed_writes_are_refused
 B40:
+  state: built
   tests:
     - test_host_attest.py::test_a_new_listener_on_the_network_is_drift
     - test_mac_monitoring.py::test_ports_are_published_on_loopback_only
 B41:
+  state: built
   tests:
     - test_host_heartbeat.py::test_body_is_small
     - test_host_heartbeat.py::test_attestation_fails_closed
 B42:
+  state: built
   tests:
     - test_mac_monitoring.py::test_images_are_pinned_by_digest
     - test_mac_monitoring.py::test_containers_are_locked_down
     - test_appliance.py::test_services_are_pinned_and_locked_down
 B45:
+  state: built
   tests:
     - test_heartbeat.py::test_silence_alerts_once_then_recovers_once
     - test_heartbeat.py::test_failed_attestation_alerts_on_change_only
     - test_heartbeat.py::test_journal_going_backwards_alerts_once_and_recovers_when_caught_up
 B46:
+  state: built
   tests:
     - test_identity.py::test_intermediate_not_endorsed_by_the_root_is_refused
     - test_identity.py::test_intermediate_expires_after_a_day
 B47:
+  state: built
   tests:
     - test_identity.py::test_registry_mistakes_are_refused
     - test_identity.py::test_only_execution_can_reach_the_broker
     - test_identity.py::test_revoked_agent_is_locked_out
 B48:
+  state: built
   tests:
     - test_identity.py::test_replayed_request_is_refused
     - test_identity.py::test_tampered_request_is_refused
     - test_identity.py::test_stale_request_is_refused
 B49:
+  state: built
   tests:
     - test_appliance.py::test_agents_network_has_no_way_out
     - test_appliance.py::test_kill_switch_fails_closed
 B50:
+  state: built
   tests:
     - test_appliance.py::test_litellm_has_a_global_spend_cap_and_no_inline_keys
     - test_appliance.py::test_agent_budgets_cannot_exceed_the_cap
 B51:
+  state: built
   tests:
     - test_appliance.py::test_broker_host_goes_through_the_watchman_tunnel_only
     - test_appliance.py::test_live_broker_has_no_route_until_the_registry_grants_it
 B52:
+  state: built
   tests:
     - test_mac_ansible.py::test_brewfile_has_no_casks_and_only_reviewed_taps
     - test_mac_ansible.py::test_every_tapped_formula_has_its_tap_declared
 B53:
+  state: built
   tests:
     - test_mac_ansible.py::test_vllm_memory_share_stays_inside_the_model_budget
     - test_mac_ansible.py::test_litellm_routes_to_the_served_model_name
 B54:
+  state: built
   tests: [test_mac_ansible.py::test_model_variants_differ_only_in_bit_width]
 B55:
+  state: built
   tests:
     - test_models_compare.py::test_remote_endpoints_are_refused
     - test_models_compare.py::test_run_scores_records_and_reports
 B56:
+  state: built
   tests:
     - test_host_attest.py::test_remote_login_or_screen_sharing_listening_is_drift
     - test_tailscale_policy.py::test_nothing_can_ssh_to_any_server
   review: The screen locks immediately when idle. No test checks this yet.
 B57:
+  state: built
   tests:
     - test_mac_ansible.py::test_pmset_never_sleeps_and_restarts_after_power_loss
     - test_mac_ansible.py::test_attestation_daemon_runs_root_owned_code_in_isolated_mode
   review: No test yet checks the journal's synchronous = FULL, containers' unless-stopped, or that the execution agent reconciles before ordering after a restart (it isn't built yet).
 B58:
+  state: built
   tests: [test_oci_watchman.py::test_watchman_has_no_ssh_and_uses_run_command]
 B62:
+  state: deployed
   tests:
     - test_decisions.py::test_every_live_decision_says_how_it_is_enforced
     - test_decisions.py::test_enforcement_entries_name_real_tests
+    - test_decisions.py::test_amendments_are_marked_on_both_decisions
+    - test_decisions.py::test_every_decision_says_how_far_it_has_got
 B59:
+  state: built
   tests:
     - test_mac_ansible.py::test_the_macs_ocids_stay_out_of_the_repo
     - test_secrets_fetch.py::test_fingerprint_matches_openssl_md5_of_der
+    - test_mac_ansible.py::test_colima_mounts_only_what_containers_use_and_logs_read_only
   review: The private key exists only in ~platform/.oci on the Mac. Only Chris can check this.
 B60:
+  state: built
   tests: [test_oci_network.py::test_state_backend_is_the_private_bucket_and_names_no_namespace]
   review: State has been migrated to the bucket with scripts/oci-state-to-bucket.sh and the local copy shredded. Only Chris can check this.
 B61:
+  state: built
   tests:
     - test_oci_network.py::test_mac_identity_reads_only_its_named_secrets
     - test_oci_network.py::test_no_live_trading212_secret_until_the_live_tier
   review: The Anthropic workspace's monthly spend limit is $5. Only Chris can check this.
 B80:
+  state: built
   tests:
     - test_mac_ansible.py::test_secrets_fetcher_runs_as_platform_user_at_boot_and_retries
     - test_secrets_fetch.py::test_only_the_broker_agent_gets_the_trading_212_secret
     - test_secrets_fetch.py::test_run_delivers_private_files
     - test_secrets_fetch.py::test_a_failed_fetch_keeps_the_last_good_copy
+    - test_secrets_fetch.py::test_an_agent_that_loses_broker_access_loses_its_secret
 B81:
+  state: built
   tests:
     - test_runtime_requirements.py::test_runtime_requirements_cover_exactly_the_runtime_dependencies
     - test_runtime_requirements.py::test_every_pin_carries_hashes
     - test_mac_ansible.py::test_runtime_packages_install_from_hashes_only
 B82:
+  state: built
   tests:
     - test_appliance.py::test_rotation_swaps_current_atomically_and_keeps_two_sets
     - test_appliance.py::test_envoy_reads_certificates_through_sds_that_follows_current
     - test_issuerd.py::test_server_certificate_never_outlives_the_refresh_margin
   review: That Envoy really picks up a new set inside Colima's file share is checked on setup day.
 B83:
+  state: built
   tests:
     - test_issuerd.py::test_a_key_that_is_not_the_pinned_root_is_never_used
     - test_issuerd.py::test_refreshes_reuse_the_intermediate_until_near_expiry
     - test_mac_ansible.py::test_issuer_runs_as_platform_user_from_the_root_owned_venv
 B84:
+  state: built
   tests:
     - test_mac_ansible.py::test_kill_switch_starts_engaged_and_is_never_overwritten
     - test_mac_ansible.py::test_appliance_only_starts_when_nothing_is_missing
 B85:
+  state: built
   tests:
     - test_analytics.py::test_duckdb_fits_beside_the_always_on_containers
     - test_analytics.py::test_duckdb_leaves_cpu_for_the_rest_of_the_mac
     - test_analytics.py::test_the_journal_is_attached_read_only
     - test_analytics.py::test_spill_directory_is_on_the_data_volume_and_not_backed_up
-  review: The first analytics agent's code applies settings_sql() on every DuckDB connection.
+    - test_analytics.py::test_no_extension_is_downloaded_and_settings_are_locked_last
+    - test_analytics.py::test_duckdb_reads_the_hourly_copy_not_the_live_journal
+    - test_analytics.py::test_only_one_duckdb_job_holds_the_lock
+    - test_analytics.py::test_snapshot_is_a_consistent_rollback_journal_copy
+    - test_mac_ansible.py::test_journal_copy_for_duckdb_runs_hourly_as_platform_user_from_root_owned_code
+  review: The first analytics agent's code runs every DuckDB connection inside one_at_a_time() and applies settings_sql(), and its image installs the listed extensions from a pinned DuckDB release with checked hashes.
 B90:
+  state: planned
   review: The investment agents aren't built yet. When they are, add a test that a symbol outside the screen's shortlist is dropped and logged.
 B91:
+  state: planned
   review: The test loop isn't built yet. When it is, add a test that the historical loop never calls a model, and that each agent choice records its model.
 B92:
+  state: planned
   review: Stops aren't built yet. When they are, add a test that lowering a stop is refused and that the starting level sits in 10 to 15%.
 B93:
+  state: planned
   review: config/agents.yaml gives broker access to Trading 212 only; check that no crypto venue is added.
 B94:
+  state: planned
   review: No market data provider is configured yet; check that no paid data subscription is added.
 B95:
+  state: planned
   tests: [test_secrets_fetch.py::test_there_is_no_live_trading_secret]
   review: The live account is a Stocks ISA funded with £30 a month. Only Chris can check this.
+B96:
+  state: built
+  tests: [test_oci_network.py::test_applies_use_a_browser_session_not_a_stored_admin_key]
+  review: The bootstrap API key from any Cloud Shell break-glass has been deleted. Only Chris can check this.
 B97:
+  state: deployed
   tests:
     - test_compliance.py::test_control_map_is_valid
     - test_compliance.py::test_report_is_up_to_date
     - test_compliance.py::test_full_coverage_must_map_every_id_and_nothing_else
     - test_compliance.py::test_a_stale_standards_check_fails
-B96:
-  tests: [test_oci_network.py::test_applies_use_a_browser_session_not_a_stored_admin_key]
-  review: The bootstrap API key from any Cloud Shell break-glass has been deleted. Only Chris can check this.
 B98:
+  state: built
   tests:
     - test_tax_check.py::test_tax_thresholds_are_current
     - test_tax_check.py::test_stale_thresholds_stop_every_action
@@ -266,31 +357,44 @@ B98:
     - test_tax_check.py::test_every_heads_up_carries_the_disclaimer
   review: The checks aren't wired into trade execution yet (no order code exists). When it is, call tax_check.check before each order and transfer, and refuse on a `stop`.
 B99:
+  state: planned
   review: Not built yet. When built, add tests that every rule file passes `promtool check rules`, every rule has a `tier` label of urgent or digest, Alertmanager is pinned and bound to 127.0.0.1, and the Mac's Telegram secret is not the watchman's.
 B100:
+  state: planned
   review: Not built yet. When built, add a test that every dashboard JSON parses, uses only the provisioned data source UIDs, and that provisioning sets the dashboards read-only.
 B101:
+  state: planned
   review: Not built yet. When built, add tests that prometheus.yml scrapes Envoy, OPA, LiteLLM and vllm, that each new port is published on 127.0.0.1 only, and that Alloy's OTLP receiver binds to 127.0.0.1.
 B102:
+  state: planned
   review: Not built yet. When built, add tests that prometheus.yml scrapes the watchman on 9100 and that an urgent rule fires on 10 minutes of watchman silence.
 B103:
+  state: planned
   review: Not built yet. When built, add tests that the ops agent has no egress, no broker access and a $1 budget in config/agents.yaml, and that OPA allows it only GET on the Prometheus and Loki query paths.
 B104:
+  state: planned
   review: Not built yet. When built, add OPA tests that the ops agent can set the kill switch to engaged and is refused when it tries to disengage it or reach anything else.
 B105:
+  state: built
   tests:
     - test_identity.py::test_software_keys_are_p384_and_certificates_use_sha384
     - test_appliance.py::test_appliance_server_key_is_p384
   review: Agent keys and the Secure Enclave root are still P-256; revisit agent keys when the first agent is built.
 B106:
+  state: planned
   review: Not built yet. When paper trading is built, add a test that the live strategy's schedule and rules are not changed by paper portfolio settings, and that every paper portfolio records its variant and model.
 B107:
+  state: planned
   review: Not built yet. When paper portfolios are built, add a test that the registry gives paper agents no Claude budget, so they can only use the local model.
 B108:
+  state: planned
   review: Not built yet. When built, add tests that the utilisation dashboard JSON exists and that the watchman's batch unit runs at the lowest priority with the reserved slice; a person checks the weekly digest for time outside the band.
 B109:
+  state: planned
   review: Not built yet. A person checks that the reporting database holds no AI provider credentials (no DBMS_CLOUD_AI profile) and that no Agent Factory install exists, until a later decision allows one.
 B110:
+  state: planned
   review: Not built yet. When the backtest loop is built, add a test that the nightly loop reads market data only from the local Parquet path and has no OCI dependency, and that the watchman's sweep unit runs at the lowest priority and writes results only to its Object Storage prefix.
 B111:
-  review: Not built yet. When the export is built, replace test_journal.py::test_export_since_feeds_the_nightly_push with a test that the export writes Parquet to the reporting bucket, and add an OpenTofu test that the database's resource principal can only read that bucket and nothing can write from the database to the Mac.
+  state: planned
+  review: Not built yet. When the export is built, replace test_journal.py::test_export_since_feeds_the_nightly_push with a test that the export writes Parquet to the reporting bucket, and add an OpenTofu test that the database's resource principal can only read that bucket and nothing can write from the database to the Mac. Then remove the Mac's grant to the watchman's port 3129 in infra/tailscale (Chris's devices keep it for APEX).

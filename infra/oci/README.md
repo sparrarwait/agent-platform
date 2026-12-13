@@ -12,14 +12,15 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |
 | Bucket `platform-backups` | Private, encrypted; a 30-day retention rule stops past copies being overwritten or deleted |
 | Autonomous Database `platform-reporting` (Always Free, 26ai) | One-way reporting copy of the journal for APEX, Graph and OML; ACL allows only the platform's NAT address; mTLS required |
-
 | Watchman instance (2 OCPU / 12 GB Arm, Ubuntu 24.04) | Tailnet member `tag:watchman`; proxies 3128 (Trading 212 only) and 3129 (reporting database only), node metrics on 9100; reads its Tailscale key from Vault |
 
-Before the first apply, in the Tailscale admin console create an auth key
+The first apply leaves out the watchman (step 3), because it reads two secrets from the
+Vault that apply creates. Between that apply and the next one, in the Tailscale admin
+console (after the Tailscale policy is applied, so the tag exists) create an auth key
 (**Settings → Keys → Generate auth key**: one-off, pre-approved, tag `tag:watchman`),
 then store it in the Vault as a secret named `tailscale-watchman-authkey`
 (**Identity & Security → Vault → platform → Secrets → Create secret**). The watchman
-reads it once at first boot.
+reads it at first boot, retrying for up to 10 minutes.
 
 Also create a Vault secret named `telegram-alerts` holding
 `{"token": "<bot token from @BotFather>", "chat_id": "<your chat id>"}`. The
@@ -60,14 +61,17 @@ Mac's encrypted disk for this one run:
 printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
 tofu init
 tofu plan     # read it: everything should be "create", nothing "destroy"
-tofu apply
-cd ~/agent-platform && ./scripts/oci-attest.sh   # every line should say PASS
+tofu apply -exclude=oci_core_instance.watchman   # the watchman waits for its secrets
+cd ~/agent-platform && ./scripts/oci-attest.sh   # all PASS except the watchman, not built yet
 ./scripts/oci-state-to-bucket.sh
 ```
 
 The last command creates the bucket's S3-style credential in your admin account's
 `~/.aws/credentials`, copies the state across, checks it arrived and deletes the
 local copy. State holds the database password, so it shouldn't stay on disk.
+
+**Then create the secrets** (the two above, and the two in "Secrets the Mac reads"
+below), and run step 4: that apply builds the watchman.
 
 **4. Every apply after that:**
 
@@ -171,7 +175,7 @@ If the DuckDB plus Parquet decision (M1) is agreed, OCI's part is small and free
   backups. Snapshots need a size budget, and the $1 tripwire catches any overspill.
 - No paid service. The OCI AI Data Platform was rejected at about £125 a month.
 
-**The reporting database's nightly feed (B35, as the investment thread is amending it).**
+**The reporting database's nightly feed (B35, refined by B111).**
 The Autonomous Database loads its reporting copy from Parquet in Object Storage,
 not from a direct push. That Parquet goes in a **separate bucket,
 `platform-reporting-feed`**, not in `platform-snapshots`:
@@ -190,8 +194,15 @@ not from a direct push. That Parquet goes in a **separate bucket,
 - Space: state and the backups' 30 days take very little. Snapshots and the feed
   share what's left, so the snapshot size budget is set with the feed in mind.
 
-Both buckets and their identities become one new OCI decision (the next free number
-from B63) and a pull request when M1 is agreed.
+B110 also runs large parameter sweeps on OCI Always Free compute. Before that is
+built, B112 also has to say how sweep code reaches the watchman (it has no SSH and is
+rebuilt from cloud-init, so the code would come from a pinned, hash-checked bundle in
+Object Storage), which unprivileged user runs it at the lowest priority with B108's
+reserved slice, and the one policy that lets the watchman write results to the
+snapshots bucket and nothing else.
+
+Both buckets and their identities become one new OCI decision (B112, the next
+number) and a pull request when M1 is agreed.
 
 ## Things to confirm on the first apply
 

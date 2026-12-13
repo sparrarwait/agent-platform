@@ -33,18 +33,23 @@ files. Real values live in OCI Vault and are injected at runtime.
 
 ## Build plan
 
+How far each decision has got (planned, built or deployed) is recorded per decision in
+[enforcement.yaml](docs/decisions/enforcement.yaml), and the compliance report shows which
+controls are running rather than only designed.
+
 | # | Increment | Status |
 |---|---|---|
-| 0 | Repo foundation: CI security pipeline, decision log, hygiene tests | Done |
+| 0 | Repo foundation: CI security pipeline, decision log, hygiene tests | Done; repository settings applied by hand on 13 Dec 2026, adopted by `infra/github` on setup day |
 | 1 | Mac base: Brewfile, Ansible, hardening, attestation tests ([setup day](docs/mac-setup.md)) | Ready for the Mac |
 | 2 | Private network: Tailscale with ACL tests ([infra/tailscale](infra/tailscale)) | Ready to apply |
 | 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Code merged |
-| 4 | Secrets: Vault as store of record, rotation drill | Mac key and fetcher ready; Vault side in the OCI thread |
-| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Mac side ready; watchman receiver in the OCI thread |
+| 4 | Secrets: Vault as store of record, rotation drill | Mac key, fetcher and Vault code ready; rotation drill not started |
+| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Mac stack and watchman receiver ready; alerting, dashboards and the ops agent (B99 to B104) planned |
 | 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Code and tests ready; root key created on setup day |
 | 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed by Ansible with rotating certificates; starts on setup day |
 | 8 | Local models: vllm-metal, quantisation comparison | Service, eval cases and harness ready; run on setup day |
 | 9 | Backups and restore drill | Not started |
+| — | Analytics: DuckDB on the Mac, Parquet snapshots, reporting feed (B85, B110, B111) | DuckDB limits and journal copy built; buckets and sweeps planned (B112) |
 | 10 | ServiceNow: traces and evals to the employee instance | Not started |
 
 ## Standards

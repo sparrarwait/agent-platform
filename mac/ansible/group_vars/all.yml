@@ -12,6 +12,7 @@ platform_data_dirs:
   - models         # model weights cache for vllm-metal
   - staging        # files waiting for encrypted backup to OCI
   - duckdb-spill   # DuckDB scratch for queries bigger than memory; never backed up (B85)
+  - journal-snapshot # hourly read-only copy of the journal for DuckDB (B85); never backed up
 
 # Root-owned copy of the platform code that root-run jobs execute (never user-writable).
 deploy_root: /opt/agent-platform
@@ -30,10 +31,17 @@ ssh_password_authentication: false
 # checks the memory budget adds up.
 total_memory_gb: 32
 macos_reserve_gb: 5     # macOS, Tailscale, monitoring agents
-model_budget_gb: 16     # vllm-metal: a 4-bit 14B model or a 4-bit 30B-class MoE
+model_budget_gb: 16     # vllm-metal: Qwen3-8B at 4 or 8 bits (B53, B54); 14B and larger were rejected
 colima_memory_gb: 9     # agents, backtest workers, Prometheus/Loki/Grafana
 colima_cpus: 8          # overnight backtests use these; models mostly use the GPU
 colima_disk_gb: 60      # of 256 GB; model weights live outside the VM
+# The only parts of the platform home the VM can see (all writable). Never add the home
+# itself, .oci or identity: a container escape would then reach the Vault key.
+colima_mounts:
+  - appliance
+  - monitoring
+  - agents
+  - data
 
 # Power: an always-on host must never sleep and must come back after a power cut.
 pmset_settings:

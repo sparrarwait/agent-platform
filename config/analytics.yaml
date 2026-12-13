@@ -12,5 +12,18 @@ duckdb:
   # data/marketdata, which is.
   temp_directory: /data/duckdb-spill
   max_temp_directory_size_gb: 20
-  # Read-only by default: the journal is read through a read-only attach and never written.
+  # Extensions are code, so they are never downloaded at run time. The agent image ships
+  # each one in this directory, installed at build time from a pinned DuckDB release with
+  # checked hashes; every connection loads only those listed here, turns automatic
+  # install and load off, and then locks its configuration so agent code can't raise
+  # these limits or switch downloads back on.
+  extension_directory: /opt/duckdb/extensions
+  extensions: [sqlite]        # add httpfs when an agent first reads Object Storage
+  # The journal is never opened live from a container: SQLite's WAL mode can't be shared
+  # across the VM boundary. An hourly job on the Mac copies it here (VACUUM INTO), and
+  # DuckDB attaches the copy read-only. It is at most an hour old.
+  journal_snapshot: /data/journal-snapshot/journal.db
   journal_attach_read_only: true
+  # One DuckDB job at a time: each connection holds this lock, so two agents can never
+  # take 2 x memory_limit_gb out of Colima together. Others wait their turn.
+  lock_file: /data/duckdb-spill/.lock

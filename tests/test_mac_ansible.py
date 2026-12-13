@@ -250,10 +250,25 @@ def test_heartbeat_runs_every_minute_as_platform_user_from_root_owned_code():
     assert args[args.index("--url") + 1] == "http://watchman:9101/heartbeat"
 
 
-def test_colima_mounts_home_and_logs_read_only():
+def test_journal_copy_for_duckdb_runs_hourly_as_platform_user_from_root_owned_code():
+    plist = _plist("analytics", "journal-snapshot.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    assert plist["StartInterval"] == 3600 and plist["RunAtLoad"] is True
+    assert plist["WorkingDirectory"].startswith(VARS["deploy_root"])
+    args = plist["ProgramArguments"]
+    assert args[args.index("-m") + 1] == "agent_platform.analytics.snapshot"
+    home = f"/Users/{VARS['platform_user']}"
+    assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
+    assert args[args.index("--out") + 1] == f"{home}/data/journal-snapshot/journal.db"
+
+
+def test_colima_mounts_only_what_containers_use_and_logs_read_only():
     args = _plist("colima", "colima.plist.j2")["ProgramArguments"]
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
-    assert mounts == [f"/Users/{VARS['platform_user']}:w", VARS["log_dir"]]
+    home = f"/Users/{VARS['platform_user']}"
+    assert mounts == [f"{home}/{d}:w" for d in ("appliance", "monitoring", "agents", "data")] + [VARS["log_dir"]]
+    # The Vault key and the Secure Enclave key handle never reach the VM (decision B85 review, M1).
+    assert f"{home}:w" not in mounts and f"{home}/.oci:w" not in mounts and f"{home}/identity:w" not in mounts
 
 
 def test_vllm_serves_the_chosen_variant_on_loopback_as_platform_user():

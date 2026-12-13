@@ -129,3 +129,13 @@ def test_security_policy_offers_private_reporting():
     text = (ROOT / "SECURITY.md").read_text()
     assert "private vulnerability reporting" in text
     assert "Revoke" in text, "the leaked-credential steps must stay"
+
+
+def test_a_control_is_deployed_only_when_every_decision_it_cites_is():
+    data = {"controls": [
+        {"id": "CSF:A", "title": "a", "status": "met", "decisions": ["B1", "B2"]},
+        {"id": "CSF:B", "title": "b", "status": "met", "decisions": ["B1"]},
+        {"id": "CSF:C", "title": "c", "status": "met", "tests": ["t.py::test_x"]},
+    ]}
+    cs = compliance.controls(data, {}, {"B1": "deployed", "B2": "built"})
+    assert [c.deployed for c in cs] == [False, True, False]
