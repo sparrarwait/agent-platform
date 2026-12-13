@@ -121,3 +121,49 @@ def test_enforcement_entries_name_real_tests():
             if test_name not in names:
                 problems.append(f"{did}: {ref} doesn't exist")
     assert not problems, "\n".join(problems)
+
+
+# --- Amendments are marked at both ends (added after the 13 Dec 2026 review) --------------
+
+REFINES = re.compile(r"\bRefines ([^.|]*)")
+REFINED_BY = re.compile(r"\brefined by ([^.|]*)", re.IGNORECASE)
+
+
+def _named(pattern: re.Pattern, text: str) -> set[str]:
+    return {b for m in pattern.finditer(text) for b in re.findall(r"\bB\d+\b", m.group(1))}
+
+
+def test_amendments_are_marked_on_both_decisions():
+    """A decision that refines another says so, and the one refined says "Refined by" back.
+
+    Otherwise a rule changes while the row that readers find first still states the old one
+    (B60 said the state key lived in Cloud Shell long after B96 moved it).
+    """
+    text = {r[0]: r[1] for r in rows()}
+    problems = []
+    for did, decision in text.items():
+        for target in _named(REFINES, decision):
+            if target not in text:
+                problems.append(f"{did} refines {target}, which doesn't exist")
+            elif did not in _named(REFINED_BY, text[target]):
+                problems.append(f"{did} refines {target}, but {target} doesn't say 'Refined by {did}'")
+        for source in _named(REFINED_BY, decision):
+            if source not in text:
+                problems.append(f"{did} is refined by {source}, which doesn't exist")
+            elif did not in _named(REFINES, text[source]):
+                problems.append(f"{did} says it is refined by {source}, but {source} doesn't say 'Refines {did}'")
+    assert not problems, "\n".join(sorted(problems))
+
+
+STATES = {"planned", "built", "deployed"}
+
+
+def test_every_decision_says_how_far_it_has_got():
+    problems = []
+    for did, entry in enforcement().items():
+        state = (entry or {}).get("state")
+        if state not in STATES:
+            problems.append(f"{did}: state must be one of {sorted(STATES)}, got {state!r}")
+        elif "Not built yet" in str(entry.get("review", "")) and state != "planned":
+            problems.append(f"{did}: its review note says it isn't built, so its state is `planned`")
+    assert not problems, "\n".join(problems)

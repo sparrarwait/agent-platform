@@ -61,6 +61,7 @@ class Control:
     note: str = ""
     gap: str = ""
     evidence: list[str] = field(default_factory=list)  # tests resolved via decisions, plus direct
+    deployed: bool = False  # every decision it cites is running on the live system
 
 
 def load(path: Path = CONTROLS) -> dict:
@@ -82,6 +83,11 @@ def decision_tests(path: Path = ENFORCEMENT) -> dict[str, list[str]]:
     return {did: list((entry or {}).get("tests") or []) for did, entry in data.items()}
 
 
+def decision_states(path: Path = ENFORCEMENT) -> dict[str, str]:
+    data = yaml.safe_load(path.read_text()) or {}
+    return {did: str((entry or {}).get("state", "")) for did, entry in data.items()}
+
+
 def existing_tests(tests_dir: Path = TESTS) -> set[str]:
     names = set()
     for path in sorted(tests_dir.glob("test_*.py")):
@@ -92,7 +98,8 @@ def existing_tests(tests_dir: Path = TESTS) -> set[str]:
     return names
 
 
-def controls(data: dict, enforced: dict[str, list[str]]) -> list[Control]:
+def controls(data: dict, enforced: dict[str, list[str]], states: dict[str, str] | None = None) -> list[Control]:
+    states = states or {}
     out = []
     for raw in data.get("controls") or []:
         raw = raw or {}
@@ -114,6 +121,7 @@ def controls(data: dict, enforced: dict[str, list[str]]) -> list[Control]:
         for t in c.tests:
             seen.setdefault(t, None)
         c.evidence = list(seen)
+        c.deployed = bool(c.decisions) and all(states.get(d) == "deployed" for d in c.decisions)
         out.append(c)
     return out
 
@@ -243,6 +251,12 @@ def render(data: dict, cs: list[Control]) -> str:
         "",
         summary(data, cs),
         "",
+        f"Of the {sum(c.status == 'met' for c in cs)} met controls, "
+        f"{sum(c.status == 'met' and c.deployed for c in cs)} rest only on decisions that are deployed "
+        "(running and checked on the live system). The rest are met in code and tests but not yet "
+        "running: see the Deployed column, and `state` in "
+        "[enforcement.yaml](../decisions/enforcement.yaml).",
+        "",
         "Statuses: " + "; ".join(f"**{s.replace('_', ' ')}**: {m}" for s, m in STATUSES.items()) + ".",
         "",
         "## Gaps to close",
@@ -265,12 +279,13 @@ def render(data: dict, cs: list[Control]) -> str:
             + (f" {_cell(fw['note'])}" if fw.get("note") else "")
         )
     for key, fw in data["frameworks"].items():
-        out += ["", f"## {fw['title']}", "", "| Control | Status | Decisions | Tests | Notes |", "|---|---|---|---|---|"]
+        out += ["", f"## {fw['title']}", "", "| Control | Status | Deployed | Decisions | Tests | Notes |", "|---|---|---|---|---|---|"]
         for c in (c for c in cs if c.framework == key):
             notes = " ".join(x for x in (c.note, f"Gap: {c.gap}" if c.gap else "") if x)
             tests = "<br>".join(f"`{t}`" for t in c.evidence)
             out.append(
-                f"| {c.id.split(':', 1)[1]} {_cell(c.title)} | {c.status} | {', '.join(c.decisions)} | {tests} | {_cell(notes)} |"
+                f"| {c.id.split(':', 1)[1]} {_cell(c.title)} | {c.status} | {'yes' if c.deployed else 'no'} "
+                f"| {', '.join(c.decisions)} | {tests} | {_cell(notes)} |"
             )
     return "\n".join(out) + "\n"
 
@@ -279,7 +294,7 @@ def build() -> tuple[dict, list[Control], list[str]]:
     data = load()
     enforced = decision_tests()
     problems = validate(data, live_decisions(), enforced, existing_tests())
-    return data, controls(data, enforced), problems
+    return data, controls(data, enforced, decision_states()), problems
 
 
 def main(argv: list[str] | None = None) -> int:
