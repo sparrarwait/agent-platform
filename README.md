@@ -33,6 +33,8 @@ files. Real values live in OCI Vault and are injected at runtime.
 
 ## Build plan
 
+The [day one readiness playbook](docs/day-one-playbook.md) sets the order these go live in, through to the investment framework, each in a deploy, test, repair, deploy loop.
+
 How far each decision has got (planned, built or deployed) is recorded per decision in
 [enforcement.yaml](docs/decisions/enforcement.yaml), and the compliance report shows which
 controls are running rather than only designed.

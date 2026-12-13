@@ -1,0 +1,297 @@
+# Day one readiness playbook
+
+Everything this platform deploys, in the order it goes live, from an empty Mac to the
+agentic investment framework trading on Trading 212 demo, and the loop that runs after.
+[Setup day](mac-setup.md) is the copy-and-paste detail for waves 1 to 4; this playbook
+says what each wave deploys, how it is proven, and what to do when reality disagrees with
+the plan. It will.
+
+"Day one" is a sequence, not a calendar day. Waves 1 and 2 fit in one long session if
+nothing breaks. The investment framework (wave 6) takes weeks, because its milestones
+have run-time exit tests (seven clean reconciliations, five years replayed, three months
+forward-only).
+
+## The loop: deploy, test, repair, deploy
+
+Every wave is a list of **increments**. Each increment goes round the same loop until it
+passes, and the next increment starts only when it has.
+
+```
+     DEPLOY ──► TEST ──► pass ──► mark deployed ──► next increment
+       ▲          │
+       │          └──► fail ──► REPAIR
+       │                        (log it, fix it in a PR, CI green, merge)
+       └────────────────────────────┘
+```
+
+1. **Deploy** the smallest unit that can be tested: one Ansible role, one `tofu apply`,
+   one agent. Always from code (the playbook, OpenTofu, a merged PR), never by hand, so
+   the redeploy is the same action.
+2. **Test** with the increment's checks below. Automated checks first (attestation,
+   `oci-attest.sh`, pytest, evals), then the live checks only the real system can answer.
+3. **Repair** on failure: engage the kill switch if anything agent-facing is running,
+   write the failure in the [reality log](#reality-log), fix it on a branch, get CI green,
+   merge.
+4. **Deploy again** from the merged code, and test again. An increment passes only on a
+   clean run from merged code, which also proves the deploy can be repeated.
+
+Rules for the loop:
+
+- **Three failed loops on one increment means stop.** Reality is saying the design is
+  wrong, not the code. Write down what you learned, decide (a new decision if it changes
+  one), then resume.
+- **Progress is decisions marked `deployed`.** When an increment passes, change the
+  `state` of the decisions it proves to `deployed` in
+  [enforcement.yaml](decisions/enforcement.yaml) and run
+  `uv run python -m agent_platform.compliance`. On 13 Dec 2026 that was 8 of 86.
+- **The kill switch is step one of every incident.** `killswitch on`, then look.
+- **Wave gates are go/no-go.** Never start a wave with a red gate behind you, and never
+  start investment agents (wave 6) without waves 1 to 5 green.
+
+## Before the day
+
+- [ ] **Expect the first Ansible run to fail.** CI runs on Linux, so the Mac playbook has
+      only been syntax-checked. Budget an extra hour for wave 1, and run the `--check
+      --diff` dry run from [setup day step 5](mac-setup.md#5-run-the-bootstrap) first.
+- [ ] **Telegram bot created**, token and chat ID in Bitwarden. Wave 2 cannot pass
+      without it.
+- [ ] **Accounts open:** Tailscale; OCI in `uk-london-1` on Pay As You Go (B19);
+      Trading 212 **Practice** account; an Anthropic workspace with a $5 limit (B50);
+      Bitwarden CLI logged in.
+- [ ] **OCI signing gap accepted on paper.** OCI API keys must be RSA and the Secure
+      Enclave holds only P-256, so the Mac's Vault key is an RSA-3072 software key on the
+      FileVault disk (B59, B61). Wave 5's threat model names it as an accepted risk.
+## What gets deployed
+
+The whole inventory, by wave. "Built" means code and tests are merged and waiting for the
+real host; "planned" means agreed but not written yet, so that increment starts with a
+build.
+
+| Wave | Increment | Decisions | Today |
+|---|---|---|---|
+| 1 Infrastructure | 1.1 Mac base and hardening | B2, B27 to B31, B56 | built |
+| | 1.2 GitHub settings | B22, B23 | built |
+| | 1.3 Tailscale policy and devices | B4, B33, B34 | built |
+| | 1.4 OCI base, Vault, watchman | B3, B5, B19, B25, B37, B38, B58, B60, B96 | built |
+| | 1.5 Mac reads Vault | B59, B61, B80 | built |
+| | 1.6 Provider lock files committed | B3, B22 | gap |
+| 2 Monitoring | 2.1 Mac stack published to the tailnet | B8, B40 | built |
+| | 2.2 Heartbeat and dead-man's switch to Telegram | B17, B41, B45 | built |
+| | 2.3 Power cut recovery | B57 | built |
+| | 2.4 Alertmanager, urgent and digest tiers | B99 | planned |
+| | 2.5 Mac watches OCI | B9, B102 | planned |
+| 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39 | not started |
+| | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
+| | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | planned |
+| | 3.4 OCI batch capacity in use | B107 to B110 | planned |
+| 4 Platform core and SRE | 4.1 Root of trust and issuer | B6, B46, B83, B105 | built |
+| | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | built |
+| | 4.3 Local model and the 4-bit versus 8-bit comparison | B10, B11, B31, B52 to B55 | built |
+| | 4.4 Dashboards and appliance metrics | B100, B101 | planned |
+| | 4.5 `ops` agent | B47, B103, B104 | planned |
+| 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
+| | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
+| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B95 | rebuild |
+| | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
+| | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
+| | 6d M3 agent veto, forward-only | B90, B91, S7, S8 | planned |
+| 7 Supporting agents | `news`, `newsletter`, more SRE agents | B47 | planned |
+| 8 The loop | Fitness functions, optimise, recurse | | |
+
+## Wave 1: Pure infrastructure
+
+Setup day [steps 1 to 12](mac-setup.md), in that order: Tailscale and the Vault secrets
+must exist before the watchman boots.
+
+| Increment | Deploy | Test (passes when) |
+|---|---|---|
+| 1.1 Mac base | `./mac/bootstrap.sh` (steps 1 to 6) | Attestation prints `All checks passed.`; the step 6 drift test fails then recovers |
+| 1.2 GitHub | `tofu apply` in `infra/github` (step 7) | Secret scanning, push protection and Dependabot on; `tofu plan` clean |
+| 1.3 Tailscale | `tofu apply` in `infra/tailscale`, Mac joins (step 8) | Only `tag:mac` and your own devices on the tailnet; ACL tests pass at plan time |
+| 1.4 OCI | Apply in two parts with the secrets between (steps 9 to 11) | `oci-attest.sh` all PASS; watchman in `tailscale status` within 10 minutes; $1 budget set |
+| 1.5 Vault to Mac | Public key applied, playbook re-run (step 12) | `secrets.log` says `Delivered 2 secret file(s).` |
+| 1.6 Lock files | `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` in all three roots | Three `.terraform.lock.hcl` files merged in one PR; the SR-3 gap closes in the compliance report |
+
+**Gate 1:** every increment passed on a re-run from merged code, and `tofu plan` shows no
+changes in all three roots.
+
+## Wave 2: Monitoring in place
+
+Nothing runs unwatched. The day one minimum is 2.1 to 2.3: if the Mac dies, the watchman
+tells your phone.
+
+| Increment | Deploy | Test (passes when) |
+|---|---|---|
+| 2.1 Mac stack | `tailscale serve` for Grafana and metrics (step 13) | Grafana opens from your phone; Prometheus, Loki and node metrics healthy in Colima |
+| 2.2 Dead-man's switch | Heartbeat on, watchman receiver running | Stop the heartbeat for 6 minutes: one Telegram alert, then one recovery message |
+| 2.3 Power cut | Pull the plug (step 16) | Mac back after the FileVault unlock, attestation `true`, Telegram got "Mac down" and recovery |
+| 2.4 Alertmanager | Build B99: rule files, two tiers | A test urgent alert reaches Telegram; a digest alert does not |
+| 2.5 Mac watches OCI | Build B102 | Stopping the watchman's exporter raises an urgent alert |
+
+2.4 and 2.5 can follow in the loop, but until 2.5 passes a dead watchman is silent:
+check `tailscale status` by hand each day and note it in the reality log.
+
+**Gate 2:** 2.1 to 2.3 passed, and you know how you would find out the watchman is down.
+
+## Wave 3: OCI capabilities
+
+| Increment | Deploy | Test (passes when) |
+|---|---|---|
+| 3.1 Backups | Build increment 9: nightly journal copy to `platform-backups`, and a restore that verifies the hash chain | A restore of last night's copy to a scratch path verifies; deleting the copy is refused by retention |
+| 3.2 Broker route | Envoy's broker listener to the watchman's 3128 proxy | A test CONNECT to `demo.trading212.com` leaves from the watchman's NAT address; any other host is refused |
+| 3.3 Reporting database | B35 and B111: Parquet export, bucket, load | One night's Parquet lands and loads; the database holds a copy only, nothing writes back |
+| 3.4 Batch capacity | B107 to B110 jobs on OCI at lowest priority | Utilisation visible in Grafana; the $1 tripwire stays silent |
+
+3.1 must pass before any journal entry you can't recreate (wave 6a). 3.3 and 3.4 have no
+data to work on until wave 6b, so they wait for it.
+
+**Gate 3:** 3.1 and 3.2 passed.
+
+## Wave 4: Platform core and SRE agents
+
+| Increment | Deploy | Test (passes when) |
+|---|---|---|
+| 4.1 Root of trust | Setup day step 14, first half | The Secure Enclave answers the issuer with nobody logged in; `issuer.log` shows certificates |
+| 4.2 Appliance | Playbook re-run, kill switch **engaged** | Envoy picks up a new certificate set within a minute; with the kill switch engaged every request is refused |
+| 4.3 Local model | Setup day step 15 | The model answers from inside Colima via `host.docker.internal:8000`; comparison report pasted, winner merged |
+| 4.4 Dashboards | Build B100 and B101 | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
+| 4.5 `ops` agent | Build B103 and B104, register it | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused |
+
+The non-agent half of SRE (metrics, logs, alerts, the watchman) is already running from
+wave 2, outside the appliance. `ops` is an agent, so it needs identity and the appliance
+first (B47, B49, B103, B104), and the appliance won't start without the root of trust
+(B84): that is why 4.1 and 4.2 come before 4.5. `ops` is the first agent through the whole identity and appliance path, so it proves the
+platform before any agent that touches money. It is the only SRE agent agreed; more need
+their own decisions (wave 7).
+
+**Gate 4:** all five passed, and the kill switch is engaged.
+
+## Wave 5: Analysis and security check
+
+A pause to check that what runs is what was designed, before anything acts for you.
+
+| Increment | Deploy | Test (passes when) |
+|---|---|---|
+| 5.1 Threat model and incident plan | `docs/threat-model.md`: the OWASP top 10 for agentic applications against this platform, checked against Fior's capability list, with the B59 RSA key as an accepted risk; X1 (no penetration testing) and X3 (outbound monitoring) argued again for a Mac. `docs/incident-plan.md`: one page, kill switch first, for a compromised agent, a stolen Mac and a rogue order | Both merged; every incident path names who revokes what, in what order |
+| 5.2 Compliance truth | Update `state` for everything proven, regenerate the report | The report's deployed column matches the live system; the count is in the reality log |
+
+Also run the attestation and heartbeat unattended for one night with no alert you can't
+explain.
+
+**Gate 5:** both passed, and no open item in the reality log is marked "blocks agents".
+
+## Wave 6: Agentic investment framework
+
+The point of the platform. It goes live in the old project's milestones, each its own
+deploy, test, repair, deploy loop, because each has an exit test that only time can
+pass. The carried decisions (A, S, I, X, C in the investment reference in the project
+files) become B decisions as each milestone is built, and the ones marked Re-check
+there (S10, X1, X3, X8) are decided then, not before.
+
+Agents involved (registry, B47): `execution`, the only agent with broker access;
+`research`, which runs backtests and never gets broker access; and the investment
+orchestrator, the scheduled job that runs reconcile, data, exits, screen, veto, sizing,
+gate, execute and journal in that order.
+
+### 6a. M0 skeleton: venues, reconciliation, journal
+
+A strategy that deliberately does nothing, so everything except the decision is real.
+The old project's M0 code was not kept, so this is a rebuild from the design in the
+investment reference.
+
+- **Deploy:** the `Venue` interface with backtest, paper and Trading 212 demo
+  implementations (A4); the `OrderGuard` write-ahead log (C1); reconcile or halt (A2,
+  A3); a journal entry for every run (B39). `execution` registered with
+  `demo.trading212.com` only.
+- **Account link:** Trading 212 Practice key, **read-only**, no withdrawal permission
+  ever (X7), restricted to the watchman's NAT address (X8), stored once in Vault (X6).
+- **Test:** seven clean reconciliations in a row against demo; a deliberately broken
+  local state halts the run; the 3.1 backup holds every reconciliation.
+
+### 6b. M1 market data and the backtest venue
+
+- **Deploy:** free end-of-day data (B94) with point-in-time snapshots and revision
+  detection (I7); market calendars that fail closed; DuckDB and Parquet on the Mac
+  (B85, B110). The Parquet copy to OCI (3.3) now has data.
+- **Account link:** the data provider, if it needs a key.
+- **Test:** five years replayed end to end through the backtest venue; a revised price is
+  detected; DuckDB stays inside its limits.
+
+### 6c. M2 screen, sizing, pre-trade gate, paper trading
+
+- **Deploy:** the shortlist screen (B90, S1 to S4); ATR sizing with the 12% stop that
+  only moves up (B92); the exposure caps; the pre-trade gate that shares no code with
+  sizing (X4); `tax_check` before every action (B98); ServiceNow (NOW) excluded from the
+  universe; many paper portfolios side by side (B106); `research` running the nightly
+  backtests (B110).
+- **Account link:** the Trading 212 demo key gains order placement, demo only.
+- **Test:** baseline backtest with costs; property tests prove the gate refuses an
+  over-cap order and a lowered stop; paper trades reconcile with demo.
+
+### 6d. M3 agent veto, forward-only
+
+- **Deploy:** the agent pass that may only veto or nudge size by ±25% within the screen's
+  shortlist (B90, S7); validated `AgentVerdict` output; every call journalled; local model
+  first and Claude within its budget (B50, B107). The `news` agent (wave 7) goes in
+  alongside, to supply the dated evidence a veto must cite.
+- **Test:** a symbol not on the shortlist is dropped and logged; malformed output skips
+  the agent for that run; three months forward-only compared against the 6c baseline
+  (B91, S8).
+
+**M4 (live) is not part of day one.** It needs its own go decision: kill switch tested,
+the C2 resting-stop question proven with one tiny live order, and fees that don't swamp
+the smallest position (B95: £30 a month into the ISA).
+
+**Gate 6, before each milestone starts:** the previous milestone's exit test passed,
+backups ran last night, and the kill switch stopped the last run within seconds when
+tested.
+
+## Wave 7: Supporting agents
+
+Each is a single increment through the same loop, added when it serves the framework.
+
+- **`news`**: gathers dated, checkable evidence for the 6d veto, deployed with 6d. Its
+  eval (does a veto cite a real, dated claim?) becomes an agent fitness function.
+- **`newsletter`**: the weekly digest by email, once there are paper results worth
+  reading. Its email link is its own decision.
+- **More SRE agents** (Chris's direction, 12 Dec): each needs a decision first, and each
+  starts read-only like `ops`.
+- **Later ideas**, each through a decision first: the chaos agent's live refusal tests,
+  signed actions for bank access, the "Crazy Dave" strategy finder (shadow mode, S16),
+  the spend recommendation engine, ServiceNow.
+
+## Wave 8: The loop
+
+From here: deploy a little, test, repair, deploy again, then optimise and go round. Each
+turn is one increment.
+
+**Fitness functions to add as the loop starts**, each a test or scheduled job:
+
+- A weekly list of decisions checked only by a `review` note (38 on 13 Dec 2026), with a
+  target to shrink it.
+- A test-coverage floor in CI (90% on 13 Dec 2026).
+- `tofu plan` drift detection on all three roots, alerting on any change.
+- Model weights pinned by revision and hash.
+- Critical and high security patches merged within 14 days.
+- Each agent's eval on a schedule, pass rate graphed; paper portfolios against the
+  baseline.
+- The chaos agent's refusal tests, once it exists.
+- Utilisation against the B108 targets.
+
+**At every review:** add an "Outcome so far" line to the decisions it covers, move
+`state` forward where proven, and read the reality log for decisions to change. Until
+the first investment agent runs (6a), add no new infrastructure decisions unless reality
+forces one.
+
+**Noted, not urgent:** a crypto-agility decision for post-quantum, ahead of the NCSC 2028
+planning date; reading FIOR Interop (due 24 Dec 2026) against the Envoy and OPA decision
+logs.
+
+## Reality log
+
+One row per surprise: what happened, what was done, and whether it blocks the next wave.
+Keep it here, in the repo, so the next session starts from what really happened.
+
+| Date | Increment | What happened | What was done | Blocks |
+|---|---|---|---|---|
+| 2026-12-13 | Before | Baseline: 8 of 86 decisions deployed, 419 tests, 90% coverage, no agent code | Playbook written | No |
