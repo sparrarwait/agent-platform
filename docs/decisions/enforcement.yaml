@@ -235,7 +235,12 @@ B85:
     - test_analytics.py::test_duckdb_leaves_cpu_for_the_rest_of_the_mac
     - test_analytics.py::test_the_journal_is_attached_read_only
     - test_analytics.py::test_spill_directory_is_on_the_data_volume_and_not_backed_up
-  review: The first analytics agent's code applies settings_sql() on every DuckDB connection.
+    - test_analytics.py::test_no_extension_is_downloaded_and_settings_are_locked_last
+    - test_analytics.py::test_duckdb_reads_the_hourly_copy_not_the_live_journal
+    - test_analytics.py::test_only_one_duckdb_job_holds_the_lock
+    - test_analytics.py::test_snapshot_is_a_consistent_rollback_journal_copy
+    - test_mac_ansible.py::test_journal_copy_for_duckdb_runs_hourly_as_platform_user_from_root_owned_code
+  review: The first analytics agent's code runs every DuckDB connection inside one_at_a_time() and applies settings_sql(), and its image installs the listed extensions from a pinned DuckDB release with checked hashes.
 B90:
   review: The investment agents aren't built yet. When they are, add a test that a symbol outside the screen's shortlist is dropped and logged.
 B91:

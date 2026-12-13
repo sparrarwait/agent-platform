@@ -1,0 +1,11 @@
+# Analytics support on the Mac (decision B85). DuckDB runs inside agent containers and
+# never opens the live journal (SQLite WAL can't be shared across the VM boundary), so an
+# hourly job on the Mac writes a consistent read-only copy for it to attach.
+
+- name: Hourly journal copy for DuckDB
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: journal-snapshot
+    daemon_template: "{{ role_path }}/templates/journal-snapshot.plist.j2"

@@ -20,10 +20,14 @@
     <string>{{ colima_memory_gb }}</string>
     <string>--disk</string>
     <string>{{ colima_disk_gb }}</string>
-    <!-- Mounts replace Colima's default, so list both: the platform home (writable) and
-         the log directory (read-only, for the log shipper). -->
+    <!-- Mounts replace Colima's default. Only the directories containers use are shared,
+         writable; the platform home itself is not, so the Mac's Vault key (~/.oci, B59)
+         and the Secure Enclave key handle (~/identity, B83) never reach the VM. The log
+         directory is shared read-only, for the log shipper. -->
+{% for dir in colima_mounts %}
     <string>--mount</string>
-    <string>{{ platform_home }}:w</string>
+    <string>{{ platform_home }}/{{ dir }}:w</string>
+{% endfor %}
     <string>--mount</string>
     <string>{{ log_dir }}</string>
   </array>

@@ -195,6 +195,22 @@ def write_private(path: Path, data: bytes) -> None:
         raise
 
 
+def revoke_stale(settings: Settings, planned: list[Delivery]) -> list[str]:
+    """Delete agent secret files the registry no longer plans (B47: removal revokes).
+
+    Returns the agents whose files were removed. Only names are reported, never contents.
+    """
+    keep = {d.path for d in planned}
+    removed = []
+    if not settings.agents_dir.is_dir():
+        return removed
+    for path in sorted(settings.agents_dir.glob("*/secrets/t212.json")):
+        if path not in keep:
+            path.unlink()
+            removed.append(path.parent.parent.name)
+    return removed
+
+
 def run(settings: Settings, reg: registry_mod.Registry, runner: Runner = run_command) -> list[str]:
     """Deliver every planned secret. Returns the problems; an empty list means all delivered.
 
@@ -203,7 +219,11 @@ def run(settings: Settings, reg: registry_mod.Registry, runner: Runner = run_com
     """
     problems: list[str] = []
     fetched: dict[str, bytes] = {}
-    for delivery in plan(settings, reg):
+    deliveries = plan(settings, reg)
+    # Revoke first, and even if Vault is unreachable: a lost permission never waits on a fetch.
+    for agent in revoke_stale(settings, deliveries):
+        print(f"Removed the Trading 212 secret from agent {agent}: no longer allowed.", file=sys.stderr)
+    for delivery in deliveries:
         try:
             if delivery.bundle not in fetched:
                 fetched[delivery.bundle] = fetch_secret(delivery.bundle, settings, runner)

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/analytics). Every hour, and at boot. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.journal-snapshot</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ python_bin }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.analytics.snapshot</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--out</string>
+    <string>{{ platform_home }}/data/journal-snapshot/journal.db</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>StartInterval</key>
+  <integer>3600</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/journal-snapshot.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/journal-snapshot.log</string>
+</dict>
+</plist>

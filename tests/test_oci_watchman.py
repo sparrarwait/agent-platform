@@ -34,14 +34,22 @@ def test_instances_have_no_public_ip_and_modern_metadata_service():
 def test_broker_proxy_reaches_only_trading212():
     hosts = domains("broker-domains.txt")
     assert hosts, "broker allow-list is empty"
-    assert set(hosts) <= {"demo.trading212.com", "live.trading212.com"}, hosts
+    assert hosts == ["demo.trading212.com"], "the live host waits for the live-tier decision (B61)"
 
 
-def test_reporting_proxy_reaches_only_london_autonomous_database():
-    hosts = domains("reporting-domains.txt")
-    assert hosts
-    allowed = {".adb.uk-london-1.oraclecloud.com", ".adb.uk-london-1.oraclecloudapps.com"}
-    assert set(hosts) <= allowed, hosts
+def test_reporting_proxy_reaches_only_this_database():
+    # Not a wildcard for every Autonomous Database in London: the exact APEX host of the
+    # platform's own database, taken from OpenTofu, and HTTPS only (B111 ended SQL*Net).
+    assert not (WATCHMAN / "reporting-domains.txt").exists()
+    assert re.search(
+        r'reporting_domains\s*=\s*"\$\{split\("/", oci_database_autonomous_database\.reporting\.connection_urls\[0\]\.apex_url\)\[2\]\}\\n"',
+        tf_text(),
+    )
+    conf = (WATCHMAN / "squid.conf").read_text()
+    assert "1522" not in conf
+    assert [l for l in conf.splitlines() if l.startswith("http_access allow port_reporting")] == [
+        "http_access allow port_reporting reporting_hosts https_port"
+    ]
 
 
 def test_squid_listens_only_on_the_tailnet_and_denies_by_default():
@@ -70,7 +78,6 @@ def render_cloud_init() -> dict:
     files = {
         "squid_conf": "squid.conf",
         "broker_domains": "broker-domains.txt",
-        "reporting_domains": "reporting-domains.txt",
         "ts_proxy_bind_script": "bind-to-tailnet.sh",
         "heartbeat_py": "../../../src/agent_platform/heartbeat.py",
         "heartbeat_unit": "heartbeat.service",
@@ -80,6 +87,8 @@ def render_cloud_init() -> dict:
 
     def indent(match: re.Match) -> str:
         width, name = int(match.group(1)), match.group(2)
+        if name == "reporting_domains":  # rendered from the database's APEX URL by OpenTofu
+            return "abc-platformrpt.adb.uk-london-1.oraclecloudapps.com"
         lines = (WATCHMAN / files[name]).read_text().split("\n")
         return lines[0] + "".join("\n" + (" " * width + l if l else l) for l in lines[1:])
 

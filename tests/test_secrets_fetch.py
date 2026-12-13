@@ -8,6 +8,7 @@ import stat
 from pathlib import Path
 
 import pytest
+import yaml
 
 from agent_platform.identity import registry
 from agent_platform.secrets import fetch
@@ -106,6 +107,20 @@ def test_run_delivers_private_files(settings, reg):
     assert cmd[cmd.index("--auth") + 1] == "api_key"
     assert cmd[cmd.index("--region") + 1] == "uk-london-1"
     assert cmd[cmd.index("--stage") + 1] == "CURRENT"
+
+
+def test_an_agent_that_loses_broker_access_loses_its_secret(settings, reg, capsys):
+    assert fetch.run(settings, reg, vault(GOOD)) == []
+    t212 = settings.agents_dir / "execution" / "secrets" / "t212.json"
+    assert t212.exists()
+    demoted = registry.parse({**yaml.safe_load((ROOT / "config" / "agents.yaml").read_text()), "agents": [
+        dict(a, broker=False, egress=[]) for a in yaml.safe_load((ROOT / "config" / "agents.yaml").read_text())["agents"]
+    ]})
+    # Revocation doesn't wait on Vault: it happens even when every fetch fails.
+    fetch.run(settings, demoted, lambda cmd: Proc(1, b"", b"ConnectTimeout"))
+    assert not t212.exists()
+    err = capsys.readouterr().err
+    assert "execution" in err and "demo-key" not in err
 
 
 def test_one_broken_secret_does_not_stop_the_other(settings, reg, capsys):
