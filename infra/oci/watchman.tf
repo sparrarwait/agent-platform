@@ -62,10 +62,11 @@ resource "oci_core_instance" "watchman" {
 
   metadata = {
     user_data = base64encode(templatefile("${path.module}/watchman/cloud-init.yaml.tftpl", {
-      vault_id         = oci_kms_vault.platform.id
-      tailscale_secret = local.tailscale_authkey_secret_name
-      squid_conf       = file("${path.module}/watchman/squid.conf")
-      broker_domains   = file("${path.module}/watchman/broker-domains.txt")
+      vault_id             = oci_kms_vault.platform.id
+      tailscale_secret     = local.tailscale_authkey_secret_name
+      squid_conf           = file("${path.module}/watchman/squid.conf")
+      broker_domains       = file("${path.module}/watchman/broker-domains.txt")
+      oci_cli_requirements = file("${path.module}/watchman/oci-cli.txt")
       # Port 3129 reaches exactly this database's APEX host, never every database in
       # the region (the platform's own copy arrives by bucket, B111, so no SQL*Net).
       reporting_domains      = "${split("/", oci_database_autonomous_database.reporting.connection_urls[0].apex_url)[2]}\n"

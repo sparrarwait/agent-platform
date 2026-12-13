@@ -78,6 +78,7 @@ def render_cloud_init() -> dict:
     files = {
         "squid_conf": "squid.conf",
         "broker_domains": "broker-domains.txt",
+        "oci_cli_requirements": "oci-cli.txt",
         "ts_proxy_bind_script": "bind-to-tailnet.sh",
         "heartbeat_py": "../../../src/agent_platform/heartbeat.py",
         "heartbeat_unit": "heartbeat.service",
@@ -106,6 +107,29 @@ def test_cloud_init_renders_to_valid_yaml():
     assert any("advertise-tags=tag:watchman" in str(c) for c in doc["runcmd"])
     assert "def main()" in contents["/opt/heartbeat/heartbeat.py"]
     assert "DynamicUser=yes" in contents["/etc/systemd/system/heartbeat.service"]
+
+
+def test_watchman_installs_python_packages_from_hashes_only():
+    # The watchman reads Vault with these packages, as root, at first boot (review M4).
+    pips = [c for c in render_cloud_init()["runcmd"] if "pip install" in str(c)]
+    assert all(isinstance(c, str) for c in pips), "a ': ' in the command turned it into a YAML mapping"
+    assert pips, "expected the OCI CLI install"
+    for cmd in pips:
+        assert "--require-hashes" in cmd and "--no-deps" in cmd and "--only-binary=:all:" in cmd, cmd
+        assert "-r /opt/oci-cli-requirements.txt" in cmd, cmd
+    pins = [l for l in (WATCHMAN / "oci-cli.txt").read_text().splitlines() if l and not l.startswith("#")]
+    assert any(l.startswith("oci-cli==") for l in pins)
+    for line in pins:
+        assert re.fullmatch(r"[a-z0-9._-]+==[^ ]+ --hash=sha256:[0-9a-f]{64}", line), line
+
+
+def test_cloud_init_fits_oci_user_data_limit():
+    import base64
+
+    import yaml
+
+    rendered = "#cloud-config\n" + yaml.safe_dump(render_cloud_init())
+    assert len(base64.b64encode(rendered.encode())) < 32_000, "OCI user_data is limited to 32 KB"
 
 
 def test_auth_key_fetch_retries_before_tailscale_up():

@@ -14,6 +14,10 @@ write_files:
     permissions: "0644"
     content: |
       ${indent(6, squid_conf)}
+  - path: /opt/oci-cli-requirements.txt
+    permissions: "0644"
+    content: |
+      ${indent(6, oci_cli_requirements)}
   - path: /etc/squid/broker-domains.txt
     permissions: "0644"
     content: |
@@ -64,7 +68,8 @@ runcmd:
   # Fetch the one-time auth key from Vault with the instance's own identity. A new
   # policy can take minutes to reach the instance, so keep trying for 10 minutes
   # (20 tries, 30 seconds apart) before giving up.
-  - python3 -m venv /opt/oci-cli && /opt/oci-cli/bin/pip install --quiet oci-cli
+  - python3 -m venv /opt/oci-cli
+  - "/opt/oci-cli/bin/pip install --quiet --require-hashes --no-deps --only-binary=:all: -r /opt/oci-cli-requirements.txt"
   - >-
     for try in $(seq 1 20); do
     key=$(/opt/oci-cli/bin/oci secrets secret-bundle get-secret-bundle-by-name
