@@ -1,0 +1,16 @@
+# DuckDB limits for analytics on the Mac (decision B85). DuckDB is an embedded library:
+# no server, no port, nothing for the appliance to route. It runs inside agent containers
+# in Colima, so its memory comes out of the Colima VM's 9 GB (B31), not the model budget.
+# tests/test_analytics.py checks these fit beside the monitoring and appliance containers.
+version: 1
+duckdb:
+  memory_limit_gb: 3          # of the ~4 GB Colima has left after monitoring and the appliance
+  threads: 4                  # of Colima's 8 CPUs: keeps the Mac inside the 50-60% target (B108)
+  # Spill space for queries bigger than memory, on the platform account's data volume
+  # (mounted into the container), never the VM's own disk. Scratch only: DuckDB deletes it,
+  # and it is not backed up. Anything worth keeping is written as Parquet under
+  # data/marketdata, which is.
+  temp_directory: /data/duckdb-spill
+  max_temp_directory_size_gb: 20
+  # Read-only by default: the journal is read through a read-only attach and never written.
+  journal_attach_read_only: true

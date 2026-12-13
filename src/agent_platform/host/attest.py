@@ -29,7 +29,7 @@ from datetime import UTC, datetime
 PLATFORM_USER = "platform"
 PLATFORM_GROUP = "agent-platform"  # the platform user's readers group (B27)
 PLATFORM_HOME = f"/Users/{PLATFORM_USER}"
-DATA_DIRS = ("journal", "marketdata", "models", "staging")
+DATA_DIRS = ("journal", "marketdata", "models", "staging", "duckdb-spill")
 LAUNCHD_PREFIX = "dev.agent-platform"
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 
