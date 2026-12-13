@@ -1,0 +1,48 @@
+# Context budgets for every agent (decisions B113, B114, B116 and B117). Quality falls as a
+# model's context fills, well before the window is full ("context rot"), so every model call
+# has a budget that is checked in code before the call, and going over refuses the call:
+# the agent is skipped for that run and the refusal is journalled. Nothing is ever cut off
+# silently. src/agent_platform/context.py loads and enforces this file; tests/test_context.py
+# proves every agent in config/agents.yaml has an entry and every budget fits its window.
+version: 1
+
+# Hard limits of each model route, in tokens. `local` is vllm-metal's 8k context (B53);
+# `claude` is a conservative floor for the Claude models LiteLLM may route to.
+windows:
+  local: 8192
+  claude: 200000
+
+# Tokens kept free for the answer on every call (input budget + reserve <= window).
+output_reserve_tokens:
+  local: 1024
+  claude: 4096
+
+# Oldest an item may be and still be put in a prompt (B117). Every item carries its as-of
+# date; anything older, or undated, is left out.
+max_age_days:
+  news_claim: 14
+  agent_note: 30
+  journal_extract: 90
+
+# Per agent: input token budget per call for each model it may use, the most model turns a
+# run may take before it ends without acting (B114), and the largest single tool result it
+# may be given (B116). The input budgets sit well below the windows on purpose. A Claude
+# budget of 0 means no Claude calls, and it must be 0 while the agent's
+# claude_budget_usd_month in config/agents.yaml is 0. When Claude is allowed, start at 30000.
+agents:
+  news:
+    input_tokens: {local: 6000, claude: 0}
+    max_turns: 4
+    max_tool_result_tokens: 1500
+  newsletter:
+    input_tokens: {local: 6000, claude: 0}
+    max_turns: 2
+    max_tool_result_tokens: 1500
+  research:
+    input_tokens: {local: 6000, claude: 0}
+    max_turns: 4
+    max_tool_result_tokens: 1500
+  execution:
+    input_tokens: {local: 6000, claude: 0}   # Claude budget is $0 in agents.yaml for now
+    max_turns: 1
+    max_tool_result_tokens: 1500
