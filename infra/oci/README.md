@@ -171,7 +171,27 @@ If the DuckDB plus Parquet decision (M1) is agreed, OCI's part is small and free
   backups. Snapshots need a size budget, and the $1 tripwire catches any overspill.
 - No paid service. The OCI AI Data Platform was rejected at about £125 a month.
 
-This becomes an OCI decision (B62) and a pull request when M1 is agreed.
+**The reporting database's nightly feed (B35, as the investment thread is amending it).**
+The Autonomous Database loads its reporting copy from Parquet in Object Storage,
+not from a direct push. That Parquet goes in a **separate bucket,
+`platform-reporting-feed`**, not in `platform-snapshots`:
+
+- The feed is rebuilt every night, so it has to be overwritten. A retention rule
+  applies to the whole bucket, so a write-once bucket can't hold it, and keeping
+  every night's copy would fill the 20 GB.
+- The bucket is private and encrypted, with a lifecycle rule that deletes objects
+  after 7 days. That keeps a week to reload from and caps its share of the space at
+  about seven nightly copies.
+- The Mac's ingest identity may write to it. The database reads it with its
+  **resource principal**: a dynamic group matching only the reporting database, and
+  a policy that lets it read objects in that bucket and nothing else. No password or
+  key is stored in the database. Resource principal on the Always Free tier goes on
+  the first-apply check list.
+- Space: state and the backups' 30 days take very little. Snapshots and the feed
+  share what's left, so the snapshot size budget is set with the feed in mind.
+
+Both buckets and their identities become one new OCI decision (the next free number
+from B63) and a pull request when M1 is agreed.
 
 ## Things to confirm on the first apply
 
