@@ -182,9 +182,9 @@ with `tofu apply -replace=oci_core_instance.watchman`.
 
 ## 12. Connect the Mac to Vault
 
-The Mac reads its two runtime secrets (the Claude key and the Trading 212 demo key) from
-OCI Vault as its own OCI user, which can read those two and nothing else (decisions B59,
-B61, B80). The bootstrap already made the Mac's key pair and printed the public half.
+The Mac reads its three runtime secrets (the Claude key, the Trading 212 demo key and its
+own Telegram alert bot) from OCI Vault as its own OCI user, which can read those three and
+nothing else (decisions B59, B61, B80, B99). The bootstrap already made the Mac's key pair and printed the public half.
 Print it again:
 
 ```sh
@@ -224,14 +224,16 @@ uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-
 sudo tail -n 3 /var/log/agent-platform/secrets.log
 ```
 
-Expect `Delivered 2 secret file(s).` If it says `HTTP 404`, that secret has not been
+Expect `Delivered 4 secret file(s).` (the Claude key, the `execution` agent's Trading 212
+key, and the Telegram bot's token and chat ID for Alertmanager). If it says `HTTP 404`, that secret has not been
 created yet, or the public key has not been applied. The fetcher tries again every five
 minutes and never prints a secret's value.
 
 ## 13. Monitoring over Tailscale
 
-The bootstrap already started node metrics, the heartbeat and the Prometheus, Loki and
-Grafana stack. They all listen on 127.0.0.1 only. The Mac joined Tailscale in step 8, so publish just two of them to
+The bootstrap already started node metrics, the heartbeat and the Prometheus,
+Alertmanager, Loki and Grafana stack, with the alert rules and four dashboards from the
+repo (B99, B100). They all listen on 127.0.0.1 only. The Mac joined Tailscale in step 8, so publish just two of them to
 the tailnet. The policy lets only you reach Grafana, and only the watchman reach metrics.
 
 ```sh
@@ -248,6 +250,25 @@ Check that the heartbeat would send what you expect:
 ```sh
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.heartbeat --url http://watchman:9101/heartbeat --dry-run
 ```
+
+Prove the two alert tiers (B99). The urgent test alert must reach your phone through the
+Mac's own bot; the digest one must not:
+
+```sh
+am() { sudo -u platform env DOCKER_HOST=unix:///Users/platform/.colima/default/docker.sock \
+  HOME=/Users/platform /opt/homebrew/bin/docker exec monitoring-alertmanager-1 \
+  amtool --alertmanager.url=http://localhost:9093 "$@"; }
+am alert add SetupDayTest tier=urgent --annotation=summary="Setup day: urgent test"
+am alert add SetupDayDigest tier=digest --annotation=summary="Setup day: digest test"
+am alert query    # both listed; only the urgent one arrives on Telegram, within a minute
+```
+
+The test alerts expire on their own after a few minutes, and the urgent one then sends
+its recovery message. If nothing arrives, check `secrets.log` for the
+`mac-telegram-alerts` delivery, and that Alertmanager can read
+`/Users/platform/monitoring/secrets/alertmanager` from inside Colima
+(`am config show` loads, and `docker logs monitoring-alertmanager-1` has no permission
+error).
 
 ## 14. Create the root of trust and start the appliance
 
@@ -284,6 +305,16 @@ cd ~/agent-platform
 uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-become-pass
 sudo tail -n 3 /var/log/agent-platform/issuer.log
 ```
+
+The same address lets Prometheus watch the watchman (B102), and once the appliance is up
+it scrapes Envoy, OPA and LiteLLM too (B101). Every target should say `up`:
+
+```sh
+curl -s http://127.0.0.1:9090/api/v1/targets | jq -r '.data.activeTargets[] | "\(.labels.job) \(.health)"'
+```
+
+If `watchman` is down, a Colima container cannot reach the tailnet: note it in the
+reality log, because until it is fixed only the heartbeat watches the watchman.
 
 The kill switch starts **engaged**, so no agent traffic flows until you turn it off:
 
@@ -360,8 +391,10 @@ Everything below should be true before you call setup day done:
 
 - `sudo jq '.passed' /var/log/agent-platform/attest-latest.json` prints `true`.
 - `./scripts/oci-attest.sh` prints `All checks passed.`
-- `sudo tail -n 1 /var/log/agent-platform/secrets.log` says `Delivered 2 secret file(s).`
-- Telegram got the watchman's "Mac down" and recovery messages during step 16.
+- `sudo tail -n 1 /var/log/agent-platform/secrets.log` says `Delivered 4 secret file(s).`
+- Telegram got the watchman's "Mac down" and recovery messages during step 16, and the
+  Mac's own bot sent the step 13 urgent test (and not the digest one).
+- Every Prometheus target from step 14 is `up`, and Grafana's four dashboards show data.
 - Grafana opens from your phone over Tailscale.
 - The kill switch status says engaged.
 - `tofu plan` shows no changes in `infra/github`, `infra/tailscale` and `infra/oci`.
