@@ -1,0 +1,45 @@
+# Alertmanager on the Mac (decision B99): two tiers, and nothing else.
+#
+#   urgent  Telegram at once, through the Mac's own bot (never the watchman's: B99), with a
+#           message when it recovers.
+#   digest  Held here for the daily ops digest (B103), which reads it from Alertmanager's
+#           API. It never reaches Telegram on its own.
+#
+# An alert with no tier is treated as urgent, so a rule that forgets its label is loud
+# rather than lost (tests/test_alerting.py also refuses such a rule).
+#
+# The bot token and chat ID are files the secrets fetcher writes from the Vault secret
+# `mac-telegram-alerts` (agent_platform.secrets.fetch). Until it has run, urgent alerts
+# show in Alertmanager's UI but cannot be sent.
+route:
+  receiver: telegram
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['tier="digest"']
+      receiver: digest
+      repeat_interval: 24h
+    - matchers: ['tier="urgent"']
+      receiver: telegram
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/secrets/telegram_token
+        chat_id_file: /etc/alertmanager/secrets/telegram_chat_id
+        send_resolved: true
+  # No integrations: digest alerts wait in Alertmanager for the ops digest.
+  - name: digest
+
+inhibit_rules:
+  # One message per problem: the urgent form holds back its digest form.
+  - source_matchers: ['alertname="DiskNearlyFull"']
+    target_matchers: ['alertname="DiskFilling"']
+    equal: [mountpoint]
+  - source_matchers: ['alertname="ClaudeSpendHigh"']
+    target_matchers: ['alertname="ClaudeSpendWarning"']
+  # With the kill switch engaged every request is refused; that is not news.
+  - source_matchers: ['alertname=~"KillSwitchEngaged|KillSwitchEngagedByOps"']
+    target_matchers: ['alertname="EnvoyRefusalsHigh"']

@@ -125,6 +125,61 @@ def test_admin_interface_is_loopback_only(envoy):
     assert envoy["admin"]["address"]["socket_address"]["address"] == "127.0.0.1"
 
 
+# --- metrics (B101) ---------------------------------------------------------------------------
+
+
+def test_metrics_listener_admits_only_the_metrics_subnet(envoy):
+    import ipaddress
+
+    lst = listeners(envoy)["metrics"]
+    assert lst["address"]["socket_address"]["port_value"] == render.METRICS_PORT
+    rbac, http = lst["filter_chains"][0]["filters"]
+    assert rbac["name"] == "envoy.filters.network.rbac", "the source check must come first"
+    rules = rbac["typed_config"]["rules"]
+    assert rules["action"] == "ALLOW"
+    [policy] = rules["policies"].values()
+    [principal] = policy["principals"]
+    ip = principal["direct_remote_ip"]
+    assert ipaddress.ip_network(f"{ip['address_prefix']}/{ip['prefix_len']}") == ipaddress.ip_network(render.METRICS_SUBNET)
+    assert http["name"] == "envoy.filters.network.http_connection_manager"
+
+
+def test_metrics_listener_serves_three_get_paths_and_nothing_else(envoy):
+    hcm_cfg = listeners(envoy)["metrics"]["filter_chains"][0]["filters"][1]["typed_config"]
+    routes = hcm_cfg["route_config"]["virtual_hosts"][0]["routes"]
+    *paths, fallback = routes
+    assert {r["match"]["path"]: (r["route"]["cluster"], r["route"]["prefix_rewrite"]) for r in paths} == render.METRICS_ROUTES
+    for r in paths:
+        assert r["match"]["headers"] == [{"name": ":method", "string_match": {"exact": "GET"}}]
+    assert fallback == {"match": {"prefix": "/"}, "direct_response": {"status": 404}}
+    assert [f["name"] for f in hcm_cfg["http_filters"]] == ["envoy.filters.http.router"]
+
+
+def test_metrics_clusters_reach_only_envoys_admin_and_opas_diagnostics(envoy):
+    clusters = {c["name"]: c for c in envoy["static_resources"]["clusters"]}
+    admin = clusters["envoy_admin"]["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]
+    assert admin["socket_address"] == {"address": "127.0.0.1", "port_value": render.ADMIN_PORT}
+    opa = clusters["opa_diagnostics"]["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]
+    assert opa["socket_address"] == {"address": "opa", "port_value": render.OPA_DIAGNOSTIC_PORT}
+
+
+def test_opa_serves_metrics_on_its_diagnostic_port_only():
+    cmd = SERVICES["opa"]["command"]
+    assert f"--diagnostic-addr=0.0.0.0:{render.OPA_DIAGNOSTIC_PORT}" in cmd
+    assert "--addr=127.0.0.1:8181" in cmd, "OPA's API stays inside its own container"
+
+
+def test_envoy_alone_joins_the_metrics_network():
+    net = COMPOSE["networks"]["metrics"]
+    assert net == {"name": render.METRICS_NETWORK, "external": True}
+    on_metrics = [n for n, s in SERVICES.items() if "metrics" in s["networks"]]
+    assert on_metrics == ["envoy"]
+
+
+def test_litellm_reports_spend_to_prometheus():
+    assert "prometheus" in render.litellm_config(REGISTRY)["litellm_settings"]["callbacks"]
+
+
 # --- LiteLLM --------------------------------------------------------------------------------
 
 

@@ -1,0 +1,46 @@
+# Unit tests for ../platform.yml over days, at a coarser step (tests/test_alerting.py).
+rule_files: [../platform.yml]
+evaluation_interval: 5m
+
+tests:
+  - name: no reporting push for 36 hours is a digest item
+    interval: 5m
+    input_series:
+      - series: 'platform_reporting_push_last_success_timestamp_seconds{job="mac"}'
+        values: '0x480'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ReportingPushMissed
+        exp_alerts: []
+      - eval_time: 38h
+        alertname: ReportingPushMissed
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B102, job: mac}
+            exp_annotations:
+              summary: No reporting push for 36 hours
+              description: The nightly Parquet push to OCI has not succeeded for 36 hours. The reporting database stops after 7 idle days.
+
+  - name: OPA refusals jumping above a week's baseline is a digest item
+    interval: 5m
+    input_series:
+      # A week of the odd refusal, then 2 a minute for 90 minutes.
+      - series: 'envoy_http_ext_authz_denied{job="envoy", envoy_http_conn_manager_prefix="egress"}'
+        values: '0+0.1x2016 201.7+10x18'
+    alert_rule_test:
+      - eval_time: 10170m
+        alertname: EnvoyRefusalsHigh
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99}
+            exp_annotations:
+              summary: OPA refusals well above their weekly baseline
+              description: OPA has refused over 20 requests in the last hour, more than three times its weekly rate. An agent may be trying routes it is not allowed.
+
+  - name: a steady trickle of refusals is the baseline, not an alert
+    interval: 5m
+    input_series:
+      - series: 'envoy_http_ext_authz_denied{job="envoy", envoy_http_conn_manager_prefix="egress"}'
+        values: '0+0.5x2034'
+    alert_rule_test:
+      - eval_time: 10170m
+        alertname: EnvoyRefusalsHigh
+        exp_alerts: []

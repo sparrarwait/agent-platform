@@ -41,3 +41,12 @@
   until: models.status == 200 and local_model_served_name in models.content
   retries: 120 # first start downloads the weights
   delay: 15
+
+- name: Let Prometheus scrape vllm-metal (B101)
+  ansible.builtin.copy:
+    content: "{{ [{'targets': ['host.docker.internal:' ~ local_model_port], 'labels': {'host': 'mac'}}] | to_nice_json }}"
+    dest: "{{ monitoring_dir }}/targets/models.json"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+  become: true

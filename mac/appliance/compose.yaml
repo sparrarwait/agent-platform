@@ -5,7 +5,8 @@
 #                                         opa (decides)   litellm (models, spend cap)
 #
 # Agents join the `agents` network from their own compose files and can reach nothing but
-# Envoy. Envoy asks OPA about every request and fails closed if OPA does not answer.
+# Envoy. Prometheus reaches Envoy's metrics listener over `appliance-metrics`, which the
+# monitoring stack creates (B101); Envoy serves it three read-only metrics paths only. Envoy asks OPA about every request and fails closed if OPA does not answer.
 # Generated files come from `python -m agent_platform.appliance.render`.
 name: appliance
 
@@ -17,7 +18,7 @@ services:
       - ./generated/envoy.yaml:/etc/envoy/envoy.yaml:ro
       - ./generated/sds:/etc/envoy/sds:ro
       - ./trust:/etc/appliance/trust:ro
-    networks: [agents, control, egress]
+    networks: [agents, control, egress, metrics]
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -30,6 +31,8 @@ services:
       - run
       - --server
       - --addr=127.0.0.1:8181
+      # /health and /metrics only, for Envoy's metrics listener (B101); never the API.
+      - --diagnostic-addr=0.0.0.0:8282
       - --set=plugins.envoy_ext_authz_grpc.addr=:9191
       - --set=plugins.envoy_ext_authz_grpc.path=appliance/authz/allow
       - --set=decision_logs.console=true
@@ -76,3 +79,7 @@ networks:
     internal: true
   egress:
     name: appliance-egress
+  metrics:
+    # Created, internal and with a pinned subnet, by mac/monitoring/compose.yaml.
+    name: appliance-metrics
+    external: true

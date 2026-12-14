@@ -13,3 +13,39 @@ loki.write "local" {
     url = "http://loki:3100/loki/api/v1/push"
   }
 }
+
+// OpenTelemetry from agents (decision B101), so agents can send metrics and logs from
+// their first version. The container listens on all of its own interfaces; compose
+// publishes the ports on the Mac's 127.0.0.1 only (B40). Metrics go to Prometheus's OTLP
+// endpoint and logs to Loki. There is no trace store yet, so spans are not accepted.
+otelcol.receiver.otlp "agents" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    metrics = [otelcol.processor.batch.agents.input]
+    logs    = [otelcol.processor.batch.agents.input]
+  }
+}
+
+otelcol.processor.batch "agents" {
+  output {
+    metrics = [otelcol.exporter.otlphttp.prometheus.input]
+    logs    = [otelcol.exporter.loki.local.input]
+  }
+}
+
+otelcol.exporter.otlphttp "prometheus" {
+  client {
+    endpoint = "http://prometheus:9090/api/v1/otlp"
+  }
+}
+
+otelcol.exporter.loki "local" {
+  forward_to = [loki.write.local.receiver]
+}

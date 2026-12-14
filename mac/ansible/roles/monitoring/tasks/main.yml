@@ -1,5 +1,15 @@
-# Monitoring on the Mac (decisions B8, B40, B41): node metrics, the Prometheus/Loki/Grafana
-# stack in Colima, and the heartbeat to the watchman. Everything listens on 127.0.0.1.
+# Monitoring on the Mac (decisions B8, B40, B41, B99 to B102): node metrics, the
+# Prometheus/Alertmanager/Loki/Grafana stack in Colima, and the heartbeat to the watchman.
+# Everything listens on 127.0.0.1.
+
+- name: Create node exporter's textfile directory (the platform's own facts, B101)
+  ansible.builtin.file:
+    path: "{{ textfile_dir }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0755"
+  become: true
 
 - name: Node exporter (Mac metrics on 127.0.0.1:9100)
   ansible.builtin.include_role:
@@ -27,15 +37,31 @@
     # (0700) keeps other macOS accounts out.
     mode: u=rwX,go=rX
   become: true
+  register: monitoring_files
 
-- name: Create the secrets directory
+- name: Create the secrets and scrape-target directories
   ansible.builtin.file:
-    path: "{{ monitoring_dir }}/secrets"
+    path: "{{ item }}"
     state: directory
     owner: "{{ platform_user }}"
     group: staff
+    # Alertmanager reads its Telegram files inside the VM as its own user (B99).
     mode: "0755"
+  loop:
+    - "{{ monitoring_dir }}/secrets"
+    - "{{ monitoring_dir }}/secrets/alertmanager"
+    - "{{ monitoring_dir }}/targets"
   become: true
+
+- name: Scrape the watchman over the tailnet once its address is known (B102)
+  ansible.builtin.copy:
+    content: "{{ [{'targets': [watchman_tailnet_ip ~ ':9100'], 'labels': {'host': 'watchman'}}] | to_nice_json }}"
+    dest: "{{ monitoring_dir }}/targets/watchman.json"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+  become: true
+  when: watchman_tailnet_ip is defined
 
 - name: Generate the Grafana admin password once (read it with sudo cat; never committed)
   ansible.builtin.copy:
@@ -69,3 +95,14 @@
   become_user: "{{ platform_user }}"
   register: compose_up
   changed_when: compose_up.stderr is search('(Created|Recreated|Started)')
+
+- name: Reload rules and Alertmanager's routes when the files changed
+  # Their files are bind mounts, so `up` does not restart them; SIGHUP rereads them.
+  ansible.builtin.command:
+    cmd: docker-compose kill --signal SIGHUP prometheus alertmanager
+    chdir: "{{ monitoring_dir }}"
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  changed_when: true
+  when: monitoring_files.changed

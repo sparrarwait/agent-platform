@@ -117,3 +117,82 @@ def test_sender_output_is_accepted_by_the_watchman(tmp_path, attest_ok, journal)
     assert hb.attest_passed is attest_ok
     assert hb.journal_seq == (1 if journal == "present" else 0)
     assert hb.at == NOW
+
+
+# --- facts for the Mac's own alerts (B101, B102) ----------------------------------------------
+
+
+def _facts(directory):
+    import re
+
+    out = {}
+    for path in directory.glob("*.prom"):
+        for line in path.read_text().splitlines():
+            if not line.startswith("#"):
+                m = re.fullmatch(r"(\w+)(\{[^}]*\})? (\S+)", line)
+                assert m, line
+                out[m.group(1) + (m.group(2) or "")] = float(m.group(3))
+    return out
+
+
+def test_a_delivered_beat_records_success_and_the_kill_switch(tmp_path):
+    ks = tmp_path / "killswitch.json"
+    ks.write_text('{"engaged": false}')
+    now = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
+    heartbeat.record(tmp_path / "m", now, True, ks)
+    facts = _facts(tmp_path / "m")
+    assert facts["platform_heartbeat_last_success_timestamp_seconds"] == now.timestamp()
+    assert facts["platform_heartbeat_last_attempt_timestamp_seconds"] == now.timestamp()
+    assert facts['platform_killswitch_engaged{by="unknown"}'] == 0.0
+
+
+def test_a_failed_beat_keeps_the_last_success_so_it_ages(tmp_path):
+    ks = tmp_path / "killswitch.json"
+    t0 = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
+    heartbeat.record(tmp_path / "m", t0, True, ks)
+    heartbeat.record(tmp_path / "m", t0 + timedelta(minutes=5), False, ks)
+    facts = _facts(tmp_path / "m")
+    assert facts["platform_heartbeat_last_success_timestamp_seconds"] == t0.timestamp()
+    assert facts["platform_heartbeat_last_attempt_timestamp_seconds"] == (t0 + timedelta(minutes=5)).timestamp()
+    assert not list((tmp_path / "m").glob(".tmp-*"))
+
+
+@pytest.mark.parametrize("content, engaged, by", [
+    (None, True, "unknown"),                       # missing: engaged, like the policy
+    ("not json", True, "unknown"),
+    ('{"engaged": true}', True, "unknown"),
+    ('{"engaged": true, "by": "ops"}', True, "ops"),
+    ('{"engaged": true, "by": "x\\"} 1\\nfake 2"}', True, "unknown"),  # no label injection
+    ('{"engaged": false, "by": "chris"}', False, "chris"),
+])
+def test_kill_switch_state_mirrors_the_policy(tmp_path, content, engaged, by):
+    ks = tmp_path / "killswitch.json"
+    if content is not None:
+        ks.write_text(content)
+    assert heartbeat.killswitch_state(ks) == (engaged, by)
+
+
+def test_textfile_values_and_names_are_checked(tmp_path):
+    from agent_platform.host import textfile
+
+    with pytest.raises(ValueError):
+        textfile.write(tmp_path, "x.prom", [textfile.Gauge("not_platform", "h", 1.0)])
+    with pytest.raises(ValueError):
+        textfile.write(tmp_path, "x.prom", [textfile.Gauge("platform_x", "h", float("nan"))])
+    with pytest.raises(ValueError):
+        textfile.write(tmp_path, "../x.prom", [textfile.Gauge("platform_x", "h", 1.0)])
+    path = textfile.write(tmp_path, "x.prom", [textfile.Gauge("platform_x", "h", 1.0, {"by": 'a"b'})])
+    assert 'platform_x{by="a\\"b"} 1.0' in path.read_text()
+
+
+def test_textfile_output_is_valid_for_prometheus(tmp_path):
+    import shutil
+    import subprocess
+
+    promtool = shutil.which("promtool")
+    if promtool is None:
+        pytest.skip("promtool not installed; tests/test_alerting.py runs the rules in CI")
+    heartbeat.record(tmp_path, datetime(2026, 12, 14, tzinfo=UTC), True, tmp_path / "none.json")
+    for path in tmp_path.glob("*.prom"):
+        proc = subprocess.run([promtool, "check", "metrics"], input=path.read_text(), capture_output=True, text=True)
+        assert proc.returncode == 0, proc.stdout + proc.stderr

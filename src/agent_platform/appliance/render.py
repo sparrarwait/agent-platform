@@ -6,7 +6,13 @@ One source of truth (config/agents.yaml) becomes three configurations:
 - Envoy: mutual TLS listeners for model calls (10001) and outbound tunnels (10000), with
   every request checked by OPA, and one internal tunnel per broker host to the watchman's
   broker proxy (B32).
-- LiteLLM: the local model and Claude, with a global monthly spend cap.
+- LiteLLM: the local model and Claude, with a global monthly spend cap, and spend on
+  Prometheus metrics (B101).
+
+Envoy also has a plain-HTTP metrics listener (B101) on the `appliance-metrics` network,
+which only the monitoring stack's Prometheus shares. It answers three exact GET paths
+(Envoy's own stats, LiteLLM's and OPA's metrics) and refuses any caller outside that
+network's subnet, so Prometheus never gets a route to a model or to OPA's API.
 
     python -m agent_platform.appliance.render --out /Users/platform/appliance/generated \\
         --watchman-address <tailnet IP of the watchman>
@@ -37,6 +43,20 @@ TRUST_CURRENT = f"{TRUST_DIR}/current"
 SDS_DIR = "/etc/envoy/sds"
 SDS_POLL = "30s"
 MAX_BODY_BYTES = 65536
+
+# Metrics (B101). The subnet is pinned by mac/monitoring/compose.yaml, which creates the
+# network; Envoy's metrics listener accepts connections from that subnet only.
+METRICS_PORT = 9902
+METRICS_NETWORK = "appliance-metrics"
+METRICS_SUBNET = "10.250.99.0/28"
+ADMIN_PORT = 9901
+OPA_DIAGNOSTIC_PORT = 8282
+# Exact path Prometheus asks for -> (cluster, path upstream).
+METRICS_ROUTES = {
+    "/stats/prometheus": ("envoy_admin", "/stats/prometheus"),
+    "/litellm/metrics": ("litellm", "/metrics/"),
+    "/opa/metrics": ("opa_diagnostics", "/metrics"),
+}
 
 
 def opa_data(registry: Registry) -> dict[str, Any]:
@@ -184,6 +204,50 @@ def _cluster(name: str, host: str, port: int, http2: bool = False) -> dict:
     return cluster
 
 
+def metrics_listener() -> dict[str, Any]:
+    """Plain HTTP for Prometheus: three exact GET paths, callers from the metrics subnet only.
+
+    No OPA check and no agent certificate: nothing here reaches a model, OPA's API or the
+    internet, and the scrape must keep working while the kill switch is engaged.
+    """
+    net = ipaddress.ip_network(METRICS_SUBNET)
+    get_only = [{"name": ":method", "string_match": {"exact": "GET"}}]
+    routes: list[dict[str, Any]] = [
+        {"match": {"path": path, "headers": get_only},
+         "route": {"cluster": cluster, "prefix_rewrite": upstream, "timeout": "10s"}}
+        for path, (cluster, upstream) in METRICS_ROUTES.items()
+    ]
+    routes.append({"match": {"prefix": "/"}, "direct_response": {"status": 404}})
+    return {
+        "name": "metrics",
+        "address": {"socket_address": {"address": "0.0.0.0", "port_value": METRICS_PORT}},
+        "filter_chains": [{"filters": [
+            {
+                "name": "envoy.filters.network.rbac",
+                "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.filters.network.rbac.v3.RBAC",
+                    "stat_prefix": "metrics_rbac",
+                    "rules": {"action": "ALLOW", "policies": {"prometheus": {
+                        "permissions": [{"any": True}],
+                        "principals": [{"direct_remote_ip": {
+                            "address_prefix": str(net.network_address), "prefix_len": net.prefixlen,
+                        }}],
+                    }}},
+                },
+            },
+            {
+                "name": "envoy.filters.network.http_connection_manager",
+                "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
+                    "stat_prefix": "metrics",
+                    "route_config": {"name": "metrics", "virtual_hosts": [{"name": "metrics", "domains": ["*"], "routes": routes}]},
+                    "http_filters": [_router()],
+                },
+            },
+        ]}],
+    }
+
+
 def broker_listener_name(host: str) -> str:
     return "broker_" + host.replace(".", "_")
 
@@ -237,6 +301,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             registry,
         ),
     ]
+    listeners.append(metrics_listener())
     # One internal listener per broker host: it opens a CONNECT tunnel to that exact host
     # through the watchman's broker proxy, so the broker sees OCI's fixed address (B32).
     for h in broker_hosts:
@@ -257,6 +322,8 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     clusters = [
         _cluster("opa", "opa", 9191, http2=True),
         _cluster("litellm", "litellm", 4000),
+        _cluster("envoy_admin", "127.0.0.1", ADMIN_PORT),
+        _cluster("opa_diagnostics", "opa", OPA_DIAGNOSTIC_PORT),
         _cluster("watchman_broker_proxy", watchman_address, BROKER_PROXY_PORT),
         {
             "name": "egress_forward",
@@ -300,7 +367,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             "typed_config": {"@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"},
         }],
         "static_resources": {"listeners": listeners, "clusters": clusters},
-        "admin": {"address": {"socket_address": {"address": "127.0.0.1", "port_value": 9901}}},
+        "admin": {"address": {"socket_address": {"address": "127.0.0.1", "port_value": ADMIN_PORT}}},
     }
 
 
@@ -329,6 +396,9 @@ def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str
             "budget_duration": "30d",
             "drop_params": True,
             "telemetry": False,
+            # Spend and request counters on /metrics (B101). They need no database: the
+            # spend counter adds each response's cost as it happens.
+            "callbacks": ["prometheus"],
         },
         "general_settings": {"disable_spend_logs": False},
     }

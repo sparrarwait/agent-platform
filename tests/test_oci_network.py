@@ -113,7 +113,7 @@ def test_mac_identity_reads_only_its_named_secrets():
 
     secrets_tf = (OCI / "secrets.tf").read_text()
     names = set(re.findall(r'^\s+\w+\s*=\s*"([a-z0-9-]+)"\s*#', secrets_tf, re.MULTILINE))
-    assert names == {"t212-demo-api", "anthropic-platform"}, names
+    assert names == {"t212-demo-api", "anthropic-platform", "mac-telegram-alerts"}, names
 
 
 def test_no_live_trading212_secret_until_the_live_tier():

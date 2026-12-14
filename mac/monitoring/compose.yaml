@@ -1,6 +1,8 @@
 # Monitoring stack (decision B8), run by the platform user inside Colima.
 # Every port is published on 127.0.0.1 only; Grafana is reached over Tailscale through
 # `tailscale serve` (decision B40). Images are pinned by digest (decision B42).
+# Alert rules and Alertmanager (B99), dashboards (B100), appliance and model scrapes and
+# OpenTelemetry (B101), and the watchman scrape (B102).
 name: monitoring
 
 services:
@@ -11,11 +13,17 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=30d
       - --storage.tsdb.retention.size=8GB
+      # Alloy forwards agents' OpenTelemetry metrics here (B101).
+      - --web.enable-otlp-receiver
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
+      # Written by Ansible once each target exists, so nothing alerts before it is deployed.
+      - ./targets:/etc/prometheus/targets:ro
       - prometheus-data:/prometheus
     ports:
       - "127.0.0.1:9090:9090"
+    networks: [default, appliance-metrics]
     extra_hosts:
       # Colima points host-gateway at the Mac itself, so this reaches the Mac's 127.0.0.1.
       - "host.docker.internal:host-gateway"
@@ -23,6 +31,29 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     mem_limit: 1g
+    restart: unless-stopped
+
+  alertmanager:
+    # Two tiers (B99): urgent goes to Telegram with the Mac's own bot; digest waits for the
+    # daily ops digest. The bot's token and chat ID are delivered from Vault by the
+    # secrets fetcher (B80) and never committed.
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+      # One Mac, no peers: turn the gossip cluster off.
+      - --cluster.listen-address=
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./secrets/alertmanager:/etc/alertmanager/secrets:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 128m
     restart: unless-stopped
 
   loki:
@@ -47,6 +78,10 @@ services:
       - ./config.alloy:/etc/alloy/config.alloy:ro
       - /var/log/agent-platform:/host/log:ro
       - alloy-data:/var/lib/alloy
+    ports:
+      # OpenTelemetry from agents (B101): gRPC and HTTP, on the Mac's loopback only.
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -63,10 +98,13 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # Open on the Mac host dashboard rather than an empty page (B100).
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/mac-host.json
     secrets:
       - grafana_admin_password
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:3000:3000"
@@ -80,8 +118,21 @@ secrets:
     # Created by Ansible with a random value, mode 0600, never committed.
     file: ./secrets/grafana_admin_password
 
+networks:
+  default:
+  appliance-metrics:
+    # Shared with the appliance's Envoy only (B101). Internal: nothing on it reaches the
+    # internet. The subnet is pinned because Envoy's metrics listener admits this subnet
+    # and no other (agent_platform.appliance.render.METRICS_SUBNET).
+    name: appliance-metrics
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.250.99.0/28
+
 volumes:
   prometheus-data:
+  alertmanager-data:
   loki-data:
   alloy-data:
   grafana-data:
