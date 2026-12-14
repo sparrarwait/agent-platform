@@ -1,6 +1,6 @@
 # B124 to B127: The reporting app
 
-- **Status:** Proposed
+- **Status:** Agreed (signed off 2026-12-14)
 - **Date:** 2026-12-14
 
 ## Context
