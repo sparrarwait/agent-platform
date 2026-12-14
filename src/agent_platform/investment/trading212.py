@@ -75,16 +75,20 @@ def https_transport(method: str, url: str, headers: dict[str, str], body: bytes 
     if not url.startswith(HOST + "/"):
         raise VenueError(f"refusing a request outside {HOST}")
     host = urlsplit(HOST).hostname
+    # Explicit verified TLS context, as in heartbeat.py. The Semgrep audit rule warns about
+    # Python < 3.4.3 defaults; this runs on 3.12+ with certificate and hostname checks on.
     context = ssl.create_default_context()
     proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
     if proxy:
         parts = urlsplit(proxy if "://" in proxy else f"http://{proxy}")
         if parts.scheme != "http" or not parts.hostname:
             raise VenueError("HTTPS_PROXY must be an http:// proxy address")
-        conn = http.client.HTTPSConnection(parts.hostname, parts.port or 3128, timeout=30, context=context)
+        conn = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
+            parts.hostname, parts.port or 3128, timeout=30, context=context
+        )
         conn.set_tunnel(host, 443)
     else:
-        conn = http.client.HTTPSConnection(host, 443, timeout=30, context=context)
+        conn = http.client.HTTPSConnection(host, 443, timeout=30, context=context)  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
     try:
         conn.request(method, url[len(HOST):], body=body, headers=headers)
         response = conn.getresponse()
