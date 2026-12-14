@@ -8,8 +8,8 @@
 # policy line only when a strategy reaches the live tier, as its own decision.
 locals {
   mac_secret_names = {
-    t212_demo = "t212-demo-api"      # {"api_key": "...", "api_secret": "..."} for demo.trading212.com
-    anthropic = "anthropic-platform" # Claude API key; the $5 monthly limit is set on the key at Anthropic
+    t212_demo = "t212-demo-api"       # {"api_key": "...", "api_secret": "..."} for demo.trading212.com
+    anthropic = "anthropic-platform"  # Claude API key; the $5 monthly limit is set on the key at Anthropic
     telegram  = "mac-telegram-alerts" # {"token": "...", "chat_id": "..."}: the Mac's own alert bot, never the watchman's (B99)
   }
 }
