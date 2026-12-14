@@ -434,3 +434,12 @@ B120:
     - test_decisions.py::test_every_live_decision_says_how_it_is_enforced
     - test_context.py::test_config_mistakes_fail_closed
   review: In every review, check that each new decision names what it enforces, the test that proves it, and how its use is measured.
+B121:
+  state: planned
+  review: Not built yet. With the scheduler, add tests that the windows are right for 24, 28 and 31 Dec 2026, 15 Mar 2027 (US clocks changed, UK not), 29 Mar 2027 (London shut) and 18 Jan 2027 (New York shut), and a weekly fitness check that both calendars define sessions at least 90 days ahead.
+B122:
+  state: planned
+  review: Not built yet. Add tests that the issuer refuses a certificate outside an agent's windows, OPA refuses the broker route outside a session, a missing calendar starts no trading agent, and every registered agent names its windows.
+B123:
+  state: planned
+  review: Not built yet. Add tests that every registered agent has a schedule profile and that the placement report's suggested slots keep the modelled Mac load inside B108 and B31 for a sample set of agents.
