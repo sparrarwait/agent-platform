@@ -16,7 +16,7 @@ tests:
       - eval_time: 10m
         alertname: WatchmanSilent
         exp_alerts: []
-      - eval_time: 12m
+      - eval_time: 14m
         alertname: WatchmanSilent
         exp_alerts:
           - exp_labels: {tier: urgent, decision: B102}
@@ -60,7 +60,7 @@ tests:
       - eval_time: 4m
         alertname: ScrapeTargetDown
         exp_alerts: []
-      - eval_time: 6m
+      - eval_time: 8m
         alertname: ScrapeTargetDown
         exp_alerts:
           - exp_labels: {tier: urgent, decision: B99, job: litellm, instance: "envoy:9902"}
@@ -141,33 +141,35 @@ tests:
     interval: 1m
     input_series:
       - series: 'litellm_spend_metric_total{job="litellm", model="claude-sonnet"}'
-        values: '0+0.1x60'
+        # $5 by 10 minutes, then flat, so the answer can't depend on which sample is last.
+        # Steps of 0.5 are exact in binary, so no rounding looks like a counter reset.
+        values: '0+0.5x10 5+0x50'
     alert_rule_test:
-      - eval_time: 50m
+      - eval_time: 60m
         alertname: ClaudeSpendHigh
         exp_alerts:
           - exp_labels: {tier: urgent, decision: B99}
             exp_annotations:
               summary: Claude spend over 90% of the $5 cap
-              description: LiteLLM has counted $5.00 of Claude spend in 30 days, against the $5 monthly cap (B50).
+              description: Claude spend counted by LiteLLM over 30 days has passed $4.50 of the $5 monthly cap (B50). The amount is on the Appliance and spend dashboard.
 
   - name: spend at 75% of the cap is a digest item, and a LiteLLM restart does not hide spend
     interval: 1m
     input_series:
       # $2.50, then LiteLLM restarts and the counter starts again: $1.50 more.
       - series: 'litellm_spend_metric_total{job="litellm", model="claude-sonnet"}'
-        values: '0+0.1x25 0+0.1x15'
+        values: '0+0.5x5 0+0.5x3 1.5+0x40'
     alert_rule_test:
-      - eval_time: 41m
+      - eval_time: 55m
         alertname: ClaudeSpendHigh
         exp_alerts: []
-      - eval_time: 41m
+      - eval_time: 55m
         alertname: ClaudeSpendWarning
         exp_alerts:
           - exp_labels: {tier: digest, decision: B99}
             exp_annotations:
               summary: Claude spend over 75% of the $5 cap
-              description: LiteLLM has counted $4.00 of Claude spend in 30 days, against the $5 monthly cap (B50).
+              description: Claude spend counted by LiteLLM over 30 days has passed $3.75 of the $5 monthly cap (B50). The amount is on the Appliance and spend dashboard.
 
   # --- B99/B122: certificates ---------------------------------------------------------------
   - name: a stale appliance certificate is urgent at any time

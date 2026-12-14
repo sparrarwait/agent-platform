@@ -114,8 +114,8 @@ groups:
         annotations:
           summary: Claude spend over 90% of the $5 cap
           description: >-
-            LiteLLM has counted ${{ $value | printf "%.2f" }} of Claude spend in 30 days,
-            against the $5 monthly cap (B50).
+            Claude spend counted by LiteLLM over 30 days has passed $4.50 of the $5
+            monthly cap (B50). The amount is on the Appliance and spend dashboard.
 
       - alert: ClaudeSpendWarning
         # 75% of the $5 cap. Held back while ClaudeSpendHigh fires (alertmanager.yml).
@@ -126,8 +126,8 @@ groups:
         annotations:
           summary: Claude spend over 75% of the $5 cap
           description: >-
-            LiteLLM has counted ${{ $value | printf "%.2f" }} of Claude spend in 30 days,
-            against the $5 monthly cap (B50).
+            Claude spend counted by LiteLLM over 30 days has passed $3.75 of the $5
+            monthly cap (B50). The amount is on the Appliance and spend dashboard.
 
       # --- identity (B6, B122) ---------------------------------------------------------------
       - alert: CertificatesNotRotating
