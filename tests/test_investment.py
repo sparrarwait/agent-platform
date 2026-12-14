@@ -646,9 +646,9 @@ def test_the_real_transport_only_speaks_tls_to_the_demo_host(monkeypatch):
 
     monkeypatch.setattr(t212.http.client, "HTTPSConnection", Conn)
     monkeypatch.delenv("https_proxy", raising=False)
-    monkeypatch.setenv("HTTPS_PROXY", "http://100.64.0.2:3128")
+    monkeypatch.setenv("HTTPS_PROXY", "http://watchman:3128")
     assert t212.https_transport("GET", t212.HOST + "/api/v0/equity/orders", {}, None) == (200, b"[]")
-    assert opened == [("conn", "100.64.0.2", 3128, True), ("tunnel", "demo.trading212.com", 443),
+    assert opened == [("conn", "watchman", 3128, True), ("tunnel", "demo.trading212.com", 443),
                       ("request", "GET", "/api/v0/equity/orders")]
     monkeypatch.delenv("HTTPS_PROXY")
     opened.clear()
