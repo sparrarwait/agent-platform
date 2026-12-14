@@ -16,6 +16,9 @@ memory: a restart simply makes a new one.
 
 Before asking the Secure Enclave for anything it checks that the enclave's key is the
 pinned root, so a swapped key file cannot quietly become the platform's root of trust.
+
+With --textfile-dir, every successful refresh leaves certificate times for node exporter
+(B101), so the Mac alerts if certificates stop rotating (B99).
 """
 
 from __future__ import annotations
@@ -28,10 +31,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from agent_platform.appliance.trust import write_trust_dir
+from agent_platform.host import textfile
 from agent_platform.identity import registry as registry_mod
 from agent_platform.identity.ca import IdentityError, Issuer, SecureEnclaveSigner, Signer, spki_sha256
 
@@ -67,12 +72,38 @@ class Daemon:
         return write_trust_dir(self.issuer, self.pinned_root, self.trust_dir, now)
 
 
+def record(directory: Path, target: Path, daemon: Daemon, now: datetime) -> None:
+    """Certificate times for Prometheus, as timestamps (B101)."""
+    assert daemon.issuer is not None
+    server = x509.load_pem_x509_certificate((target / "appliance.pem").read_bytes())
+    textfile.write(directory, "issuer.prom", [
+        textfile.Gauge("platform_issuer_last_success_timestamp_seconds",
+                       "When the issuer last wrote a complete trust set.", now.timestamp()),
+        textfile.Gauge("platform_certificate_newest_issued_timestamp_seconds",
+                       "Start of validity of the newest certificate of each kind.",
+                       server.not_valid_before_utc.timestamp(), {"kind": "appliance"}),
+        textfile.Gauge("platform_certificate_not_after_timestamp_seconds",
+                       "When the current certificate of each kind expires.",
+                       server.not_valid_after_utc.timestamp(), {"kind": "appliance"}),
+        textfile.Gauge("platform_certificate_not_after_timestamp_seconds",
+                       "When the current certificate of each kind expires.",
+                       daemon.issuer.intermediate_cert.not_valid_after_utc.timestamp(), {"kind": "intermediate"}),
+    ])
+
+
 def serve(daemon: Daemon, *, once: bool = False, clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-          sleep: Callable[[float], None] = time.sleep, log: Callable[[str], None] = print) -> int:
+          sleep: Callable[[float], None] = time.sleep, log: Callable[[str], None] = print,
+          textfile_dir: Path | None = None) -> int:
     while True:
         try:
-            target = daemon.step(clock())
+            now = clock()
+            target = daemon.step(now)
             log(f"trust set {target.name} is current")
+            if textfile_dir is not None:
+                try:
+                    record(textfile_dir, target, daemon, now)
+                except (OSError, ValueError) as exc:
+                    log(f"textfile not written: {type(exc).__name__}: {exc}")
             wait = REFRESH
             ok = True
         except Exception as exc:  # noqa: BLE001 - keep serving; Envoy keeps the last good set
@@ -92,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--trust-dir", type=Path, required=True)
     parser.add_argument("--once", action="store_true", help="refresh once and exit")
+    parser.add_argument("--textfile-dir", type=Path, default=None, help="node exporter's textfile directory")
     args = parser.parse_args(argv)
     daemon = Daemon(
         root=SecureEnclaveSigner(args.helper, args.key),
@@ -99,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         load_registry=lambda: registry_mod.load(args.registry),
         trust_dir=args.trust_dir,
     )
-    return serve(daemon, once=args.once, log=lambda m: print(m, flush=True))
+    return serve(daemon, once=args.once, log=lambda m: print(m, flush=True), textfile_dir=args.textfile_dir)
 
 
 if __name__ == "__main__":

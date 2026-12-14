@@ -2,11 +2,18 @@
 
 Decisions B59 and B80. The platform account runs this at boot and daily, as the Mac's own
 Vault identity (B61): an API-key-only OCI user whose RSA key the Mac generated itself.
-It may read exactly two secret bundles:
+It may read exactly three secret bundles:
 
     anthropic-platform  ->  <appliance>/secrets/litellm.env  (ANTHROPIC_API_KEY=...)
     t212-demo-api       ->  <agents>/<name>/secrets/t212.json  for each broker agent
                             that the registry lets reach demo.trading212.com
+    mac-telegram-alerts ->  <monitoring>/secrets/alertmanager/telegram_token and
+                            telegram_chat_id, for the Mac's own alert bot (B99)
+
+The Telegram files are the one exception to mode 0600: Alertmanager reads them inside the
+Colima VM as its own container user, so they are 0644 in a 0755 directory, like the
+Grafana password beside them. The platform account's home is 0700, so no other macOS
+account can reach them, and the token can only post to Chris's alert chat.
 
 Agents never talk to Vault: the fetch runs on the host, outside the agents' network, so
 there is no Vault route in the appliance's egress rules. Every value is checked for shape
@@ -45,11 +52,17 @@ T212_DEMO = "t212-demo-api"
 T212_DEMO_HOST = "demo.trading212.com"
 # Secret names this code may ever ask for. A live Trading 212 secret is deliberately absent
 # (B61): it needs its own decision before any code path can fetch it.
-ALLOWED_SECRETS = frozenset({ANTHROPIC, T212_DEMO})
+MAC_TELEGRAM = "mac-telegram-alerts"
+# The watchman's bot (infra/oci/watchman). The Mac must never use it: if both hosts shared
+# one bot, a single leaked token or revoked bot would silence both sides (B99).
+WATCHMAN_TELEGRAM = "telegram-alerts"
+ALLOWED_SECRETS = frozenset({ANTHROPIC, T212_DEMO, MAC_TELEGRAM})
 OCID = re.compile(r"^ocid1\.[a-z0-9]+\.oc1\.[a-z0-9-]*\.[a-z0-9]+$")
 REGION = re.compile(r"^[a-z]{2}-[a-z]+-[0-9]$")
 ANTHROPIC_KEY = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,200}$")
 T212_FIELD = re.compile(r"^[A-Za-z0-9_\-+/=.]{8,256}$")
+TELEGRAM_TOKEN = re.compile(r"^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}$")
+TELEGRAM_CHAT = re.compile(r"^-?[0-9]{1,20}$")
 MAX_SECRET_BYTES = 4096
 
 
@@ -70,6 +83,7 @@ class Settings:
     appliance_dir: Path
     agents_dir: Path
     registry: Path
+    monitoring_dir: Path
 
 
 @dataclass(frozen=True)
@@ -77,6 +91,7 @@ class Delivery:
     bundle: str  # the Vault bundle's name, never its value
     path: Path
     render: Callable[[bytes], bytes]
+    vm_readable: bool = False  # read inside Colima by a container's own user (see above)
 
 
 @dataclass(frozen=True)
@@ -91,7 +106,7 @@ Runner = Callable[[Sequence[str]], Proc]
 
 def load_settings(path: str | Path) -> Settings:
     data = json.loads(Path(path).read_text())
-    keys = {"vault_id", "region", "oci_config", "oci_bin", "appliance_dir", "agents_dir", "registry"}
+    keys = {"vault_id", "region", "oci_config", "oci_bin", "appliance_dir", "agents_dir", "registry", "monitoring_dir"}
     if not isinstance(data, dict) or set(data) != keys:
         raise SecretError(f"settings need exactly: {sorted(keys)}")
     if not isinstance(data["vault_id"], str) or not OCID.match(data["vault_id"]) or ".vault." not in data["vault_id"]:
@@ -125,10 +140,41 @@ def render_t212(value: bytes) -> bytes:
     return (json.dumps(data, sort_keys=True) + "\n").encode()
 
 
+def _telegram(value: bytes) -> dict[str, str]:
+    """The same shape as the watchman's secret: {"token": "...", "chat_id": "..."}."""
+    try:
+        data = json.loads(value)
+    except ValueError:
+        raise SecretError(f"{MAC_TELEGRAM} is not JSON") from None
+    if not isinstance(data, dict) or set(data) != {"token", "chat_id"}:
+        raise SecretError(f"{MAC_TELEGRAM} must be a JSON object with exactly token and chat_id")
+    token, chat = data["token"], data["chat_id"]
+    if isinstance(chat, int) and not isinstance(chat, bool):
+        chat = str(chat)
+    if not isinstance(token, str) or not TELEGRAM_TOKEN.match(token):
+        raise SecretError(f"{MAC_TELEGRAM}: token does not look like a Telegram bot token")
+    if not isinstance(chat, str) or not TELEGRAM_CHAT.match(chat):
+        raise SecretError(f"{MAC_TELEGRAM}: chat_id must be a number")
+    return {"token": token, "chat_id": chat}
+
+
+def render_telegram_token(value: bytes) -> bytes:
+    return _telegram(value)["token"].encode()
+
+
+def render_telegram_chat_id(value: bytes) -> bytes:
+    return _telegram(value)["chat_id"].encode()
+
+
 # --- who gets what -------------------------------------------------------------------
 
 def plan(settings: Settings, reg: registry_mod.Registry) -> list[Delivery]:
-    deliveries = [Delivery(ANTHROPIC, settings.appliance_dir / "secrets" / "litellm.env", render_litellm_env)]
+    alertmanager = settings.monitoring_dir / "secrets" / "alertmanager"
+    deliveries = [
+        Delivery(ANTHROPIC, settings.appliance_dir / "secrets" / "litellm.env", render_litellm_env),
+        Delivery(MAC_TELEGRAM, alertmanager / "telegram_token", render_telegram_token, vm_readable=True),
+        Delivery(MAC_TELEGRAM, alertmanager / "telegram_chat_id", render_telegram_chat_id, vm_readable=True),
+    ]
     for agent in sorted(reg.agents.values(), key=lambda a: a.name):
         if agent.broker and T212_DEMO_HOST in agent.egress:
             deliveries.append(Delivery(T212_DEMO, settings.agents_dir / agent.name / "secrets" / "t212.json", render_t212))
@@ -176,15 +222,21 @@ def fetch_secret(bundle: str, settings: Settings, runner: Runner = run_command) 
 
 # --- files ---------------------------------------------------------------------------
 
-def write_private(path: Path, data: bytes) -> None:
-    """Write atomically with mode 0600, in a directory only the owner can open."""
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if stat.S_IMODE(path.parent.stat().st_mode) & 0o077:
+def write_private(path: Path, data: bytes, vm_readable: bool = False) -> None:
+    """Write atomically with mode 0600, in a directory only the owner can open.
+
+    vm_readable files are 0644 in a directory nobody else may write to (module docstring).
+    """
+    path.parent.mkdir(mode=0o755 if vm_readable else 0o700, parents=True, exist_ok=True)
+    mode = stat.S_IMODE(path.parent.stat().st_mode)
+    if vm_readable and mode & 0o022:
+        raise SecretError(f"{path.parent} is writable by other accounts; make it 0755 first")
+    if not vm_readable and mode & 0o077:
         # Never loosen or silently fix: a directory others can open means someone changed it.
         raise SecretError(f"{path.parent} is open to other accounts; make it 0700 first")
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
-        os.fchmod(fd, 0o600)
+        os.fchmod(fd, 0o644 if vm_readable else 0o600)
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
             fh.flush()
@@ -227,7 +279,7 @@ def run(settings: Settings, reg: registry_mod.Registry, runner: Runner = run_com
         try:
             if delivery.bundle not in fetched:
                 fetched[delivery.bundle] = fetch_secret(delivery.bundle, settings, runner)
-            write_private(delivery.path, delivery.render(fetched[delivery.bundle]))
+            write_private(delivery.path, delivery.render(fetched[delivery.bundle]), delivery.vm_readable)
         except (SecretError, UnicodeDecodeError, OSError) as exc:
             # Messages are built from the bundle name, the path and the error class only.
             reason = exc.reason if isinstance(exc, SecretError) else type(exc).__name__

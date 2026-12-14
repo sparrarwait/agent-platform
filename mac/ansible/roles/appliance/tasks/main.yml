@@ -109,3 +109,13 @@
   become: true
   become_user: "{{ platform_user }}"
   when: appliance_missing | length == 0
+
+- name: Let Prometheus scrape the appliance through Envoy's metrics listener (B101)
+  ansible.builtin.copy:
+    content: "{{ [{'targets': ['envoy:9902'], 'labels': {'host': 'mac'}}] | to_nice_json }}"
+    dest: "{{ monitoring_dir }}/targets/appliance.json"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+  become: true
+  when: appliance_missing | length == 0

@@ -1,0 +1,274 @@
+# Unit tests for ../platform.yml: `promtool test rules` (run by tests/test_alerting.py).
+# In these tests time() starts at 0, so a timestamp series of 0 is "as old as the clock".
+rule_files: [../platform.yml]
+evaluation_interval: 1m
+
+tests:
+  # --- B102: the watchman ---------------------------------------------------------------
+  - name: watchman silent on both paths is urgent after 10 minutes
+    interval: 1m
+    input_series:
+      - series: 'platform_heartbeat_last_success_timestamp_seconds{job="mac", host="mac"}'
+        values: '0x20'
+      - series: 'up{job="watchman", instance="watchman:9100"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: WatchmanSilent
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: WatchmanSilent
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B102}
+            exp_annotations:
+              summary: Watchman silent for 10 minutes
+              description: "The Mac cannot reach the OCI watchman: no heartbeat accepted and no metrics scraped for 10 minutes. While it is down nothing watches the Mac. Check `tailscale status` and the OCI console."
+
+  - name: watchman still scraped means not silent
+    interval: 1m
+    input_series:
+      - series: 'platform_heartbeat_last_success_timestamp_seconds{job="mac", host="mac"}'
+        values: '0x20'
+      - series: 'up{job="watchman", instance="watchman:9100"}'
+        values: '0x10 1x10'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: WatchmanSilent
+        exp_alerts: []
+
+  - name: heartbeats still accepted means not silent
+    interval: 1m
+    input_series:
+      - series: 'platform_heartbeat_last_success_timestamp_seconds{job="mac", host="mac"}'
+        values: '0+60x20'
+      - series: 'up{job="watchman", instance="watchman:9100"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: WatchmanSilent
+        exp_alerts: []
+
+  # --- B99/B101: targets, disk, memory ---------------------------------------------------
+  - name: an appliance target down for 5 minutes is urgent; other jobs are not covered
+    interval: 1m
+    input_series:
+      - series: 'up{job="litellm", instance="envoy:9902"}'
+        values: '0x10'
+      - series: 'up{job="loki", instance="loki:3100"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ScrapeTargetDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: ScrapeTargetDown
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B99, job: litellm, instance: "envoy:9902"}
+            exp_annotations:
+              summary: litellm is down
+              description: Prometheus has not been able to scrape litellm for 5 minutes.
+
+  - name: disk over 90% is urgent (and also a digest item, which Alertmanager holds back)
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
+        values: '5x90'
+      - series: 'node_filesystem_size_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
+        values: '100x90'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DiskNearlyFull
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B99, job: mac, host: mac, instance: "host.docker.internal:9100", mountpoint: /System/Volumes/Data}
+            exp_annotations:
+              summary: Mac disk over 90% full
+              description: "The Mac's data volume is 95% full. The SSD is 256 GB; the journal stops being safe to write when it fills."
+
+  - name: disk over 80% is a digest item only
+    interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
+        values: '15x90'
+      - series: 'node_filesystem_size_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
+        values: '100x90'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: DiskNearlyFull
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: DiskFilling
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99, job: mac, host: mac, instance: "host.docker.internal:9100", mountpoint: /System/Volumes/Data}
+            exp_annotations:
+              summary: Mac disk over 80% full or filling within 7 days
+              description: The Mac's data volume is over 80% full or, at the last 6 hours' rate, fills within a week.
+
+  - name: disk filling fast is a digest item even below 80%
+    interval: 1m
+    input_series:
+      # 50% free, losing 1% an hour: empty in about 2 days.
+      - series: 'node_filesystem_avail_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
+        values: '50-0.01666x500'
+      - series: 'node_filesystem_size_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
+        values: '100x500'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: DiskFilling
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99, job: mac, host: mac, instance: "host.docker.internal:9100", mountpoint: /System/Volumes/Data}
+            exp_annotations:
+              summary: Mac disk over 80% full or filling within 7 days
+              description: The Mac's data volume is over 80% full or, at the last 6 hours' rate, fills within a week.
+
+  - name: sustained swap is a digest item; a little is not
+    interval: 1m
+    input_series:
+      - series: 'node_memory_swap_used_bytes{job="mac", host="mac", instance="host.docker.internal:9100"}'
+        values: '1e9x30'
+      - series: 'node_memory_swap_used_bytes{job="mac", host="mac", instance="other"}'
+        values: '1e8x30'
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: MemoryPressure
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99, job: mac, host: mac, instance: "host.docker.internal:9100"}
+            exp_annotations:
+              summary: Mac is swapping
+              description: The Mac has used swap for 15 minutes, so the B31 memory budget is being broken. Check the model's memory share and the Colima VM.
+
+  # --- B50: spend --------------------------------------------------------------------------
+  - name: spend at 90% of the cap is urgent
+    interval: 1m
+    input_series:
+      - series: 'litellm_spend_metric_total{job="litellm", model="claude-sonnet"}'
+        values: '0+0.1x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: ClaudeSpendHigh
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B99}
+            exp_annotations:
+              summary: Claude spend over 90% of the $5 cap
+              description: LiteLLM has counted $5.00 of Claude spend in 30 days, against the $5 monthly cap (B50).
+
+  - name: spend at 75% of the cap is a digest item, and a LiteLLM restart does not hide spend
+    interval: 1m
+    input_series:
+      # $2.50, then LiteLLM restarts and the counter starts again: $1.50 more.
+      - series: 'litellm_spend_metric_total{job="litellm", model="claude-sonnet"}'
+        values: '0+0.1x25 0+0.1x15'
+    alert_rule_test:
+      - eval_time: 41m
+        alertname: ClaudeSpendHigh
+        exp_alerts: []
+      - eval_time: 41m
+        alertname: ClaudeSpendWarning
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99}
+            exp_annotations:
+              summary: Claude spend over 75% of the $5 cap
+              description: LiteLLM has counted $4.00 of Claude spend in 30 days, against the $5 monthly cap (B50).
+
+  # --- B99/B122: certificates ---------------------------------------------------------------
+  - name: a stale appliance certificate is urgent at any time
+    interval: 1m
+    input_series:
+      - series: 'platform_certificate_newest_issued_timestamp_seconds{job="mac", kind="appliance"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 54m
+        alertname: CertificatesNotRotating
+        exp_alerts: []
+      - eval_time: 57m
+        alertname: CertificatesNotRotating
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B99, kind: appliance}
+            exp_annotations:
+              summary: appliance certificates are not rotating
+              description: The newest appliance certificate is over 50 minutes old and they last 60. Check the issuer's log and that the Secure Enclave answers.
+
+  - name: a fresh appliance certificate is fine
+    interval: 1m
+    input_series:
+      - series: 'platform_certificate_newest_issued_timestamp_seconds{job="mac", kind="appliance"}'
+        values: '0+60x60'
+    alert_rule_test:
+      - eval_time: 58m
+        alertname: CertificatesNotRotating
+        exp_alerts: []
+
+  - name: B122 - stale agent certificates are quiet when no agent is scheduled
+    interval: 1m
+    input_series:
+      - series: 'platform_certificate_newest_issued_timestamp_seconds{job="mac", kind="agent"}'
+        values: '0x60'
+      - series: 'platform_agents_scheduled{job="mac"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 58m
+        alertname: CertificatesNotRotating
+        exp_alerts: []
+
+  - name: B122 - stale agent certificates are urgent while an agent is scheduled
+    interval: 1m
+    input_series:
+      - series: 'platform_certificate_newest_issued_timestamp_seconds{job="mac", kind="agent"}'
+        values: '0x60'
+      - series: 'platform_agents_scheduled{job="mac"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 58m
+        alertname: CertificatesNotRotating
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B99, kind: agent}
+            exp_annotations:
+              summary: agent certificates are not rotating
+              description: The newest agent certificate is over 50 minutes old and they last 60. Check the issuer's log and that the Secure Enclave answers.
+
+  # --- B7/B104: the kill switch --------------------------------------------------------------
+  - name: the kill switch engaged is a digest item; off is nothing
+    interval: 1m
+    input_series:
+      - series: 'platform_killswitch_engaged{job="mac", by="unknown"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: KillSwitchEngaged
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: KillSwitchEngaged
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99, job: mac, by: unknown}
+            exp_annotations:
+              summary: Kill switch engaged
+              description: The appliance is refusing all agent traffic. Only Chris turns it off.
+      - eval_time: 10m
+        alertname: KillSwitchEngagedByOps
+        exp_alerts: []
+
+  - name: the ops agent engaging the kill switch is urgent at once
+    interval: 1m
+    input_series:
+      - series: 'platform_killswitch_engaged{job="mac", by="ops"}'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: KillSwitchEngagedByOps
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B104, job: mac, by: ops}
+            exp_annotations:
+              summary: The ops agent engaged the kill switch
+              description: The ops agent engaged the kill switch. Its reason is in the journal and its Telegram note. Only Chris turns it off.
+      - eval_time: 1m
+        alertname: KillSwitchEngaged
+        exp_alerts: []
+
+  - name: the kill switch off raises nothing
+    interval: 1m
+    input_series:
+      - series: 'platform_killswitch_engaged{job="mac", by="unknown"}'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: KillSwitchEngaged
+        exp_alerts: []

@@ -53,7 +53,7 @@ Rules for the loop:
 - [ ] **Expect the first Ansible run to fail.** CI runs on Linux, so the Mac playbook has
       only been syntax-checked. Budget an extra hour for wave 1, and run the `--check
       --diff` dry run from [setup day step 5](mac-setup.md#5-run-the-bootstrap) first.
-- [ ] **Telegram bot created**, token and chat ID in Bitwarden. Wave 2 cannot pass
+- [ ] **Two Telegram bots created** (the watchman's and the Mac's own, B99), tokens and chat ID in Bitwarden. Wave 2 cannot pass
       without it.
 - [ ] **Accounts open:** Tailscale; OCI in `uk-london-1` on Pay As You Go (B19);
       Trading 212 **Practice** account; an Anthropic workspace with a $5 limit (B50);
@@ -78,8 +78,8 @@ build.
 | 2 Monitoring | 2.1 Mac stack published to the tailnet | B8, B40 | built |
 | | 2.2 Heartbeat and dead-man's switch to Telegram | B17, B41, B45 | built |
 | | 2.3 Power cut recovery | B57 | built |
-| | 2.4 Alertmanager, urgent and digest tiers | B99 | planned |
-| | 2.5 Mac watches OCI | B9, B102 | planned |
+| | 2.4 Alertmanager, urgent and digest tiers | B99 | built |
+| | 2.5 Mac watches OCI | B9, B102 | built |
 | 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39 | not started |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
 | | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | planned |
@@ -87,7 +87,7 @@ build.
 | 4 Platform core and SRE | 4.1 Root of trust and issuer | B6, B46, B83, B105 | built |
 | | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | built |
 | | 4.3 Local model and the 4-bit versus 8-bit comparison | B10, B11, B31, B52 to B55 | built |
-| | 4.4 Dashboards and appliance metrics | B100, B101 | planned |
+| | 4.4 Dashboards and appliance metrics | B100, B101 | built |
 | | 4.5 `ops` agent | B47, B103, B104 | planned |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
@@ -125,8 +125,8 @@ tells your phone.
 | 2.1 Mac stack | `tailscale serve` for Grafana and metrics (step 13) | Grafana opens from your phone; Prometheus, Loki and node metrics healthy in Colima |
 | 2.2 Dead-man's switch | Heartbeat on, watchman receiver running | Stop the heartbeat for 6 minutes: one Telegram alert, then one recovery message |
 | 2.3 Power cut | Pull the plug (step 16) | Mac back after the FileVault unlock, attestation `true`, Telegram got "Mac down" and recovery |
-| 2.4 Alertmanager | Build B99: rule files, two tiers | A test urgent alert reaches Telegram; a digest alert does not |
-| 2.5 Mac watches OCI | Build B102 | Stopping the watchman's exporter raises an urgent alert |
+| 2.4 Alertmanager | `mac-telegram-alerts` in Vault (the Mac's own bot), secrets fetch, playbook re-run | A test urgent alert reaches Telegram; a digest alert does not (`amtool alert add` with `tier=urgent`, then `tier=digest`) |
+| 2.5 Mac watches OCI | `watchman_tailnet_ip` in host_vars, playbook re-run | The `watchman` target is up in Prometheus; stopping the watchman's exporter and the heartbeat for 10 minutes raises an urgent alert |
 
 2.4 and 2.5 can follow in the loop, but until 2.5 passes a dead watchman is silent:
 check `tailscale status` by hand each day and note it in the reality log.
@@ -154,7 +154,7 @@ data to work on until wave 6b, so they wait for it.
 | 4.1 Root of trust | Setup day step 14, first half | The Secure Enclave answers the issuer with nobody logged in; `issuer.log` shows certificates |
 | 4.2 Appliance | Playbook re-run, kill switch **engaged** | Envoy picks up a new certificate set within a minute; with the kill switch engaged every request is refused |
 | 4.3 Local model | Setup day step 15 | The model answers from inside Colima via `host.docker.internal:8000`; comparison report pasted, winner merged |
-| 4.4 Dashboards | Build B100 and B101 | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
+| 4.4 Dashboards | Playbook re-run once the appliance and model are up | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
 | 4.5 `ops` agent | Build B103 and B104, register it | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused |
 
 The non-agent half of SRE (metrics, logs, alerts, the watchman) is already running from

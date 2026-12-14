@@ -109,7 +109,7 @@ Delete the API key and that credential in the console when you're done.
 
 ## Secrets the Mac reads
 
-OpenTofu creates the Mac's identity and its permission to read two named secrets,
+OpenTofu creates the Mac's identity and its permission to read three named secrets,
 but never the values (they would end up in state). Create each one once from your
 admin account after signing in (step 1). The value is read from the keyboard, so it
 never lands in shell history:
@@ -127,6 +127,7 @@ new_secret() {  # name, then paste the value and press Ctrl-D
 }
 new_secret t212-demo-api        # {"api_key":"...","api_secret":"..."} from Trading 212 (Practice account)
 new_secret anthropic-platform   # the Claude API key
+new_secret mac-telegram-alerts  # {"token":"...","chat_id":"..."} for the Mac's own alert bot
 ```
 
 - **Trading 212 demo key:** create it in the Practice account under Settings → API.
@@ -136,6 +137,8 @@ new_secret anthropic-platform   # the Claude API key
   strategy reaches the live tier, as its own decision.
 - **Anthropic key:** create it in its own workspace at console.anthropic.com and set
   that workspace's monthly spend limit to $5 before you paste the key (B50).
+- **The Mac's alert bot:** a second Telegram bot from @BotFather, not the watchman's
+  (B99), so one leaked or revoked token never silences both hosts. Use the same chat ID.
 - **The Mac's key pair:** the Mac makes its own and prints the public half. Paste it
   into `TF_VAR_mac_api_public_key` and re-apply. The private key never leaves the Mac.
 

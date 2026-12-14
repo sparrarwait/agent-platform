@@ -100,3 +100,37 @@ def test_pinned_root_must_be_p256(tmp_path):
     good = SoftwareSigner(ec.generate_private_key(ec.SECP256R1())).public_key()
     path.write_bytes(good.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
     assert issuerd.load_pinned_root(path) == good
+
+
+# --- certificate times for Prometheus (B101) --------------------------------------------------
+
+
+def _prom(path: Path) -> dict[tuple[str, str], float]:
+    import re
+
+    out = {}
+    for line in path.read_text().splitlines():
+        if line.startswith("#"):
+            continue
+        m = re.fullmatch(r'(\w+)(?:\{kind="(\w+)"\})? (\S+)', line)
+        assert m, line
+        out[(m.group(1), m.group(2) or "")] = float(m.group(3))
+    return out
+
+
+def test_each_refresh_leaves_certificate_times_for_prometheus(tmp_path):
+    d = daemon(tmp_path)
+    now = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
+    assert issuerd.serve(d, once=True, clock=lambda: now, log=lambda m: None, textfile_dir=tmp_path / "metrics") == 0
+    facts = _prom(tmp_path / "metrics" / "issuer.prom")
+    assert facts[("platform_issuer_last_success_timestamp_seconds", "")] == now.timestamp()
+    issued = facts[("platform_certificate_newest_issued_timestamp_seconds", "appliance")]
+    assert now.timestamp() - 300 <= issued <= now.timestamp()  # backdated by the clock-skew allowance only
+    assert facts[("platform_certificate_not_after_timestamp_seconds", "appliance")] > now.timestamp()
+    assert facts[("platform_certificate_not_after_timestamp_seconds", "intermediate")] > now.timestamp()
+
+
+def test_a_failed_refresh_leaves_the_old_times_to_age(tmp_path):
+    d = daemon(tmp_path, pinned=SoftwareSigner().public_key())  # not the root: every refresh fails
+    assert issuerd.serve(d, once=True, log=lambda m: None, textfile_dir=tmp_path / "metrics") == 1
+    assert not (tmp_path / "metrics" / "issuer.prom").exists()

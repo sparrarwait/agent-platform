@@ -357,17 +357,49 @@ B98:
     - test_tax_check.py::test_every_heads_up_carries_the_disclaimer
   review: The checks aren't wired into trade execution yet (no order code exists). When it is, call tax_check.check before each order and transfer, and refuse on a `stop`.
 B99:
-  state: planned
-  review: Not built yet. When built, add tests that every rule file passes `promtool check rules`, every rule has a `tier` label of urgent or digest, Alertmanager is pinned and bound to 127.0.0.1, and the Mac's Telegram secret is not the watchman's.
+  state: built
+  tests:
+    - test_alerting.py::test_rule_files_pass_promtool_check
+    - test_alerting.py::test_rule_unit_tests_pass
+    - test_alerting.py::test_every_rule_has_a_tier_and_says_what_to_do
+    - test_alerting.py::test_every_starting_rule_from_b99_exists_in_its_tier
+    - test_alerting.py::test_urgent_goes_to_telegram_and_digest_does_not
+    - test_alerting.py::test_alertmanager_is_pinned_and_on_loopback
+    - test_alerting.py::test_no_rule_depends_on_a_model_or_an_agent
+    - test_secrets_fetch.py::test_the_mac_telegram_secret_is_not_the_watchmans
+    - test_secrets_fetch.py::test_alertmanager_gets_the_telegram_files_it_reads
+  review: Setup day proves delivery (playbook 2.4) and that Alertmanager can read the 0644 Telegram files inside Colima. The reporting-push rule waits for B111 to write its timestamp, and the agent half of the certificate rule waits for the B121 scheduler's `platform_agents_scheduled`.
 B100:
-  state: planned
-  review: Not built yet. When built, add a test that every dashboard JSON parses, uses only the provisioned data source UIDs, and that provisioning sets the dashboards read-only.
+  state: built
+  tests:
+    - test_dashboards.py::test_dashboard_parses_and_uses_only_provisioned_data_sources
+    - test_dashboards.py::test_dashboard_is_read_only_and_tidy
+    - test_dashboards.py::test_provisioning_makes_dashboards_read_only
+    - test_dashboards.py::test_the_four_agreed_dashboards_exist
+  review: Panels querying vllm-metal assume vLLM's standard metric names; check them on screen at playbook 4.4.
 B101:
-  state: planned
-  review: Not built yet. When built, add tests that prometheus.yml scrapes Envoy, OPA, LiteLLM and vllm, that each new port is published on 127.0.0.1 only, and that Alloy's OTLP receiver binds to 127.0.0.1.
+  state: built
+  tests:
+    - test_mac_monitoring.py::test_prometheus_scrapes_the_appliance_through_envoys_metrics_listener
+    - test_mac_monitoring.py::test_prometheus_scrapes_vllm_on_the_macs_loopback
+    - test_mac_monitoring.py::test_prometheus_reaches_envoy_only_over_the_internal_metrics_network
+    - test_mac_monitoring.py::test_alloy_receives_opentelemetry_on_loopback_only
+    - test_mac_monitoring.py::test_node_exporter_reads_the_platforms_textfiles
+    - test_mac_monitoring.py::test_ports_are_published_on_loopback_only
+    - test_appliance.py::test_metrics_listener_admits_only_the_metrics_subnet
+    - test_appliance.py::test_metrics_listener_serves_three_get_paths_and_nothing_else
+    - test_appliance.py::test_opa_serves_metrics_on_its_diagnostic_port_only
+    - test_appliance.py::test_litellm_reports_spend_to_prometheus
+    - test_issuerd.py::test_each_refresh_leaves_certificate_times_for_prometheus
+  review: No new port is published for the appliance at all; Prometheus reaches Envoy over an internal network instead. Alloy has no trace store yet, so it accepts OTLP metrics and logs only.
 B102:
-  state: planned
-  review: Not built yet. When built, add tests that prometheus.yml scrapes the watchman on 9100 and that an urgent rule fires on 10 minutes of watchman silence.
+  state: built
+  tests:
+    - test_mac_monitoring.py::test_prometheus_scrapes_the_watchman_on_9100_over_the_tailnet
+    - test_alerting.py::test_watchman_silence_needs_both_paths_dead_for_10_minutes
+    - test_alerting.py::test_rule_unit_tests_pass
+    - test_host_heartbeat.py::test_a_failed_beat_keeps_the_last_success_so_it_ages
+  review: Setup day checks that a Colima container reaches the watchman's tailnet address (playbook 2.5). The nightly reporting push records its success once B111 builds it.
 B103:
   state: planned
   review: Not built yet. When built, add tests that the ops agent has no egress, no broker access and a $1 budget in config/agents.yaml, and that OPA allows it only GET on the Prometheus and Loki query paths.

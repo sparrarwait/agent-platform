@@ -1,0 +1,209 @@
+# The Mac's alert rules (decisions B99, B101, B102, B122). Reviewed by pull request like
+# everything else; Grafana's own alerting is not used.
+#
+# Every alert has a `tier` label:
+#   urgent  goes to Telegram at once, with a recovery message (alertmanager.yml).
+#   digest  waits for the daily ops digest (B103). It never reaches Telegram on its own.
+# Urgent alerts must stay near zero. No rule depends on a model or on any agent running.
+#
+# Facts written by the platform's own jobs arrive as timestamps through node exporter's
+# textfile collector (agent_platform.host.textfile), so a job that stops writing ages.
+# A rule whose source has not been deployed yet has no series and stays quiet.
+#
+# Unit tests: tests/platform.test.yml, run by `promtool test rules` (tests/test_alerting.py).
+
+groups:
+  - name: platform-recording
+    rules:
+      # Claude spend over the same 30 days LiteLLM's own budget uses (B50, budget_duration
+      # 30d). increase() copes with the counter resetting when LiteLLM restarts.
+      - record: platform:claude_spend_usd:30d
+        expr: sum(increase(litellm_spend_metric_total[30d]))
+
+      # The Mac's data volume: macOS keeps everything written to it under this mount point.
+      - record: platform:mac_data_volume_used:ratio
+        expr: |
+          1 - (
+            node_filesystem_avail_bytes{job="mac", mountpoint="/System/Volumes/Data"}
+            / node_filesystem_size_bytes{job="mac", mountpoint="/System/Volumes/Data"}
+          )
+
+  - name: platform-alerts
+    rules:
+      # --- the watchman (B102) ------------------------------------------------------------
+      - alert: WatchmanSilent
+        # Both paths to the watchman are dead: the heartbeat has not been accepted for 10
+        # minutes and Prometheus has not scraped its node exporter for 10 minutes.
+        expr: |
+          (time() - max(platform_heartbeat_last_success_timestamp_seconds) > 600)
+          and on()
+          (max(max_over_time(up{job="watchman"}[10m])) < 1)
+        for: 1m
+        labels:
+          tier: urgent
+          decision: B102
+        annotations:
+          summary: Watchman silent for 10 minutes
+          description: >-
+            The Mac cannot reach the OCI watchman: no heartbeat accepted and no metrics
+            scraped for 10 minutes. While it is down nothing watches the Mac. Check
+            `tailscale status` and the OCI console.
+
+      # --- what the platform runs on (B99, B101) --------------------------------------------
+      - alert: ScrapeTargetDown
+        # The Mac's own exporter, the appliance and the model. Each only has a target once
+        # Ansible has deployed it (prometheus.yml).
+        expr: up{job=~"mac|envoy|opa|litellm|vllm"} == 0
+        for: 5m
+        labels:
+          tier: urgent
+          decision: B99
+        annotations:
+          summary: "{{ $labels.job }} is down"
+          description: >-
+            Prometheus has not been able to scrape {{ $labels.job }} for 5 minutes.
+
+      - alert: DiskNearlyFull
+        expr: platform:mac_data_volume_used:ratio > 0.90
+        for: 5m
+        labels:
+          tier: urgent
+          decision: B99
+        annotations:
+          summary: Mac disk over 90% full
+          description: >-
+            The Mac's data volume is {{ $value | humanizePercentage }} full. The SSD is
+            256 GB; the journal stops being safe to write when it fills.
+
+      - alert: DiskFilling
+        expr: |
+          platform:mac_data_volume_used:ratio > 0.80
+          or
+          predict_linear(node_filesystem_avail_bytes{job="mac", mountpoint="/System/Volumes/Data"}[6h], 7 * 86400) < 0
+        for: 1h
+        labels:
+          tier: digest
+          decision: B99
+        annotations:
+          summary: Mac disk over 80% full or filling within 7 days
+          description: >-
+            The Mac's data volume is over 80% full or, at the last 6 hours' rate, fills
+            within a week.
+
+      - alert: MemoryPressure
+        # The B31 budget leaves no room for swap. A few hundred MB is macOS housekeeping,
+        # so this counts sustained swap above 256 MiB.
+        expr: node_memory_swap_used_bytes{job="mac"} > 256 * 1024 * 1024
+        for: 15m
+        labels:
+          tier: digest
+          decision: B99
+        annotations:
+          summary: Mac is swapping
+          description: >-
+            The Mac has used swap for 15 minutes, so the B31 memory budget is being
+            broken. Check the model's memory share and the Colima VM.
+
+      # --- spend (B50) ---------------------------------------------------------------------
+      - alert: ClaudeSpendHigh
+        # 90% of the $5 cap.
+        expr: platform:claude_spend_usd:30d >= 4.5
+        labels:
+          tier: urgent
+          decision: B99
+        annotations:
+          summary: Claude spend over 90% of the $5 cap
+          description: >-
+            LiteLLM has counted ${{ $value | printf "%.2f" }} of Claude spend in 30 days,
+            against the $5 monthly cap (B50).
+
+      - alert: ClaudeSpendWarning
+        # 75% of the $5 cap. Held back while ClaudeSpendHigh fires (alertmanager.yml).
+        expr: platform:claude_spend_usd:30d >= 3.75
+        labels:
+          tier: digest
+          decision: B99
+        annotations:
+          summary: Claude spend over 75% of the $5 cap
+          description: >-
+            LiteLLM has counted ${{ $value | printf "%.2f" }} of Claude spend in 30 days,
+            against the $5 monthly cap (B50).
+
+      # --- identity (B6, B122) ---------------------------------------------------------------
+      - alert: CertificatesNotRotating
+        # Certificates last 60 minutes and are renewed every 20, so a newest certificate
+        # older than 50 minutes means rotation has stopped. Envoy's own certificate rotates
+        # all the time. Agent certificates are only issued while an agent is inside one of
+        # its windows (B122), so they only count while the scheduler says an agent is
+        # scheduled; otherwise this would fire every night.
+        expr: |
+          (time() - max by (kind) (platform_certificate_newest_issued_timestamp_seconds{kind="appliance"}) > 3000)
+          or
+          (
+            (time() - max by (kind) (platform_certificate_newest_issued_timestamp_seconds{kind="agent"}) > 3000)
+            and on()
+            (sum(platform_agents_scheduled) > 0)
+          )
+        for: 5m
+        labels:
+          tier: urgent
+          decision: B99
+        annotations:
+          summary: "{{ $labels.kind }} certificates are not rotating"
+          description: >-
+            The newest {{ $labels.kind }} certificate is over 50 minutes old and they last
+            60. Check the issuer's log and that the Secure Enclave answers.
+
+      # --- the kill switch (B7, B104) --------------------------------------------------------
+      - alert: KillSwitchEngaged
+        expr: platform_killswitch_engaged{by!="ops"} == 1
+        for: 5m
+        labels:
+          tier: digest
+          decision: B99
+        annotations:
+          summary: Kill switch engaged
+          description: >-
+            The appliance is refusing all agent traffic. Only Chris turns it off.
+
+      - alert: KillSwitchEngagedByOps
+        expr: platform_killswitch_engaged{by="ops"} == 1
+        labels:
+          tier: urgent
+          decision: B104
+        annotations:
+          summary: The ops agent engaged the kill switch
+          description: >-
+            The ops agent engaged the kill switch. Its reason is in the journal and its
+            Telegram note. Only Chris turns it off.
+
+      # --- the reporting copy (B111, B102) --------------------------------------------------
+      - alert: ReportingPushMissed
+        expr: time() - platform_reporting_push_last_success_timestamp_seconds > 36 * 3600
+        for: 10m
+        labels:
+          tier: digest
+          decision: B102
+        annotations:
+          summary: No reporting push for 36 hours
+          description: >-
+            The nightly Parquet push to OCI has not succeeded for 36 hours. The reporting
+            database stops after 7 idle days.
+
+      # --- the appliance's refusals (B7) ----------------------------------------------------
+      - alert: EnvoyRefusalsHigh
+        # More than 20 refusals in the last hour, and over three times the weekly rate.
+        # Held back while the kill switch is engaged, when every request is refused.
+        expr: |
+          sum(increase(envoy_http_ext_authz_denied[1h])) > 20
+          and
+          sum(rate(envoy_http_ext_authz_denied[1h])) > 3 * sum(rate(envoy_http_ext_authz_denied[1w]))
+        for: 15m
+        labels:
+          tier: digest
+          decision: B99
+        annotations:
+          summary: OPA refusals well above their weekly baseline
+          description: >-
+            OPA has refused over 20 requests in the last hour, more than three times its
+            weekly rate. An agent may be trying routes it is not allowed.

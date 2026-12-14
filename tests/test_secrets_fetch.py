@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 VAULT = "ocid" + "1.vault.oc1.uk-london-1." + "a" * 20
 ANTHROPIC_KEY = "sk-" + "ant-" + "x" * 40
 T212 = {"api_key": "demo-key-1234567", "api_secret": "demo-secret-7654321"}
+TELEGRAM_TOKEN = "123456789:" + "A" * 35
+TELEGRAM = {"token": TELEGRAM_TOKEN, "chat_id": "-1001234567890"}
 
 
 @pytest.fixture
@@ -27,6 +29,7 @@ def settings(tmp_path):
         vault_id=VAULT, region="uk-london-1", oci_config=tmp_path / "oci" / "config",
         oci_bin=Path("/opt/homebrew/bin/oci"), appliance_dir=tmp_path / "appliance",
         agents_dir=tmp_path / "agents", registry=ROOT / "config" / "agents.yaml",
+        monitoring_dir=tmp_path / "monitoring",
     )
 
 
@@ -51,7 +54,8 @@ def vault(values: dict[str, bytes], calls: list | None = None):
     return runner
 
 
-GOOD = {fetch.ANTHROPIC: ANTHROPIC_KEY.encode(), fetch.T212_DEMO: json.dumps(T212).encode()}
+GOOD = {fetch.ANTHROPIC: ANTHROPIC_KEY.encode(), fetch.T212_DEMO: json.dumps(T212).encode(),
+        fetch.MAC_TELEGRAM: json.dumps(TELEGRAM).encode()}
 
 
 # --- who gets what -------------------------------------------------------------------
@@ -100,7 +104,7 @@ def test_run_delivers_private_files(settings, reg):
         assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
     assert not list(env.parent.glob(".tmp-*"))
     # each secret is read once, as the Mac's own identity, from the London region
-    assert len(calls) == 2
+    assert len(calls) == 3
     cmd = calls[0]
     assert cmd[:4] == ["/opt/homebrew/bin/oci", "secrets", "secret-bundle", "get-secret-bundle-by-name"]
     assert cmd[cmd.index("--vault-id") + 1] == VAULT
@@ -124,7 +128,7 @@ def test_an_agent_that_loses_broker_access_loses_its_secret(settings, reg, capsy
 
 
 def test_one_broken_secret_does_not_stop_the_other(settings, reg, capsys):
-    values = {fetch.ANTHROPIC: ANTHROPIC_KEY.encode()}  # Trading 212 secret not created yet
+    values = {k: v for k, v in GOOD.items() if k != fetch.T212_DEMO}  # Trading 212 secret not created yet
     problems = fetch.run(settings, reg, vault(values))
     assert len(problems) == 1 and "t212-demo-api" in problems[0] and "HTTP 404" in problems[0]
     assert (settings.appliance_dir / "secrets" / "litellm.env").exists()
@@ -135,7 +139,7 @@ def test_a_failed_fetch_keeps_the_last_good_copy(settings, reg):
     env = settings.appliance_dir / "secrets" / "litellm.env"
     before = env.read_bytes()
     problems = fetch.run(settings, reg, lambda cmd: Proc(1, b"", b"ConnectTimeout"))
-    assert len(problems) == 2
+    assert len(problems) == 4  # Claude, Trading 212, and the Telegram token and chat ID
     assert env.read_bytes() == before
 
 
@@ -182,7 +186,8 @@ def test_oversized_values_are_refused(settings):
 def good_settings(tmp_path) -> dict:
     return {"vault_id": VAULT, "region": "uk-london-1", "oci_config": "/Users/platform/.oci/config",
             "oci_bin": "/opt/homebrew/bin/oci", "appliance_dir": "/Users/platform/appliance",
-            "agents_dir": "/Users/platform/agents", "registry": "/opt/agent-platform/config/agents.json"}
+            "agents_dir": "/Users/platform/agents", "registry": "/opt/agent-platform/config/agents.json",
+            "monitoring_dir": "/Users/platform/monitoring"}
 
 
 def test_settings_load(tmp_path):
@@ -262,3 +267,58 @@ def test_a_directory_others_can_open_is_refused(settings, reg):
     problems = fetch.run(settings, reg, vault(GOOD))
     assert len(problems) == 1 and "open to other accounts" in problems[0]
     assert not (shared / "litellm.env").exists()
+
+
+# --- the Mac's own alert bot (B99) ------------------------------------------------------
+
+def test_the_mac_telegram_secret_is_not_the_watchmans():
+    assert fetch.MAC_TELEGRAM != fetch.WATCHMAN_TELEGRAM
+    assert fetch.WATCHMAN_TELEGRAM not in fetch.ALLOWED_SECRETS
+    watchman = (ROOT / "infra" / "oci" / "watchman" / "fetch-telegram-secret.sh").read_text()
+    assert f"--secret-name {fetch.WATCHMAN_TELEGRAM}" in watchman
+    assert fetch.MAC_TELEGRAM not in watchman
+
+
+def test_alertmanager_gets_the_telegram_files_it_reads(settings, reg):
+    assert fetch.run(settings, reg, vault(GOOD)) == []
+    out = settings.monitoring_dir / "secrets" / "alertmanager"
+    assert (out / "telegram_token").read_text() == TELEGRAM_TOKEN
+    assert (out / "telegram_chat_id").read_text() == "-1001234567890"
+    # readable by Alertmanager's own user inside the VM, writable by nobody else
+    assert stat.S_IMODE((out / "telegram_token").stat().st_mode) == 0o644
+    assert stat.S_IMODE(out.stat().st_mode) == 0o755
+    config = yaml.safe_load((ROOT / "mac" / "monitoring" / "alertmanager.yml").read_text())
+    [tg] = [r for r in config["receivers"] if r["name"] == "telegram"][0]["telegram_configs"]
+    mount = "./secrets/alertmanager:/etc/alertmanager/secrets:ro"
+    compose = yaml.safe_load((ROOT / "mac" / "monitoring" / "compose.yaml").read_text())
+    assert mount in compose["services"]["alertmanager"]["volumes"]
+    assert tg["bot_token_file"] == "/etc/alertmanager/secrets/telegram_token"
+    assert tg["chat_id_file"] == "/etc/alertmanager/secrets/telegram_chat_id"
+
+
+def test_a_numeric_chat_id_is_accepted(settings, reg):
+    values = dict(GOOD, **{fetch.MAC_TELEGRAM: json.dumps({"token": TELEGRAM_TOKEN, "chat_id": 42}).encode()})
+    assert fetch.run(settings, reg, vault(values)) == []
+    assert (settings.monitoring_dir / "secrets" / "alertmanager" / "telegram_chat_id").read_text() == "42"
+
+
+@pytest.mark.parametrize("value", [
+    {"token": "not-a-token", "chat_id": "1"},
+    {"token": TELEGRAM_TOKEN, "chat_id": "@channel"},
+    {"token": TELEGRAM_TOKEN, "chat_id": True},
+    {"token": TELEGRAM_TOKEN},
+])
+def test_a_malformed_telegram_secret_is_never_written(settings, reg, value, capsys):
+    values = dict(GOOD, **{fetch.MAC_TELEGRAM: json.dumps(value).encode()})
+    problems = fetch.run(settings, reg, vault(values))
+    assert len(problems) == 2 and all(fetch.MAC_TELEGRAM in p for p in problems)
+    assert not (settings.monitoring_dir / "secrets" / "alertmanager" / "telegram_token").exists()
+    assert TELEGRAM_TOKEN not in " ".join(problems) + capsys.readouterr().err
+
+
+def test_a_writable_alertmanager_directory_is_refused(settings, reg):
+    shared = settings.monitoring_dir / "secrets" / "alertmanager"
+    shared.mkdir(parents=True)
+    shared.chmod(0o777)
+    problems = fetch.run(settings, reg, vault(GOOD))
+    assert len(problems) == 2 and all("writable by other accounts" in p for p in problems)

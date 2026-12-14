@@ -1,0 +1,14 @@
+# Dashboards as code (decision B100): every dashboard is a JSON file in
+# mac/monitoring/grafana/dashboards, reviewed by pull request. Read-only in the UI: a change
+# made there cannot be saved, and a dashboard cannot be deleted from Grafana.
+apiVersion: 1
+providers:
+  - name: platform
+    orgId: 1
+    folder: Platform
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/dashboards

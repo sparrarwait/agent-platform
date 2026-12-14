@@ -68,6 +68,9 @@ platform_docker_env:
   DOCKER_HOST: "unix://{{ platform_home }}/.colima/default/docker.sock"
   HOME: "{{ platform_home }}"
   PATH: "{{ homebrew_prefix }}/bin:/usr/bin:/bin"
+# Node exporter's textfile collector (B101, B102): the heartbeat and the issuer leave
+# timestamps here for the Mac's own alert rules.
+textfile_dir: "{{ platform_home }}/metrics"
 # The watchman's heartbeat receiver, by its Tailscale MagicDNS name (OCI thread, port 9101).
 heartbeat_url: http://watchman:9101/heartbeat
 

@@ -1,0 +1,192 @@
+"""Alert rules and Alertmanager on the Mac (decisions B99, B102, B122).
+
+The rules are checked with Prometheus's own tools, from the same pinned images the Mac
+runs: `promtool check rules`, the rule unit tests in mac/monitoring/rules/tests (which
+prove, for example, that 10 minutes of watchman silence is urgent), `amtool check-config`
+and `amtool config routes test` (an urgent alert goes to Telegram, a digest one does not).
+Locally the tools come from PATH (brew install prometheus alertmanager) or Docker; in CI
+they must run.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+MON = ROOT / "mac" / "monitoring"
+RULES_DIR = MON / "rules"
+RULE_FILES = sorted(RULES_DIR.glob("*.yml"))
+RULE_TESTS = sorted((RULES_DIR / "tests").glob("*.test.yml"))
+COMPOSE = yaml.safe_load((MON / "compose.yaml").read_text())
+SERVICES = COMPOSE["services"]
+PROMETHEUS = yaml.safe_load((MON / "prometheus.yml").read_text())
+ALERTMANAGER = yaml.safe_load((MON / "alertmanager.yml").read_text())
+IN_CI = os.environ.get("CI") == "true"
+TIERS = {"urgent", "digest"}
+
+
+def alerting_rules() -> list[dict]:
+    rules = []
+    for path in RULE_FILES:
+        for group in yaml.safe_load(path.read_text())["groups"]:
+            rules += [r for r in group["rules"] if "alert" in r]
+    return rules
+
+
+def by_name() -> dict[str, dict]:
+    return {r["alert"]: r for r in alerting_rules()}
+
+
+# --- running Prometheus's own tools ---------------------------------------------------------
+
+
+def _docker_ok() -> bool:
+    return bool(shutil.which("docker")) and subprocess.run(
+        ["docker", "info"], capture_output=True, check=False).returncode == 0
+
+
+def run_tool(tool: str, args: list[str], mounts: dict[Path, str]) -> subprocess.CompletedProcess:
+    """Run promtool or amtool from PATH, or from the pinned image with the given mounts.
+
+    `args` use container paths; on PATH they are mapped back to the host paths.
+    """
+    if shutil.which(tool):
+        host_args = list(args)
+        for host, inside in mounts.items():
+            host_args = [a.replace(inside, str(host)) for a in host_args]
+        return subprocess.run([tool, *host_args], capture_output=True, text=True, check=False, timeout=300)
+    if _docker_ok():
+        image = SERVICES["prometheus" if tool == "promtool" else "alertmanager"]["image"]
+        volumes = [x for host, inside in mounts.items() for x in ("-v", f"{host}:{inside}:ro")]
+        return subprocess.run(
+            ["docker", "run", "--rm", "--network", "none", *volumes, "--entrypoint", f"/bin/{tool}", image, *args],
+            capture_output=True, text=True, check=False, timeout=300,
+        )
+    if IN_CI:
+        pytest.fail(f"{tool} must run in CI (Docker with the pinned image)")
+    pytest.skip(f"{tool} not installed and Docker not available")
+
+
+def test_rule_files_pass_promtool_check():
+    proc = run_tool("promtool", ["check", "rules", *[f"/rules/{p.name}" for p in RULE_FILES]], {RULES_DIR: "/rules"})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+@pytest.mark.parametrize("test_file", RULE_TESTS, ids=lambda p: p.name)
+def test_rule_unit_tests_pass(test_file):
+    proc = run_tool("promtool", ["test", "rules", f"/rules/tests/{test_file.name}"], {RULES_DIR: "/rules"})
+    assert proc.returncode == 0, proc.stdout[-4000:] + proc.stderr[-4000:]
+
+
+def test_alertmanager_config_passes_amtool():
+    proc = run_tool("amtool", ["check-config", "/am/alertmanager.yml"], {MON: "/am"})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+@pytest.mark.parametrize("labels, receiver", [
+    (["tier=urgent", "alertname=WatchmanSilent"], "telegram"),
+    (["tier=digest", "alertname=DiskFilling"], "digest"),
+    # A rule that forgot its tier is loud, never lost.
+    (["alertname=Unlabelled"], "telegram"),
+])
+def test_urgent_goes_to_telegram_and_digest_does_not(labels, receiver):
+    proc = run_tool("amtool", ["config", "routes", "test", "--config.file=/am/alertmanager.yml", *labels], {MON: "/am"})
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert proc.stdout.strip() == receiver
+
+
+# --- the rules themselves ---------------------------------------------------------------------
+
+
+def test_rule_files_are_loaded_by_prometheus():
+    assert PROMETHEUS["rule_files"] == ["/etc/prometheus/rules/*.yml"]
+    assert "./rules:/etc/prometheus/rules:ro" in SERVICES["prometheus"]["volumes"]
+    [am] = PROMETHEUS["alerting"]["alertmanagers"]
+    assert am["static_configs"][0]["targets"] == ["alertmanager:9093"]
+
+
+@pytest.mark.parametrize("rule", alerting_rules(), ids=lambda r: r["alert"])
+def test_every_rule_has_a_tier_and_says_what_to_do(rule):
+    assert rule["labels"]["tier"] in TIERS, f"{rule['alert']}: tier must be urgent or digest"
+    assert re.fullmatch(r"B\d+", rule["labels"]["decision"]), f"{rule['alert']}: name its decision"
+    assert rule["annotations"]["summary"] and rule["annotations"]["description"]
+
+
+def test_every_starting_rule_from_b99_exists_in_its_tier():
+    rules = by_name()
+    expected = {
+        "WatchmanSilent": "urgent", "ScrapeTargetDown": "urgent", "DiskNearlyFull": "urgent",
+        "DiskFilling": "digest", "MemoryPressure": "digest", "ClaudeSpendHigh": "urgent",
+        "ClaudeSpendWarning": "digest", "CertificatesNotRotating": "urgent", "KillSwitchEngaged": "digest",
+        "KillSwitchEngagedByOps": "urgent", "ReportingPushMissed": "digest", "EnvoyRefusalsHigh": "digest",
+    }
+    assert {name: rules[name]["labels"]["tier"] for name in expected} == expected
+
+
+def test_no_rule_depends_on_a_model_or_an_agent():
+    """B99: alerting keeps working with every agent switched off. No rule reads anything
+    an agent or the ops agent produces (B103); `platform_agents_scheduled` comes from the
+    scheduler, which is not an agent, and only narrows CertificatesNotRotating (B122)."""
+    for rule in alerting_rules():
+        assert not re.search(r"ops_agent|agent_calls|platform_ops_", rule["expr"]), rule["alert"]
+
+
+def test_watchman_silence_needs_both_paths_dead_for_10_minutes():
+    expr = by_name()["WatchmanSilent"]["expr"]
+    assert "platform_heartbeat_last_success_timestamp_seconds" in expr and "> 600" in expr
+    assert 'up{job="watchman"}[10m]' in expr
+
+
+def test_certificate_rotation_only_counts_agents_while_one_is_scheduled():
+    """B122: agent certificates are only issued inside windows, so their age only matters
+    while an agent is scheduled; Envoy's own certificate always rotates."""
+    expr = by_name()["CertificatesNotRotating"]["expr"]
+    agent_part = expr.split("or", 1)[1]
+    assert 'kind="agent"' in agent_part and "platform_agents_scheduled" in agent_part
+    assert "platform_agents_scheduled" not in expr.split("or", 1)[0]
+
+
+def test_spend_thresholds_match_the_cap():
+    from agent_platform.appliance import render
+    from agent_platform.identity.registry import load
+
+    cap = render.litellm_config(load())["litellm_settings"]["max_budget"]
+    rules = by_name()
+    assert rules["ClaudeSpendHigh"]["expr"].endswith(f">= {cap * 0.9}")
+    assert rules["ClaudeSpendWarning"]["expr"].endswith(f">= {cap * 0.75}")
+
+
+# --- Alertmanager -----------------------------------------------------------------------------
+
+
+def test_alertmanager_is_pinned_and_on_loopback():
+    am = SERVICES["alertmanager"]
+    assert re.match(r"^prom/alertmanager:v[0-9.]+@sha256:[0-9a-f]{64}$", am["image"])
+    assert am["ports"] == ["127.0.0.1:9093:9093"]
+    assert "--cluster.listen-address=" in am["command"], "one Mac: no gossip port"
+
+
+def test_urgent_alerts_send_a_recovery_message():
+    [telegram] = [r for r in ALERTMANAGER["receivers"] if r["name"] == "telegram"]
+    assert all(c["send_resolved"] for c in telegram["telegram_configs"])
+    assert "bot_token" not in telegram["telegram_configs"][0], "the token is a file from Vault, never inline"
+
+
+def test_digest_alerts_have_nowhere_to_go_but_the_digest():
+    [digest] = [r for r in ALERTMANAGER["receivers"] if r["name"] == "digest"]
+    assert set(digest) == {"name"}, "the digest receiver must not notify anyone"
+
+
+def test_inhibitions_name_real_rules():
+    names = set(by_name())
+    for inhibit in ALERTMANAGER["inhibit_rules"]:
+        for matcher in inhibit["source_matchers"] + inhibit["target_matchers"]:
+            value = matcher.split("=", 1)[1].lstrip("~").strip('"')
+            assert any(re.fullmatch(value, n) for n in names), matcher

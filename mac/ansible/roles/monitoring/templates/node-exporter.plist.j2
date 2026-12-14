@@ -11,6 +11,7 @@
   <array>
     <string>{{ homebrew_prefix }}/bin/node_exporter</string>
     <string>--web.listen-address=127.0.0.1:9100</string>
+    <string>--collector.textfile.directory={{ textfile_dir }}</string>
   </array>
   <key>RunAtLoad</key>
   <true/>

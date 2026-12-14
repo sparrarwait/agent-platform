@@ -155,13 +155,14 @@ point; everything else should pass) and move the state to the bucket.
 ## 10. Create the secrets
 
 Follow "Secrets the Mac reads" in [infra/oci/README.md](../infra/oci/README.md). With
-its `new_secret` helper, create all four:
+its `new_secret` helper, create all five:
 
 ```sh
 new_secret tailscale-watchman-authkey   # the auth key from step 8
 new_secret telegram-alerts              # {"token": "...", "chat_id": "..."} for the watchman's bot
 new_secret t212-demo-api                # {"api_key":"...","api_secret":"..."}, Practice account
 new_secret anthropic-platform           # the Claude key, from a $5-limited workspace
+new_secret mac-telegram-alerts          # {"token": "...", "chat_id": "..."} for the Mac's own bot (B99)
 ```
 
 ## 11. OCI, part 2: the watchman
