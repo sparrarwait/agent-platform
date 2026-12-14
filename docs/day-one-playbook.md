@@ -53,14 +53,54 @@ Rules for the loop:
 - [ ] **Expect the first Ansible run to fail.** CI runs on Linux, so the Mac playbook has
       only been syntax-checked. Budget an extra hour for wave 1, and run the `--check
       --diff` dry run from [setup day step 5](mac-setup.md#5-run-the-bootstrap) first.
-- [ ] **Two Telegram bots created** (the watchman's and the Mac's own, B99), tokens and chat ID in Bitwarden. Wave 2 cannot pass
-      without it.
+- [ ] **Two Telegram bots created** with @BotFather: the watchman's and the Mac's own
+      (B99), so one leaked or revoked token never silences both. Tokens and your chat ID
+      in Bitwarden. Wave 2 cannot pass without them.
 - [ ] **Accounts open:** Tailscale; OCI in `uk-london-1` on Pay As You Go (B19);
       Trading 212 **Practice** account; an Anthropic workspace with a $5 limit (B50);
       Bitwarden CLI logged in.
 - [ ] **OCI signing gap accepted on paper.** OCI API keys must be RSA and the Secure
       Enclave holds only P-256, so the Mac's Vault key is an RSA-3072 software key on the
       FileVault disk (B59, B61). Wave 5's threat model names it as an accepted risk.
+## Your actions when the Mac arrives
+
+The things only you can do, in order. Everything else is the playbook, OpenTofu or
+Claude. Each line names the [setup day](mac-setup.md) step with the commands; where it
+says *paste to Claude*, Claude turns the output into a pull request and you merge it.
+
+1. **Unbox and set up macOS** with the admin account, a long password in Bitwarden, and
+   iCloud kept away from the disk (step 1). Install every update (step 2).
+2. **Turn on FileVault** and keep the recovery key on paper and in Bitwarden only
+   (step 3). Set the screen lock to 5 minutes, password immediately (step 4).
+3. **Run the bootstrap** and type your password when asked; do the `--check --diff` dry
+   run first and expect the first real run to need a fix (step 5). *Paste any failure
+   to Claude.*
+4. **Prove the attestation catches drift** (step 6).
+5. **Apply the GitHub settings** with your token (step 7).
+6. **Join Tailscale**: approve the Mac in the admin console (step 8).
+7. **OCI part 1** from Cloud Shell or the Mac, signed in as you (step 9).
+8. **Create the five Vault secrets** by pasting each value from Bitwarden: the watchman's
+   Tailscale key, both Telegram bots (`telegram-alerts` and `mac-telegram-alerts`),
+   the Trading 212 Practice key and the $5 Anthropic key (step 10).
+9. **OCI part 2**, the watchman (step 11). Check `tailscale status` shows it.
+10. **Connect the Mac to Vault**: apply its public key, put the three OCIDs in
+    `host_vars`, re-run the playbook, and expect `Delivered 4 secret file(s).` (step 12).
+11. **Monitoring**: publish Grafana and metrics with `tailscale serve`, save the Grafana
+    password in Bitwarden, open Grafana on your phone, then send the two test alerts:
+    the urgent one must reach Telegram and the digest one must not (step 13).
+12. **Create the root of trust** with the Secure Enclave and add the watchman's tailnet
+    address to `host_vars`. *Paste the public key to Claude* so it is pinned in the repo.
+    Check the watchman target is up in Prometheus (step 14).
+13. **Compare the two local models.** *Paste the report to Claude*; merge the PR that
+    makes the winner the default (step 15).
+14. **Pull the power cable** for ten seconds, unlock FileVault at the keyboard, and
+    check Telegram got "Mac down" and the recovery (step 16).
+15. **Run the final checks** (step 17) and *paste the results to Claude*: they go in the
+    [reality log](#reality-log), and every increment that passed moves its decisions to
+    `deployed`.
+
+Leave the kill switch **engaged** throughout. No agent runs on setup day.
+
 ## What gets deployed
 
 The whole inventory, by wave. "Built" means code and tests are merged and waiting for the
@@ -82,7 +122,7 @@ build.
 | | 2.5 Mac watches OCI | B9, B102 | built |
 | 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39 | not started |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
-| | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | planned |
+| | 3.3 Reporting database and the nightly Parquet copy | B35, B111 (and B112, reserved, not written yet) | planned |
 | | 3.4 OCI batch capacity in use | B107 to B110 | planned |
 | 4 Platform core and SRE | 4.1 Root of trust and issuer | B6, B46, B83, B105 | built |
 | | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | built |
@@ -91,12 +131,12 @@ build.
 | | 4.5 `ops` agent | B47, B103, B104 | planned |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
-| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B95, B128 to B131 | built |
+| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
-| 7 Supporting agents | `news`, `newsletter`, more SRE agents | B47 | planned |
-| 8 The loop | Fitness functions, optimise, recurse | | |
+| 7 Supporting agents | `news`, `newsletter`, more SRE agents | none agreed yet | planned |
+| 8 The loop | Fitness functions, optimise, recurse | | not started |
 
 ## Wave 1: Pure infrastructure
 
@@ -109,7 +149,7 @@ must exist before the watchman boots.
 | 1.2 GitHub | `tofu apply` in `infra/github` (step 7) | Secret scanning, push protection and Dependabot on; `tofu plan` clean |
 | 1.3 Tailscale | `tofu apply` in `infra/tailscale`, Mac joins (step 8) | Only `tag:mac` and your own devices on the tailnet; ACL tests pass at plan time |
 | 1.4 OCI | Apply in two parts with the secrets between (steps 9 to 11) | `oci-attest.sh` all PASS; watchman in `tailscale status` within 10 minutes; $1 budget set |
-| 1.5 Vault to Mac | Public key applied, playbook re-run (step 12) | `secrets.log` says `Delivered 2 secret file(s).` |
+| 1.5 Vault to Mac | Public key applied, playbook re-run (step 12) | `secrets.log` says `Delivered 4 secret file(s).` |
 | 1.6 Lock files | `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` in all three roots | Three `.terraform.lock.hcl` files merged in one PR; the SR-3 gap closes in the compliance report |
 
 **Gate 1:** every increment passed on a re-run from merged code, and `tofu plan` shows no
