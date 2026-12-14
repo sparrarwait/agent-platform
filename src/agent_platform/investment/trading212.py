@@ -17,8 +17,9 @@ Facts this adapter is built on (Trading 212 public API v0, checked 14 Dec 2026):
   might have reached the venue raises `OrderOutcomeUnknown` and is never retried.
 - Rate limits are per account, so calls are spaced per endpoint rather than retried.
 
-Traffic leaves through the appliance and the watchman's broker proxy (B38): urllib honours
-`HTTPS_PROXY`, which the execution agent's container sets.
+Traffic leaves through the appliance and the watchman's broker proxy (B38): the transport
+tunnels through `HTTPS_PROXY`, which the execution agent's container sets, and speaks TLS
+to the demo host end to end.
 """
 
 from __future__ import annotations
@@ -26,14 +27,15 @@ from __future__ import annotations
 import base64
 import json
 import time
-import urllib.error
-import urllib.request
+import http.client
+import os
+import ssl
 from collections.abc import Callable
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from .venue import (
     AccountState,
@@ -66,13 +68,29 @@ MIN_INTERVAL = {
 Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]
 
 
-def urllib_transport(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:
-    request = urllib.request.Request(url, data=body, headers=headers, method=method)
+def https_transport(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:
+    """HTTPS to the demo host only. With `HTTPS_PROXY` set (the appliance's broker route),
+    it sends CONNECT to the proxy and then speaks TLS to the demo host itself, verified
+    against the host's name, so the proxy never sees the key."""
+    if not url.startswith(HOST + "/"):
+        raise VenueError(f"refusing a request outside {HOST}")
+    host = urlsplit(HOST).hostname
+    context = ssl.create_default_context()
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+    if proxy:
+        parts = urlsplit(proxy if "://" in proxy else f"http://{proxy}")
+        if parts.scheme != "http" or not parts.hostname:
+            raise VenueError("HTTPS_PROXY must be an http:// proxy address")
+        conn = http.client.HTTPSConnection(parts.hostname, parts.port or 3128, timeout=30, context=context)
+        conn.set_tunnel(host, 443)
+    else:
+        conn = http.client.HTTPSConnection(host, 443, timeout=30, context=context)
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - fixed https host
-            return response.status, response.read()
-    except urllib.error.HTTPError as exc:
-        return exc.code, exc.read()
+        conn.request(method, url[len(HOST):], body=body, headers=headers)
+        response = conn.getresponse()
+        return response.status, response.read()
+    finally:
+        conn.close()
 
 
 def _parse(body: bytes, what: str) -> Any:
@@ -131,7 +149,7 @@ class Trading212Demo:
         api_secret: str,
         *,
         orders_enabled: bool = False,
-        transport: Transport = urllib_transport,
+        transport: Transport = https_transport,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:

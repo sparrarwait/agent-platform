@@ -623,3 +623,40 @@ def test_execution_is_registered_for_trading212_demo_only():
     assert registry.get("execution").egress == ("demo.trading212.com",)
     assert registry.get("execution").broker is True
     assert not [a.name for a in registry.agents.values() if "live.trading212.com" in a.egress]
+
+
+def test_the_real_transport_only_speaks_tls_to_the_demo_host(monkeypatch):
+    opened = []
+
+    class Conn:
+        def __init__(self, host, port, timeout, context):
+            opened.append(("conn", host, port, context.check_hostname))
+
+        def set_tunnel(self, host, port):
+            opened.append(("tunnel", host, port))
+
+        def request(self, method, path, body, headers):
+            opened.append(("request", method, path))
+
+        def getresponse(self):
+            return type("R", (), {"status": 200, "read": lambda self: b"[]"})()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(t212.http.client, "HTTPSConnection", Conn)
+    monkeypatch.delenv("https_proxy", raising=False)
+    monkeypatch.setenv("HTTPS_PROXY", "http://100.64.0.2:3128")
+    assert t212.https_transport("GET", t212.HOST + "/api/v0/equity/orders", {}, None) == (200, b"[]")
+    assert opened == [("conn", "100.64.0.2", 3128, True), ("tunnel", "demo.trading212.com", 443),
+                      ("request", "GET", "/api/v0/equity/orders")]
+    monkeypatch.delenv("HTTPS_PROXY")
+    opened.clear()
+    t212.https_transport("GET", t212.HOST + "/api/v0/equity/orders", {}, None)
+    assert opened[0] == ("conn", "demo.trading212.com", 443, True)
+    for bad in ("https://live.trading212.com/api/v0/x", "file:///etc/passwd"):
+        with pytest.raises(VenueError, match="outside"):
+            t212.https_transport("GET", bad, {}, None)
+    monkeypatch.setenv("HTTPS_PROXY", "socks5://proxy:1080")
+    with pytest.raises(VenueError, match="http://"):
+        t212.https_transport("GET", t212.HOST + "/api/v0/equity/orders", {}, None)
