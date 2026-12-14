@@ -91,7 +91,7 @@ build.
 | | 4.5 `ops` agent | B47, B103, B104 | planned |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
-| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B95 | rebuild |
+| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B95, B128 to B131 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
@@ -196,8 +196,10 @@ gate, execute and journal in that order.
 ### 6a. M0 skeleton: venues, reconciliation, journal
 
 A strategy that deliberately does nothing, so everything except the decision is real.
-The old project's M0 code was not kept, so this is a rebuild from the design in the
-investment reference.
+The old project's M0 code was not kept, so this was rebuilt from the design in the
+investment reference as `agent_platform.investment` (B128 to B131). On the Mac, a run is
+`python -m agent_platform.investment.run --venue demo --journal <journal>`; it exits 2 on
+a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliations.
 
 - **Deploy:** the `Venue` interface with backtest, paper and Trading 212 demo
   implementations (A4); the `OrderGuard` write-ahead log (C1); reconcile or halt (A2,

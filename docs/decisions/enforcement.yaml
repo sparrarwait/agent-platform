@@ -455,3 +455,42 @@ B126:
 B127:
   state: planned
   review: Not built yet. When the first strategy card is written, add a test that every card in strategies/ has valid front matter and lists only decisions that exist.
+B128:
+  state: built
+  tests:
+    - test_investment.py::test_three_venues_share_one_interface
+    - test_investment.py::test_strategy_and_risk_code_ask_capabilities_never_the_venue_name
+    - test_investment.py::test_no_code_path_can_reach_live_trading212
+    - test_investment.py::test_the_real_transport_only_speaks_tls_to_the_demo_host
+    - test_investment.py::test_trading212_reads_the_account_exactly_in_decimal
+    - test_investment.py::test_trading212_key_is_read_only_until_m2
+    - test_investment.py::test_trading212_sell_sends_an_exact_negative_quantity
+    - test_investment.py::test_trading212_malformed_answers_fail_closed
+  review: The adapter's field names come from Trading 212's published API (beta); the first demo run in wave 6a is the contract test.
+B129:
+  state: built
+  tests:
+    - test_investment.py::test_intent_is_committed_before_the_order_leaves
+    - test_investment.py::test_an_unknown_outcome_is_left_open_and_never_retried
+    - test_investment.py::test_trading212_placement_that_might_have_happened_is_unknown_not_rejected
+    - test_investment.py::test_recover_resolves_an_intent_from_exactly_one_matching_order
+    - test_investment.py::test_recover_halts_on_two_candidates_and_resolves_nothing
+    - test_investment.py::test_a_person_resolves_what_the_history_cannot
+B130:
+  state: built
+  tests:
+    - test_investment.py::test_the_first_reconciliation_adopts_the_broker
+    - test_investment.py::test_seven_clean_reconciliations_in_a_row
+    - test_investment.py::test_a_deliberately_broken_local_state_halts
+    - test_investment.py::test_an_order_the_guard_never_placed_halts
+    - test_investment.py::test_cash_that_leaves_halts_and_cash_that_arrives_is_adopted
+    - test_investment.py::test_our_own_fills_are_expected
+B131:
+  state: built
+  tests:
+    - test_investment.py::test_a_clean_m0_run_does_nothing_and_says_so
+    - test_investment.py::test_the_kill_switch_halts_before_the_venue_is_touched
+    - test_investment.py::test_a_halted_reconciliation_is_still_journalled
+    - test_investment.py::test_exits_go_before_entries
+    - test_investment.py::test_execution_is_registered_for_trading212_demo_only
+  review: Seven clean reconciliations in a row against Trading 212 demo, and the 3.1 backup holding them, are the wave 6a exit test on the real account.
