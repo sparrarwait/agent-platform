@@ -1,6 +1,6 @@
 # B121 to B123: Agents run in trading-day windows
 
-- **Status:** Proposed
+- **Status:** Agreed (signed off 2026-12-14)
 - **Date:** 2026-12-14
 
 ## Context
@@ -127,8 +127,8 @@ other registry change (B47).
 - The ops agent (B103) is an SRE agent, not a trading agent: it keeps its own schedule.
 - Revisit if the data source becomes intraday (EODHD or similar, B94), which would bring
   real work into the session windows.
-- Under the decision freeze in the day-one sweep, this stays Proposed until the `news`
-  agent runs end to end.
+- Agreed on 14 Dec 2026. Under the day-one decision freeze, building it waits until the
+  `news` agent runs end to end.
 
 ## Tests
 
