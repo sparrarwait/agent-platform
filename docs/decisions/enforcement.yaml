@@ -443,3 +443,15 @@ B122:
 B123:
   state: planned
   review: Not built yet. Add tests that every registered agent has a schedule profile and that the placement report's suggested slots keep the modelled Mac load inside B108 and B31 for a sample set of agents.
+B124:
+  state: planned
+  review: Not built yet. When the app is built, add tests that `apex/` validates with SQLcl in CI, that the APEXlang source has no data-changing processes, forms or outbound REST sources, and that the reporting schema holds only SELECT grants.
+B125:
+  state: planned
+  review: Not built yet. When the export grows, add tests that it writes the utilisation, run-time, strategy and change tables to the reporting bucket as daily summaries, and an OpenTofu test that the database's new policy allows only reading limits and usage.
+B126:
+  state: planned
+  review: Not built yet. Add a CI test that fails a pull request with no kind or with an optimisation metric outside config/report-metrics.yaml, an infra/github test for the squash commit message setting, and a unit test of the before and after calculation.
+B127:
+  state: planned
+  review: Not built yet. When the first strategy card is written, add a test that every card in strategies/ has valid front matter and lists only decisions that exist.
