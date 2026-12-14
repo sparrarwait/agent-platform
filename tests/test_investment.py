@@ -622,7 +622,9 @@ def test_execution_is_registered_for_trading212_demo_only():
     registry = reg.load()
     assert registry.get("execution").egress == ("demo.trading212.com",)
     assert registry.get("execution").broker is True
-    assert not [a.name for a in registry.agents.values() if "live.trading212.com" in a.egress]
+    # Exact hostnames, compared as a set: the registry refuses wildcards (B47).
+    broker_hosts = {host for agent in registry.agents.values() for host in agent.egress if host.endswith(".trading212.com")}
+    assert broker_hosts == {"demo.trading212.com"}
 
 
 def test_the_real_transport_only_speaks_tls_to_the_demo_host(monkeypatch):
