@@ -94,7 +94,7 @@ build.
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B95 | rebuild |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
-| | 6d M3 agent veto, forward-only | B90, B91, S7, S8 | planned |
+| | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
 | 7 Supporting agents | `news`, `newsletter`, more SRE agents | B47 | planned |
 | 8 The loop | Fitness functions, optimise, recurse | | |
 
@@ -190,7 +190,7 @@ there (S10, X1, X3, X8) are decided then, not before.
 
 Agents involved (registry, B47): `execution`, the only agent with broker access;
 `research`, which runs backtests and never gets broker access; and the investment
-orchestrator, the scheduled job that runs reconcile, data, exits, screen, veto, sizing,
+orchestrator, the scheduled job that runs reconcile, data, exits, screen, agent choice, sizing,
 gate, execute and journal in that order.
 
 ### 6a. M0 skeleton: venues, reconciliation, journal
@@ -219,8 +219,8 @@ investment reference.
 
 ### 6c. M2 screen, sizing, pre-trade gate, paper trading
 
-- **Deploy:** the shortlist screen (B90, S1 to S4); ATR sizing with the 12% stop that
-  only moves up (B92); the exposure caps; the pre-trade gate that shares no code with
+- **Deploy:** the shortlist screen (B90, S1 to S4); risk-based sizing against the 12% stop
+  that only moves up (B92, which replaces S6's ATR stop distance); the exposure caps; the pre-trade gate that shares no code with
   sizing (X4); `tax_check` before every action (B98); ServiceNow (NOW) excluded from the
   universe; many paper portfolios side by side (B106); `research` running the nightly
   backtests (B110).
@@ -228,12 +228,12 @@ investment reference.
 - **Test:** baseline backtest with costs; property tests prove the gate refuses an
   over-cap order and a lowered stop; paper trades reconcile with demo.
 
-### 6d. M3 agent veto, forward-only
+### 6d. M3 agents choose from the shortlist, forward-only
 
-- **Deploy:** the agent pass that may only veto or nudge size by ±25% within the screen's
-  shortlist (B90, S7); validated `AgentVerdict` output; every call journalled; local model
+- **Deploy:** the agent pass that chooses positions from the screen's shortlist, and may
+  nudge size by ±25% (B90, which supersedes S7's veto-only rule); validated `AgentVerdict` output; every call journalled; local model
   first and Claude within its budget (B50, B107). The `news` agent (wave 7) goes in
-  alongside, to supply the dated evidence a veto must cite.
+  alongside, to supply the dated evidence each choice must cite.
 - **Test:** a symbol not on the shortlist is dropped and logged; malformed output skips
   the agent for that run; three months forward-only compared against the 6c baseline
   (B91, S8).
@@ -250,8 +250,8 @@ tested.
 
 Each is a single increment through the same loop, added when it serves the framework.
 
-- **`news`**: gathers dated, checkable evidence for the 6d veto, deployed with 6d. Its
-  eval (does a veto cite a real, dated claim?) becomes an agent fitness function.
+- **`news`**: gathers dated, checkable evidence for the 6d choices, deployed with 6d. Its
+  eval (does each choice cite a real, dated claim?) becomes an agent fitness function.
 - **`newsletter`**: the weekly digest by email, once there are paper results worth
   reading. Its email link is its own decision.
 - **More SRE agents** (Chris's direction, 12 Dec): each needs a decision first, and each
