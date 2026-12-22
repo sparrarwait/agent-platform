@@ -8,3 +8,12 @@
     daemon_name: reporting-export
     daemon_template: "{{ playbook_dir }}/roles/reporting/templates/reporting-export.plist.j2"
   when: oci_configured
+
+- name: Hourly read of what the reporting database holds, with its read-only login (B144)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: reporting-check
+    daemon_template: "{{ playbook_dir }}/roles/reporting/templates/reporting-check.plist.j2"
+  when: oci_configured

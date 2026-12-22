@@ -20,6 +20,23 @@ tests:
               summary: No reporting push for 36 hours
               description: The nightly Parquet push to OCI has not succeeded for 36 hours. The reporting database stops after 7 idle days.
 
+  - name: no fresh copy in the reporting database for 36 hours is a digest item
+    interval: 5m
+    input_series:
+      - series: 'platform_reporting_load_timestamp_seconds{job="mac"}'
+        values: '0x480'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ReportingLoadMissed
+        exp_alerts: []
+      - eval_time: 38h
+        alertname: ReportingLoadMissed
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B144, job: mac}
+            exp_annotations:
+              summary: The reporting database has no copy from the last 36 hours
+              description: Either its hourly load is failing or the Mac can't read the result. The reason is in /var/log/agent-platform/reporting-check.log. The database stops after 7 idle days.
+
   - name: OPA refusals jumping above a week's baseline is a digest item
     interval: 5m
     input_series:

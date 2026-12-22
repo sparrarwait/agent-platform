@@ -602,9 +602,9 @@ B140:
   state: planned
   review: A person checks that no rule reaches a live venue before the gate decision exists and Chris has opened it, and that every OpenTofu apply had Chris's yes to its plan.
 B141:
-  state: built
+  state: deployed
   tests: [test_oci_network.py::test_the_reporting_database_lets_in_only_our_own_network]
-  review: The first request that gets past the access list proves it; the list can't be tested without the database.
+  review: Proved on 22 December 2026. The watchman's requests reach the login and a request straight from the Mac is refused; the list can't be tested without the database.
 B142:
   state: built
   tests:
@@ -621,6 +621,17 @@ B143:
     - test_alerting.py::test_expiry_reminder_repeats_daily
     - test_alerting.py::test_rule_unit_tests_pass
   review: A person checks that the $5 workspace is still the only thing using the Claude credit.
+B144:
+  state: built
+  tests:
+    - test_reporting_export.py::test_the_reader_sees_views_only_and_can_change_nothing
+    - test_reporting_export.py::test_the_reader_gets_a_password_nobody_sees_and_is_proved_read_only
+    - test_reporting_export.py::test_a_reader_that_can_do_more_than_read_fails_the_check
+    - test_reporting_export.py::test_the_hourly_check_records_when_the_newest_copy_was_loaded
+    - test_reporting_export.py::test_the_password_only_goes_to_oracle
+    - test_oci_network.py::test_mac_identity_reads_only_its_named_secrets
+    - test_alerting.py::test_rule_unit_tests_pass
+  review: "`scripts/reporting-db.sh check` passes on the real database. A person reads SQL Firewall's record before it is set to block, and checks it adds no cost."
 B150:
   state: built
   tests:

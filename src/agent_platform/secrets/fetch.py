@@ -2,13 +2,16 @@
 
 Decisions B59 and B80. The platform account runs this at boot and daily, as the Mac's own
 Vault identity (B61): an API-key-only OCI user whose RSA key the Mac generated itself.
-It may read exactly three secret bundles:
+It may read exactly four secret bundles. Three are delivered to files:
 
     anthropic-platform  ->  <appliance>/secrets/litellm.env  (ANTHROPIC_API_KEY=...)
     t212-demo-api       ->  <agents>/<name>/secrets/t212.json  for each broker agent
                             that the registry lets reach demo.trading212.com
     mac-telegram-alerts ->  <monitoring>/secrets/alertmanager/telegram_token and
                             telegram_chat_id, for the Mac's own alert bot (B99)
+
+The fourth, reporting-db-reader, is never written to disk: agent_platform.reporting.check
+reads it from Vault each time it runs (B144).
 
 The Telegram files are the one exception to mode 0600: Alertmanager reads them inside the
 Colima VM as its own container user, so they are 0644 in a 0755 directory, like the
@@ -54,10 +57,11 @@ T212_DEMO_HOST = "demo.trading212.com"
 # Secret names this code may ever ask for. A live Trading 212 secret is deliberately absent
 # (B61): it needs its own decision before any code path can fetch it.
 MAC_TELEGRAM = "mac-telegram-alerts"
+REPORTING_READER = "reporting-db-reader"
 # The watchman's bot (infra/oci/watchman). The Mac must never use it: if both hosts shared
 # one bot, a single leaked token or revoked bot would silence both sides (B99).
 WATCHMAN_TELEGRAM = "telegram-alerts"
-ALLOWED_SECRETS = frozenset({ANTHROPIC, T212_DEMO, MAC_TELEGRAM})
+ALLOWED_SECRETS = frozenset({ANTHROPIC, T212_DEMO, MAC_TELEGRAM, REPORTING_READER})
 # A vault's OCID has one part more than most: after the region come a vault prefix and a unique ID.
 VAULT_OCID = re.compile(r"ocid1\.vault\.oc1\.[a-z0-9-]+\.[a-z0-9]+\.[a-z0-9]+")
 REGION = re.compile(r"^[a-z]{2}-[a-z]+-[0-9]$")

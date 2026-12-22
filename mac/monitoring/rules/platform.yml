@@ -254,6 +254,19 @@ groups:
             The nightly Parquet push to OCI has not succeeded for 36 hours. The reporting
             database stops after 7 idle days.
 
+      - alert: ReportingLoadMissed
+        # Read back from the database itself, so it also catches a login that stopped working.
+        expr: time() - platform_reporting_load_timestamp_seconds > 36 * 3600
+        for: 10m
+        labels:
+          tier: digest
+          decision: B144
+        annotations:
+          summary: The reporting database has no copy from the last 36 hours
+          description: >-
+            Either its hourly load is failing or the Mac can't read the result. The reason is
+            in /var/log/agent-platform/reporting-check.log. The database stops after 7 idle days.
+
       # --- backups (B132) --------------------------------------------------------------------
       - alert: BackupMissed
         # Urgent, because until it is fixed the Mac may hold the only copy of the record.
