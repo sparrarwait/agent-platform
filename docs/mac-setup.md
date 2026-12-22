@@ -309,7 +309,8 @@ sudo -u platform /opt/agent-platform/bin/se-sign pubkey --key /Users/platform/id
   | sudo tee /opt/agent-platform/identity/root.pub
 ```
 
-Paste that public key to Claude too: it goes in the repo as the pinned trust anchor for
+Paste that public key to Claude too: it goes in the repo as
+[config/identity/root.pub](../config/identity/root.pub), the pinned trust anchor for
 verifiers elsewhere (a public key is safe to publish). If the Mac is ever replaced, a new
 root is created the same way and both pins change.
 

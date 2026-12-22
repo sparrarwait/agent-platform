@@ -28,6 +28,13 @@ NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
 REGISTRY = reg.load()
 
 
+def test_the_pinned_root_is_a_p256_public_key():
+    """The public half of the Mac's Secure Enclave key (B6), for verifiers away from the Mac."""
+    pem = (Path(__file__).resolve().parent.parent / "config" / "identity" / "root.pub").read_bytes()
+    key = load_pem_public_key(pem)
+    assert isinstance(key, ec.EllipticCurvePublicKey) and isinstance(key.curve, ec.SECP256R1)
+
+
 @pytest.fixture
 def root():
     # Stands in for the Secure Enclave key, which is P-256 like the real one.
