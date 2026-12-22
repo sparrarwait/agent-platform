@@ -30,6 +30,8 @@ resource "oci_database_autonomous_database" "reporting" {
   is_mtls_connection_required = true
 
   lifecycle {
-    ignore_changes = [admin_password]
+    # Oracle records a free database as 0 CPU cores whatever was asked for, and refuses any
+    # attempt to change it ("not supported in an Always Free Autonomous AI Database").
+    ignore_changes = [admin_password, cpu_core_count]
   }
 }
