@@ -160,6 +160,9 @@ with open(os.environ["LOG"], "a") as log:
 if "file:///dev/stdin" in args:
     open(store, "w").write(json.load(sys.stdin)["secretContentContent"])
 elif "get-secret-bundle-by-name" in args:
+    asked = sum("get-secret-bundle-by-name" in line for line in open(os.environ["LOG"]))
+    if asked <= int(os.environ["VAULT_SLOW"]):
+        sys.exit("NotAuthorizedOrNotFound")
     print(open(store).read())
 elif "key" in args and "list" in args:
     print("key-id")
@@ -172,14 +175,15 @@ def reader_secret() -> bytes:
     return base64.b64encode(json.dumps({"host": HOST, "password": READER_PASSWORD}).encode())
 
 
-def reporting_db(tmp_path, command, answers, typed=""):
+def reporting_db(tmp_path, command, answers, typed="", vault_slow=0):
     for name, body in {"tofu": f"#!/bin/sh\necho https://{HOST}/ords/apex\n", "oci": OCI, "curl": CURL}.items():
         (tmp_path / name).write_text(body)
         (tmp_path / name).chmod(0o755)
     log, lines = tmp_path / "log", tmp_path / "answers"
     log.write_text("")
     lines.write_text("\n".join(a if isinstance(a, str) else json.dumps(a) for a in answers))
-    env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "LOG": str(log), "ANSWERS": str(lines)}
+    env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "LOG": str(log), "ANSWERS": str(lines),
+                        "VAULT_SLOW": str(vault_slow), "VAULT_RETRY_SECONDS": "0"}
     done = subprocess.run(["bash", str(ROOT / "scripts" / "reporting-db.sh"), command], check=False, text=True,
                           input=typed, capture_output=True, env=env)
     return done, [json.loads(line) for line in log.read_text().splitlines()]
@@ -233,7 +237,8 @@ def test_the_reader_sees_views_only_and_can_change_nothing():
 @needs_jq
 def test_the_reader_gets_a_password_nobody_sees_and_is_proved_read_only(tmp_path):
     refusals = [refused(c) for c in (942, 41900, 942, 28194, 201)]
-    done, calls = reporting_db(tmp_path, "reader", [READY, READY, *refusals], "admin-password\n")
+    done, calls = reporting_db(tmp_path, "reader", [READY, READY, *refusals], "admin-password\n",
+                               vault_slow=2)  # Vault can't give back a secret it was handed a moment ago
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.count("PASS  refused:") == 5
     sent = [c for c in calls if c["tool"] == "curl"]
@@ -254,6 +259,13 @@ def test_a_reader_that_can_do_more_than_read_fails_the_check(tmp_path, answers):
     (tmp_path / "log.vault").write_bytes(reader_secret())
     done, _ = reporting_db(tmp_path, "check", answers)
     assert done.returncode == 1 and "FAIL  not refused" in done.stderr
+
+
+@needs_jq
+def test_a_secret_that_never_appears_fails_the_check(tmp_path):
+    done, calls = reporting_db(tmp_path, "check", [READY], vault_slow=99)
+    assert done.returncode == 1 and "can't read reporting-db-reader" in done.stderr
+    assert not [c for c in calls if c["tool"] == "curl"]
 
 
 def test_the_hourly_check_records_when_the_newest_copy_was_loaded(tmp_path, capsys):

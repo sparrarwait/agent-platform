@@ -50,8 +50,17 @@ pass_if_ready() {  # Oracle's answer: every statement worked and the last row sa
 
 if [ "$command" = check ]; then
   vault=$(tofu -chdir="$root/infra/oci" output -raw vault_id)
-  secret=$(oci secrets secret-bundle get-secret-bundle-by-name --secret-name reporting-db-reader --vault-id "$vault" \
-    --stage CURRENT --query 'data."secret-bundle-content".content' --raw-output | jq -Rr '@base64d')
+  # A secret made a moment ago can't be read yet, so try for up to a minute.
+  for try in 1 2 3 4 5 6 7; do
+    secret=$(oci secrets secret-bundle get-secret-bundle-by-name --secret-name reporting-db-reader --vault-id "$vault" \
+      --stage CURRENT --query 'data."secret-bundle-content".content' --raw-output 2>/dev/null) && break
+    if [ "$try" = 7 ]; then
+      echo "FAIL  check: can't read reporting-db-reader from Vault. Is the Oracle sign-in still valid?" >&2
+      exit 1
+    fi
+    sleep "${VAULT_RETRY_SECONDS:-10}"
+  done
+  secret=$(jq -Rr '@base64d' <<<"$secret")
   host=$(jq -r .host <<<"$secret")
   password=$(jq -r .password <<<"$secret")
   unset secret
