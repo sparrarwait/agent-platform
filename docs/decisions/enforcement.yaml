@@ -586,9 +586,6 @@ B134:
 B135:
   state: planned
   review: Not built yet. When built, add a test that every sweep job uses the LOW class, a test that the database's rules match the Python backtest on the fixed sample, and an OpenTofu test that there are at most two databases and both are on the free tier.
-B136:
-  state: planned
-  review: Not built yet. When built, add tests that the exporter image is pinned by digest, that its login has read-only grants on performance views only, that only the watchman may read its secret, and a promtool test for the three-day alert.
 B137:
   state: planned
   review: Not built yet. When built, add tests that a sweep records every variant it tries, and that a result which fails the shuffled-history check cannot enter paper trading.
@@ -627,11 +624,18 @@ B144:
     - test_reporting_export.py::test_the_reader_sees_views_only_and_can_change_nothing
     - test_reporting_export.py::test_the_reader_gets_a_password_nobody_sees_and_is_proved_read_only
     - test_reporting_export.py::test_a_reader_that_can_do_more_than_read_fails_the_check
-    - test_reporting_export.py::test_the_hourly_check_records_when_the_newest_copy_was_loaded
+    - test_reporting_export.py::test_the_check_records_the_load_and_how_busy_the_database_is
     - test_reporting_export.py::test_the_password_only_goes_to_oracle
     - test_oci_network.py::test_mac_identity_reads_only_its_named_secrets
     - test_alerting.py::test_rule_unit_tests_pass
   review: "`scripts/reporting-db.sh check` passes on the real database. A person reads SQL Firewall's record before it is set to block, and checks it adds no cost."
+B145:
+  state: built
+  tests:
+    - test_reporting_export.py::test_the_check_records_the_load_and_how_busy_the_database_is
+    - test_reporting_export.py::test_the_mac_reads_the_database_every_5_minutes
+    - test_alerting.py::test_rule_unit_tests_pass
+  review: When the first sweep runs, a person checks that a database running flat out reads close to 100%, because Oracle doesn't say how many CPUs a free database reports.
 B150:
   state: built
   tests:

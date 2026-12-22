@@ -267,6 +267,19 @@ groups:
             Either its hourly load is failing or the Mac can't read the result. The reason is
             in /var/log/agent-platform/reporting-check.log. The database stops after 7 idle days.
 
+      - alert: ReportingDatabaseUnread
+        # Three days leaves four to fix it before Oracle stops the database.
+        expr: time() - platform_reporting_use_timestamp_seconds > 3 * 86400
+        for: 10m
+        labels:
+          tier: urgent
+          decision: B145
+        annotations:
+          summary: The reporting database has not been read for 3 days
+          description: >-
+            Oracle stops a free database after 7 days without a connection, and may delete it
+            90 days later. The reason is in /var/log/agent-platform/reporting-check.log.
+
       # --- backups (B132) --------------------------------------------------------------------
       - alert: BackupMissed
         # Urgent, because until it is fixed the Mac may hold the only copy of the record.

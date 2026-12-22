@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Set up the reporting database, load it now, or check it (decisions B111, B112 and B144).
+# Set up the reporting database, load it now, or check it (decisions B111, B112, B144 and B145).
 #
 #   ./scripts/reporting-db.sh setup    create the tables, the loader and its hourly job
 #   ./scripts/reporting-db.sh load     load the newest file now and show what is held
 #   ./scripts/reporting-db.sh reader   make the read-only login, or give it a new password
+#   ./scripts/reporting-db.sh views    update what that login may see (needs the login first)
 #   ./scripts/reporting-db.sh check    read as that login, and prove it can do nothing else
 #
-# Run it from your admin account after `oci session authenticate`. The first three change the
+# Run it from your admin account after `oci session authenticate`. All but `check` change the
 # database, so they ask for its ADMIN password, which is in Bitwarden as `oci-reporting-admin`.
 # `check` asks for nothing: it reads the read-only login from Vault. No password goes on a
 # command line or in a file. The database only answers through the watchman's proxy (B38).
@@ -16,8 +17,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 command="${1:-}"
 case "$command" in
-  setup | load | reader | check) ;;
-  *) echo "usage: scripts/reporting-db.sh setup|load|reader|check" >&2; exit 2 ;;
+  setup | load | reader | views | check) ;;
+  *) echo "usage: scripts/reporting-db.sh setup|load|reader|views|check" >&2; exit 2 ;;
 esac
 
 ask() {  # login, its path, SQL; prints Oracle's answer. Reads $password.
@@ -72,6 +73,8 @@ fi
 if [ "$command" = check ]; then
   answer=$(ask REPORTING_READER reader 'SELECT * FROM reporting.load_status')
   pass_if_ready "$answer"
+  answer=$(ask REPORTING_READER reader "SELECT 'ready' AS status, u.* FROM reporting.database_use u")
+  pass_if_ready "$answer"
   # Each of these must be refused. If one weren't, no journal data would change.
   while IFS= read -r sql; do
     answer=$(ask REPORTING_READER reader "$sql")
@@ -102,7 +105,7 @@ case "$command" in
   reader)
     # 104 random bits, with the capital letter and digit Oracle insists on.
     reader_password="Rb1$(openssl rand -hex 13)"
-    sql=${sql//__READER_PASSWORD__/$reader_password} ;;
+    sql=${sql//__READER_PASSWORD__/$reader_password}$'\n'$(<"$root/infra/oci/reporting/views.sql") ;;
 esac
 answer=$(ask ADMIN admin "$sql")
 unset password sql

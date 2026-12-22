@@ -28,18 +28,18 @@
     <string>--textfile-dir</string>
     <string>{{ textfile_dir }}</string>
   </array>
-  <!-- Every hour, and every half hour after a failure. -->
+  <!-- Every 5 minutes, also after a failure (B145). -->
   <key>RunAtLoad</key>
   <true/>
   <key>StartInterval</key>
-  <integer>3600</integer>
+  <integer>300</integer>
   <key>KeepAlive</key>
   <dict>
     <key>SuccessfulExit</key>
     <false/>
   </dict>
   <key>ThrottleInterval</key>
-  <integer>1800</integer>
+  <integer>300</integer>
   <key>StandardOutPath</key>
   <string>{{ log_dir }}/reporting-check.log</string>
   <key>StandardErrorPath</key>
