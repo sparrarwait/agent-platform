@@ -604,7 +604,7 @@ B141:
   tests: [test_oci_network.py::test_the_reporting_database_lets_in_only_our_own_network]
   review: Proved on 22 December 2026. The watchman's requests reach the login and a request straight from the Mac is refused; the list can't be tested without the database.
 B142:
-  state: built
+  state: deployed
   tests:
     - test_heartbeat.py::test_alerting_down_for_5_minutes_alerts_once_then_recovers_once
     - test_heartbeat.py::test_a_short_alerting_restart_is_not_reported
@@ -613,7 +613,7 @@ B142:
     - test_alerting.py::test_the_watchdog_is_sent_to_no_one
     - test_alerting.py::test_rule_unit_tests_pass
 B143:
-  state: built
+  state: deployed
   tests:
     - test_alerting.py::test_credit_check_comes_before_the_credit_can_run_out
     - test_alerting.py::test_expiry_reminder_repeats_daily
