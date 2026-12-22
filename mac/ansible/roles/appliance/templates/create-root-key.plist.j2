@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/appliance). Runs once, to make the root key. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.create-root-key</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ se_sign_bin }}</string>
+    <string>create</string>
+    <string>--key</string>
+    <string>{{ identity_dir }}/root.key</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>{{ identity_dir }}/create-root-key.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ identity_dir }}/create-root-key.log</string>
+</dict>
+</plist>

@@ -297,22 +297,19 @@ error).
 ## 14. Create the root of trust and start the appliance
 
 The platform's root key lives in the Mac's Secure Enclave and can never be copied off it
-(decisions B6, B46). The helper that uses it is root-owned; the key handle belongs to the
-platform account, which runs the issuer daemon (B83). Build the helper, create the key
-once, and pin its public half where only root can change it:
+(decisions B6, B46). The playbook builds the helper that uses it, has a background service make
+the key once, and pins the public half where only root can change it (B83). Don't make the
+key from Terminal: the chip ties a key to where it was made, and a background service can't
+use one made in Terminal.
+
+The run prints the root public key. Paste it to Claude: it goes in the repo as the pinned trust
+anchor for verifiers elsewhere (a public key is safe to publish). If the Mac is ever replaced,
+a new root is created the same way and both pins change. To replace the key on this Mac, delete
+both halves and re-run the playbook:
 
 ```sh
-sudo mkdir -p /opt/agent-platform/bin /opt/agent-platform/identity
-sudo swiftc -O ~/agent-platform/mac/identity/se-sign.swift -o /opt/agent-platform/bin/se-sign
-sudo -u platform /opt/agent-platform/bin/se-sign create --key /Users/platform/identity/root.key
-sudo -u platform /opt/agent-platform/bin/se-sign pubkey --key /Users/platform/identity/root.key \
-  | sudo tee /opt/agent-platform/identity/root.pub
+sudo rm -f /Users/platform/identity/root.key /opt/agent-platform/identity/root.pub
 ```
-
-Paste that public key to Claude too: it goes in the repo as
-[config/identity/root.pub](../config/identity/root.pub), the pinned trust anchor for
-verifiers elsewhere (a public key is safe to publish). If the Mac is ever replaced, a new
-root is created the same way and both pins change.
 
 Add the watchman's tailnet address to `mac/ansible/host_vars/localhost.yml` (Envoy's
 broker tunnel needs an IP address, and identifiers stay out of the repo):
@@ -321,7 +318,7 @@ broker tunnel needs an IP address, and identifiers stay out of the repo):
 echo "watchman_tailnet_ip: $(tailscale ip -4 watchman)" >> ~/agent-platform/mac/ansible/host_vars/localhost.yml
 ```
 
-Re-run the playbook. It starts the issuer daemon, waits for the first certificates, and
+Re-run the playbook. It makes the root key, starts the issuer daemon, waits for the first certificates, and
 starts Envoy, OPA and LiteLLM in Colima (B84). If anything is still missing it says what,
 and leaves the appliance stopped.
 
@@ -357,7 +354,7 @@ cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -
 There are no agents yet, so leave it engaged on setup day.
 
 Things to confirm on the day, because they can only be tested on the real Mac: that the
-Secure Enclave answers a launch daemon with nobody logged in, that Envoy's container user
+Secure Enclave still answers the issuer after a restart, before anyone logs in, that Envoy's container user
 can read the trust files through Colima's file share, and that Envoy picks up a new
 certificate set within a minute (`docker logs appliance-envoy-1`).
 

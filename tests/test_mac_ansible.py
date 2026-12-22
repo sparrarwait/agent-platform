@@ -34,10 +34,21 @@ MODULE_KEYS_IGNORED = {
 }
 
 
+def flat(found: list[dict]) -> list[dict]:
+    """Tasks in order, with the ones inside blocks in place of the block."""
+    out = []
+    for task in found:
+        if "block" in task:
+            out += flat(task["block"] + task.get("rescue", []) + task.get("always", []))
+        else:
+            out.append(task)
+    return out
+
+
 def tasks() -> list[tuple[str, dict]]:
     out = []
     for path in TASK_FILES:
-        for task in yaml.safe_load(path.read_text()) or []:
+        for task in flat(yaml.safe_load(path.read_text()) or []):
             out.append((f"{path.parent.parent.name}: {task.get('name', '?')}", task))
     return out
 
@@ -180,6 +191,10 @@ def test_platform_daemons_get_a_log_file_they_can_write():
         text = template.read_text()
         if "<key>UserName</key>" not in text:
             continue  # runs as root
+        if "{{ log_dir }}" not in text:
+            # A one-off job, which logs in a directory the platform user owns.
+            assert set(re.findall(r"<string>\{\{ (\w+) \}\}/\S+\.log</string>", text)) == {"identity_dir"}
+            continue
         name = template.name.removesuffix(".plist.j2")
         assert name in shared, f"{name}: install it with common/launch_daemon, which creates its log"
         logs = set(re.findall(r"<string>\{\{ log_dir \}\}/(\S+\.log)</string>", text))
@@ -244,6 +259,24 @@ def test_the_playbook_ends_by_saving_a_fresh_attestation():
     last = play["post_tasks"][-1]
     assert last["ansible.builtin.command"] == "launchctl kickstart -k system/{{ launchd_prefix }}.attest"
     assert last["become"] is True
+
+
+def test_the_root_key_is_made_by_launchd_and_only_then_pinned():
+    """The Secure Enclave lets only launchd's jobs use a key that a launchd job made, and the
+    pin must never be taken from a key that was already lying there (B83)."""
+    [make] = [t for t in yaml.safe_load((ROLES / "appliance" / "tasks" / "main.yml").read_text()) if "block" in t]
+    assert make["when"] == ("not identity_files.results[1].stat.exists and "
+                            "not identity_files.results[2].stat.exists")
+    steps = make["block"]
+    assert steps[1]["ansible.builtin.command"].startswith("launchctl bootstrap system ")
+    creates = [t for t in steps if "create" in str(t.get("ansible.builtin.command", {})) and "se_sign_bin" in str(t)]
+    assert not creates, "the key must not be created outside launchd"
+    plist = plistlib.loads(render(ROLES / "appliance" / "templates" / "create-root-key.plist.j2").encode())
+    assert plist["UserName"] == VARS["platform_user"]
+    assert plist["ProgramArguments"] == [
+        "/opt/agent-platform/bin/se-sign", "create", "--key", "/Users/platform/identity/root.key"]
+    assert "bootout" in make["always"][0]["ansible.builtin.command"]
+    assert "se-sign create" not in (ROOT / "docs" / "mac-setup.md").read_text()
 
 
 def test_attestation_and_playbook_agree():

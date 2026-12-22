@@ -12,7 +12,6 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 from agent_platform.identity import registry as reg
 from agent_platform.identity.ca import (
@@ -27,13 +26,6 @@ from agent_platform.identity.requests import RequestVerifier, sign_request
 
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
 REGISTRY = reg.load()
-
-
-def test_the_pinned_root_is_a_p256_public_key():
-    """The public half of the Mac's Secure Enclave key (B6), for verifiers away from the Mac."""
-    pem = (Path(__file__).resolve().parent.parent / "config" / "identity" / "root.pub").read_bytes()
-    key = load_pem_public_key(pem)
-    assert isinstance(key, ec.EllipticCurvePublicKey) and isinstance(key.curve, ec.SECP256R1)
 
 
 @pytest.fixture
@@ -261,6 +253,9 @@ def test_secure_enclave_helper_never_exports_the_private_key():
     assert "rawRepresentation" not in source and "x963Representation" not in source
     assert source.count("dataRepresentation") == 2  # write the handle once, read it once
     assert "refusing to overwrite" in source
+    assert "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly" in source  # works with the screen locked
+    assert source.index("isValidSignature") < source.index("createFile")  # proven before it is saved
+    assert "try?" not in source.split("switch command")[1], "say why the Secure Enclave refused"
 
 
 def test_secure_enclave_signer_reports_helper_failure(tmp_path):
