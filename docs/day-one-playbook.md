@@ -110,7 +110,7 @@ build.
 | Wave | Increment | Decisions | Today |
 |---|---|---|---|
 | 1 Infrastructure | 1.1 Mac base and hardening | B2, B27 to B31, B56 | built |
-| | 1.2 GitHub settings | B22, B23 | built |
+| | 1.2 GitHub settings | B22, B23 | deployed |
 | | 1.3 Tailscale policy and devices | B4, B33, B34 | built |
 | | 1.4 OCI base, Vault, watchman | B3, B5, B19, B25, B37, B38, B58, B60, B96 | built |
 | | 1.5 Mac reads Vault | B59, B61, B80 | built |
@@ -345,3 +345,4 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 1.1 | Two services listened on every network address: the Colima VM's DNS (port 53), which Colima forwards by default, and AirPlay Receiver, which the playbook's setting had not stopped | A Lima override stops forwarding anything the VM serves on all addresses; AirPlay Receiver is turned off by hand in setup step 4 | Yes, until the attestation passes |
 | 2026-12-22 | 1.1 | The bootstrap ran to the end and the attestation failed 4 checks. Three were passes it misread: macOS 27 reworded `defaults`, `dseditgroup` exits 67, and OpenSSH 10.6 prints mixed-case names. The fourth was real: the first Lima override missed the VM's DNS, which listens on 127.0.0.1:53 there | The checks accept both old and new output, recorded from the Mac; the override also blocks every VM port below 1024; the report names the unexpected listener | Yes, until the attestation passes |
 | 2026-12-22 | 1.1 | Passed: a clean bootstrap from merged code, `All checks passed.`, and the drift test caught the firewall being off. Turning the firewall back on left stealth mode off, which the attestation also caught | B27 to B31 marked deployed. B2 waits for the OCI side and B56 for the tailnet policy (step 8). Step 6 now turns stealth mode back on | No |
+| 2026-12-22 | 1.2 | Passed: 3 imported, 1 added, 1 changed (Projects tab off), 0 destroyed, then a clean plan. The security settings were already on | B22 marked deployed; the provider lock file is merged, the first of three for 1.6. The state file is on the Mac only, and can be rebuilt by importing again | No |
