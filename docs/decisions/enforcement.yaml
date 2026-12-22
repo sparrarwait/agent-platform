@@ -35,7 +35,7 @@ B5:
   tests: [test_oci_network.py::test_vault_is_the_free_default_type]
   review: Secrets reach agents only from Vault; increment 4 adds the rotation drill.
 B6:
-  state: built
+  state: deployed
   tests:
     - test_identity.py::test_certificate_expires_after_one_hour
     - test_identity.py::test_secure_enclave_helper_never_exports_the_private_key
@@ -76,7 +76,7 @@ B16:
   state: built
   review: Recovery codes are in Bitwarden with a paper copy. Only Chris can check this.
 B17:
-  state: built
+  state: deployed
   tests:
     - test_heartbeat.py::test_telegram_uses_verified_tls
     - test_heartbeat.py::test_telegram_token_with_unexpected_characters_is_refused
@@ -168,24 +168,24 @@ B40:
     - test_host_attest.py::test_a_new_listener_on_the_network_is_drift
     - test_mac_monitoring.py::test_ports_are_published_on_loopback_only
 B41:
-  state: built
+  state: deployed
   tests:
     - test_host_heartbeat.py::test_body_is_small
     - test_host_heartbeat.py::test_attestation_fails_closed
 B42:
-  state: built
+  state: deployed
   tests:
     - test_mac_monitoring.py::test_images_are_pinned_by_digest
     - test_mac_monitoring.py::test_containers_are_locked_down
     - test_appliance.py::test_services_are_pinned_and_locked_down
 B45:
-  state: built
+  state: deployed
   tests:
     - test_heartbeat.py::test_silence_alerts_once_then_recovers_once
     - test_heartbeat.py::test_failed_attestation_alerts_on_change_only
     - test_heartbeat.py::test_journal_going_backwards_alerts_once_and_recovers_when_caught_up
 B46:
-  state: built
+  state: deployed
   tests:
     - test_identity.py::test_intermediate_not_endorsed_by_the_root_is_refused
     - test_identity.py::test_intermediate_expires_after_a_day
@@ -202,7 +202,7 @@ B48:
     - test_identity.py::test_tampered_request_is_refused
     - test_identity.py::test_stale_request_is_refused
 B49:
-  state: built
+  state: deployed
   tests:
     - test_appliance.py::test_agents_network_has_no_way_out
     - test_appliance.py::test_kill_switch_fails_closed
@@ -245,7 +245,7 @@ B57:
   tests:
     - test_mac_ansible.py::test_pmset_never_sleeps_and_restarts_after_power_loss
     - test_mac_ansible.py::test_attestation_daemon_runs_root_owned_code_in_isolated_mode
-  review: No test yet checks the journal's synchronous = FULL, containers' unless-stopped, or that the execution agent reconciles before ordering after a restart (it isn't built yet).
+  review: On 22 Dec 2026 every service came back after a restart. No test yet checks the journal's synchronous = FULL, containers' unless-stopped, or that the execution agent reconciles before ordering after a restart (it isn't built yet).
 B58:
   state: deployed
   tests: [test_oci_watchman.py::test_watchman_has_no_ssh_and_uses_run_command]
@@ -288,20 +288,20 @@ B81:
     - test_runtime_requirements.py::test_every_pin_carries_hashes
     - test_mac_ansible.py::test_runtime_packages_install_from_hashes_only
 B82:
-  state: built
+  state: deployed
   tests:
     - test_appliance.py::test_rotation_swaps_current_atomically_and_keeps_two_sets
     - test_appliance.py::test_envoy_reads_certificates_through_sds_that_follows_current
     - test_issuerd.py::test_server_certificate_never_outlives_the_refresh_margin
-  review: That Envoy really picks up a new set inside Colima's file share is checked on setup day.
+  review: Envoy took a new set inside Colima in 13 to 43 seconds on 22 Dec 2026; no alert says if it stops.
 B83:
-  state: built
+  state: deployed
   tests:
     - test_issuerd.py::test_a_key_that_is_not_the_pinned_root_is_never_used
     - test_issuerd.py::test_refreshes_reuse_the_intermediate_until_near_expiry
     - test_mac_ansible.py::test_issuer_runs_as_platform_user_from_the_root_owned_venv
 B84:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_kill_switch_starts_engaged_and_is_never_overwritten
     - test_mac_ansible.py::test_appliance_only_starts_when_nothing_is_missing
@@ -409,7 +409,7 @@ B104:
   state: planned
   review: Not built yet. When built, add OPA tests that the ops agent can set the kill switch to engaged and is refused when it tries to disengage it or reach anything else.
 B105:
-  state: built
+  state: deployed
   tests:
     - test_identity.py::test_software_keys_are_p384_and_certificates_use_sha384
     - test_appliance.py::test_appliance_server_key_is_p384
