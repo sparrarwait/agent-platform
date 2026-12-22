@@ -22,43 +22,84 @@ if [ -z "$comp" ] || [ "$comp" = "null" ]; then
 fi
 pass "compartment agent-platform exists"
 
-ingress=$(oci network security-list list --compartment-id "$comp" --all \
-  | jq '[.data[]."ingress-security-rules" | length] | add // 0')
-if [ "$ingress" -eq 0 ]; then pass "no ingress rules in any security list"
-else fail "found $ingress ingress rule(s) in security lists"; fi
+# The CLI prints nothing at all, not an empty list, when there is nothing to list. rows prints
+# the listed items one per line and fails if the command fails, so an error never passes a check.
+rows() {
+  local out
+  out=$("$@") || return 1
+  [ -z "$out" ] || jq -ce '.data | if type == "object" then .items else . end | arrays' <<<"$out" >/dev/null || return 1
+  [ -z "$out" ] || jq -c '.data | if type == "object" then .items else . end | .[]' <<<"$out"
+}
+total() { jq -s "map($1) | add // 0"; }  # adds an expression up over the rows on stdin
 
-nsg_ingress=0
-for nsg in $(oci network nsg list --compartment-id "$comp" --all | jq -r '.data[].id'); do
-  n=$(oci network nsg rules list --nsg-id "$nsg" --direction INGRESS --all | jq '.data | length')
-  nsg_ingress=$((nsg_ingress + n))
-done
-if [ "$nsg_ingress" -eq 0 ]; then pass "no ingress rules in network security groups"
-else fail "found $nsg_ingress ingress rule(s) in network security groups"; fi
+expect_none() {  # description of what must not exist, count (empty means the check itself failed)
+  if [ "$2" = "0" ]; then pass "no $1"
+  elif [ -z "$2" ]; then fail "could not check: $1"
+  else fail "found $2: $1"; fi
+}
 
-igw=$(oci network internet-gateway list --compartment-id "$comp" --all | jq '.data | length')
-if [ "$igw" -eq 0 ]; then pass "no internet gateway"
-else fail "found $igw internet gateway(s)"; fi
+n=""
+if list=$(rows oci network security-list list --compartment-id "$comp" --all); then
+  n=$(total '."ingress-security-rules" | length' <<<"$list")
+fi
+expect_none "ingress rules in security lists" "$n"
 
-public_subnets=$(oci network subnet list --compartment-id "$comp" --all \
-  | jq '[.data[] | select(."prohibit-public-ip-on-vnic" != true)] | length')
-if [ "$public_subnets" -eq 0 ]; then pass "every subnet forbids public IPs"
-else fail "$public_subnets subnet(s) allow public IPs"; fi
+n=0
+if list=$(rows oci network nsg list --compartment-id "$comp" --all); then
+  for nsg in $(jq -r '.id' <<<"$list"); do
+    if rules=$(rows oci network nsg rules list --nsg-id "$nsg" --direction INGRESS --all); then
+      n=$((n + $(total 1 <<<"$rules")))
+    else n=""; break; fi
+  done
+else n=""; fi
+expect_none "ingress rules in network security groups" "$n"
 
-budget=$(oci budgets budget list --compartment-id "$tenancy" --all \
-  | jq '[.data[] | select(."display-name" == "free-tier-tripwire")] | length')
-if [ "$budget" -eq 1 ]; then pass "budget tripwire exists"
+n=""
+if list=$(rows oci network internet-gateway list --compartment-id "$comp" --all); then
+  n=$(total 1 <<<"$list")
+fi
+expect_none "internet gateways" "$n"
+
+n=""
+if list=$(rows oci network subnet list --compartment-id "$comp" --all); then
+  n=$(total 'if ."prohibit-public-ip-on-vnic" == true then 0 else 1 end' <<<"$list")
+fi
+expect_none "subnets that allow public IPs" "$n"
+
+n=""
+if list=$(rows oci budgets budget list --compartment-id "$tenancy" --all); then
+  n=$(total 'if ."display-name" == "free-tier-tripwire" then 1 else 0 end' <<<"$list")
+fi
+if [ "$n" = "1" ]; then pass "budget tripwire exists"
 else fail "budget tripwire missing"; fi
 
+ns=$(oci os ns get --query data --raw-output)
 for b in platform-tfstate platform-backups; do
   info=$(oci os bucket get --bucket-name "$b" 2>/dev/null) || { fail "bucket $b exists"; continue; }
-  access=$(echo "$info" | jq -r '.data."public-access-type"')
-  versioning=$(echo "$info" | jq -r '.data.versioning')
-  if [ "$access" = "NoPublicAccess" ] && [ "$versioning" = "Enabled" ]; then
-    pass "bucket $b is private and versioned"
+  access=$(jq -r '.data."public-access-type"' <<<"$info")
+  if [ "$access" = "NoPublicAccess" ]; then pass "bucket $b is private"
+  else fail "bucket $b: access=$access"; fi
+  if [ "$b" = "platform-tfstate" ]; then
+    versioning=$(jq -r '.data.versioning' <<<"$info")
+    if [ "$versioning" = "Enabled" ]; then pass "bucket $b keeps every version"
+    else fail "bucket $b: versioning=$versioning"; fi
   else
-    fail "bucket $b: access=$access versioning=$versioning"
+    # OCI doesn't allow versioning and retention rules on one bucket; backups use retention.
+    n=""
+    if list=$(rows oci os retention-rule list --namespace "$ns" --bucket-name "$b" --all); then
+      n=$(total 'if .duration."time-unit" == "DAYS" and (.duration."time-amount" | tonumber) >= 30 then 1 else 0 end' <<<"$list")
+    fi
+    if [ "${n:-0}" -ge 1 ]; then pass "bucket $b can't be overwritten or deleted for 30 days"
+    else fail "bucket $b has no 30-day retention rule"; fi
   fi
 done
+
+n=""
+if list=$(rows oci compute instance list --compartment-id "$comp" --lifecycle-state RUNNING --all); then
+  n=$(total 'if ."display-name" == "watchman" then 1 else 0 end' <<<"$list")
+fi
+if [ "$n" = "1" ]; then pass "watchman is running"
+else fail "watchman is not running (expected until setup step 11)"; fi
 
 echo
 if [ "$failures" -eq 0 ]; then echo "All checks passed."; else echo "$failures check(s) failed."; fi
