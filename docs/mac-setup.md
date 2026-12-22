@@ -190,8 +190,9 @@ cd ~/agent-platform && ./scripts/oci-attest.sh   # every line should say PASS
 tailscale status | grep watchman                 # within about 5 minutes
 ```
 
-If the watchman hasn't joined after 10 minutes, check the secret's name and rebuild it
-with `tofu apply -replace=oci_core_instance.watchman`.
+If the watchman hasn't joined after 10 minutes, check the secret's name. If you have to
+rebuild it, follow "Administering the watchman" in
+[infra/oci/README.md](../infra/oci/README.md): it may need a new Tailscale key first.
 
 ## 12. Connect the Mac to Vault
 

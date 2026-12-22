@@ -137,14 +137,21 @@ shape and never puts a value in shell history or on a command line:
 - **The Mac's key pair:** the Mac makes its own and prints the public half. Paste it
   into `TF_VAR_mac_api_public_key` and re-apply. The private key never leaves the Mac.
 
-To rotate a secret, run the same script again with the new value, then revoke the old one
-at its source.
+To rotate a secret, run the same script again with the new value, have the Mac fetch its
+secrets again, then revoke the old one at its source. If the new value has an expiry date,
+set it in `mac/monitoring/rules/platform.yml`: Telegram reminds you daily from 7 days before.
 
 ## Administering the watchman
 
 The watchman has no SSH at all. It is rebuilt, not repaired: change
 `watchman/cloud-init.yaml.tftpl` or the files beside it in a pull request, then from
 your admin account run `tofu apply -replace=oci_core_instance.watchman`.
+
+Once the watchman has joined the tailnet, every rebuild needs a new Tailscale key first,
+because the old one worked only once: remove
+the old `watchman` device in the Tailscale console, generate a key as in setup step 10, and
+run `./scripts/new-secret.sh tailscale-watchman-authkey`. The key's own expiry date only
+limits how long you have to use it; the watchman stays connected after that.
 
 To look inside it (break-glass), send a command through the Oracle Cloud Agent from
 your admin account (or Cloud Shell). It runs as the agent's own user, is logged in OCI Audit, and needs no
