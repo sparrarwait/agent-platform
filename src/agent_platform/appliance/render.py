@@ -371,6 +371,29 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     }
 
 
+# US dollars per token, from https://platform.claude.com/docs/en/about-claude/pricing (22 Dec 2026).
+# LiteLLM's bundled price list is older than these models. Without a price it counts a call as
+# free, so the monthly cap would never trip. It normally downloads a newer list when it starts;
+# these make the cap work even when that download fails. Update them with the model names.
+CLAUDE_SONNET_PRICES = {
+    "input_cost_per_token": 2e-06,
+    "output_cost_per_token": 1e-05,
+    "cache_creation_input_token_cost": 2.5e-06,
+    "cache_read_input_token_cost": 1e-07,
+}
+CLAUDE_HAIKU_PRICES = {
+    "input_cost_per_token": 1e-07,
+    "output_cost_per_token": 5e-07,
+    "cache_creation_input_token_cost": 1.25e-07,
+    "cache_read_input_token_cost": 1e-08,
+    # Prompts over 100,000 tokens cost five times as much.
+    "input_cost_per_token_above_100k_tokens": 5e-07,
+    "output_cost_per_token_above_100k_tokens": 2.5e-06,
+    "cache_creation_input_token_cost_above_100k_tokens": 6.25e-07,
+    "cache_read_input_token_cost_above_100k_tokens": 5e-08,
+}
+
+
 def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str, Any]:
     """Local model first; Claude only through the Anthropic key from the environment."""
     total = sum(a.claude_budget_usd_month for a in registry.agents.values())
@@ -384,11 +407,17 @@ def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str
             },
             {
                 "model_name": "claude-sonnet",
-                "litellm_params": {"model": "anthropic/claude-sonnet-5-5", "api_key": "os.environ/ANTHROPIC_API_KEY"},
+                "litellm_params": {
+                    "model": "anthropic/claude-sonnet-5-5", "api_key": "os.environ/ANTHROPIC_API_KEY",
+                    **CLAUDE_SONNET_PRICES,
+                },
             },
             {
                 "model_name": "claude-haiku",
-                "litellm_params": {"model": "anthropic/claude-haiku-5-5", "api_key": "os.environ/ANTHROPIC_API_KEY"},
+                "litellm_params": {
+                    "model": "anthropic/claude-haiku-5-5", "api_key": "os.environ/ANTHROPIC_API_KEY",
+                    **CLAUDE_HAIKU_PRICES,
+                },
             },
         ],
         "litellm_settings": {

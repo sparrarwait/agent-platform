@@ -7,7 +7,7 @@
 // The key file is useless on any other Mac: only this Secure Enclave can use the handle.
 //
 // The Secure Enclave also ties a key to where it was made. A key made from a Terminal session
-// can't sign for a launch daemon, nor the other way round, even as the same user or as root
+// can't sign for a launch daemon, nor the other way round, even as the same user
 // (AKSError -536362989, tested on macOS 27.3.1). The issuer is a launch daemon, so its key is
 // made by one too: mac/ansible/roles/appliance does that, and builds this file.
 import CryptoKit

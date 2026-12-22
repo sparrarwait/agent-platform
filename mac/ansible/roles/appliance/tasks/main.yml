@@ -196,7 +196,7 @@
 
 - name: Start the appliance
   ansible.builtin.command:
-    argv: [docker-compose, --project-directory, "{{ appliance_dir }}", up, --detach, --remove-orphans, --wait]
+    argv: [docker-compose, --project-directory, "{{ appliance_dir }}", up, --detach, --remove-orphans, --wait, --wait-timeout, "300"]
     chdir: "{{ appliance_dir }}"
   environment: "{{ platform_docker_env }}"
   changed_when: true

@@ -4,7 +4,7 @@
 # tests/test_analytics.py checks these fit beside the monitoring and appliance containers.
 version: 1
 duckdb:
-  memory_limit_gb: 3          # of the ~4 GB Colima has left after monitoring and the appliance
+  memory_limit_gb: 2          # of the ~2.9 GB Colima has left after monitoring and the appliance
   threads: 4                  # of Colima's 8 CPUs: keeps the Mac inside the 50-60% target (B108)
   # Spill space for queries bigger than memory, on the platform account's data volume
   # (mounted into the container), never the VM's own disk. Scratch only: DuckDB deletes it,

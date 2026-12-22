@@ -67,7 +67,14 @@ services:
     networks: [control, egress]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    mem_limit: 1g
+    mem_limit: 2g  # 1g is too little: it was killed while loading, before it could log anything
+    healthcheck:
+      # Makes `up --wait` fail if LiteLLM keeps dying, instead of reporting success.
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 4
+      start_period: 120s
     restart: unless-stopped
 
 networks:
