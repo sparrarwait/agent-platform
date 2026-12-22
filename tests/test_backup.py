@@ -37,7 +37,9 @@ class FakeOci:
         assert opt["--bucket-name"] == "platform-backups"
         if verb == "list":
             names = [n for n in self.objects if n.startswith(opt["--prefix"])]
-            return nightly.Proc(0, json.dumps({"data": [{"name": n} for n in names]}).encode() if names else b"", b"")
+            # As the real CLI answers: no "data" at all when nothing matches.
+            answer = {"prefixes": []} | ({"data": [{"name": n} for n in names]} if names else {})
+            return nightly.Proc(0, json.dumps(answer).encode(), b"")
         if verb == "put":
             assert "--no-overwrite" in cmd
             assert opt["--name"] not in self.objects, "the Mac may not overwrite a copy"
@@ -150,6 +152,13 @@ def test_a_missing_journal_fails_rather_than_starting_a_new_one(oci, tmp_path):
     with pytest.raises(nightly.BackupError, match="no journal"):
         backup(oci, tmp_path / "gone.db", tmp_path)
     assert not (tmp_path / "gone.db").exists()
+
+
+@pytest.mark.parametrize("answer", [b"", b"{}", b"[]", b"null", b'{"data": null, "prefixes": []}'])
+def test_an_answer_it_cannot_read_is_not_an_empty_bucket(answer):
+    odd = nightly.Bucket(Path("/oci"), Path("/cfg"), runner=lambda cmd: nightly.Proc(0, answer, b""))
+    with pytest.raises(nightly.BackupError, match="unexpected answer"):
+        odd.journal_copies()
 
 
 def test_restore_refuses_to_overwrite(journal, tmp_path):
