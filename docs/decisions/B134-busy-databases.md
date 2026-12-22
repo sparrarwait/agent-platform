@@ -36,6 +36,8 @@ Facts, checked 22 December 2026:
   read-only login B144 added, so the exporter isn't needed.
 - **B137:** every variant is counted, and a result must beat luck before it goes
   into paper trading.
+- **B147:** the exact rules, costs, score and shuffle the sweeps use, with the starting rules
+  taken from the investment reference.
 - **B138:** every sweep answers a listed question that names what it could change.
 - **B139:** evidence, not approval, decides what happens in paper trading. Real money is
   outside it.
@@ -66,6 +68,16 @@ the starting rules for 6c and the baseline the agents have to beat in 6d.
 6. The second database.
 
 Steps 1 to 5 are the aim for 31 December. The second database probably falls in January.
+
+### What the first tests can't tell us
+
+- Prices are in dollars. The pound's moves against the dollar are left out.
+- A share that stops trading is sold at its last price. One that failed may have been worth
+  less, so the results are a little kind to shares that end badly.
+- Market size and sector limits aren't tested, because the free prices don't include them.
+- The starting list has about 3,900 variants, 390,000 tests with the shuffles. On a test machine that is
+  roughly half a day's work for one CPU, repeated every four weeks when prices are refreshed. Keeping
+  the database at 80% needs new questions all the time.
 
 ## Alternatives rejected
 

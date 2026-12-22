@@ -1,0 +1,71 @@
+# What the strategy sweeps are asked, in order (decisions B138 and B147). Every sweep answers one
+# of these. `vary` lists the settings to combine, from backtest.py's RANGES; the rest stay at the
+# current rules. The best result has to pass the luck check (B137) and beat the current rules
+# before anything changes. A person or the `research` agent adds the next question here.
+
+- id: trend-gate
+  question: How long should the moving average be, and does the market filter earn its place?
+  vary:
+    gate_days: [50, 75, 100, 125, 150, 175, 200, 225, 250]
+    regime: [0, 1]
+    review_days: [5, 10, 21, 42, 63]
+  changes_when: A different average or no market filter scores higher without a deeper drawdown.
+
+- id: momentum-or-smoothness
+  question: Should shares be ranked on how far they have risen, how steadily, or a mix?
+  vary:
+    momentum_weight: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+    lookback: [63, 126, 189, 252]
+    skip: [0, 5, 10, 21, 42]
+  changes_when: Another mix, period or gap scores higher than 60/40 over 12 months less one.
+
+- id: stop
+  question: How far away should the stop be, and should it follow the price up?
+  vary:
+    stop: [10, 11, 12, 13, 14, 15]
+    trailing: [0, 1]
+    risk: [50, 60, 70, 80, 90, 100]
+    review_days: [5, 10, 21, 42]
+  changes_when: Another stop inside B92's 10 to 15% scores higher without a deeper drawdown.
+
+- id: spread
+  question: How different do holdings need to be, and how many should there be?
+  vary:
+    max_correlation: [30, 40, 50, 60, 70, 80, 90, 100]
+    risk: [50, 60, 70, 80, 90, 100]
+    regime: [0, 1]
+    review_days: [10, 21, 42]
+  changes_when: A tighter or looser limit, or smaller positions, scores higher than 80% and 1%.
+
+- id: how-often
+  question: How often should new shares be bought, once costs are paid?
+  vary:
+    review_days: [5, 7, 10, 15, 21, 30, 42, 63]
+    lookback: [63, 126, 252]
+    gate_days: [100, 150, 200]
+    trailing: [0, 1]
+  changes_when: Another interval scores higher than monthly after costs.
+
+- id: fast-or-slow
+  question: Do quick rules or slow rules work better as a set?
+  vary:
+    gate_days: [50, 100, 150, 200, 250]
+    lookback: [63, 126, 189, 252]
+    skip: [0, 21]
+    review_days: [5, 10, 21, 42]
+    stop: [10, 12, 15]
+  changes_when: A matched fast or slow set scores higher than changing one setting at a time.
+
+- id: everything-together
+  question: Is there a better combination that changing one or two settings at a time misses?
+  vary:
+    gate_days: [100, 150, 200]
+    regime: [0, 1]
+    lookback: [126, 252]
+    momentum_weight: [30, 60, 90]
+    max_correlation: [50, 80]
+    stop: [10, 12, 15]
+    trailing: [0, 1]
+    risk: [50, 100]
+    review_days: [10, 21, 42]
+  changes_when: A combination scores higher than the best answer to every question above.

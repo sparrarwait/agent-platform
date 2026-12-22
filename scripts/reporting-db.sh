@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Set up the reporting database, load it now, or check it (decisions B111, B112 and B144 to B146).
+# Set up the reporting database, load it now, or check it (decisions B111, B112, B135 and B144 to B147).
 #
 #   ./scripts/reporting-db.sh setup    create the tables, the loader and its hourly job
 #   ./scripts/reporting-db.sh load     load the newest file now and show what is held
 #   ./scripts/reporting-db.sh reader   make the read-only login, or give it a new password
 #   ./scripts/reporting-db.sh views    update what that login may see (needs the login first)
-#   ./scripts/reporting-db.sh prices   create the price tables and their loader, then do `views`
+#   ./scripts/reporting-db.sh prices   create the price tables, their loader and the sweeps, then do `views`
 #   ./scripts/reporting-db.sh check    read as that login, and prove it can do nothing else
 #
 # Run it from your admin account after `oci session authenticate`. All but `check` change the
@@ -106,7 +106,10 @@ case "$command" in
     sql=${sql//__FEED_URI__/$feed/journal/}
     sql=${sql//__PRICES_URI__/$feed/prices/}
     # Together, so ADMIN's password is typed once.
-    if [ "$command" = prices ]; then sql+=$'\n'$(<"$root/infra/oci/reporting/views.sql"); fi ;;
+    if [ "$command" = prices ]; then
+      sweeps=$(<"$root/infra/oci/reporting/sweeps.sql")
+      sql+=$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'${sweeps//__QUESTIONS_URI__/$feed/questions/}
+    fi ;;
   reader)
     # 104 random bits, with the capital letter and digit Oracle insists on.
     reader_password="Rb1$(openssl rand -hex 13)"

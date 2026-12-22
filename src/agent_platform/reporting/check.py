@@ -4,8 +4,8 @@ The launch daemon runs this every 5 minutes as the platform account:
 
 1. Read the read-only login from Vault with the Mac's own OCI identity. It is held in memory
    for this run only, never in a file.
-2. Sign in through the watchman's proxy and read two views, `reporting.load_status` and
-   `reporting.database_use`.
+2. Sign in through the watchman's proxy and read three views, `reporting.load_status`,
+   `reporting.database_use` and `reporting.sweep_status` (B135).
 3. Leave the answers for Prometheus, which works out the CPU average and alerts when the
    newest load, or the newest reading, grows old.
 
@@ -31,7 +31,8 @@ from agent_platform.secrets import fetch
 
 PROXY = "http://watchman:3129"
 QUERIES = """SELECT status, events, loaded_at_epoch FROM reporting.load_status;
-SELECT cpu_seconds, cpus, storage_bytes FROM reporting.database_use;"""
+SELECT cpu_seconds, cpus, storage_bytes FROM reporting.database_use;
+SELECT pieces_left, passing, variants_tried, last_result_epoch FROM reporting.sweep_status;"""
 HOST = re.compile(r"[A-Za-z0-9.-]+\.oraclecloudapps\.com")
 PASSWORD = re.compile(r"[A-Za-z0-9]{12,30}")
 
@@ -76,7 +77,7 @@ def rows(answer: bytes) -> list[dict | str]:
                  for i in items]
     except (ValueError, KeyError, TypeError, IndexError):
         raise CheckError("unexpected answer from the database") from None
-    if len(found) != 2:
+    if len(found) != 3:
         raise CheckError("unexpected answer from the database")
     return found
 
@@ -104,6 +105,19 @@ def use_gauges(row: dict | str, now: float) -> list[textfile.Gauge]:
     ]
 
 
+def sweep_gauges(row: dict | str) -> list[textfile.Gauge]:
+    if isinstance(row, str):
+        raise CheckError(f"sweeps: {row}")
+    return [
+        textfile.Gauge("platform_sweeps_pieces_left", "Pieces of the current questions still to run.",
+                       int(row["pieces_left"])),
+        textfile.Gauge("platform_sweeps_passing", "Variants that beat luck on the newest prices.", int(row["passing"])),
+        textfile.Gauge("platform_sweeps_variants_tried", "Different variants ever tried.", int(row["variants_tried"])),
+        textfile.Gauge("platform_sweeps_last_result_timestamp_seconds", "When a sweep last saved a result, or 0.",
+                       int(row["last_result_epoch"])),
+    ]
+
+
 def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command,
          asker: Callable[[str, str], bytes] = ask) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.reporting.check", description=__doc__.splitlines()[0])
@@ -115,9 +129,10 @@ def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command
     problems = []
     try:
         secret = fetch.fetch_secret(fetch.REPORTING_READER, fetch.load_settings(args.settings), runner)
-        load, use = rows(asker(*login(secret)))
+        load, use, sweeps = rows(asker(*login(secret)))
         # Each stands alone, so one that fails doesn't hide the other.
-        for name, gauges in (("load", lambda: load_gauges(load)), ("use", lambda: use_gauges(use, now.timestamp()))):
+        for name, gauges in (("load", lambda: load_gauges(load)), ("use", lambda: use_gauges(use, now.timestamp())),
+                             ("sweeps", lambda: sweep_gauges(sweeps))):
             try:
                 textfile.write(args.textfile_dir, f"reporting_{name}.prom", gauges())
             except (KeyError, TypeError, ValueError):
@@ -130,7 +145,7 @@ def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command
     for problem in problems:
         print(f"{at} FAIL  {problem}", file=sys.stderr)
     if not problems:
-        print(f"{at} PASS  read the load and the database's use")
+        print(f"{at} PASS  read the load, the database's use and the sweeps")
     return 1 if problems else 0
 
 

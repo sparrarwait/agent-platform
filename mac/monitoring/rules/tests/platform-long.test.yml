@@ -71,6 +71,43 @@ tests:
               summary: Share prices have not been fetched for 3 days
               description: The strategy sweeps carry on with the prices they have. The reason is in /var/log/agent-platform/prices.log.
 
+  - name: a quiet day for the database is a digest item once the sweeps have begun
+    interval: 5m
+    input_series:
+      # Two CPUs, half of one used.
+      - series: 'platform_reporting_cpu_seconds{job="mac"}'
+        values: '0+150x900'
+      - series: 'platform_reporting_cpus{job="mac"}'
+        values: '2x900'
+      # The first result comes on the third day.
+      - series: 'platform_sweeps_last_result_timestamp_seconds{job="mac"}'
+        values: '0x575 172800x325'
+    alert_rule_test:
+      - eval_time: 71h
+        alertname: ReportingDatabaseUnderTarget
+        exp_alerts: []
+      - eval_time: 74h
+        alertname: ReportingDatabaseUnderTarget
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B134}
+            exp_annotations:
+              summary: The free database used under 80% of its CPU over the last day
+              description: Either the sweeps have answered every question in config/sweep-questions.yaml and need the next one, or their jobs are failing. The watchman dashboard shows which.
+
+  - name: a busy day for the database is no alert
+    interval: 5m
+    input_series:
+      - series: 'platform_reporting_cpu_seconds{job="mac"}'
+        values: '0+540x900'
+      - series: 'platform_reporting_cpus{job="mac"}'
+        values: '2x900'
+      - series: 'platform_sweeps_last_result_timestamp_seconds{job="mac"}'
+        values: '3600x900'
+    alert_rule_test:
+      - eval_time: 74h
+        alertname: ReportingDatabaseUnderTarget
+        exp_alerts: []
+
   - name: OPA refusals jumping above a week's baseline is a digest item
     interval: 5m
     input_series:

@@ -1,6 +1,7 @@
 """Daily US share prices from Tiingo, for the strategy sweeps (decision B146).
 
-The launch daemon runs this every hour as the platform account:
+The launch daemon runs this every hour as the platform account. It first sends the sweeps'
+questions, if they have changed (B138), then:
 
 1. On the first run, choose the shares once and keep the list: a fixed, repeatable pick from
    everything Tiingo has ever listed, companies that later failed included.
@@ -39,6 +40,7 @@ import duckdb
 
 from agent_platform.backup.nightly import BackupError, Bucket
 from agent_platform.host import textfile
+from agent_platform.reporting import questions
 from agent_platform.reporting.export import BUCKET
 from agent_platform.secrets import fetch
 
@@ -210,6 +212,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.reporting.prices", description=__doc__.splitlines()[0])
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--folder", type=Path, required=True)
+    parser.add_argument("--questions", type=Path, required=True)
     parser.add_argument("--textfile-dir", type=Path, required=True)
     args = parser.parse_args(argv)
 
@@ -218,10 +221,14 @@ def main(argv: list[str] | None = None) -> int:
     at = now.isoformat(timespec="seconds")
     try:
         settings = fetch.load_settings(args.settings)
+        bucket = Bucket(settings.oci_bin, settings.oci_config, bucket=BUCKET)
+        args.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if asked := questions.send(args.questions, args.folder / "questions-sent.txt", bucket, now):
+            print(f"{at} PASS  sent {asked}")
         key = fetch.fetch_secret(fetch.TIINGO, settings).decode("ascii", "replace").strip()
         if not KEY.fullmatch(key):
             raise PriceError(f"{fetch.TIINGO} does not look like a Tiingo key")
-        left, revised, bad, name = run(args.folder, Bucket(settings.oci_bin, settings.oci_config, bucket=BUCKET), key, now)
+        left, revised, bad, name = run(args.folder, bucket, key, now)
         textfile.write(args.textfile_dir, "prices.prom", [
             textfile.Gauge("platform_prices_last_run_timestamp_seconds", "Last run that worked.", now.timestamp()),
             textfile.Gauge("platform_prices_due", "Histories missing or over four weeks old.", left),

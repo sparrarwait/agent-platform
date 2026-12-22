@@ -292,6 +292,22 @@ groups:
             The strategy sweeps carry on with the prices they have. The reason is in
             /var/log/agent-platform/prices.log.
 
+      - alert: ReportingDatabaseUnderTarget
+        # Only once the sweeps have begun: before that there is nothing to fill it with. A day
+        # with no reading at all is ReportingDatabaseUnread's business.
+        expr: |
+          max(rate(platform_reporting_cpu_seconds[1d])) / max(platform_reporting_cpus) < 0.8
+          and on() max(platform_sweeps_last_result_timestamp_seconds offset 1d) > 0
+        for: 1h
+        labels:
+          tier: digest
+          decision: B134
+        annotations:
+          summary: The free database used under 80% of its CPU over the last day
+          description: >-
+            Either the sweeps have answered every question in config/sweep-questions.yaml and need
+            the next one, or their jobs are failing. The watchman dashboard shows which.
+
       # --- backups (B132) --------------------------------------------------------------------
       - alert: BackupMissed
         # Urgent, because until it is fixed the Mac may hold the only copy of the record.
