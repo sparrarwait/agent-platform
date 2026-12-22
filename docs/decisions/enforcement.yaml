@@ -653,3 +653,9 @@ B151:
     - test_ops_agent.py::test_the_reader_follows_the_command
     - test_appliance.py::test_rego_policy_passes_opa_test
   review: Increment 4.5's drill proves on the Mac that a change made there is seen inside the VM at once.
+B152:
+  state: planned
+  review: Not built yet. When built, add tests that code alone picks the new and more frequent patterns, that every pattern and its mark is journalled with a count of any left out, that a harmless mark still shows in the digest's count, and that no answer can send a note or engage the kill switch.
+B153:
+  state: planned
+  review: Not built yet. When built, add tests that only the local model is used, that at most 10 alerts a day get a cause and the rest are counted, and that a failed answer still lists the alert.

@@ -130,6 +130,7 @@ build.
 | | 4.3 Local model and the 4-bit versus 8-bit comparison | B10, B11, B31, B52 to B55 | deployed |
 | | 4.4 Dashboards and appliance metrics | B100, B101 | built |
 | | 4.5 `ops` agent | B47, B103, B104, B150, B151 | built |
+| | 4.6 Hourly log check and causes for smaller alerts | B152, B153 | planned |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131 | built |
@@ -198,6 +199,7 @@ the journal; price history joins it for the sweeps in 3.4 (B135).
 | 4.3 Local model | Setup day step 15 | The model answers from inside Colima via `host.docker.internal:8000`; comparison report pasted, winner merged |
 | 4.4 Dashboards | Playbook re-run once the appliance and model are up | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
 | 4.5 `ops` agent | Only once 2.6 has passed. Playbook re-run, `scripts/gateway-test.sh`, `scripts/ops-test.sh check`, kill switch off, `scripts/ops-test.sh drill` ([steps](mac-setup.md#18-turn-on-the-ops-agent)) | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused; "Model requests" and the two Claude spend panels in Grafana show its calls |
+| 4.6 Hourly log check | A week after 4.5 passes: build B152 and B153, then a playbook re-run | A made-up error line shows in the next digest with a reason; a digest-tier test alert is listed with a likely cause; neither reaches Telegram |
 
 The non-agent half of SRE (metrics, logs, alerts, the watchman) is already running from
 wave 2, outside the appliance. `ops` is an agent, so it needs identity and the appliance
@@ -206,7 +208,7 @@ first (B47, B49, B103, B104), and the appliance won't start without the root of 
 platform before any agent that touches money. It is the only SRE agent agreed; more need
 their own decisions (wave 7).
 
-**Gate 4:** all five passed, and the kill switch is engaged.
+**Gate 4:** 4.1 to 4.5 passed, and the kill switch is engaged. 4.6 needs a week of running, so it doesn't hold up wave 5.
 
 ## Wave 5: Analysis and security check
 
