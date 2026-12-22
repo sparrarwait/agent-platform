@@ -114,7 +114,7 @@ build.
 | | 1.3 Tailscale policy and devices | B4, B33, B34 | built |
 | | 1.4 OCI base, Vault, watchman | B3, B5, B19, B25, B37, B38, B58, B60, B96 | built |
 | | 1.5 Mac reads Vault | B59, B61, B80 | built |
-| | 1.6 Provider lock files committed | B3, B22 | gap |
+| | 1.6 Provider lock files committed | B3, B22 | built |
 | 2 Monitoring | 2.1 Mac stack published to the tailnet | B8, B40 | built |
 | | 2.2 Heartbeat and dead-man's switch to Telegram | B17, B41, B45 | built |
 | | 2.3 Power cut recovery | B57 | built |
@@ -150,7 +150,7 @@ must exist before the watchman boots.
 | 1.3 Tailscale | `tofu apply` in `infra/tailscale`, Mac joins (step 8) | Only `tag:mac` and your own devices on the tailnet; ACL tests pass at plan time |
 | 1.4 OCI | Apply in two parts with the secrets between (steps 9 to 11) | `oci-attest.sh` all PASS; watchman in `tailscale status` within 10 minutes; $1 budget set |
 | 1.5 Vault to Mac | Public key applied, playbook re-run (step 12) | `secrets.log` says `Delivered 4 secret file(s).` |
-| 1.6 Lock files | `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` in all three roots | Three `.terraform.lock.hcl` files merged in one PR; the SR-3 gap closes in the compliance report |
+| 1.6 Lock files | `tofu providers lock -platform=darwin_arm64 -platform=linux_amd64` in all three roots | Three `.terraform.lock.hcl` files merged; the SR-3 gap closes in the compliance report |
 
 **Gate 1:** every increment passed on a re-run from merged code, and `tofu plan` shows no
 changes in all three roots.
@@ -347,3 +347,5 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 1.1 | Passed: a clean bootstrap from merged code, `All checks passed.`, and the drift test caught the firewall being off. Turning the firewall back on left stealth mode off, which the attestation also caught | B27 to B31 marked deployed. B2 waits for the OCI side and B56 for the tailnet policy (step 8). Step 6 now turns stealth mode back on | No |
 | 2026-12-22 | 1.2 | Passed: 3 imported, 1 added, 1 changed (Projects tab off), 0 destroyed, then a clean plan. The security settings were already on | B22 marked deployed; the provider lock file is merged, the first of three for 1.6. The state file is on the Mac only, and can be rebuilt by importing again | No |
 | 2026-12-22 | 1.3 | `tofu plan` rejected the policy: Tailscale's own tests don't accept `autogroup:admin` as a source (`unknown user or host`) | The test for Chris's devices now uses the login from `TF_VAR_admin_login`, given at plan time and kept out of the repo (B34); an offline test bans autogroups there | Yes, until the plan passes |
+| 2026-12-22 | 1.3 | Passed: 1 added, 0 destroyed, with Tailscale's own tests passing. The Mac is online as `tag:mac` only, with Tailscale SSH, routes and exit node off; the only other device is Chris's phone | B33 and B34 marked deployed. B4 waits for the OCI side. The watchman's auth key moves from step 8 to step 10, because Tailscale shows it only once | No |
+| 2026-12-22 | 1.6 | All three provider lock files are merged, over three PRs instead of one, as each root was first initialised | The SR-3 gap is closed, and a test now requires a lock file in every root | No |
