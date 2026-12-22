@@ -159,6 +159,13 @@ the old `watchman` device in the Tailscale console, generate a key as in setup s
 run `./scripts/new-secret.sh tailscale-watchman-authkey`. The key's own expiry date only
 limits how long you have to use it; the watchman stays connected after that.
 
+The new watchman gets a new tailnet address. Put it in the Mac's settings, then run the
+playbook, or Prometheus and Envoy keep using the old one:
+
+```sh
+sed -i '' "s/^watchman_tailnet_ip:.*/watchman_tailnet_ip: $(tailscale ip -4 watchman)/" ~/agent-platform/mac/ansible/host_vars/localhost.yml
+```
+
 To look inside it (break-glass), send a command through the Oracle Cloud Agent from
 your admin account (or Cloud Shell). It runs as the agent's own user, is logged in OCI Audit, and needs no
 inbound access:

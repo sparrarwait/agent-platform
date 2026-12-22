@@ -119,7 +119,7 @@ build.
 | | 2.2 Heartbeat and dead-man's switch to Telegram | B17, B41, B45 | deployed |
 | | 2.3 Power cut recovery | B57 | built |
 | | 2.4 Alertmanager, urgent and digest tiers | B99 | deployed |
-| | 2.5 Mac watches OCI | B9, B102 | built |
+| | 2.5 Mac watches OCI | B9, B102 | deployed |
 | | 2.6 Watchman watches the Mac's alerting | B142 | built |
 | 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39, B132, B133 | deployed |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
@@ -393,3 +393,5 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 3.3 | The Mac's first copy reached the bucket at 18:13, but the database refused every connection: 403 "IP Address Rejected". Its access list held only the NAT address, and the watchman reaches Oracle's services through the service gateway. An earlier check had taken the refusal for an answer | The list now names the watchman's subnet in our network (B141), and `scripts/reporting-db.sh` shows Oracle's reason | No |
 | 2026-12-22 | 3.3 | The first copy loaded at 18:31 (2 events, as sent), but the script's closing query was refused (ORA-00937). Reading it back then needed ADMIN and a person. The new read-only login reads it without either, and Oracle refused all five things it shouldn't do; SQL Firewall is available on the free tier. Its first check failed only because Vault needed a moment with the new secret | Query fixed; B144 added; the check now retries for a minute. Still to see: the first night's copy loaded with nobody involved, on 23 December | No |
 | 2026-12-22 | 4.5 | Built and run away from the Mac, through the pinned Envoy, OPA, Prometheus, Loki and Alertmanager with stand-ins for the two models: the digest was written, the drill alert led `ops` to engage the kill switch and say why, and turning the switch off was refused | Two faults found while building. OPA learnt of a kill switch change from a file event, which may not cross into the VM, so it now asks on every request (B151). Nothing gave an agent its certificate, so the issuer now does (B150) | No |
+| 2026-12-22 | 2.5 | Passed, by stopping the watchman itself before its rebuild: `WatchmanSilent` fired 11 minutes after the stop was requested and reached Telegram through the Mac's own bot, and it cleared once the new watchman accepted a heartbeat | B9 and B102 marked deployed | No |
+| 2026-12-22 | 2.6 | The watchman was rebuilt with the new heartbeat code: 1 added, 1 changed, 1 destroyed. It was on the tailnet five minutes after the apply finished, at a new address, so the Mac's Prometheus couldn't reach it until `host_vars` was updated and the playbook run | All 10 targets are up, and the heartbeat finds `Watchdog` in Alertmanager | No |
