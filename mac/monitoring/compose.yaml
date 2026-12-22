@@ -73,11 +73,13 @@ services:
   alloy:
     # Ships the platform's log files (mounted read-only from the Mac) to Loki.
     image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
-    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    command: ["run", "--storage.path=/alloy-state", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy/config.alloy"]
     volumes:
       - ./config.alloy:/etc/alloy/config.alloy:ro
       - /var/log/agent-platform:/host/log:ro
-      - alloy-data:/var/lib/alloy
+      # Not the image's /var/lib/alloy: another user owns that, and root without capabilities
+      # can't write there. It stays root to read the log directory.
+      - alloy-state:/alloy-state
     ports:
       # OpenTelemetry from agents (B101): gRPC and HTTP, on the Mac's loopback only.
       - "127.0.0.1:4317:4317"
@@ -134,5 +136,5 @@ volumes:
   prometheus-data:
   alertmanager-data:
   loki-data:
-  alloy-data:
+  alloy-state:
   grafana-data:

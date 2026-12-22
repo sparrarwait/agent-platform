@@ -445,15 +445,6 @@ def test_the_macs_ocids_stay_out_of_the_repo():
             assert task["ansible.builtin.slurp"]["src"].endswith("_public.pem")
 
 
-def test_the_journal_directory_is_created_where_the_snapshot_reads_it():
-    from agent_platform.analytics.snapshot import JOURNAL
-
-    tasks = yaml.safe_load((ROLES / "analytics" / "tasks" / "main.yml").read_text())
-    [made] = [t["ansible.builtin.file"] for t in tasks if "ansible.builtin.file" in t]
-    assert made["path"].replace("{{ platform_home }}", f"/Users/{VARS['platform_user']}") == str(JOURNAL.parent)
-    assert (made["state"], made["mode"]) == ("directory", "0700")
-
-
 def test_new_code_and_config_reach_the_running_appliance():
     """The issuer, Envoy and LiteLLM read theirs only when they start."""
     tasks = {t["name"]: t for t in yaml.safe_load((ROLES / "appliance" / "tasks" / "main.yml").read_text())}

@@ -39,6 +39,11 @@ scrape_configs:
     static_configs:
       - targets: ["loki:3100"]
 
+  # The log shipper: nothing else would say that it is down.
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]
+
   # The appliance (B101), through Envoy's metrics listener on the appliance-metrics
   # network. Envoy answers these three paths and nothing else.
   - job_name: envoy

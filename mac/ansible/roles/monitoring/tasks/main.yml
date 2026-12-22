@@ -101,10 +101,12 @@
   delay: 15
   changed_when: compose_up.stderr is search('(Created|Recreated|Started)')
 
-- name: Reload rules and Alertmanager's routes when the files changed
-  # Their files are bind mounts, so `up` does not restart them; SIGHUP rereads them.
+- name: Recreate the stack when its files changed, so every service reads them
+  # Not SIGHUP. Ansible replaces a changed file, and a file mounted on its own then points at
+  # the old one until the container starts again. And after `docker kill`, whatever the signal,
+  # Docker counts the container as stopped by hand and leaves it down after a restart.
   ansible.builtin.command:
-    cmd: docker-compose kill --signal SIGHUP prometheus alertmanager
+    cmd: docker-compose up --detach --force-recreate --wait
     chdir: "{{ monitoring_dir }}"
   environment: "{{ platform_docker_env }}"
   become: true

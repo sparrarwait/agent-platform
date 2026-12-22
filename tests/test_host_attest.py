@@ -62,6 +62,7 @@ def _hardened_answer(cmd: Sequence[str]) -> Result:
         "checkmember": Result(1, "no platform is NOT a member of admin"),
         "IsHidden": Result(0, "dsAttrTypeNative:IsHidden: 1"),
         "stat": Result(0, "platform 700"),
+        "softwareupdate --schedule": Result(0, "Automatic checking for updates is turned on"),
         "SoftwareUpdate": Result(0, "1"),
         "launchctl print": Result(0, "system/dev.agent-platform.x = { state = running }"),
     }
@@ -199,6 +200,11 @@ def test_a_judge_that_raises_counts_as_failure():
     boom = attest.Check("explodes", ("true",), lambda r: 1 / 0, "n/a")
     [outcome] = attest.attest(lambda _cmd: Result(0, "x"), [boom])
     assert outcome.passed is False
+
+
+def test_update_checking_turned_off_is_drift():
+    off = Result(0, "Automatic checking for updates is turned off")
+    assert failed(attest.attest(runner_with(**{"softwareupdate --schedule": off}))) == {"Automatic updates: checking is on"}
 
 
 def test_report_names_failures_and_how_to_fix_them():

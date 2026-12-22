@@ -35,7 +35,6 @@ FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 
 PMSET_REQUIRED = {"sleep": "0", "disksleep": "0", "autorestart": "1", "powernap": "0"}
 SOFTWAREUPDATE_REQUIRED = (
-    "AutomaticCheckEnabled",
     "AutomaticDownload",
     "CriticalUpdateInstall",
     "ConfigDataInstall",
@@ -247,6 +246,10 @@ def checks() -> list[Check]:
         Check("Platform home is private", ("stat", "-f", "%Su %Lp", PLATFORM_HOME),
               _owner_mode(PLATFORM_USER, "700"), f"sudo chmod 700 {PLATFORM_HOME}"),
     ]
+    # Not from the settings file: macOS 27 removes AutomaticCheckEnabled from it after a
+    # restart, although checking stays on.
+    out.append(Check("Automatic updates: checking is on", ("softwareupdate", "--schedule"),
+                     _matches(r"automatic check\w* .*turned on"), "sudo softwareupdate --schedule on"))
     out += [
         Check(f"Automatic updates: {key}", ("defaults", "read", su, key), _defaults_true,
               "re-run the playbook (hardening role)")
@@ -281,7 +284,8 @@ def attest(runner: Runner = run_command, selected: Sequence[Check] | None = None
 
 
 def report(outcomes: Sequence[Outcome]) -> str:
-    lines = []
+    # The log keeps every run, so each one says when it was.
+    lines = [f"Attestation at {datetime.now(UTC).isoformat(timespec='seconds')}"]
     for o in outcomes:
         lines.append(f"{'PASS' if o.passed else 'FAIL'}  {o.name}")
         if not o.passed:
