@@ -96,6 +96,7 @@ def test_alertmanager_config_passes_amtool():
     (["tier=digest", "alertname=DiskFilling"], "digest"),
     (["tier=urgent", "alertname=ClaudeCreditCheck"], "telegram"),
     (["tier=heartbeat", "alertname=Watchdog"], "heartbeat"),
+    (["tier=note", "alertname=AgentNote"], "telegram-notes"),
     # A rule that forgot its tier is loud, never lost.
     (["alertname=Unlabelled"], "telegram"),
 ])
@@ -240,6 +241,15 @@ def test_urgent_alerts_send_a_recovery_message():
 def test_digest_alerts_have_nowhere_to_go_but_the_digest():
     [digest] = [r for r in ALERTMANAGER["receivers"] if r["name"] == "digest"]
     assert set(digest) == {"name"}, "the digest receiver must not notify anyone"
+
+
+def test_notes_are_sent_once_as_plain_text():
+    """B150: an agent's words can't be read as formatting, repeated, or answered with "resolved"."""
+    [notes] = [r for r in ALERTMANAGER["receivers"] if r["name"] == "telegram-notes"]
+    [config] = notes["telegram_configs"]
+    assert config["parse_mode"] == "" and config["send_resolved"] is False
+    [route] = [r for r in ALERTMANAGER["route"]["routes"] if r["receiver"] == "telegram-notes"]
+    assert route["group_by"] == ["note"], "each note is its own message"
 
 
 def test_the_watchdog_is_sent_to_no_one():

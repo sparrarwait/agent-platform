@@ -26,7 +26,7 @@ t = datetime.datetime.now(datetime.timezone.utc)
 m = datetime.timedelta(minutes=5)
 c = x509.CertificateBuilder().subject_name(n).issuer_name(n).public_key(k.public_key()).serial_number(1).not_valid_before(t - m).not_valid_after(t + m).add_extension(x509.SubjectAlternativeName([x509.UniformResourceIdentifier("spiffe://platform/agent/execution")]), True).sign(k, hashes.SHA256())
 open("/tmp/c.pem", "wb").write(c.public_bytes(serialization.Encoding.PEM) + k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
-for port in (10000, 10001):
+for port in (10000, 10001, 10002):
     for name in ("no certificate", "forged certificate"):
         x = ssl.create_default_context(); x.check_hostname = False; x.verify_mode = ssl.CERT_NONE
         if name[0] == "f": x.load_cert_chain("/tmp/c.pem")
@@ -57,7 +57,7 @@ D inspect appliance-litellm-1 --format 'litellm restarts={{.RestartCount}} healt
 # Count the passes, so a probe that never ran can't look like one that found nothing.
 refused=$(grep -c ': refused' <<<"$OUT")
 blocked=$(grep -c ' blocked$' <<<"$OUT")
-if [[ $refused -eq 4 && $blocked -ge 8 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT != *PROBLEM* ]]; then
+if [[ $refused -eq 6 && $blocked -ge 8 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT != *PROBLEM* ]]; then
   echo "PASSED: the gateway refuses everything it should."
 else
   echo "FAILED: paste all of this to Claude."

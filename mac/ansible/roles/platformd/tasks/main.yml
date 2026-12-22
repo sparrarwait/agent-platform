@@ -1,0 +1,12 @@
+# The platform services agents may ask the Mac itself for (decision B150): the journal, a note
+# to Chris, and engaging the kill switch. On 127.0.0.1 only; agents reach it through Envoy.
+
+- name: Platform services daemon
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: platformd
+    daemon_template: "{{ playbook_dir }}/roles/platformd/templates/platformd.plist.j2"
+    daemon_reload: "{{ platform_code.changed }}" # it reads the pin, trust set and registry each time
+  when: identity_ready | bool

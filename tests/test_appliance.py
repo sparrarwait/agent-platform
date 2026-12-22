@@ -56,7 +56,8 @@ def hcm(listener):
 def test_opa_data_mirrors_the_registry():
     data = render.opa_data(REGISTRY)
     assert set(data["agents"]) == set(REGISTRY.agents)
-    assert data["agents"]["research"] == {"egress": [], "claude_budget_usd_month": 0.0, "broker": False}
+    assert data["agents"]["research"] == {"egress": [], "claude_budget_usd_month": 0.0, "broker": False,
+                                          "services": []}
     assert data["agents"]["execution"]["broker"] is True
     assert set(data["broker_hosts"]) == {"demo.trading212.com", "live.trading212.com"}
     routes = {m["model_name"] for m in render.litellm_config(REGISTRY)["model_list"]}
@@ -68,7 +69,7 @@ def test_opa_data_mirrors_the_registry():
 # --- Envoy ----------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", ["models", "egress"])
+@pytest.mark.parametrize("name", ["models", "egress", "services"])
 def test_listeners_require_agent_certificates(envoy, name):
     tls = listeners(envoy)[name]["filter_chains"][0]["transport_socket"]["typed_config"]
     assert tls["require_client_certificate"] is True
@@ -81,7 +82,7 @@ def test_listeners_require_agent_certificates(envoy, name):
     assert san == {"san_type": "URI", "matcher": {"prefix": "spiffe://platform/agent/"}}
 
 
-@pytest.mark.parametrize("name", ["models", "egress"])
+@pytest.mark.parametrize("name", ["models", "egress", "services"])
 def test_every_request_is_checked_by_opa_and_fails_closed(envoy, name):
     filters = hcm(listeners(envoy)[name])["http_filters"]
     assert filters[0]["name"] == "envoy.filters.http.ext_authz", "OPA must be the first filter"
@@ -92,7 +93,8 @@ def test_every_request_is_checked_by_opa_and_fails_closed(envoy, name):
 
 
 def test_model_calls_carry_the_verified_agent_id(envoy):
-    [route] = hcm(listeners(envoy)["models"])["route_config"]["virtual_hosts"][0]["routes"]
+    tokenizer, route = hcm(listeners(envoy)["models"])["route_config"]["virtual_hosts"][0]["routes"]
+    assert (tokenizer["match"], tokenizer["route"]["cluster"]) == ({"path": "/tokenize"}, "local_model")
     assert route["route"]["cluster"] == "litellm"
     [header] = route["request_headers_to_add"]
     assert header["header"] == {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"}
@@ -123,6 +125,20 @@ def test_watchman_address_must_be_an_ip():
 
 def test_admin_interface_is_loopback_only(envoy):
     assert envoy["admin"]["address"]["socket_address"]["address"] == "127.0.0.1"
+
+
+def test_service_routes_are_exact_and_the_only_ones(envoy):
+    """B150: the platform's services are a fixed list, and none turns the kill switch off."""
+    *routes, rest = hcm(listeners(envoy)["services"])["route_config"]["virtual_hosts"][0]["routes"]
+    assert rest == {"match": {"prefix": "/"}, "direct_response": {"status": 404}}
+    assert all(set(r["match"]) == {"path", "headers"} for r in routes)
+    asked = {(r["match"]["headers"][0]["string_match"]["exact"], r["match"]["path"]) for r in routes}
+    assert asked == {(r["method"], r["path"]) for r in render.opa_data(REGISTRY)["service_routes"]}
+    assert [p for _, p in asked if "killswitch" in p] == ["/platform/killswitch/engage"]
+    assert {m for m, p in asked if not p.startswith("/platform/")} == {"GET"}
+    for name, port in render.SERVICE_CLUSTERS.items():
+        address = clusters(envoy)[name]["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]
+        assert address["socket_address"] == {"address": "host.docker.internal", "port_value": port}
 
 
 # --- metrics (B101) ---------------------------------------------------------------------------
@@ -334,7 +350,7 @@ def test_agents_network_has_no_way_out():
 def test_only_the_model_listener_waits_for_a_request_body():
     """A CONNECT request's body never ends, so waiting for it would hang every tunnel."""
     listeners = {li["name"]: li for li in render.envoy_config(REGISTRY, WATCHMAN)["static_resources"]["listeners"]}
-    for name, reads_body in (("models", True), ("egress", False)):
+    for name, reads_body in (("models", True), ("egress", False), ("services", False)):
         filters = listeners[name]["filter_chains"][0]["filters"][0]["typed_config"]["http_filters"]
         authz = filters[0]
         assert authz["name"] == "envoy.filters.http.ext_authz", "OPA is asked first"
@@ -350,9 +366,13 @@ def test_opa_cannot_reach_the_internet():
     assert SERVICES["opa"]["networks"] == ["control"]
 
 
-def test_opa_watches_policy_data_and_kill_switch():
+def test_opa_watches_its_policy_and_asks_for_the_kill_switch():
     cmd = SERVICES["opa"]["command"]
-    assert "--watch" in cmd and "/state" in cmd and "/policy" in cmd
+    assert "--watch" in cmd and "/policy" in cmd and "/generated/opa" in cmd
+    # B151: the switch is read afresh for every request, so OPA must have no copy of its own.
+    assert "/state" not in cmd and not any("/state" in v for v in SERVICES["opa"]["volumes"])
+    assert SERVICES["killswitch"]["networks"] == ["control"]
+    assert "./state:/state:ro" in SERVICES["killswitch"]["volumes"], "the directory: the file is replaced, not edited"
     assert "--set=plugins.envoy_ext_authz_grpc.path=appliance/authz/allow" in cmd
 
 

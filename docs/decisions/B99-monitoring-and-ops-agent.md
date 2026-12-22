@@ -57,6 +57,10 @@ leaked token or revoked bot would silence both sides at once.
 
 ### The ops agent (B103, B104)
 
+B150 settled how this was built: `ops` asks Alertmanager once a minute instead of receiving a
+webhook, and its notes reach Telegram through Alertmanager. The drift check doesn't yet read
+`enforcement.yaml`.
+
 ```
 Prometheus / Loki / journal --(GET only, via Envoy + OPA)--> ops agent --> journal events
 Alertmanager --(urgent alert webhook)--> ops agent --> triage note on Telegram

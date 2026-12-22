@@ -10,6 +10,9 @@ from pathlib import Path
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
 HOST = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "config" / "agents.yaml"
+# The platform services an agent may be allowed to use (B150). The routes behind each one are
+# in agent_platform.appliance.render.SERVICE_ROUTES.
+SERVICES = frozenset({"metrics", "logs", "alerts", "journal", "notes", "killswitch-engage"})
 BROKER_HOSTS = {"demo.trading212.com", "live.trading212.com"}
 
 
@@ -24,6 +27,7 @@ class Agent:
     egress: tuple[str, ...]
     claude_budget_usd_month: float
     broker: bool
+    services: tuple[str, ...] = ()
 
     def spiffe_id(self, trust_domain: str) -> str:
         return f"spiffe://{trust_domain}/agent/{self.name}"
@@ -71,7 +75,7 @@ def parse(data: object) -> Registry:
     agents: dict[str, Agent] = {}
     for entry in data["agents"]:
         if not isinstance(entry, dict) or set(entry) != {
-            "name", "description", "egress", "claude_budget_usd_month", "broker"
+            "name", "description", "egress", "claude_budget_usd_month", "broker", "services"
         }:
             raise RegistryError(f"agent entry has wrong keys: {entry!r}")
         name = entry["name"]
@@ -90,7 +94,10 @@ def parse(data: object) -> Registry:
         budget = entry["claude_budget_usd_month"]
         if not isinstance(budget, int | float) or isinstance(budget, bool) or not 0 <= budget <= 5:
             raise RegistryError(f"{name}: claude_budget_usd_month must be 0 to 5")
-        agents[name] = Agent(name, str(entry["description"]), tuple(egress), float(budget), broker)
+        services = entry["services"]
+        if not isinstance(services, list) or not all(isinstance(s, str) and s in SERVICES for s in services):
+            raise RegistryError(f"{name}: services must be a list from {sorted(SERVICES)}")
+        agents[name] = Agent(name, str(entry["description"]), tuple(egress), float(budget), broker, tuple(services))
 
     brokers = [a.name for a in agents.values() if a.broker]
     if len(brokers) > 1:

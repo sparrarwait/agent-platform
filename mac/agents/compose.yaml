@@ -1,0 +1,41 @@
+# The agents (decisions B42, B49, B103, B150). Each one runs in the plain, pinned Python image,
+# with the platform's code, its hash-checked packages, its config and its prompts mounted
+# read-only from ./runtime, which Ansible fills. Nothing is built, and nothing is downloaded
+# when it starts.
+#
+# An agent joins the `agents` network and no other, so Envoy is the only thing it can reach.
+# Its private key is made in /tmp, which is memory, and disappears with the container.
+name: agents
+
+services:
+  ops:
+    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    labels:
+      runtime-sha256: "${AGENT_RUNTIME_SHA:-}"  # set by the playbook, so new code recreates it
+    command: ["python", "-s", "-m", "agent_platform.agents.ops"]
+    # The platform account's own number, so that the container can write its request directory
+    # and nothing more.
+    user: "${PLATFORM_UID:?set by the playbook}"
+    working_dir: /agent
+    environment:
+      PYTHONPATH: /agent/lib:/agent/site
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./runtime:/agent:ro
+      # The only place it can write: its public key, for the issuer to sign.
+      - ./ops/identity/request:/identity/request
+      - ./ops/identity/issued:/identity/issued:ro
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    networks: [agents]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    pids_limit: 64
+    restart: unless-stopped
+
+networks:
+  agents:
+    # Created, internal, by mac/appliance/compose.yaml.
+    name: agents
+    external: true

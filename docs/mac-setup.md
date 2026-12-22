@@ -356,7 +356,7 @@ again at once):
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.appliance.killswitch off --file /Users/platform/appliance/state/killswitch/data.json
 ```
 
-There are no agents yet, so leave it engaged on setup day.
+Leave it engaged on setup day: [the ops agent](#18-turn-on-the-ops-agent) comes after it.
 
 Then check that the gateway refuses what it should. This changes nothing, and every line
 should say `refused` or `blocked`, with no `PROBLEM`:
@@ -433,6 +433,47 @@ Everything below should be true before you call setup day done:
 - Grafana opens from your phone over Tailscale.
 - The kill switch status says engaged.
 - `tofu plan` shows no changes in `infra/github`, `infra/tailscale` and `infra/oci`.
+
+
+## 18. Turn on the ops agent
+
+Increment 4.5. Do this only once the watchman reports that the Mac's own alerting is down
+(increment 2.6). The kill switch stays engaged until item 4 below.
+
+1. Run the playbook. It installs `platformd`, gives `ops` its files and starts its container,
+   which is refused everything for now:
+
+   ```sh
+   cd ~/agent-platform && git pull && uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-become-pass
+   ```
+
+2. Check the gateway still refuses what it should:
+
+   ```sh
+   ~/agent-platform/scripts/gateway-test.sh
+   ```
+
+3. Check `ops` is ready. This changes nothing:
+
+   ```sh
+   ~/agent-platform/scripts/ops-test.sh check
+   ```
+
+4. Turn the kill switch off. `ops` is live from here:
+
+   ```sh
+   cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.appliance.killswitch off --file /Users/platform/appliance/state/killswitch/data.json
+   ```
+
+5. Run the drill. A pretend alert should make `ops` engage the kill switch and tell you why on
+   Telegram, within 4 minutes. It costs a few cents of Claude:
+
+   ```sh
+   ~/agent-platform/scripts/ops-test.sh drill
+   ```
+
+6. If it passed, turn the kill switch off again with the command in item 4. In Grafana, the
+   "Appliance and spend" dashboard should now show Claude spend, model requests and the digest.
 
 ## If a step goes wrong
 

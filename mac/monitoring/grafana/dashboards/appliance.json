@@ -729,6 +729,70 @@
         "x": 12,
         "y": 15
       }
+    },
+    {
+      "type": "logs",
+      "title": "Daily digest and weekly drift check",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{filename=\"/host/log/platformd.log\"} | json | kind =~ \"ops.(digest|drift)\" | line_format \"{{.text}}\\n\\n{{.facts}}\"",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      },
+      "id": 12,
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "description": "Written by the ops agent (B103). The facts it was given are under its words."
+    },
+    {
+      "type": "logs",
+      "title": "Alert notes and kill switch",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{filename=\"/host/log/platformd.log\"} | json | kind =~ \"ops.triage|ops.triage_skipped|killswitch.engaged\" | line_format \"{{.kind}} {{.alert}}: {{.probably}} {{.do}} {{.reason}}\"",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      },
+      "id": 13,
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "description": "The ops agent's notes on urgent alerts, and why it engaged the kill switch."
     }
   ],
   "templating": {

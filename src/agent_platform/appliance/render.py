@@ -3,9 +3,9 @@
 One source of truth (config/agents.yaml) becomes three configurations:
 
 - OPA data: each agent's egress allow-list, Claude budget and broker flag.
-- Envoy: mutual TLS listeners for model calls (10001) and outbound tunnels (10000), with
-  every request checked by OPA, and one internal tunnel per broker host to the watchman's
-  broker proxy (B32).
+- Envoy: mutual TLS listeners for model calls (10001), outbound tunnels (10000) and the
+  platform's own services (10002, B150), with every request checked by OPA, and one internal
+  tunnel per broker host to the watchman's broker proxy (B32).
 - LiteLLM: the local model and Claude, with a global monthly spend cap, and spend on
   Prometheus metrics (B101).
 
@@ -35,6 +35,28 @@ from agent_platform.identity.registry import BROKER_HOSTS, Registry, load
 MODEL_PORT = 10001
 EGRESS_PORT = 10000
 BROKER_PROXY_PORT = 3128
+SERVICE_PORT = 10002
+# The Mac's own loopback, as a container in Colima sees it.
+MAC = "host.docker.internal"
+LOCAL_MODEL_PORT = 8000
+PLATFORMD_PORT = 8100
+
+# The platform services (B103, B104, B150): the only routes on the service listener. Envoy
+# routes nothing else there, and OPA checks the same list against the agent's `services`.
+# (method, path the agent asks for, service, cluster, path upstream)
+SERVICE_ROUTES = (
+    ("GET", "/prometheus/api/v1/query", "metrics", "prometheus", "/api/v1/query"),
+    ("GET", "/prometheus/api/v1/query_range", "metrics", "prometheus", "/api/v1/query_range"),
+    ("GET", "/loki/api/v1/query", "logs", "loki", "/loki/api/v1/query"),
+    ("GET", "/loki/api/v1/query_range", "logs", "loki", "/loki/api/v1/query_range"),
+    ("GET", "/alertmanager/api/v2/alerts", "alerts", "alertmanager", "/api/v2/alerts"),
+    # platformd checks a signature over the path as well, so these are never rewritten.
+    ("GET", "/platform/journal/events", "journal", "platformd", "/platform/journal/events"),
+    ("POST", "/platform/journal/events", "journal", "platformd", "/platform/journal/events"),
+    ("POST", "/platform/notes", "notes", "platformd", "/platform/notes"),
+    ("POST", "/platform/killswitch/engage", "killswitch-engage", "platformd", "/platform/killswitch/engage"),
+)
+SERVICE_CLUSTERS = {"prometheus": 9090, "loki": 3100, "alertmanager": 9093, "platformd": PLATFORMD_PORT}
 TRUST_DIR = "/etc/appliance/trust"
 # The issuer swaps TRUST_DIR/current to a new directory every refresh (B82). Envoy reads
 # certificates through file-based SDS and watches TRUST_DIR, so it picks up the new set
@@ -66,10 +88,14 @@ def opa_data(registry: Registry) -> dict[str, Any]:
                 "egress": list(a.egress),
                 "claude_budget_usd_month": a.claude_budget_usd_month,
                 "broker": a.broker,
+                "services": list(a.services),
             }
             for a in registry.agents.values()
         },
         "broker_hosts": sorted(BROKER_HOSTS),
+        "service_routes": [
+            {"method": method, "path": path, "service": service} for method, path, service, _, _ in SERVICE_ROUTES
+        ],
         # Model names OPA allows, from LiteLLM's own route list, so the policy is an
         # allow-list that can't drift from the routes (review finding L6).
         "models": {
@@ -252,6 +278,17 @@ def metrics_listener() -> dict[str, Any]:
     }
 
 
+def service_routes() -> list[dict[str, Any]]:
+    """One exact method and path per route; anything else is 404 even if OPA allowed it."""
+    routes: list[dict[str, Any]] = [
+        {"match": {"path": path, "headers": [{"name": ":method", "string_match": {"exact": method}}]},
+         "route": {"cluster": cluster, "timeout": "30s",
+                   **({"prefix_rewrite": upstream} if upstream != path else {})}}
+        for method, path, _, cluster, upstream in SERVICE_ROUTES
+    ]
+    return [*routes, {"match": {"prefix": "/"}, "direct_response": {"status": 404}}]
+
+
 def broker_listener_name(host: str) -> str:
     return "broker_" + host.replace(".", "_")
 
@@ -282,6 +319,10 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
         _listener(
             "models", MODEL_PORT,
             _hcm("models", [{
+                # Token counts for the local model come from its own server (B113).
+                "match": {"path": "/tokenize"},
+                "route": {"cluster": "local_model", "timeout": "30s"},
+            }, {
                 "match": {"prefix": "/"},
                 "route": {"cluster": "litellm", "timeout": "300s"},
                 "request_headers_to_add": [{"header": {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"},
@@ -305,6 +346,8 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             registry,
         ),
     ]
+    listeners.append(_listener(
+        "services", SERVICE_PORT, _hcm("services", service_routes(), [_ext_authz(read_body=False), _router()]), registry))
     listeners.append(metrics_listener())
     # One internal listener per broker host: it opens a CONNECT tunnel to that exact host
     # through the watchman's broker proxy, so the broker sees OCI's fixed address (B32).
@@ -328,6 +371,8 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
         _cluster("litellm", "litellm", 4000),
         _cluster("envoy_admin", "127.0.0.1", ADMIN_PORT),
         _cluster("opa_diagnostics", "opa", OPA_DIAGNOSTIC_PORT),
+        _cluster("local_model", MAC, LOCAL_MODEL_PORT),
+        *(_cluster(name, MAC, port) for name, port in SERVICE_CLUSTERS.items()),
         _cluster("watchman_broker_proxy", watchman_address, BROKER_PROXY_PORT),
         {
             "name": "egress_forward",
@@ -407,7 +452,7 @@ def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str
         "model_list": [
             {
                 "model_name": "local",
-                "litellm_params": {"model": "hosted_vllm/local", "api_base": "http://host.docker.internal:8000/v1"},
+                "litellm_params": {"model": "hosted_vllm/local", "api_base": f"http://{MAC}:{LOCAL_MODEL_PORT}/v1"},
             },
             {
                 "model_name": "claude-sonnet",

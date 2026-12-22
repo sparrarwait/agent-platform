@@ -4,8 +4,9 @@
     python -m agent_platform.appliance.killswitch off
     python -m agent_platform.appliance.killswitch status
 
-It writes OPA's `killswitch` data file, which OPA reloads as soon as it changes (`--watch`).
-The policy treats a missing or unreadable file as engaged, so deleting it also stops traffic.
+It writes a small state file. OPA asks for its content on every request, through a reader in
+the appliance (mac/appliance/killswitch/serve.py, B151), so a change counts at once. A missing
+or unreadable file, or a reader that doesn't answer, counts as engaged.
 """
 
 from __future__ import annotations
@@ -19,12 +20,13 @@ from pathlib import Path
 DEFAULT = Path("/Users/platform/appliance/state/killswitch/data.json")
 
 
-def set_state(path: Path, engaged: bool) -> None:
-    """Write atomically, so OPA never reads a half-written file."""
+def set_state(path: Path, engaged: bool, by: str | None = None) -> None:
+    """Write atomically, so nothing reads a half-written file. `by` names an agent that engaged it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".killswitch-")
     with os.fdopen(fd, "w") as fh:
-        json.dump({"engaged": engaged}, fh)  # OPA maps killswitch/data.json to data.killswitch
+        os.fchmod(fh.fileno(), 0o644)  # the reader runs as another user inside the VM
+        json.dump({"engaged": engaged, **({"by": by} if by else {})}, fh)
     os.replace(tmp, path)
 
 

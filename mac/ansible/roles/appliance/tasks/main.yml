@@ -10,7 +10,7 @@
     owner: "{{ platform_user }}"
     group: staff
     mode: u=rwX,go=rX
-  loop: [compose.yaml, policy]
+  loop: [compose.yaml, policy, killswitch]
   become: true
 
 - name: Create the appliance's runtime directories

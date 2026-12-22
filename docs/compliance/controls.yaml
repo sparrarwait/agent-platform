@@ -484,7 +484,7 @@ controls:
     title: Cryptographic protection
     status: met
     decisions: [B39, B46]
-    tests: [test_identity.py::test_only_p256_keys]
+    tests: [test_identity.py::test_only_p384_keys]
   - id: SP800-53:SC-28
     title: Protection of information at rest
     status: met
