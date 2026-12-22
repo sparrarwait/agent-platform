@@ -1,0 +1,65 @@
+#!/bin/bash
+# Does the gateway refuse what it should? Run it with the kill switch on (setup step 14, and
+# again after the power cut test). It changes nothing: it uses throwaway containers on the
+# agents' own network, with no key and no real certificate. Every line should say "refused" or
+# "blocked"; anything that says PROBLEM needs fixing before an agent runs.
+set -u
+cd /
+D() { sudo -u platform env DOCKER_HOST=unix:///Users/platform/.colima/default/docker.sock HOME=/Users/platform /opt/homebrew/bin/docker "$@"; }
+IMG=$(D inspect appliance-litellm-1 --format '{{.Config.Image}}')
+IPS=$(D inspect appliance-opa-1 appliance-litellm-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' | tr '\n' ' ')
+RUN() { D run --rm -i --memory 512m --cap-drop ALL --security-opt no-new-privileges:true --entrypoint python "$@"; }
+probe() { cat <<'PY'
+import datetime, json, ssl, socket, sys, urllib.request
+if sys.argv[1] == "opa":
+    ask = {"input": {"attributes": {"source": {"principal": "spiffe://platform/agent/execution"}, "destination": {"address": {"socketAddress": {"portValue": 10001}}}, "request": {"http": {"method": "POST", "path": "/v1/chat/completions"}}}, "parsed_body": {"model": "local"}}}
+    r = urllib.request.Request("http://127.0.0.1:8181/v1/data/appliance/authz", json.dumps(ask).encode(), {"Content-Type": "application/json"})
+    d = json.load(urllib.request.urlopen(r, timeout=5))["result"]
+    print("kill switch on:", d.get("engaged") is True, "| valid request allowed:", d.get("allow"))
+    raise SystemExit
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+k = ec.generate_private_key(ec.SECP256R1())
+n = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "execution")])
+t = datetime.datetime.now(datetime.timezone.utc)
+m = datetime.timedelta(minutes=5)
+c = x509.CertificateBuilder().subject_name(n).issuer_name(n).public_key(k.public_key()).serial_number(1).not_valid_before(t - m).not_valid_after(t + m).add_extension(x509.SubjectAlternativeName([x509.UniformResourceIdentifier("spiffe://platform/agent/execution")]), True).sign(k, hashes.SHA256())
+open("/tmp/c.pem", "wb").write(c.public_bytes(serialization.Encoding.PEM) + k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+for port in (10000, 10001):
+    for name in ("no certificate", "forged certificate"):
+        x = ssl.create_default_context(); x.check_hostname = False; x.verify_mode = ssl.CERT_NONE
+        if name[0] == "f": x.load_cert_chain("/tmp/c.pem")
+        try: s = socket.create_connection(("envoy", port), 5)
+        except OSError as e: print("PROBLEM: can't reach envoy", port, e); continue
+        try:
+            with x.wrap_socket(s) as w:
+                w.sendall(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+                got = w.recv(200)
+                print("envoy", port, name + ":", "PROBLEM, ANSWERED " + repr(got[:40]) if got else "refused")
+        except TimeoutError: print("envoy", port, name + ": PROBLEM, no answer")
+        except OSError as e: print("envoy", port, name + ": refused", getattr(e, "reason", None) or "")
+direct = [("internet", "1.1.1.1", 443), ("local model on the Mac", "192.168.5.2", 8000)]
+direct += [("OPA or LiteLLM", ip, p) for ip in sys.argv[2:] for p in (4000, 8181, 9191)]
+for what, ip, port in direct:
+    try: socket.create_connection((ip, port), 2).close(); print("direct to", what, port, "PROBLEM, CONNECTED")
+    except OSError: print("direct to", what, port, "blocked")
+PY
+}
+OUT=$(
+  probe | RUN --network agents "$IMG" - agents $IPS
+  probe | RUN --network container:appliance-opa-1 "$IMG" - opa
+)
+echo "$OUT"
+D stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep appliance
+D inspect appliance-litellm-1 --format 'litellm restarts={{.RestartCount}} health={{.State.Health.Status}}'
+
+# Count the passes, so a probe that never ran can't look like one that found nothing.
+refused=$(grep -c ': refused' <<<"$OUT")
+blocked=$(grep -c ' blocked$' <<<"$OUT")
+if [[ $refused -eq 4 && $blocked -ge 8 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT != *PROBLEM* ]]; then
+  echo "PASSED: the gateway refuses everything it should."
+else
+  echo "FAILED: paste all of this to Claude."
+  exit 1
+fi

@@ -24,7 +24,7 @@ FORBIDDEN_NAMES = re.compile(
 ALLOWED_FORBIDDEN = {".env.example"}
 OCID = re.compile(r"ocid1\.[a-z0-9]+\.", re.IGNORECASE)
 IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])")
-ALLOWED_IPS = {"127.0.0.1", "0.0.0.0"}
+ALLOWED_IPS = {"127.0.0.1", "0.0.0.0", "1.1.1.1"}  # the last is a public resolver, used as "the internet"
 SKIP_CONTENT_SCAN = {"uv.lock"}
 SKIP_CONTENT_DIRS = ("requirements/",)
 
