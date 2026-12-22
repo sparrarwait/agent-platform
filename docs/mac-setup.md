@@ -213,6 +213,16 @@ export TF_VAR_mac_api_public_key="$(sudo cat /Users/platform/.oci/oci_api_key_pu
 tofu -chdir=infra/oci apply
 ```
 
+Save the public key where OpenTofu reads it every time (git ignores the file). Without it,
+an apply from a new Terminal window would plan to delete the Mac's key, and the Mac would
+lose its secrets:
+
+```sh
+jq -n --arg k "$TF_VAR_mac_api_public_key" '{mac_api_public_key: $k}' > ~/agent-platform/infra/oci/local.auto.tfvars.json
+```
+
+If the Mac ever makes a new key pair, run the `export` line and this one again before applying.
+
 Then print the three values the Mac needs:
 
 ```sh

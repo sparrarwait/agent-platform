@@ -16,7 +16,7 @@ from agent_platform.secrets.fetch import Proc, SecretError
 
 ROOT = Path(__file__).resolve().parents[1]
 # Built at run time so the repo's own identifier and secret scans stay strict.
-VAULT = "ocid" + "1.vault.oc1.uk-london-1." + "a" * 20
+VAULT = "ocid" + "1.vault.oc1.uk-london-1." + "b" * 13 + "." + "a" * 60  # the shape Oracle really uses
 ANTHROPIC_KEY = "sk-" + "ant-" + "x" * 40
 T212 = {"api_key": "demo-key-1234567", "api_secret": "demo-secret-7654321"}
 TELEGRAM_TOKEN = "123456789:" + "A" * 35

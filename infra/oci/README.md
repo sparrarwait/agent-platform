@@ -135,7 +135,8 @@ shape and never puts a value in shell history or on a command line:
 - **The Mac's alert bot:** a second Telegram bot from @BotFather, not the watchman's
   (B99), so one leaked or revoked token never silences both hosts. Use the same chat ID.
 - **The Mac's key pair:** the Mac makes its own and prints the public half. Paste it
-  into `TF_VAR_mac_api_public_key` and re-apply. The private key never leaves the Mac.
+  into `TF_VAR_mac_api_public_key` and re-apply, then save it to `local.auto.tfvars.json`
+  as in setup step 12, or a later apply would delete it. The private key never leaves the Mac.
 
 To rotate a secret, run the same script again with the new value, have the Mac fetch its
 secrets again, then revoke the old one at its source. If the new value has an expiry date,
