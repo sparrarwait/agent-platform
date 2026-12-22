@@ -25,6 +25,7 @@
     group: wheel
     mode: u=rwX,go=rX
   become: true
+  register: platform_code # long-running daemons restart when this changes
 
 # Code that needs third-party packages (identity, appliance rendering) runs from a
 # root-owned virtual environment with exactly the hash-checked wheels in

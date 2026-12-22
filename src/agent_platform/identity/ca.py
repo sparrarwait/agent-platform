@@ -184,8 +184,10 @@ class Issuer:
                 x509.KeyUsage(False, False, False, False, False, True, True, False, False), critical=True
             )
             .add_extension(
+                # A URI constraint is a bare host name (RFC 5280). With `spiffe://` in it, Envoy
+                # and OpenSSL refuse every certificate this intermediate signs.
                 x509.NameConstraints(
-                    permitted_subtrees=[x509.UniformResourceIdentifier(f"spiffe://{registry.trust_domain}")],
+                    permitted_subtrees=[x509.UniformResourceIdentifier(registry.trust_domain)],
                     excluded_subtrees=None,
                 ),
                 critical=True,
