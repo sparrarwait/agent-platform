@@ -28,7 +28,7 @@ output "egress_ip" {
 }
 
 output "reporting_apex_url" {
-  description = "APEX for the reporting database (reachable only via the platform NAT address)."
+  description = "APEX for the reporting database (reachable only through the watchman)."
   value       = oci_database_autonomous_database.reporting.connection_urls[0].apex_url
   sensitive   = true
 }

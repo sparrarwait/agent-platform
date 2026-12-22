@@ -33,7 +33,12 @@ sql=$(sed "s|__FEED_URI__|$feed|" "$sql_file")
 # The password reaches curl on standard input, so it never shows in a process list.
 answer=$(curl -sS --fail-with-body --max-time 300 --proxy http://watchman:3129 --config - \
   -H 'Content-Type: application/sql' --data-binary "$sql" "https://$host/ords/admin/_/sql" \
-  <<<"user = \"ADMIN:$password\"") || { echo "The database refused the request or could not be reached." >&2; exit 1; }
+  <<<"user = \"ADMIN:$password\"") || {
+  echo "FAIL  $1: the database refused the request or could not be reached. Its answer was:" >&2
+  # A refusal is a web page: show its words, not its markup.
+  tr '\n' ' ' <<<"$answer" | sed -e 's/<style[^>]*>.*<\/style>//g' -e 's/<[^>]*>/ /g' | tr -s ' ' | cut -c1-600 >&2
+  exit 1
+}
 unset password
 
 errors=$(jq -r '.items[] | select(.errorCode or .errorDetails) | "statement \(.statementId): \(.errorDetails // .errorCode)"' <<<"$answer")

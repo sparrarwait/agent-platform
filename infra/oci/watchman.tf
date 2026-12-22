@@ -4,7 +4,8 @@
 #     3128 broker:    Trading 212 API hostnames only (execution agent's calls)
 #     3129 reporting: the reporting database's hostnames only (nightly push)
 #   Outbound traffic leaves through the NAT gateway's fixed address, which the
-#   broker keys and the reporting database's ACL allow-list.
+#   broker keys allow-list. Traffic to Oracle's own services, the reporting
+#   database included, takes the service gateway instead (B141).
 # - Node metrics on 9100, and the Mac's dead-man's switch on 9101 (B45):
 #   alerts to Telegram on silence, failed attestation or a journal going backwards.
 # Uses the whole Always Free Arm allowance: 2 OCPU, 12 GB.
