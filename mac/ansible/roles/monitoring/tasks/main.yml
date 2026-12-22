@@ -94,6 +94,11 @@
   become: true
   become_user: "{{ platform_user }}"
   register: compose_up
+  # Docker answers before Colima has set up DNS in its VM, and Colima restarts Docker
+  # after that, so the first image downloads can fail. Try again until it settles.
+  until: compose_up.rc == 0
+  retries: 12
+  delay: 15
   changed_when: compose_up.stderr is search('(Created|Recreated|Started)')
 
 - name: Reload rules and Alertmanager's routes when the files changed
