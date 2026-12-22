@@ -193,11 +193,12 @@ def test_first_image_downloads_outlast_colimas_dns_setup():
     assert up["retries"] * up["delay"] >= 120
 
 
-def test_colima_forwards_nothing_that_listens_on_all_addresses():
-    """Colima would forward the VM's own services, such as DNS on 53, to every Mac address."""
+def test_colima_opens_no_network_listeners_for_the_vm():
+    """Lima opens VM ports below 1024 on every Mac address, and Colima forwards 0.0.0.0 to 0.0.0.0."""
     rules = yaml.safe_load((ROLES / "colima" / "files" / "lima-override.yaml").read_text())["portForwards"]
-    assert rules == [{"guestIP": "0.0.0.0", "guestIPMustBeZero": True,
-                      "guestPortRange": [1, 65535], "proto": "any", "ignore": True}]
+    blocked = {(r["guestIP"], r["guestIPMustBeZero"], *r["guestPortRange"]) for r in rules
+               if r["ignore"] and r["proto"] == "any"}
+    assert blocked == {("0.0.0.0", False, 1, 1023), ("0.0.0.0", True, 1, 65535)}
     copy = next(t["ansible.builtin.copy"] for n, t in tasks() if n == "colima: Keep the VM's own services off the network")
     assert copy["dest"].endswith("/.colima/_lima/_config/override.yaml")
 
@@ -207,6 +208,7 @@ def test_everything_the_containers_publish_is_loopback_only():
         for name, service in yaml.safe_load(compose.read_text())["services"].items():
             for port in service.get("ports", []):
                 assert str(port).startswith("127.0.0.1:"), f"{compose.parent.name}/{name} publishes {port}"
+                assert int(str(port).split(":")[1]) >= 1024, f"{port}: Lima is told not to forward this"
 
 
 def test_tasks_run_as_the_platform_user_need_nothing_from_the_admins_home():

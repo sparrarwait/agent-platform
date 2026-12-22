@@ -92,6 +92,7 @@ class Check:
     cmd: tuple[str, ...]
     passes: Callable[[Result], bool]
     hint: str
+    saw: Callable[[str], str] | None = None  # what to show on failure; default: the first line
 
 
 @dataclass
@@ -123,8 +124,8 @@ def _defaults_false(r: Result) -> bool:
 
 
 def _absent(r: Result) -> bool:
-    """`defaults read` exits non-zero when the key does not exist."""
-    return r.returncode != 0 and "does not exist" in r.stdout
+    """`defaults read` exits non-zero when the key does not exist (macOS 27 reworded the message)."""
+    return r.returncode != 0 and ("does not exist" in r.stdout or "Could not find key" in r.stdout)
 
 
 def parse_key_values(text: str) -> dict[str, str]:
@@ -139,6 +140,12 @@ def parse_key_values(text: str) -> dict[str, str]:
         if len(parts) >= 2:
             out.setdefault(parts[0], parts[1])
     return out
+
+
+def _sshd_settings(r: Result) -> bool:
+    # sshd keywords are case-insensitive: older versions print them in lower case, 10.x does not.
+    lowered = "\n".join(k.lower() + " " + v for k, _, v in (ln.strip().partition(" ") for ln in r.stdout.splitlines()))
+    return _settings(SSHD_REQUIRED)(Result(r.returncode, lowered))
 
 
 def _settings(required: dict[str, str]) -> Callable[[Result], bool]:
@@ -222,16 +229,18 @@ def checks() -> list[Check]:
         Check("Never sleeps and restarts after a power cut", ("pmset", "-g", "custom"),
               _settings(PMSET_REQUIRED), "re-run the playbook (hardening role)"),
         # -G, not -T: -T needs host keys, and macOS only makes them once Remote Login is used.
-        Check("SSH is key-only, no root, no forwarding", ("sshd", "-G"), _settings(SSHD_REQUIRED),
+        Check("SSH is key-only, no root, no forwarding", ("sshd", "-G"), _sshd_settings,
               "re-run the playbook; check /etc/ssh/sshd_config.d/100-platform.conf"),
         Check("Nothing unexpected listens on the network",
               ("lsof", "-nP", "-iTCP", "-sTCP:LISTEN"), _no_unexpected_listeners,
-              "find the process in the output and remove it, or record why it is allowed"),
+              "find the process in the output and remove it, or record why it is allowed",
+              saw=lambda out: ", ".join(unexpected_listeners(out)) or out),
         Check("Platform user exists", ("id", "-u", PLATFORM_USER), lambda r: r.returncode == 0 and r.stdout.strip().isdigit(),
               "re-run the playbook (platform_user role)"),
         Check("Platform user is not an administrator",
               ("dseditgroup", "-o", "checkmember", "-m", PLATFORM_USER, "admin"),
-              lambda r: r.returncode == 1 and "is NOT a member" in r.stdout,
+              # Not a member exits 1, or 67 since macOS 27. The words matter, not the number.
+              lambda r: r.returncode != 0 and "is NOT a member" in r.stdout,
               f"sudo dseditgroup -o edit -d {PLATFORM_USER} -t user admin"),
         Check("Platform user is hidden", ("dscl", ".", "-read", PLATFORM_HOME, "IsHidden"),
               _matches(r"IsHidden:\s*1"), "re-run the playbook (platform_user role)"),
@@ -264,7 +273,10 @@ def attest(runner: Runner = run_command, selected: Sequence[Check] | None = None
             passed = bool(check.passes(result))
         except Exception:  # noqa: BLE001 - an unparseable answer is a failure (fail closed)
             passed = False
-        outcomes.append(Outcome(check.name, passed, check.hint, result.stdout.strip()))
+        output = result.stdout.strip()
+        if check.saw and not passed:
+            output = check.saw(output)
+        outcomes.append(Outcome(check.name, passed, check.hint, output))
     return outcomes
 
 
