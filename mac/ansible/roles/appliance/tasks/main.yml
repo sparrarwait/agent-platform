@@ -39,6 +39,98 @@
     force: false
   become: true
 
+# The root of trust (B6, B46, B83): built and created here, not by hand, because the Secure
+# Enclave lets only launchd's jobs use a key that a launchd job made (mac/identity/se-sign.swift).
+- name: Create the root-owned directories for the key helper and the pin
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+  loop: ["{{ se_sign_bin | dirname }}", "{{ identity_root_pub | dirname }}"]
+  become: true
+
+- name: Copy the key helper's source
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../identity/se-sign.swift"
+    dest: "{{ identity_root_pub | dirname }}/se-sign.swift"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+  register: se_sign_source
+
+- name: Look for the key helper, the root key and its pin
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: ["{{ se_sign_bin }}", "{{ identity_dir }}/root.key", "{{ identity_root_pub }}"]
+  register: identity_files
+  become: true
+
+- name: Build the key helper
+  ansible.builtin.command:
+    argv: [/usr/bin/swiftc, -O, "{{ identity_root_pub | dirname }}/se-sign.swift", -o, "{{ se_sign_bin }}"]
+  changed_when: true
+  become: true
+  when: se_sign_source.changed or not identity_files.results[0].stat.exists
+
+# Only when there is neither a key nor a pin. With just one of them something is wrong, and
+# pinning whatever key turns up would defeat the pin (B83): delete the other by hand first.
+- name: Make the root key once, in a launchd job
+  when: not identity_files.results[1].stat.exists and not identity_files.results[2].stat.exists
+  block:
+    - name: Install the one-off job (outside LaunchDaemons, so it never runs again at boot)
+      ansible.builtin.template:
+        src: create-root-key.plist.j2
+        dest: "{{ identity_root_pub | dirname }}/create-root-key.plist"
+        owner: root
+        group: wheel
+        mode: "0644"
+        validate: plutil -lint %s
+      become: true
+
+    - name: Run it
+      ansible.builtin.command: "launchctl bootstrap system {{ identity_root_pub | dirname }}/create-root-key.plist"
+      changed_when: true
+      become: true
+
+    - name: Wait for the root key (if this fails, see create-root-key.log beside it)
+      ansible.builtin.stat:
+        path: "{{ identity_dir }}/root.key"
+      register: root_key
+      until: root_key.stat.exists and root_key.stat.size > 0
+      retries: 15
+      delay: 2
+      become: true
+
+    - name: Read its public half
+      ansible.builtin.command:
+        argv: ["{{ se_sign_bin }}", pubkey, --key, "{{ identity_dir }}/root.key"]
+      register: root_public
+      changed_when: false
+      become: true
+      become_user: "{{ platform_user }}"
+
+    - name: Pin the public half where only root can change it
+      ansible.builtin.copy:
+        content: "{{ root_public.stdout }}\n"
+        dest: "{{ identity_root_pub }}"
+        owner: root
+        group: wheel
+        mode: "0644"
+      become: true
+
+    - name: Root public key (safe to share; it goes in the repo)
+      ansible.builtin.debug:
+        msg: "{{ root_public.stdout_lines }}"
+  always:
+    - name: Unload the one-off job
+      ansible.builtin.command: "launchctl bootout system/{{ launchd_prefix }}.create-root-key"
+      changed_when: false
+      failed_when: false # it isn't loaded if it never started
+      become: true
+
 - name: Check what the appliance needs
   ansible.builtin.stat:
     path: "{{ item }}"
@@ -83,6 +175,8 @@
   vars:
     daemon_name: issuer
     daemon_template: "{{ playbook_dir }}/roles/appliance/templates/issuer.plist.j2"
+    # It reads the pin only when it starts.
+    daemon_reload: "{{ root_public is defined and root_public is not skipped }}"
   when: identity_ready | bool
 
 - name: Wait for the first trust set

@@ -253,6 +253,9 @@ def test_secure_enclave_helper_never_exports_the_private_key():
     assert "rawRepresentation" not in source and "x963Representation" not in source
     assert source.count("dataRepresentation") == 2  # write the handle once, read it once
     assert "refusing to overwrite" in source
+    assert "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly" in source  # works with the screen locked
+    assert source.index("isValidSignature") < source.index("createFile")  # proven before it is saved
+    assert "try?" not in source.split("switch command")[1], "say why the Secure Enclave refused"
 
 
 def test_secure_enclave_signer_reports_helper_failure(tmp_path):
