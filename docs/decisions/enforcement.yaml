@@ -576,3 +576,7 @@ B139:
 B140:
   state: planned
   review: A person checks that no rule reaches a live venue before the gate decision exists and Chris has opened it, and that every OpenTofu apply had Chris's yes to its plan.
+B141:
+  state: built
+  tests: [test_oci_network.py::test_the_reporting_database_lets_in_only_our_own_network]
+  review: The first request that gets past the access list proves it; the list can't be tested without the database.

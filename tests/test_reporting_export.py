@@ -160,3 +160,19 @@ def test_the_setup_script_only_passes_on_a_ready_answer(tmp_path, answer, code):
     assert (tmp_path / "stdin").read_text().strip() == 'user = "ADMIN:pa\\"ss\\\\word"'
     assert "/n/mynamespace/b/platform-reporting-feed/o/journal/" in args and "__FEED_URI__" not in args
     assert "http://watchman:3129" in args
+
+
+def test_the_setup_script_shows_why_oracle_refused(tmp_path):
+    for name, line in {
+        "tofu": "echo https://abc-platformrpt.adb.uk-london-1.oraclecloudapps.com/ords/apex",
+        "oci": "echo mynamespace",
+        "curl": "cat > /dev/null; printf '<html><style>p {}</style>\\n<p>IP Address Rejected</p></html>'; exit 22",
+    }.items():
+        (tmp_path / name).write_text(f"#!/bin/sh\n{line}\n")
+        (tmp_path / name).chmod(0o755)
+    done = subprocess.run(["bash", str(ROOT / "scripts" / "reporting-db.sh"), "load"], check=False, text=True,
+                          input="secret-password\n", capture_output=True,
+                          env=os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}"})
+    assert done.returncode == 1
+    assert "IP Address Rejected" in done.stderr and "<" not in done.stderr and "p {}" not in done.stderr
+    assert "secret-password" not in done.stdout + done.stderr

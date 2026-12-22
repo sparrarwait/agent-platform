@@ -12,7 +12,7 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |
 | Bucket `platform-backups` | Private, encrypted; a 30-day retention rule stops past copies being overwritten or deleted. The Mac adds a copy each night (B132, [restoring](../../docs/restore.md)) |
 | Bucket `platform-reporting-feed` | Private, encrypted; the Mac adds a nightly Parquet copy of the journal, the database reads it, and copies are deleted after 7 days (B112) |
-| Autonomous Database `platform-reporting` (Always Free, 26ai) | One-way reporting copy of the journal for APEX, Graph and OML; ACL allows only the platform's NAT address; mTLS required |
+| Autonomous Database `platform-reporting` (Always Free, 26ai) | One-way reporting copy of the journal for APEX, Graph and OML; ACL allows only the watchman's subnet and the platform's NAT address; mTLS required |
 | Watchman instance (2 OCPU / 12 GB Arm, Ubuntu 24.04) | Tailnet member `tag:watchman`; proxies 3128 (Trading 212 only) and 3129 (reporting database only), node metrics on 9100; reads its Tailscale key from Vault |
 
 The first apply leaves out the watchman (step 3), because it reads two secrets from the
@@ -216,8 +216,8 @@ ADMIN, then run `load` again.
 
 ## Things to confirm on the first apply
 
-Confirmed on 22 December 2026: the access list works on the free tier (the database answers
-through the watchman's proxy), the dynamic group was created, state locking works, and the
+Confirmed on 22 December 2026: the access list works on the free tier (it refuses with a 403
+that says "IP Address Rejected", so an answer alone doesn't prove a way in), the dynamic group was created, state locking works, and the
 Mac's fetch by name works. Still open, or useful for a rebuild:
 
 - If the watchman fails with "Out of host capacity", set `TF_VAR_watchman_ad_index=2` and re-apply. The
