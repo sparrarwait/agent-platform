@@ -57,7 +57,7 @@ MAC_TELEGRAM = "mac-telegram-alerts"
 # one bot, a single leaked token or revoked bot would silence both sides (B99).
 WATCHMAN_TELEGRAM = "telegram-alerts"
 ALLOWED_SECRETS = frozenset({ANTHROPIC, T212_DEMO, MAC_TELEGRAM})
-# A vault's OCID has one part more than most: ocid1.vault.oc1.<region>.<vault prefix>.<unique ID>
+# A vault's OCID has one part more than most: after the region come a vault prefix and a unique ID.
 VAULT_OCID = re.compile(r"ocid1\.vault\.oc1\.[a-z0-9-]+\.[a-z0-9]+\.[a-z0-9]+")
 REGION = re.compile(r"^[a-z]{2}-[a-z]+-[0-9]$")
 ANTHROPIC_KEY = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,200}$")
