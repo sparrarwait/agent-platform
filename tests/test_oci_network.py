@@ -94,7 +94,8 @@ def test_state_backend_is_the_private_bucket_and_names_no_namespace():
         assert re.search(rf"{flag}\s*=\s*true", backend), flag
     # The bootstrap override must never be committed.
     assert not list(OCI.glob("*_override.tf"))
-    assert "*_override.tf" in (ROOT / ".gitignore").read_text().splitlines()
+    ignored = (ROOT / ".gitignore").read_text().splitlines()
+    assert {"*_override.tf", "*.tfvars", "*.tfvars.json"} <= set(ignored)
 
 
 def test_mac_identity_reads_only_its_named_secrets():
