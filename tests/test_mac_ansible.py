@@ -209,14 +209,16 @@ def test_brewfile_has_no_casks_and_only_reviewed_taps():
     bad = []
     for entry in entries:
         tap = re.fullmatch(r'tap "([^"]+)", "([^"]+)"', entry)
-        brew = re.fullmatch(r'brew "([^"]+)"', entry)
+        brew = re.fullmatch(r'brew "([^"]+)"(, trusted: true)?', entry)
         if tap:
             name, url = tap.groups()
             if REVIEWED_TAPS.get(name, {}).get("url") != url:
                 bad.append(entry)
         elif brew:
-            name = brew.group(1)
-            if "/" in name and name not in allowed_formulae:
+            name, trusted = brew.groups()
+            # Homebrew 6 loads a third-party formula only if it is trusted. Trust exactly the
+            # reviewed formulae; a trusted tap would let in everything it ever publishes.
+            if ("/" in name and name not in allowed_formulae) or ("/" in name) != bool(trusted):
                 bad.append(entry)
         else:
             bad.append(entry)
@@ -227,7 +229,7 @@ def test_every_tapped_formula_has_its_tap_declared():
     text = (MAC / "Brewfile").read_text()
     for name, tap in REVIEWED_TAPS.items():
         for formula in tap["formulae"]:
-            if f'brew "{formula}"' in text:
+            if f'brew "{formula}", trusted: true' in text:
                 assert f'tap "{name}", "{tap["url"]}"' in text
 
 

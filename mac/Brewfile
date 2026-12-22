@@ -19,7 +19,8 @@ brew "docker-compose"
 # listed in tests/test_mac_ansible.py; the formula is named in full so it can only come
 # from that tap.
 tap "vllm-project/vllm-metal", "https://github.com/vllm-project/vllm-metal"
-brew "vllm-project/vllm-metal/vllm-metal"
+# Homebrew 6 refuses third-party formulae until trusted: trust this formula, not the tap.
+brew "vllm-project/vllm-metal/vllm-metal", trusted: true
 
 # Monitoring: Mac metrics on 127.0.0.1:9100 (B8)
 brew "node_exporter"
