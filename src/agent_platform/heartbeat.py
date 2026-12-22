@@ -2,13 +2,16 @@
 
 The Mac POSTs a heartbeat every 60 seconds to http://<watchman tailnet IP>:9101/heartbeat:
 
-    {"host": "mac", "at": "2026-12-06T22:00:00Z", "attest_passed": true, "journal_seq": 1234}
+    {"host": "mac", "at": "2026-12-06T22:00:00Z", "attest_passed": true, "journal_seq": 1234,
+     "alerting_down": []}
 
 Telegram alerts fire once per change of state, with a recovery message when it clears:
 
 - silence: no valid heartbeat for 5 minutes (also from service start)
 - attestation: attest_passed is false
 - journal: journal_seq is lower than the highest seen (the record went backwards)
+- alerting: alerting_down has named Prometheus or Alertmanager for 5 minutes, so the Mac
+  can't send its own alerts (B142). A beat without the field says nothing either way.
 
 Standard library only, so the watchman needs nothing from PyPI to run it.
 Configuration (environment):
@@ -35,6 +38,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY = 4096
+FIELDS = {"host", "at", "attest_passed", "journal_seq"}
+ALERTING = ("prometheus", "alertmanager")
 log = logging.getLogger("heartbeat")
 
 
@@ -48,6 +53,7 @@ class Heartbeat:
     at: datetime
     attest_passed: bool
     journal_seq: int
+    alerting_down: tuple[str, ...] | None = None  # None: the Mac didn't say
 
 
 def parse(body: bytes) -> Heartbeat:
@@ -58,13 +64,8 @@ def parse(body: bytes) -> Heartbeat:
         data = json.loads(body)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise InvalidHeartbeat("not JSON") from exc
-    if not isinstance(data, dict) or set(data) != {
-        "host",
-        "at",
-        "attest_passed",
-        "journal_seq",
-    }:
-        raise InvalidHeartbeat("expected exactly host, at, attest_passed, journal_seq")
+    if not isinstance(data, dict) or set(data) - {"alerting_down"} != FIELDS:
+        raise InvalidHeartbeat("unexpected or missing fields")
     if data["host"] != "mac":
         raise InvalidHeartbeat("unknown host")
     if not isinstance(data["attest_passed"], bool):
@@ -78,7 +79,13 @@ def parse(body: bytes) -> Heartbeat:
         raise InvalidHeartbeat("at must be ISO 8601") from exc
     if at.tzinfo is None:
         raise InvalidHeartbeat("at must include a timezone")
-    return Heartbeat(data["host"], at, data["attest_passed"], seq)
+    down = None
+    if "alerting_down" in data:
+        listed = data["alerting_down"]
+        if not isinstance(listed, list) or any(name not in ALERTING for name in listed):
+            raise InvalidHeartbeat("alerting_down must list known services")
+        down = tuple(name for name in ALERTING if name in listed)
+    return Heartbeat(data["host"], at, data["attest_passed"], seq, down)
 
 
 @dataclass
@@ -92,6 +99,8 @@ class Monitor:
     silent: bool = False
     attest_failing: bool = False
     seq_backwards: bool = False
+    alerting_down_since: float | None = None
+    alerting_failing: bool = False
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def receive(self, hb: Heartbeat, now: float) -> list[str]:
@@ -100,6 +109,8 @@ class Monitor:
             self.last_seen = now
             if self.silent:
                 self.silent = False
+                # Coming back from a restart: give Prometheus the full wait again.
+                self.alerting_down_since = None
                 alerts.append("RECOVERED: Mac heartbeat resumed.")
 
             if not hb.attest_passed and not self.attest_failing:
@@ -123,6 +134,22 @@ class Monitor:
                     self.seq_backwards = False
                     alerts.append("RECOVERED: journal sequence has caught up.")
                 self.max_seq = hb.journal_seq
+
+            if hb.alerting_down:
+                if self.alerting_down_since is None:
+                    self.alerting_down_since = now
+                waited = now - self.alerting_down_since
+                if not self.alerting_failing and waited >= self.silence_after:
+                    self.alerting_failing = True
+                    names = " and ".join(n.capitalize() for n in hb.alerting_down)
+                    alerts.append(
+                        f"ALERT: the Mac can't send its own alerts. Not working: {names}."
+                    )
+            elif hb.alerting_down is not None:
+                self.alerting_down_since = None
+                if self.alerting_failing:
+                    self.alerting_failing = False
+                    alerts.append("RECOVERED: the Mac's own alerting works again.")
         return alerts
 
     def tick(self, now: float) -> list[str]:

@@ -1,9 +1,14 @@
-"""Heartbeat from the Mac to the watchman's dead-man's switch (decisions B9, B41).
+"""Heartbeat from the Mac to the watchman's dead-man's switch (decisions B9, B41, B142).
 
-Runs every 60 seconds as the platform user. It reports three facts and nothing else:
-the time, whether last night's attestation passed, and the journal's head sequence.
-The watchman alerts when beats stop for 5 minutes, when attestation fails, or when the
-journal's sequence goes backwards (a restored or replaced journal).
+Runs every 60 seconds as the platform user. It reports four facts and nothing else:
+the time, whether last night's attestation passed, the journal's head sequence, and which
+of Prometheus and Alertmanager isn't working. The watchman alerts when beats stop for 5
+minutes, when attestation fails, when the journal's sequence goes backwards (a restored or
+replaced journal), or when the Mac's own alerting has been down for 5 minutes.
+
+Alerting is proved end to end rather than by asking each service if it is up: Prometheus
+always fires one alert, Watchdog, and it only reaches Alertmanager while Prometheus is
+evaluating its rules and delivering what they find (B142).
 
     python3.12 -E -s -m agent_platform.host.heartbeat --url http://watchman:9101/heartbeat
 
@@ -36,6 +41,9 @@ JOURNAL = Path("/Users/platform/data/journal/journal.db")
 MAX_ATTEST_AGE = timedelta(hours=26)  # nightly at 02:30, plus slack
 MAX_BODY = 4096
 KILLSWITCH = Path("/Users/platform/appliance/state/killswitch/data.json")
+PROMETHEUS_URL = "http://127.0.0.1:9090/-/healthy"
+WATCHDOG_URL = "http://127.0.0.1:9093/api/v2/alerts?active=true&filter=alertname%3D%22Watchdog%22"
+MAX_REPLY = 65536
 ENGAGED_BY = re.compile(r"^[a-z0-9_-]{1,32}$")
 
 
@@ -70,12 +78,47 @@ def journal_seq(path: Path) -> int:
     return int(row[0])
 
 
+def get(url: str, timeout: float = 5.0) -> bytes:
+    """GET a loopback URL. Anything but a complete 200 is an OSError."""
+    parts = urllib.parse.urlsplit(url)
+    conn = http.client.HTTPConnection(str(parts.hostname), parts.port, timeout=timeout)
+    try:
+        conn.request("GET", f"{parts.path}?{parts.query}" if parts.query else parts.path)
+        response = conn.getresponse()
+        body = response.read(MAX_REPLY + 1)
+        if response.status != 200 or len(body) > MAX_REPLY:
+            raise OSError(f"unusable answer (HTTP {response.status})")
+        return body
+    except http.client.HTTPException as exc:
+        raise OSError(type(exc).__name__) from exc
+    finally:
+        conn.close()
+
+
+def alerting_down(prometheus_url: str = PROMETHEUS_URL, watchdog_url: str = WATCHDOG_URL) -> list[str]:
+    """Which of the Mac's alerting services isn't doing its job. Unreadable counts as down."""
+    down = []
+    try:
+        get(prometheus_url)
+    except OSError:
+        down.append("prometheus")
+    try:
+        alerts = json.loads(get(watchdog_url))
+        if not isinstance(alerts, list):
+            raise ValueError("expected a list of alerts")
+    except (OSError, ValueError):
+        return [*down, "alertmanager"]
+    # Alertmanager answers but has no Watchdog: Prometheus is up and not delivering.
+    return down if alerts else ["prometheus"]
+
+
 def build(now: datetime, attest_path: Path = ATTEST_JSON, journal_path: Path = JOURNAL) -> dict[str, Any]:
     return {
         "host": "mac",
         "at": now.isoformat(timespec="seconds"),
         "attest_passed": attest_passed(attest_path, now),
         "journal_seq": journal_seq(journal_path),
+        "alerting_down": alerting_down(),
     }
 
 
@@ -102,6 +145,16 @@ def send(url: str, body: bytes, timeout: float = 10.0) -> int:
         return conn.getresponse().status
     finally:
         conn.close()
+
+
+def deliver(url: str, beat: dict[str, Any]) -> int:
+    """Send the beat. A watchman built before B142 refuses the alerting field with a 400, and
+    then the beat goes again without it: a missing extra must not look like a dead Mac."""
+    status = send(url, encode(beat))
+    if status == 400 and "alerting_down" in beat:
+        print("the watchman doesn't accept alerting_down yet: rebuild it (B142)", file=sys.stderr)
+        status = send(url, encode({k: v for k, v in beat.items() if k != "alerting_down"}))
+    return status
 
 
 def killswitch_state(path: Path) -> tuple[bool, str]:
@@ -139,12 +192,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     now = datetime.now(UTC)
-    body = encode(build(now))
+    beat = build(now)
     if args.dry_run:
-        print(body.decode())
+        print(encode(beat).decode())
         return 0
     try:
-        status = send(args.url, body)
+        status = deliver(args.url, beat)
         delivered = 200 <= status < 300
     except (OSError, ValueError, http.client.HTTPException) as exc:
         # Not sending is itself the signal: the watchman alerts on silence.

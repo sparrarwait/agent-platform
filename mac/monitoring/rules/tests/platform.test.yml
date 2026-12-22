@@ -287,3 +287,39 @@ tests:
       - eval_time: 15m
         alertname: KillSwitchEngaged
         exp_alerts: []
+
+  # --- B142: proof that alerting works ----------------------------------------------------
+  - name: the watchdog always fires, with nothing to scrape
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels: {tier: heartbeat, decision: B142}
+            exp_annotations:
+              summary: Alerting works
+              description: "Always firing, on purpose. If this is missing, Prometheus isn't evaluating its rules or can't reach Alertmanager."
+
+  # --- B143: the prepaid Claude credit ----------------------------------------------------
+  - name: no credit check in February 2027
+    interval: 1m
+    start_timestamp: 1803772800  # 2027-02-28 00:00 UTC
+    input_series: []
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ClaudeCreditCheck
+        exp_alerts: []
+
+  - name: the credit check starts in March 2027 and keeps firing
+    interval: 1m
+    start_timestamp: 1803945600  # 2027-03-02 00:00 UTC
+    input_series: []
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ClaudeCreditCheck
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B143}
+            exp_annotations:
+              summary: Check the Claude credit
+              description: "The prepaid Claude credit could run out within about a month, and Claude calls stop when it does. Look at the balance on the Console's Billing page, top it up if needed, then update the date in mac/monitoring/rules/platform.yml."
