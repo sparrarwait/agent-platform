@@ -1,0 +1,61 @@
+# Restoring from backup
+
+What the platform keeps off the Mac, and how to get it back (decision B132).
+
+| What | Where in the `platform-backups` bucket | How often |
+|---|---|---|
+| The journal | `journal/YYYY/MM/DD/<time>-seq<last event>.db.gz` | 03:30 every night, and at every restart |
+| Settings files that are in no repository | `settings/YYYY/MM/DD/<time>/` | with each journal copy |
+
+OpenTofu state for all three roots is in the versioned `platform-tfstate` bucket (B60,
+B133). Everything else is rebuilt: code and configuration from this repository, secrets
+from Vault or Bitwarden, model weights by downloading them again. The root key can't be
+backed up, because it never leaves the Mac's Secure Enclave; a new Mac makes a new one
+(setup step 14).
+
+A copy can't be overwritten or deleted for 30 days, by anyone. After that it stays until
+someone deletes it.
+
+## The restore drill
+
+Run it from the admin account, not the platform account, so that it proves a restore needs
+nothing the platform account holds. It touches no live file.
+
+```sh
+cd ~/agent-platform
+oci session authenticate --region uk-london-1 --profile-name agent-platform
+PYTHONPATH=src python3.12 -m agent_platform.backup.nightly \
+  --profile agent-platform --auth security_token \
+  restore --out "$(mktemp -d)/journal.db"
+```
+
+It passes when it prints `PASS  restored journal/...` with the number of events and the
+last event's hash. To restore an older copy, add `--name` and its full name; to see them all:
+
+```sh
+oci os object list --bucket-name platform-backups --prefix journal/ --all \
+  --profile agent-platform --auth security_token --query 'data[].name'
+```
+
+Run the drill every three months, and after any change to the journal or the backup code.
+
+## Putting a restored journal back
+
+1. Engage the kill switch, and stop anything that writes to the journal.
+2. Find out why the live journal was lost before replacing it. Keep the old file: move it
+   aside, along with `journal.db-wal` and `journal.db-shm`.
+3. Restore as in the drill, then copy the file to `/Users/platform/data/journal/journal.db`,
+   owned by `platform` with mode 0600.
+4. Events written after the last copy are gone. Before any agent trades again, compare the
+   broker's own order history with the journal: reconciliation (B130) halts on a difference.
+5. The watchman reports that the journal went backwards. That is expected once.
+
+## When the backup says the journal no longer contains an event
+
+The job compares the live journal with the newest copy before it uploads anything. This
+message means the live file was replaced, cut short or rewritten since that copy. Engage the
+kill switch, restore the newest copy beside the live file and compare them.
+
+If the journal was put back from an older copy on purpose, the newest copy in the bucket is
+ahead of it, so the check goes on failing. There is no override: changing that is a reviewed
+code change.

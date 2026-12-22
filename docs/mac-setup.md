@@ -117,6 +117,11 @@ tofu apply
 unset GITHUB_TOKEN
 ```
 
+State for this step and the next is in Oracle's state bucket (B133). On a replacement Mac,
+sign in to Oracle (step 9), run `./scripts/oci-state-to-bucket.sh --credential-only` and
+give `tofu init` the `-backend-config` it prints. If the bucket itself is new, keep state
+local first with the `backend_override.tf` from [infra/oci/README.md](../infra/oci/README.md).
+
 Read the plan before typing `yes`: it should only change repository settings, with nothing
 to destroy. If `git status` shows a change to `infra/github/.terraform.lock.hcl`, commit it
 on a branch and open a pull request.
@@ -436,10 +441,9 @@ Everything below should be true before you call setup day done:
 - **An OpenTofu apply fails part way:** run `tofu plan` again and read it. Never delete
   state by hand; the state bucket keeps old versions if one needs restoring.
 - **The appliance misbehaves:** engage the kill switch (`killswitch on`) first, then look.
-- **Backups don't exist yet** (increment 9). Until they do, the journal has no copy off
-  the Mac, so don't put anything in it you can't recreate.
+- **The journal is lost or damaged:** follow [restoring from backup](restore.md).
 
 ## What comes next
 
-- Increment 9: backups and the restore drill.
+- Backups and the restore drill (playbook increment 3.1).
 - Next: the first agents, behind the appliance.

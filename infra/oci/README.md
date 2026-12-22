@@ -10,7 +10,7 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | Default security list taken over | Removes OCI's default "SSH from anywhere" rule |
 | Vault (DEFAULT, free) and an HSM master key | Single store of record for secrets (B5) |
 | Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |
-| Bucket `platform-backups` | Private, encrypted; a 30-day retention rule stops past copies being overwritten or deleted |
+| Bucket `platform-backups` | Private, encrypted; a 30-day retention rule stops past copies being overwritten or deleted. The Mac adds a copy each night (B132, [restoring](../../docs/restore.md)) |
 | Autonomous Database `platform-reporting` (Always Free, 26ai) | One-way reporting copy of the journal for APEX, Graph and OML; ACL allows only the platform's NAT address; mTLS required |
 | Watchman instance (2 OCPU / 12 GB Arm, Ubuntu 24.04) | Tailnet member `tag:watchman`; proxies 3128 (Trading 212 only) and 3129 (reporting database only), node metrics on 9100; reads its Tailscale key from Vault |
 

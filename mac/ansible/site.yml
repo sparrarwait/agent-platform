@@ -19,6 +19,7 @@
     - monitoring
     - secrets
     - analytics
+    - backup
     - appliance
     - local_models
   post_tasks:

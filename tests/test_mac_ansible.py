@@ -495,3 +495,18 @@ def test_runtime_packages_install_from_hashes_only():
     argv = task["ansible.builtin.command"]["argv"]
     assert "--require-hashes" in argv and "--no-deps" in argv and "--only-binary=:all:" in argv
     assert argv[0] == "{{ venv_python }}"
+
+
+def test_backup_runs_nightly_and_after_a_restart_from_root_owned_code():
+    plist = _plist("backup", "backup.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    assert plist["WorkingDirectory"].startswith(VARS["deploy_root"])
+    assert plist["StartCalendarInterval"] == {"Hour": 3, "Minute": 30} and plist["RunAtLoad"] is True
+    assert plist["KeepAlive"] == {"SuccessfulExit": False}
+    args = plist["ProgramArguments"]
+    home = f"/Users/{VARS['platform_user']}"
+    assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
+    settings = [args[i + 1] for i, a in enumerate(args) if a == "--settings"]
+    assert settings == [f"{home}/backup-settings/localhost.yml", f"{home}/backup-settings/local.auto.tfvars.json"]
+    # The containers' VM can't see the settings.
+    assert "backup-settings" not in VARS["colima_mounts"]

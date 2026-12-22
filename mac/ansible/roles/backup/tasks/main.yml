@@ -1,0 +1,31 @@
+# Nightly backups to Object Storage (decision B132): the journal, and the settings files
+# that are kept out of the public repo and so exist only on this Mac.
+
+- name: Create the directory for settings waiting to be backed up
+  ansible.builtin.file:
+    path: "{{ backup_settings_dir }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  become: true
+
+- name: Copy the settings files that exist only on this Mac
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item }}"
+    dest: "{{ backup_settings_dir }}/{{ item | basename }}"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0600"
+  loop: "{{ backup_settings_files }}"
+  become: true
+  when: oci_configured
+
+- name: Nightly backup of the journal
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: backup
+    daemon_template: "{{ playbook_dir }}/roles/backup/templates/backup.plist.j2"
+  when: oci_configured

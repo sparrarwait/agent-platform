@@ -162,3 +162,20 @@ def test_applies_never_try_to_change_the_free_databases_cpu():
     text = (Path(__file__).resolve().parent.parent / "infra" / "oci" / "reporting.tf").read_text()
     [ignored] = re.findall(r"ignore_changes\s*=\s*\[([^\]]*)\]", text)
     assert {"admin_password", "cpu_core_count"} <= {x.strip() for x in ignored.split(",")}
+
+
+def test_the_mac_can_add_and_read_backups_but_never_replace_or_delete_them():
+    (policy,) = [b for b in blocks("oci_identity_policy", tf_text()) if '"mac-adds-and-reads-backups"' in b]
+    assert set(re.findall(r"request\.permission = '(\w+)'", policy)) == {
+        "OBJECT_CREATE", "OBJECT_INSPECT", "OBJECT_READ"}
+    assert "where all {target.bucket.name = '${oci_objectstorage_bucket.backups.name}', any {request.permission" in policy
+    assert policy.count("Allow ") == 1
+
+
+def test_every_root_keeps_its_state_in_the_bucket_under_its_own_name():
+    for root in sorted(p for p in OCI.parent.iterdir() if p.is_dir()):
+        backend = (root / "backend.tf").read_text()
+        assert re.search(r'bucket\s*=\s*"platform-tfstate"', backend), root.name
+        assert re.search(rf'key\s*=\s*"{root.name}/terraform.tfstate"', backend), root.name
+        assert re.search(r"use_lockfile\s*=\s*true", backend), root.name
+        assert "endpoints" not in backend and "oraclecloud.com" not in backend, root.name

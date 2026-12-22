@@ -38,7 +38,7 @@ cd ~/agent-platform/infra/tailscale
 read -rs TAILSCALE_OAUTH_CLIENT_SECRET && export TAILSCALE_OAUTH_CLIENT_SECRET
 export TAILSCALE_OAUTH_CLIENT_ID=<client id>
 export TF_VAR_admin_login=<your login>   # as shown on the console's Users page
-tofu init
+tofu init -backend-config="$HOME/.config/agent-platform/oci-backend.hcl"
 tofu plan     # Tailscale runs the policy tests here
 tofu apply
 unset TAILSCALE_OAUTH_CLIENT_SECRET TAILSCALE_OAUTH_CLIENT_ID TF_VAR_admin_login
@@ -46,6 +46,9 @@ unset TAILSCALE_OAUTH_CLIENT_SECRET TAILSCALE_OAUTH_CLIENT_ID TF_VAR_admin_login
 
 `.terraform.lock.hcl` pins the provider. After changing its version, run `tofu providers
 lock -platform=darwin_arm64 -platform=linux_amd64` and commit the file in a pull request.
+
+State is in the private, versioned `platform-tfstate` bucket (B133), under
+`tailscale/terraform.tfstate`.
 
 The first apply replaces Tailscale's default allow-all policy, so do it before tagging
 any device.

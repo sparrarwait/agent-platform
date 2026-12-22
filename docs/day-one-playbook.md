@@ -120,7 +120,7 @@ build.
 | | 2.3 Power cut recovery | B57 | built |
 | | 2.4 Alertmanager, urgent and digest tiers | B99 | deployed |
 | | 2.5 Mac watches OCI | B9, B102 | built |
-| 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39 | not started |
+| 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39, B132, B133 | built |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
 | | 3.3 Reporting database and the nightly Parquet copy | B35, B111 (and B112, reserved, not written yet) | planned |
 | | 3.4 OCI batch capacity in use | B107 to B110 | planned |
@@ -177,7 +177,7 @@ check `tailscale status` by hand each day and note it in the reality log.
 
 | Increment | Deploy | Test (passes when) |
 |---|---|---|
-| 3.1 Backups | Build increment 9: nightly journal copy to `platform-backups`, and a restore that verifies the hash chain | A restore of last night's copy to a scratch path verifies; deleting the copy is refused by retention |
+| 3.1 Backups | Nightly journal copy to `platform-backups`, and a restore that verifies the hash chain ([restoring](restore.md)); state for every root in its bucket | A restore of last night's copy to a scratch path verifies; deleting the copy is refused by retention |
 | 3.2 Broker route | Envoy's broker listener to the watchman's 3128 proxy | A test CONNECT to `demo.trading212.com` leaves from the watchman's NAT address; any other host is refused |
 | 3.3 Reporting database | B35 and B111: Parquet export, bucket, load | One night's Parquet lands and loads; the database holds a copy only, nothing writes back |
 | 3.4 Batch capacity | B107 to B110 jobs on OCI at lowest priority | Utilisation visible in Grafana; the $1 tripwire stays silent |

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/backup). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.backup</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>PATH</key>
+    <string>{{ homebrew_prefix }}/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ python_bin }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.backup.nightly</string>
+    <string>--oci-bin</string>
+    <string>{{ homebrew_prefix }}/bin/oci</string>
+    <string>--oci-config</string>
+    <string>{{ oci_dir }}/config</string>
+    <string>run</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--textfile-dir</string>
+    <string>{{ textfile_dir }}</string>
+{% for file in backup_settings_files %}
+    <string>--settings</string>
+    <string>{{ backup_settings_dir }}/{{ file.split('/')[-1] }}</string>
+{% endfor %}
+  </array>
+  <!-- Nightly in the overnight batch (B121), at boot in case the night was missed, and
+       every half hour after a failure. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>3</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>1800</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/backup.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/backup.log</string>
+</dict>
+</plist>

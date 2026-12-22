@@ -15,11 +15,12 @@ locals {
 }
 
 # One identity for the Mac. It can only sign API requests (no console password,
-# no tokens, no S3 keys) and can only read the secret bundles named above.
+# no tokens, no S3 keys), read the secret bundles named above, and add and read
+# backups (B132, storage.tf).
 resource "oci_identity_user" "mac" {
   compartment_id = var.tenancy_ocid
   name           = "agent-platform-mac"
-  description    = "The Mac mini: reads its runtime secrets from Vault, nothing else"
+  description    = "The Mac mini: reads its runtime secrets from Vault and adds backups, nothing else"
 
   # Identity domains refuse a user without an email address. This is your alert address with
   # "+agent-platform-mac" added, so mail still reaches you and the address stays distinct.
