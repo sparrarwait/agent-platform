@@ -302,8 +302,8 @@ the key once, and pins the public half where only root can change it (B83). Don'
 key from Terminal: the chip ties a key to where it was made, and a background service can't
 use one made in Terminal.
 
-The run prints the root public key. Paste it to Claude: it goes in the repo as the pinned trust
-anchor for verifiers elsewhere (a public key is safe to publish). If the Mac is ever replaced,
+The run prints the root public key. Paste it to Claude: it goes in the repo as
+[config/identity/root.pub](../config/identity/root.pub), the pinned trust anchor for verifiers elsewhere (a public key is safe to publish). If the Mac is ever replaced,
 a new root is created the same way and both pins change. To replace the key on this Mac, delete
 both halves and re-run the playbook:
 

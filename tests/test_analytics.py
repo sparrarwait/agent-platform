@@ -42,7 +42,7 @@ def test_duckdb_leaves_cpu_for_the_rest_of_the_mac():
 def test_settings_sql_applies_every_limit():
     sql = duckdb_config.settings_sql(duckdb_config.load())
     assert sql == [
-        "SET memory_limit = '3GB'",
+        "SET memory_limit = '2GB'",
         "SET threads = 4",
         "SET temp_directory = '/data/duckdb-spill'",
         "SET max_temp_directory_size = '20GB'",

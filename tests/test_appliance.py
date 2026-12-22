@@ -192,6 +192,20 @@ def test_litellm_has_a_global_spend_cap_and_no_inline_keys():
     assert cfg["model_list"][0]["model_name"] == "local", "local model first: devolve by default"
 
 
+def test_every_claude_model_has_a_price_so_the_cap_counts_it():
+    claude = [m for m in render.litellm_config(REGISTRY)["model_list"] if m["model_name"] != "local"]
+    assert claude
+    for model in claude:
+        params = model["litellm_params"]
+        assert 0 < params["input_cost_per_token"] < params["output_cost_per_token"], model["model_name"]
+
+
+def test_litellm_has_room_to_load_and_a_health_check():
+    svc = SERVICES["litellm"]
+    assert svc["mem_limit"] == "2g", "it was killed while loading at 1g"
+    assert "/health/liveliness" in svc["healthcheck"]["test"][-1]
+
+
 def test_agent_budgets_cannot_exceed_the_cap():
     from dataclasses import replace
 

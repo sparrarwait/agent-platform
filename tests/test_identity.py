@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
 from agent_platform.identity import registry as reg
 from agent_platform.identity.ca import (
@@ -26,6 +27,13 @@ from agent_platform.identity.requests import RequestVerifier, sign_request
 
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
 REGISTRY = reg.load()
+
+
+def test_the_pinned_root_is_a_p256_public_key():
+    """The public half of the Mac's Secure Enclave key (B6), for verifiers away from the Mac."""
+    pem = (Path(__file__).resolve().parent.parent / "config" / "identity" / "root.pub").read_bytes()
+    key = load_pem_public_key(pem)
+    assert isinstance(key, ec.EllipticCurvePublicKey) and isinstance(key.curve, ec.SECP256R1)
 
 
 @pytest.fixture
