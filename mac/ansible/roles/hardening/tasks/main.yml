@@ -142,7 +142,8 @@
   become: true
 
 # The hardened config stays as a second layer, in case Remote Login is ever switched on.
-# macOS sshd reads /etc/ssh/sshd_config.d/*.
+# macOS sshd reads /etc/ssh/sshd_config.d/*. Validated with -G, not -t: -t needs host keys,
+# and macOS only makes them once Remote Login is used.
 - name: Install the SSH hardening drop-in
   ansible.builtin.template:
     src: sshd-platform.conf.j2
@@ -150,7 +151,7 @@
     owner: root
     group: wheel
     mode: "0644"
-    validate: /usr/sbin/sshd -t -f %s
+    validate: /usr/sbin/sshd -G -f %s
   become: true
 
 - name: Turn off the AirPlay receiver (it listens on the network)
