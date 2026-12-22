@@ -146,6 +146,40 @@ def test_remote_login_or_screen_sharing_listening_is_drift():
     assert attest.unexpected_listeners(lsof) == ["launchd on *:22", "launchd on *:5900"]
 
 
+# What macOS 27 and OpenSSH 10.6 print, recorded on the Mac on setup day (22 Dec 2026).
+MACOS_27 = {
+    "autoLoginUser": Result(
+        1, "Error: Could not find key 'autoLoginUser' in domain 'com.apple.loginwindow'."),
+    "sshd": Result(0, "Port 22\nPermitRootLogin no\nPasswordAuthentication no\n"
+                      "KbdInteractiveAuthentication no\nX11Forwarding no\nAllowTcpForwarding no\n"),
+    "checkmember": Result(67, "no platform is NOT a member of admin"),
+}
+
+
+def test_macos_27_wording_passes():
+    outcomes = attest.attest(runner_with(**MACOS_27))
+    assert failed(outcomes) == set(), attest.report(outcomes)
+
+
+@pytest.mark.parametrize(
+    ("needle", "drifted", "expected_failure"),
+    [
+        ("autoLoginUser", Result(1, "Error: Could not find domain."), "Automatic login is off"),
+        ("sshd", Result(0, MACOS_27["sshd"].stdout.replace("PermitRootLogin no", "PermitRootLogin yes")),
+         "SSH is key-only, no root, no forwarding"),
+        ("checkmember", Result(67, "Unable to find the user record"), "Platform user is not an administrator"),
+    ],
+)
+def test_macos_27_drift_is_still_reported(needle, drifted, expected_failure):
+    outcomes = attest.attest(runner_with(**{**MACOS_27, needle: drifted}))
+    assert failed(outcomes) == {expected_failure}
+
+
+def test_report_names_the_unexpected_listener():
+    lsof = LSOF_HARDENED + "limactl   13735 platform   12u  IPv6 0x1      0t0  TCP *:53 (LISTEN)\n"
+    assert "saw: limactl on *:53" in attest.report(attest.attest(runner_with(lsof=Result(0, lsof))))
+
+
 @pytest.mark.parametrize(
     "broken",
     [
