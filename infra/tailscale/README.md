@@ -23,7 +23,9 @@ disabled and is rebuilt from cloud-init, with OCI Run Command for emergencies (B
   against an exact expected matrix, so any new access shows up as a failing test that has
   to be changed on purpose. It also bans wildcards and grants towards people's devices.
 - **At plan time, by Tailscale:** the `tests` section in the policy runs on Tailscale's
-  servers during `tofu plan`. A failing test stops the apply.
+  servers during `tofu plan`. A failing test stops the apply. Tailscale's tests don't accept
+  an autogroup as the source, so the test for Chris's devices uses the login in
+  `TF_VAR_admin_login`, which stays out of the repo (B34).
 
 ## Apply (from the Mac, after setup day)
 
@@ -35,10 +37,11 @@ disabled and is rebuilt from cloud-init, with OCI Run Command for emergencies (B
 cd ~/agent-platform/infra/tailscale
 read -rs TAILSCALE_OAUTH_CLIENT_SECRET && export TAILSCALE_OAUTH_CLIENT_SECRET
 export TAILSCALE_OAUTH_CLIENT_ID=<client id>
+export TF_VAR_admin_login=<your login>   # as shown on the console's Users page
 tofu init
 tofu plan     # Tailscale runs the policy tests here
 tofu apply
-unset TAILSCALE_OAUTH_CLIENT_SECRET TAILSCALE_OAUTH_CLIENT_ID
+unset TAILSCALE_OAUTH_CLIENT_SECRET TAILSCALE_OAUTH_CLIENT_ID TF_VAR_admin_login
 ```
 
 Then commit `.terraform.lock.hcl` (with `tofu providers lock -platform=darwin_arm64
