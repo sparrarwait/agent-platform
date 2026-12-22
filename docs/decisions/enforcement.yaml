@@ -543,3 +543,21 @@ B133:
   state: built
   tests: [test_oci_network.py::test_every_root_keeps_its_state_in_the_bucket_under_its_own_name]
   review: No terraform.tfstate with resources in it is left under infra/ on the Mac.
+B134:
+  state: planned
+  review: Not built yet. When built, add a promtool test that a day under 80% CPU raises a digest alert and never an urgent one, and a check that a sweep job which saves no result is recorded as failed.
+B135:
+  state: planned
+  review: Not built yet. When built, add a test that every sweep job uses the LOW class, a test that the database's rules match the Python backtest on the fixed sample, and an OpenTofu test that there are at most two databases and both are on the free tier.
+B136:
+  state: planned
+  review: Not built yet. When built, add tests that the exporter image is pinned by digest, that its login has read-only grants on performance views only, that only the watchman may read its secret, and a promtool test for the three-day alert.
+B137:
+  state: planned
+  review: Not built yet. When built, add tests that a sweep records every variant it tries, and that a result which fails the shuffled-history check cannot enter paper trading.
+B138:
+  state: planned
+  review: Not built yet. When built, add a test that every entry in config/sweep-questions.yaml names what it could change and the result that would change it, and that a sweep without a question is refused.
+B139:
+  state: planned
+  review: Not built yet. When built, add tests that a replacement needs three months of forward results and passes every part of the bar, that settings outside the allowed list or range are refused, that no code path moves a rule to a live venue, and that each change writes its evidence to the journal.
