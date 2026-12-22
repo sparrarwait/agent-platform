@@ -47,6 +47,9 @@ another device, because anything the admin account opens runs next to the agents
 Leave Remote Login (System Settings > General > Sharing) **off**. The playbook keeps it
 off, and the attestation fails if anything listens for SSH.
 
+Turn **AirPlay Receiver** off (System Settings > General > AirDrop & Handoff). It listens on
+the network too, and the playbook's own setting may not stop it on current macOS.
+
 ## 5. Run the bootstrap
 
 Open Terminal and paste:

@@ -1,0 +1,11 @@
+# Managed by Ansible (mac/ansible/roles/colima). Lima applies this before Colima's own rules.
+#
+# Colima forwards anything that listens on all addresses inside the VM to all of the Mac's
+# addresses, so the VM's own DNS server (port 53) was open to the home network. Forward
+# none of them. Containers publish on 127.0.0.1 (B40), which this rule does not match.
+portForwards:
+  - guestIP: "0.0.0.0"
+    guestIPMustBeZero: true
+    guestPortRange: [1, 65535]
+    proto: any
+    ignore: true

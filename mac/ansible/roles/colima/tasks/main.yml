@@ -11,6 +11,25 @@
   loop: "{{ colima_mounts }}"
   become: true
 
+- name: Create Lima's settings directory
+  ansible.builtin.file:
+    path: "{{ platform_home }}/.colima/_lima/_config"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  become: true
+
+- name: Keep the VM's own services off the network
+  ansible.builtin.copy:
+    src: lima-override.yaml
+    dest: "{{ platform_home }}/.colima/_lima/_config/override.yaml"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0600"
+  become: true
+  register: lima_override
+
 - name: Colima launch daemon
   ansible.builtin.include_role:
     name: common
@@ -18,3 +37,4 @@
   vars:
     daemon_name: colima
     daemon_template: "{{ playbook_dir }}/roles/colima/templates/colima.plist.j2"
+    daemon_reload: "{{ lima_override.changed }}" # port rules are only read when the VM starts
