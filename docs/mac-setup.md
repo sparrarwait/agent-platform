@@ -398,7 +398,8 @@ Pull the Mac's power cable for ten seconds, then plug it back in.
 
 1. The Mac turns itself back on. That's `autorestart`, set by the playbook.
 2. It waits at the FileVault unlock screen. Nothing runs until you type your password at
-   the keyboard. Planned restarts for macOS updates unlock themselves; only power cuts
+   the keyboard. Wait about seven minutes first: the watchman sends "Mac down" only after
+   five minutes without a heartbeat. Planned restarts for macOS updates unlock themselves; only power cuts
    need you.
 3. After the unlock, launchd starts Colima, the containers, the model and the monitoring.
    The attestation runs at boot and the heartbeat picks up its result within a minute.
