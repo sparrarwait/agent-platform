@@ -15,6 +15,14 @@ from agent_platform.journal import Journal
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
 
 
+@pytest.fixture(autouse=True)
+def alerting_works(monkeypatch):
+    """Tests never talk to a Prometheus that happens to run on this machine."""
+    real = heartbeat.alerting_down
+    monkeypatch.setattr(heartbeat, "alerting_down", lambda: [])
+    return real
+
+
 def write_attest(path, *, passed=True, at=NOW - timedelta(hours=6)):
     path.write_text(json.dumps({"at": at.isoformat(), "passed": passed, "checks": []}))
 
@@ -26,7 +34,8 @@ def test_healthy_beat(tmp_path):
         j.append("spiffe://platform/system/heartbeat", "test.event", {})
         j.append("spiffe://platform/system/heartbeat", "test.event", {})
     beat = heartbeat.build(NOW, attest, db)
-    assert beat == {"host": "mac", "at": "2026-12-07T09:00:00+00:00", "attest_passed": True, "journal_seq": 2}
+    assert beat == {"host": "mac", "at": "2026-12-07T09:00:00+00:00", "attest_passed": True, "journal_seq": 2,
+                    "alerting_down": []}
 
 
 @pytest.mark.parametrize(
@@ -196,3 +205,82 @@ def test_textfile_output_is_valid_for_prometheus(tmp_path):
     for path in tmp_path.glob("*.prom"):
         proc = subprocess.run([promtool, "check", "metrics"], input=path.read_text(), capture_output=True, text=True)
         assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+# --- is the Mac's own alerting working? (B142) ------------------------------------------------
+
+
+@pytest.fixture
+def http_server():
+    """Answers each path with the (status, body) in `replies`; records what was posted."""
+    replies, posts = {}, []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            status, content = replies.get(self.path.split("?")[0], (404, b""))
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(content)
+
+        def do_POST(self):  # noqa: N802
+            posts.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(replies["post"](posts[-1]))
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}", replies, posts
+    server.shutdown()
+    server.server_close()
+
+
+WATCHDOG = (200, b'[{"labels": {"alertname": "Watchdog"}}]')
+
+
+@pytest.mark.parametrize("prometheus, alertmanager, down", [
+    ((200, b"ok"), WATCHDOG, []),
+    ((200, b"ok"), (200, b"[]"), ["prometheus"]),  # up, but its alerts don't arrive
+    ((503, b""), WATCHDOG, ["prometheus"]),        # just died: its last alert hasn't expired
+    ((503, b""), (200, b"[]"), ["prometheus"]),
+    ((200, b"ok"), (500, b""), ["alertmanager"]),
+    ((200, b"ok"), (200, b"not json"), ["alertmanager"]),
+    ((200, b"ok"), (200, b"{}"), ["alertmanager"]),
+    ((200, b"ok"), (200, b"[" + b" " * heartbeat.MAX_REPLY + b"]"), ["alertmanager"]),
+    ((503, b""), (503, b""), ["prometheus", "alertmanager"]),
+])
+def test_alerting_is_only_up_when_the_watchdog_arrives(http_server, alerting_works, prometheus, alertmanager, down):
+    base, replies, _ = http_server
+    replies.update({"/p": prometheus, "/a": alertmanager})
+    assert alerting_works(f"{base}/p", f"{base}/a?active=true") == down
+
+
+def test_nothing_listening_means_both_are_down(alerting_works):
+    dead = "http://127.0.0.1:9/x"
+    assert alerting_works(dead, dead) == ["prometheus", "alertmanager"]
+
+
+def test_the_watchdog_alert_exists_and_is_the_one_asked_for():
+    from test_alerting import by_name
+
+    assert by_name()["Watchdog"]["expr"] == "vector(1)"
+    assert "alertname%3D%22Watchdog%22" in heartbeat.WATCHDOG_URL
+
+
+def test_an_older_watchman_still_gets_a_beat(http_server, capsys):
+    """It answers 400 to a field it doesn't know. Without a second try it would hear nothing."""
+    base, replies, posts = http_server
+    replies["post"] = lambda beat: 400 if "alerting_down" in beat else 204
+    beat = {"host": "mac", "alerting_down": ["prometheus"]}
+    assert heartbeat.deliver(f"{base}/heartbeat", beat) == 204
+    assert posts == [beat, {"host": "mac"}]
+    assert "rebuild" in capsys.readouterr().err
+
+
+def test_a_current_watchman_gets_one_beat(http_server):
+    base, replies, posts = http_server
+    replies["post"] = lambda beat: 204
+    assert heartbeat.deliver(f"{base}/heartbeat", {"host": "mac", "alerting_down": []}) == 204
+    assert len(posts) == 1

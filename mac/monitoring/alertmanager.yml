@@ -1,9 +1,12 @@
-# Alertmanager on the Mac (decision B99): two tiers, and nothing else.
+# Alertmanager on the Mac (decision B99): two tiers, and one alert that proves it works.
 #
 #   urgent  Telegram at once, through the Mac's own bot (never the watchman's: B99), with a
 #           message when it recovers.
 #   digest  Held here for the daily ops digest (B103), which reads it from Alertmanager's
 #           API. It never reaches Telegram on its own.
+#
+# Watchdog (tier "heartbeat") always fires and is sent to no one: the heartbeat looks for it
+# here, and the watchman speaks up when it is missing (B142).
 #
 # An alert with no tier is treated as urgent, so a rule that forgets its label is loud
 # rather than lost (tests/test_alerting.py also refuses such a rule).
@@ -21,8 +24,10 @@ route:
     - matchers: ['tier="digest"']
       receiver: digest
       repeat_interval: 24h
-    # A week's notice, so once a day is enough.
-    - matchers: ['alertname="CredentialExpiring"']
+    - matchers: ['tier="heartbeat"']
+      receiver: heartbeat
+    # Weeks or days of notice, so once a day is enough.
+    - matchers: ['alertname=~"CredentialExpiring|ClaudeCreditCheck"']
       receiver: telegram
       repeat_interval: 24h
     - matchers: ['tier="urgent"']
@@ -36,6 +41,8 @@ receivers:
         send_resolved: true
   # No integrations: digest alerts wait in Alertmanager for the ops digest.
   - name: digest
+  # No integrations: Watchdog only has to be here.
+  - name: heartbeat
 
 inhibit_rules:
   # One message per problem: the urgent form holds back its digest form.

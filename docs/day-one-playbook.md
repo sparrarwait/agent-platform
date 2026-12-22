@@ -120,6 +120,7 @@ build.
 | | 2.3 Power cut recovery | B57 | built |
 | | 2.4 Alertmanager, urgent and digest tiers | B99 | deployed |
 | | 2.5 Mac watches OCI | B9, B102 | built |
+| | 2.6 Watchman watches the Mac's alerting | B142 | built |
 | 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39, B132, B133 | deployed |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
 | | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | built |
@@ -167,6 +168,7 @@ tells your phone.
 | 2.3 Power cut | Pull the plug (step 16) | Mac back after the FileVault unlock, attestation `true`, Telegram got "Mac down" and recovery |
 | 2.4 Alertmanager | `mac-telegram-alerts` in Vault (the Mac's own bot), secrets fetch, playbook re-run | A test urgent alert reaches Telegram; a digest alert does not (`amtool alert add` with `tier=urgent`, then `tier=digest`) |
 | 2.5 Mac watches OCI | `watchman_tailnet_ip` in host_vars, playbook re-run | The `watchman` target is up in Prometheus; stopping the watchman's exporter and the heartbeat for 10 minutes raises an urgent alert |
+| 2.6 Watchman watches the Mac's alerting | Rebuild the watchman, then re-run the playbook | Stop Alertmanager on the Mac for 7 minutes: one Telegram message from the watchman's bot naming it, then one recovery message. Do it before the first agent goes live |
 
 2.4 and 2.5 can follow in the loop, but until 2.5 passes a dead watchman is silent:
 check `tailscale status` by hand each day and note it in the reality log.

@@ -61,6 +61,10 @@ def test_parses_a_valid_heartbeat():
             {"host": "mac", "at": AT, "attest_passed": True}
         ).encode(),  # missing field
         body(extra="field"),
+        body(alerting_down="prometheus"),
+        body(alerting_down=["grafana"]),
+        body(alerting_down=[["prometheus"]]),
+        body(alerting_down=None),
         b"x" * (MAX_BODY + 1),
     ],
 )
@@ -112,6 +116,48 @@ def test_equal_sequence_is_not_backwards():
     m = Monitor(silence_after=300, started=0)
     m.receive(hb(5), now=1)
     assert m.receive(hb(5), now=2) == []
+
+
+def alerting(*down: str, seq: int = 10) -> Heartbeat:
+    return Heartbeat("mac", datetime(2026, 12, 6, tzinfo=UTC), True, seq, down)
+
+
+def test_alerting_down_for_5_minutes_alerts_once_then_recovers_once():
+    """B142: on 22 Dec 2026 Prometheus and Alertmanager stayed down and nothing said so."""
+    m = Monitor(silence_after=300, started=0)
+    assert m.receive(alerting(), now=0) == []
+    assert m.receive(alerting("prometheus", "alertmanager"), now=60) == []
+    assert m.receive(alerting("prometheus", "alertmanager"), now=359) == []
+    alert = m.receive(alerting("prometheus", "alertmanager"), now=360)
+    assert alert == [
+        "ALERT: the Mac can't send its own alerts. Not working: Prometheus and Alertmanager."
+    ]
+    assert m.receive(alerting("prometheus"), now=420) == [], "no repeat"
+    assert m.receive(alerting(), now=480) == ["RECOVERED: the Mac's own alerting works again."]
+
+
+def test_a_short_alerting_restart_is_not_reported():
+    m = Monitor(silence_after=300, started=0)
+    m.receive(alerting("prometheus"), now=60)
+    assert m.receive(alerting(), now=120) == []
+    assert m.receive(alerting("prometheus"), now=400) == [], "the wait starts again"
+
+
+def test_alerting_gets_the_full_wait_again_after_the_mac_restarts():
+    m = Monitor(silence_after=300, started=0)
+    m.receive(alerting("prometheus"), now=60)
+    assert len(m.tick(now=400)) == 1
+    assert m.receive(alerting("prometheus"), now=700) == ["RECOVERED: Mac heartbeat resumed."]
+    assert len(m.receive(alerting("prometheus"), now=1000)) == 1
+
+
+def test_a_beat_that_does_not_mention_alerting_changes_nothing():
+    m = Monitor(silence_after=300, started=0)
+    assert parse(body()).alerting_down is None
+    m.receive(alerting("prometheus"), now=0)
+    assert m.receive(hb(), now=200) == []
+    assert len(m.receive(alerting("prometheus"), now=300)) == 1
+    assert m.receive(hb(), now=360) == [], "not a recovery"
 
 
 # --- HTTP edge ----------------------------------------------------------------

@@ -94,6 +94,8 @@ def test_alertmanager_config_passes_amtool():
     (["tier=urgent", "alertname=WatchmanSilent"], "telegram"),
     (["tier=urgent", "alertname=CredentialExpiring"], "telegram"),
     (["tier=digest", "alertname=DiskFilling"], "digest"),
+    (["tier=urgent", "alertname=ClaudeCreditCheck"], "telegram"),
+    (["tier=heartbeat", "alertname=Watchdog"], "heartbeat"),
     # A rule that forgot its tier is loud, never lost.
     (["alertname=Unlabelled"], "telegram"),
 ])
@@ -127,17 +129,32 @@ def test_expiry_reminder_starts_7_days_before_and_keeps_firing(tmp_path):
     tests = [firing_at(e + offset) for e in expiries.values() for offset in (-8 * 86400, -6 * 86400, 86400)]
     for path in RULE_FILES:
         shutil.copy(path, tmp_path / path.name)
-    (tmp_path / "expiry.yml").write_text(yaml.safe_dump(
+    (tmp_path / "dates.yml").write_text(yaml.safe_dump(
         {"rule_files": [p.name for p in RULE_FILES], "evaluation_interval": "1m", "tests": tests}))
     tmp_path.chmod(0o755)
-    proc = run_tool("promtool", ["test", "rules", "/expiry/expiry.yml"], {tmp_path: "/expiry"})
+    proc = run_tool("promtool", ["test", "rules", "/expiry/dates.yml"], {tmp_path: "/expiry"})
     assert proc.returncode == 0, proc.stdout[-4000:] + proc.stderr[-4000:]
 
 
 def test_expiry_reminder_repeats_daily():
     routes = ALERTMANAGER["route"]["routes"]
-    first = next(r for r in routes if r["matchers"] in (['alertname="CredentialExpiring"'], ['tier="urgent"']))
-    assert first == {"matchers": ['alertname="CredentialExpiring"'], "receiver": "telegram", "repeat_interval": "24h"}
+    daily = ['alertname=~"CredentialExpiring|ClaudeCreditCheck"']
+    first = next(r for r in routes if r["matchers"] in (daily, ['tier="urgent"']))
+    assert first == {"matchers": daily, "receiver": "telegram", "repeat_interval": "24h"}
+
+
+def test_credit_check_comes_before_the_credit_can_run_out():
+    """B143: at the $5 limit every month, $20 bought on 22 Dec 2026 lasts to the end of March.
+    The check starts a month before. After a top-up, change the date and these figures."""
+    from datetime import UTC, datetime
+
+    balance, limit, bought = 20, 5, datetime(2026, 12, 22, tzinfo=UTC)
+    covered = balance // limit  # calendar months, counting the one it was bought in
+    last = bought.month - 1 + covered - 1
+    start_of_last_month = datetime(bought.year + last // 12, last % 12 + 1, 1, tzinfo=UTC)
+    [record] = [r for path in RULE_FILES for g in yaml.safe_load(path.read_text())["groups"] for r in g["rules"]
+                if r.get("record") == "platform:claude_credit_check:timestamp_seconds"]
+    assert record["expr"] == f"vector({int(start_of_last_month.timestamp())})"
 
 
 # --- the rules themselves ---------------------------------------------------------------------
@@ -152,7 +169,10 @@ def test_rule_files_are_loaded_by_prometheus():
 
 @pytest.mark.parametrize("rule", alerting_rules(), ids=lambda r: r["alert"])
 def test_every_rule_has_a_tier_and_says_what_to_do(rule):
-    assert rule["labels"]["tier"] in TIERS, f"{rule['alert']}: tier must be urgent or digest"
+    if rule["alert"] == "Watchdog":
+        assert rule["labels"]["tier"] == "heartbeat"  # the only alert outside the two tiers (B142)
+    else:
+        assert rule["labels"]["tier"] in TIERS, f"{rule['alert']}: tier must be urgent or digest"
     assert re.fullmatch(r"B\d+", rule["labels"]["decision"]), f"{rule['alert']}: name its decision"
     assert rule["annotations"]["summary"] and rule["annotations"]["description"]
 
@@ -220,6 +240,11 @@ def test_urgent_alerts_send_a_recovery_message():
 def test_digest_alerts_have_nowhere_to_go_but_the_digest():
     [digest] = [r for r in ALERTMANAGER["receivers"] if r["name"] == "digest"]
     assert set(digest) == {"name"}, "the digest receiver must not notify anyone"
+
+
+def test_the_watchdog_is_sent_to_no_one():
+    [receiver] = [r for r in ALERTMANAGER["receivers"] if r["name"] == "heartbeat"]
+    assert set(receiver) == {"name"}
 
 
 def test_inhibitions_name_real_rules():

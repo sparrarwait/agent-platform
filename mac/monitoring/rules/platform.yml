@@ -4,6 +4,7 @@
 # Every alert has a `tier` label:
 #   urgent  goes to Telegram at once, with a recovery message (alertmanager.yml).
 #   digest  waits for the daily ops digest (B103). It never reaches Telegram on its own.
+#   heartbeat  only Watchdog, which proves alerting works. It is sent to no one (B142).
 # Urgent alerts must stay near zero. No rule depends on a model or on any agent running.
 #
 # Facts written by the platform's own jobs arrive as timestamps through node exporter's
@@ -36,8 +37,43 @@ groups:
         labels:
           credential: anthropic-platform
 
+      # When to look at the prepaid Claude credit (B143). Anthropic has no way to read the
+      # balance, so this is the start of the last month the credit is sure to cover if every
+      # month used its whole $5 limit: $20 on 22 Dec 2026 covers December to March. After
+      # checking or topping up, count again from the balance and change the date.
+      - record: platform:claude_credit_check:timestamp_seconds
+        expr: vector(1803859200)  # 2027-03-01 00:00 UTC
+
   - name: platform-alerts
     rules:
+      # --- proof that alerting works (B142) -------------------------------------------------
+      - alert: Watchdog
+        # Always firing. The heartbeat looks for it in Alertmanager, and the watchman sends a
+        # Telegram message when it has been missing for 5 minutes.
+        expr: vector(1)
+        labels:
+          tier: heartbeat
+          decision: B142
+        annotations:
+          summary: Alerting works
+          description: >-
+            Always firing, on purpose. If this is missing, Prometheus isn't evaluating its
+            rules or can't reach Alertmanager.
+
+      # --- the prepaid Claude credit (B143) -------------------------------------------------
+      - alert: ClaudeCreditCheck
+        # Urgent only because nothing else reaches Telegram. Repeated once a day.
+        expr: time() >= platform:claude_credit_check:timestamp_seconds
+        labels:
+          tier: urgent
+          decision: B143
+        annotations:
+          summary: Check the Claude credit
+          description: >-
+            The prepaid Claude credit could run out within about a month, and Claude calls
+            stop when it does. Look at the balance on the Console's Billing page, top it up
+            if needed, then update the date in mac/monitoring/rules/platform.yml.
+
       # --- credentials that expire (B5, B99) ------------------------------------------------
       - alert: CredentialExpiring
         # Urgent although there is a week left, because only urgent alerts reach Telegram.
