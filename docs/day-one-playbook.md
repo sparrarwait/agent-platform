@@ -338,3 +338,4 @@ Keep it here, in the repo, so the next session starts from what really happened.
 |---|---|---|---|---|
 | 2026-12-13 | Before | Baseline: 8 of 86 decisions deployed, 419 tests, 90% coverage, no agent code | Playbook written | No |
 | 2026-12-22 | 1.1 | `brew bundle` stopped: Homebrew 6 refuses formulae from third-party taps until they are trusted | `trusted: true` on the one reviewed formula (B52) in the Brewfile, not on the whole tap; the Brewfile test enforces it | Yes, until the bootstrap passes |
+| 2026-12-22 | 1.1 | The hardening role stopped at the SSH drop-in: `sshd -t` needs host keys, and a Mac that has never had Remote Login on has none | Check the config with `sshd -G`, which needs no keys, in the playbook and in the attestation (its `sshd -T` would have failed the same way) | Yes, until the bootstrap passes |

@@ -128,7 +128,7 @@ def _absent(r: Result) -> bool:
 
 
 def parse_key_values(text: str) -> dict[str, str]:
-    """Parse `key value ...` lines (pmset -g, sshd -T) into a dict of first values.
+    """Parse `key value ...` lines (pmset -g, sshd -G) into a dict of first values.
 
     Case-sensitive on purpose: pmset prints its settings in lower case, and headings such as
     "Sleep On Power Button 1" must not be mistaken for the `sleep` setting.
@@ -221,7 +221,8 @@ def checks() -> list[Check]:
               "System Settings > Users & Groups > Automatically log in as: Off"),
         Check("Never sleeps and restarts after a power cut", ("pmset", "-g", "custom"),
               _settings(PMSET_REQUIRED), "re-run the playbook (hardening role)"),
-        Check("SSH is key-only, no root, no forwarding", ("sshd", "-T"), _settings(SSHD_REQUIRED),
+        # -G, not -T: -T needs host keys, and macOS only makes them once Remote Login is used.
+        Check("SSH is key-only, no root, no forwarding", ("sshd", "-G"), _settings(SSHD_REQUIRED),
               "re-run the playbook; check /etc/ssh/sshd_config.d/100-platform.conf"),
         Check("Nothing unexpected listens on the network",
               ("lsof", "-nP", "-iTCP", "-sTCP:LISTEN"), _no_unexpected_listeners,

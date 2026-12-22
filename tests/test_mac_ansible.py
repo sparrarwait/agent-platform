@@ -159,6 +159,17 @@ def test_sshd_drop_in(password_auth, expected):
     assert settings["AllowTcpForwarding"] == "no"
 
 
+def test_sshd_config_is_checked_without_host_keys():
+    from agent_platform.host import attest
+
+    # Remote Login has never been on (B56), so the Mac has no host keys; -t and -T need them.
+    tasks = yaml.safe_load((ROLES / "hardening" / "tasks" / "main.yml").read_text())
+    validate = [t["ansible.builtin.template"]["validate"] for t in tasks
+                if t.get("ansible.builtin.template", {}).get("src") == "sshd-platform.conf.j2"]
+    assert validate == ["/usr/sbin/sshd -G -f %s"]
+    assert [c.cmd for c in attest.checks() if c.cmd[0] == "sshd"] == [("sshd", "-G")]
+
+
 def test_default_is_key_only_ssh():
     assert VARS["ssh_password_authentication"] is False
 

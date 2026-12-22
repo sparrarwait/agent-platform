@@ -56,7 +56,7 @@ def _hardened_answer(cmd: Sequence[str]) -> Result:
         "GuestEnabled": Result(0, "0"),
         "autoLoginUser": Result(1, "The domain/default pair of (loginwindow, autoLoginUser) does not exist"),
         "pmset -g custom": Result(0, PMSET_HARDENED),
-        "sshd -T": Result(0, SSHD_HARDENED),
+        "sshd -G": Result(0, SSHD_HARDENED),
         "lsof": Result(0, LSOF_HARDENED),
         "id -u platform": Result(0, "502"),
         "checkmember": Result(1, "no platform is NOT a member of admin"),
