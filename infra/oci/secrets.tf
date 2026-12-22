@@ -20,6 +20,10 @@ resource "oci_identity_user" "mac" {
   compartment_id = var.tenancy_ocid
   name           = "agent-platform-mac"
   description    = "The Mac mini: reads its runtime secrets from Vault, nothing else"
+
+  # Identity domains refuse a user without an email address. This is your alert address with
+  # "+agent-platform-mac" added, so mail still reaches you and the address stays distinct.
+  email = replace(var.alert_email, "@", "+agent-platform-mac@")
 }
 
 resource "oci_identity_user_capabilities_management" "mac" {

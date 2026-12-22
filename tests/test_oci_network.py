@@ -143,3 +143,14 @@ def test_applies_use_a_browser_session_not_a_stored_admin_key():
 
     script = (ROOT / "scripts" / "oci-state-to-bucket.sh").read_text()
     assert 'id -un)" = "platform"' in script, "the S3 state key must never go to the platform account"
+
+
+def test_the_macs_user_has_an_email_address_and_none_is_in_the_repo():
+    # Identity domains refuse a user without one.
+    (user,) = blocks("oci_identity_user", tf_text())
+    assert re.search(r"^\s*email\s*=.*var\.alert_email", user, re.MULTILINE)
+
+
+def test_buckets_wait_for_the_key_policy_to_settle():
+    for bucket in blocks("oci_objectstorage_bucket", tf_text()):
+        assert "terraform_data.key_policy_settled" in bucket

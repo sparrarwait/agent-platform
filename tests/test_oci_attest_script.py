@@ -44,7 +44,7 @@ GOOD = {
     "network nsg list": None,  # an empty list: the CLI prints nothing
     "network internet-gateway list": None,
     "network subnet list": [{"prohibit-public-ip-on-vnic": True}],
-    "budgets budget list": [{"display-name": "free-tier-tripwire"}],
+    "budgets budget budget list": [{"display-name": "free-tier-tripwire"}],
     "os ns get": "namespace",
     "os bucket get": {
         "platform-tfstate": {"public-access-type": "NoPublicAccess", "versioning": "Enabled"},
@@ -84,7 +84,7 @@ def test_only_the_watchman_is_missing_after_the_first_apply(tmp_path):
         ("network security-list list", [{"ingress-security-rules": [{"protocol": "6"}]}], "ingress rules in security"),
         ("network internet-gateway list", [{"id": "igw"}], "internet gateways"),
         ("network subnet list", [{"prohibit-public-ip-on-vnic": False}], "public IPs"),
-        ("budgets budget list", None, "budget"),
+        ("budgets budget budget list", None, "budget"),
         ("os retention-rule list", {}, "retention"),
         ("os retention-rule list",
          {"platform-backups": {"items": [{"duration": {"time-amount": 7, "time-unit": "DAYS"}}]}}, "retention"),

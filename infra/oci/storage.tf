@@ -19,6 +19,16 @@ resource "oci_identity_policy" "object_storage_uses_vault" {
   ]
 }
 
+# A new policy takes a little while to apply everywhere. Without this pause the buckets are
+# created before Object Storage may use the key, and fail with NotAuthorizedOrFoundKmsKey.
+resource "terraform_data" "key_policy_settled" {
+  triggers_replace = oci_identity_policy.object_storage_uses_vault.id
+
+  provisioner "local-exec" {
+    command = "sleep 60"
+  }
+}
+
 resource "oci_objectstorage_bucket" "tfstate" {
   compartment_id = oci_identity_compartment.platform.id
   namespace      = data.oci_objectstorage_namespace.this.namespace
@@ -28,7 +38,7 @@ resource "oci_objectstorage_bucket" "tfstate" {
   kms_key_id     = oci_kms_key.master.id
   storage_tier   = "Standard"
 
-  depends_on = [oci_identity_policy.object_storage_uses_vault]
+  depends_on = [terraform_data.key_policy_settled]
 
   lifecycle {
     prevent_destroy = true
@@ -57,7 +67,7 @@ resource "oci_objectstorage_bucket" "backups" {
     }
   }
 
-  depends_on = [oci_identity_policy.object_storage_uses_vault]
+  depends_on = [terraform_data.key_policy_settled]
 
   lifecycle {
     prevent_destroy = true

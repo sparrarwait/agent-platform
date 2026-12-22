@@ -67,7 +67,7 @@ fi
 expect_none "subnets that allow public IPs" "$n"
 
 n=""
-if list=$(rows oci budgets budget list --compartment-id "$tenancy" --all); then
+if list=$(rows oci budgets budget budget list --compartment-id "$tenancy" --all); then
   n=$(total 'if ."display-name" == "free-tier-tripwire" then 1 else 0 end' <<<"$list")
 fi
 if [ "$n" = "1" ]; then pass "budget tripwire exists"

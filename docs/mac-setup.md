@@ -144,6 +144,10 @@ Vault and its secrets must exist first. In the Bitwarden app, create a login ite
 one upper case letter, one lower case letter and one number, and not containing "admin".
 You paste it into the Terminal in the next part, so Bitwarden's command line isn't needed.
 
+First check that the Oracle account really is on Pay As You Go: in the console, **Billing &
+Cost Management > Upgrade and Manage Payment** shows the plan type. On the free tier the NAT
+gateway limit is 0 and the apply stops part way. An upgrade can take a day or two.
+
 From your admin account, follow "Apply from the Mac" in
 [infra/oci/README.md](../infra/oci/README.md) steps 1 to 3, but run the first apply
 without the watchman:
