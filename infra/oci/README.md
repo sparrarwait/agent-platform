@@ -67,7 +67,7 @@ printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
 tofu init
 tofu plan     # read it: everything should be "create", nothing "destroy"
 tofu apply -exclude=oci_core_instance.watchman   # the watchman waits for its secrets
-cd ~/agent-platform && ./scripts/oci-attest.sh   # all PASS except the watchman, not built yet
+cd ~/agent-platform && ./scripts/oci-attest.sh   # every line should say PASS
 ./scripts/oci-state-to-bucket.sh
 ```
 

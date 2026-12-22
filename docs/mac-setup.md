@@ -152,8 +152,8 @@ without the watchman:
 tofu apply -exclude=oci_core_instance.watchman
 ```
 
-Then finish step 3 there (`oci-attest.sh` reports the watchman as missing at this
-point; everything else should pass) and move the state to the bucket.
+Then finish step 3 there: `oci-attest.sh` should print `All checks passed.` (it checks the
+base, not the watchman). Then move the state to the bucket.
 
 ## 10. Create the secrets
 
