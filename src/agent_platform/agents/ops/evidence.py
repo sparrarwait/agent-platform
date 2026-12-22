@@ -39,7 +39,8 @@ def _dollars(v: float) -> str:
 
 
 def _hours(v: float) -> str:
-    return f"{v / 3600:.1f} hours"
+    # "0.0 hours" read as "silent" to the local model; minutes are plain.
+    return f"{v / 60:.0f} minutes" if v < 5400 else f"{v / 3600:.1f} hours"
 
 
 def _days(v: float) -> str:
@@ -66,7 +67,7 @@ HEALTH: tuple[Row, ...] = (
     ("Requests the gateway refused, last 24 hours", "sum(increase(envoy_http_ext_authz_denied[24h]))", _number),
     ("Time since the last journal backup", "time() - max(platform_backup_last_success_timestamp_seconds)", _hours),
     ("Time since the last reporting copy", "time() - max(platform_reporting_push_last_success_timestamp_seconds)", _hours),
-    ("Time since the watchman last answered", "time() - max(platform_heartbeat_last_success_timestamp_seconds)", _hours),
+    ("Time since the watchman last answered (under 5 minutes is normal)", "time() - max(platform_heartbeat_last_success_timestamp_seconds)", _hours),
     ("Age of the gateway's certificate",
      'time() - max(platform_certificate_newest_issued_timestamp_seconds{kind="appliance"})', _hours),
     ("Days until the next credential expires", "min(platform:credential_expires:timestamp_seconds) - time()", _days),
@@ -77,11 +78,11 @@ WEEK: tuple[Row, ...] = (
     ("Disk used a week ago", "platform:mac_data_volume_used:ratio offset 7d", _percent),
     ("Claude spend, last 7 days", "sum(increase(litellm_spend_metric_total[7d]))", _dollars),
     ("Claude spend, the 7 days before", "sum(increase(litellm_spend_metric_total[7d] offset 7d))", _dollars),
-    ("Longest the gateway's certificate went without renewal (it should be about 0.3 hours)",
+    ("Longest the gateway's certificate went without renewal (20 to 30 minutes is normal, 60 is too long)",
      'max_over_time((time() - max(platform_certificate_newest_issued_timestamp_seconds{kind="appliance"}))[7d:5m])', _hours),
     ("Most swap used at once", 'max_over_time(sum(node_memory_swap_used_bytes{job="mac"})[7d:5m])', _gigabytes),
     ("Containers not running their pinned image", "sum(platform_image_pin_mismatch)", _number),
-    ("Hours since images were last checked", "time() - max(platform_image_pins_checked_timestamp_seconds)", _hours),
+    ("Time since images were last checked", "time() - max(platform_image_pins_checked_timestamp_seconds)", _hours),
 )
 
 
@@ -101,12 +102,34 @@ def _rows(lines: list[str], none: str) -> str:
     return "\n".join(shown) or none
 
 
-def fired(appliance: Appliance, now: datetime) -> Block:
-    """Every alert that fired in the last day, and for how long. The Watchdog has its own tier."""
+Fired = tuple[str, str, float]  # alert name, tier, minutes
+
+
+def last_day(appliance: Appliance, now: datetime) -> list[Fired]:
+    """Every alert that fired in the last day, urgent first. The Watchdog has its own tier."""
     result = appliance.metrics(
         'sum by (alertname, tier) (count_over_time(ALERTS{alertstate="firing", tier=~"urgent|digest"}[24h])) / 2', now)
-    lines = [f"- {m.get('alertname')} ({m.get('tier')}): fired for about {v:.0f} minutes"
-             for m, v in sorted(result, key=lambda r: (r[0].get("tier") != "urgent", -r[1]))]
+    return [(m.get("alertname", "?"), m.get("tier", "?"), v)
+            for m, v in sorted(result, key=lambda r: (r[0].get("tier") != "urgent", -r[1]))]
+
+
+def headline(alerts: list[dict[str, Any]], recent: list[Fired]) -> str:
+    """The digest's first lines. Written here, because the local model once said "nothing needs
+    attention" on a day with two urgent alerts, and this is the part Chris must be able to trust."""
+    firing = sorted({(a["labels"].get("tier") != "urgent", a["labels"]["alertname"]) for a in alerts})
+    now_names = {name for _, name in firing}
+    over = [name for name, tier, _ in recent if tier == "urgent" and name not in now_names]
+    said = ("Firing now: " + ", ".join(name + ("" if quiet else " (urgent)") for quiet, name in firing)
+            if firing else "No alert is firing now") + "."
+    if over:
+        said += " Urgent alerts in the last 24 hours that have since stopped: " + ", ".join(over) + "."
+    return said
+
+
+def fired(alerts: list[dict[str, Any]], recent: list[Fired], now: datetime) -> Block:
+    firing = {a["labels"]["alertname"] for a in alerts}
+    lines = [f"- {name} ({tier}): fired for about {minutes:.0f} minutes in all, "
+             + ("still firing" if name in firing else "over now") for name, tier, minutes in recent]
     return Block("Alerts in the last 24 hours", now, _rows(lines, "None."))
 
 
