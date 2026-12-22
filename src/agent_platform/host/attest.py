@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -280,6 +281,22 @@ def attest(runner: Runner = run_command, selected: Sequence[Check] | None = None
     return outcomes
 
 
+def attest_until_settled(retry_for: float, runner: Runner = run_command, *, every: float = 15,
+                         clock: Callable[[], float] = time.monotonic,
+                         sleep: Callable[[float], None] = time.sleep) -> list[Outcome]:
+    """Run every check again until all pass or `retry_for` seconds are up.
+
+    At boot this job starts beside the services it checks, so a first look can fail only
+    because the Mac is still starting. Real drift still fails, a few minutes later.
+    """
+    deadline = clock() + retry_for
+    while True:
+        outcomes = attest(runner)
+        if all(o.passed for o in outcomes) or clock() + every > deadline:
+            return outcomes
+        sleep(every)
+
+
 def report(outcomes: Sequence[Outcome]) -> str:
     lines = []
     for o in outcomes:
@@ -312,6 +329,8 @@ def share_with_platform_group(path: str) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", metavar="PATH", help="also write the results as JSON")
+    parser.add_argument("--retry-for", type=float, default=0, metavar="SECONDS",
+                        help="keep checking this long before reporting a failure")
     args = parser.parse_args(argv)
 
     if sys.platform != "darwin":
@@ -321,7 +340,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("run as root (sudo): several checks read root-only state", file=sys.stderr)
         return 2
 
-    outcomes = attest()
+    outcomes = attest_until_settled(args.retry_for)
     print(report(outcomes))
     if args.json:
         payload = {

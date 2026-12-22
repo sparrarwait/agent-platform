@@ -201,6 +201,36 @@ def test_a_judge_that_raises_counts_as_failure():
     assert outcome.passed is False
 
 
+def test_services_still_starting_at_boot_get_time_to_settle():
+    now, looks = [0.0], []
+
+    def starting(cmd):
+        if "--getglobalstate" in cmd:
+            looks.append(now[0])
+            if len(looks) < 3:
+                return Result(1, "still starting")
+        return runner_with()(cmd)
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    outcomes = attest.attest_until_settled(300, starting, clock=lambda: now[0], sleep=sleep)
+    assert all(o.passed for o in outcomes)
+    assert looks == [0, 15, 30]
+
+
+def test_real_drift_still_fails_once_the_time_is_up():
+    now = [0.0]
+
+    def sleep(seconds):
+        now[0] += seconds
+
+    drifted = runner_with(**{"--getglobalstate": Result(0, "Firewall is disabled.")})
+    outcomes = attest.attest_until_settled(300, drifted, clock=lambda: now[0], sleep=sleep)
+    assert [o.name for o in outcomes if not o.passed] == ["Firewall is on"]
+    assert now[0] == 300
+
+
 def test_report_names_failures_and_how_to_fix_them():
     outcomes = attest.attest(runner_with(**{"--getglobalstate": Result(0, "Firewall is disabled.")}))
     text = attest.report(outcomes)

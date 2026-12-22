@@ -2,15 +2,6 @@
 # never opens the live journal (SQLite WAL can't be shared across the VM boundary), so an
 # hourly job on the Mac writes a consistent read-only copy for it to attach.
 
-- name: Create the journal's directory (SQLite creates the file, never the directory)
-  ansible.builtin.file:
-    path: "{{ platform_home }}/data/journal"
-    state: directory
-    owner: "{{ platform_user }}"
-    group: staff
-    mode: "0700"
-  become: true
-
 - name: Hourly journal copy for DuckDB
   ansible.builtin.include_role:
     name: common

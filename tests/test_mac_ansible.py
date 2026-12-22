@@ -157,6 +157,8 @@ def test_attestation_daemon_runs_root_owned_code_in_isolated_mode():
     assert not plist["WorkingDirectory"].startswith("/Users/")
     assert "UserName" not in plist  # runs as root because several checks need it
     assert plist["RunAtLoad"] is True, "attest after every boot, not only nightly (B57)"
+    args = plist["ProgramArguments"]
+    assert args[args.index("--retry-for") + 1] == "300", "services are still starting at boot"
 
 
 @pytest.mark.parametrize("password_auth, expected", [(False, "no"), (True, "yes")])
@@ -443,15 +445,6 @@ def test_the_macs_ocids_stay_out_of_the_repo():
     for name, task in tasks():
         if name.startswith("secrets:") and module_of(task) == "ansible.builtin.slurp":
             assert task["ansible.builtin.slurp"]["src"].endswith("_public.pem")
-
-
-def test_the_journal_directory_is_created_where_the_snapshot_reads_it():
-    from agent_platform.analytics.snapshot import JOURNAL
-
-    tasks = yaml.safe_load((ROLES / "analytics" / "tasks" / "main.yml").read_text())
-    [made] = [t["ansible.builtin.file"] for t in tasks if "ansible.builtin.file" in t]
-    assert made["path"].replace("{{ platform_home }}", f"/Users/{VARS['platform_user']}") == str(JOURNAL.parent)
-    assert (made["state"], made["mode"]) == ("directory", "0700")
 
 
 def test_new_code_and_config_reach_the_running_appliance():
