@@ -8,9 +8,14 @@ variable "tenancy_ocid" {
 }
 
 variable "alert_email" {
-  description = "Where budget alerts go."
+  description = "Where budget alerts go. The Mac's Oracle user gets the same address with +agent-platform-mac added."
   type        = string
   sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@\\s,]+@[^@\\s,]+$", var.alert_email))
+    error_message = "Use one email address, for example you@example.com."
+  }
 }
 
 variable "region" {
