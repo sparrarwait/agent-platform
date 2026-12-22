@@ -92,6 +92,7 @@ def test_alertmanager_config_passes_amtool():
 
 @pytest.mark.parametrize("labels, receiver", [
     (["tier=urgent", "alertname=WatchmanSilent"], "telegram"),
+    (["tier=urgent", "alertname=CredentialExpiring"], "telegram"),
     (["tier=digest", "alertname=DiskFilling"], "digest"),
     # A rule that forgot its tier is loud, never lost.
     (["alertname=Unlabelled"], "telegram"),
@@ -100,6 +101,41 @@ def test_urgent_goes_to_telegram_and_digest_does_not(labels, receiver):
     proc = run_tool("amtool", ["config", "routes", "test", "--config.file=/am/alertmanager.yml", *labels], {MON: "/am"})
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert proc.stdout.strip() == receiver
+
+
+def test_expiry_reminder_starts_7_days_before_and_keeps_firing(tmp_path):
+    """Built from the dates in the rule file, so replacing a key means changing one date."""
+    records = [r for path in RULE_FILES for g in yaml.safe_load(path.read_text())["groups"] for r in g["rules"]
+               if r.get("record") == "platform:credential_expires:timestamp_seconds"]
+    expiries = {r["labels"]["credential"]: int(re.fullmatch(r"vector\((\d+)\)", r["expr"])[1]) for r in records}
+    assert "anthropic-platform" in expiries
+
+    def firing_at(when: int) -> dict:
+        names = [c for c, expires in expiries.items() if expires - when < 7 * 86400]
+        rule = by_name()["CredentialExpiring"]
+        return {
+            "name": f"at {when}", "interval": "1m", "start_timestamp": when, "input_series": [],
+            "alert_rule_test": [{"eval_time": "0m", "alertname": "CredentialExpiring", "exp_alerts": [
+                {"exp_labels": {"tier": "urgent", "decision": "B99", "credential": c},
+                 "exp_annotations": {k: v.replace("{{ $labels.credential }}", c)
+                                     for k, v in rule["annotations"].items()}}
+                for c in names]}],
+        }
+
+    tests = [firing_at(e + offset) for e in expiries.values() for offset in (-8 * 86400, -6 * 86400, 86400)]
+    for path in RULE_FILES:
+        shutil.copy(path, tmp_path / path.name)
+    (tmp_path / "expiry.yml").write_text(yaml.safe_dump(
+        {"rule_files": [p.name for p in RULE_FILES], "evaluation_interval": "1m", "tests": tests}))
+    tmp_path.chmod(0o755)
+    proc = run_tool("promtool", ["test", "rules", "/expiry/expiry.yml"], {tmp_path: "/expiry"})
+    assert proc.returncode == 0, proc.stdout[-4000:] + proc.stderr[-4000:]
+
+
+def test_expiry_reminder_repeats_daily():
+    routes = ALERTMANAGER["route"]["routes"]
+    first = next(r for r in routes if r["matchers"] in (['alertname="CredentialExpiring"'], ['tier="urgent"']))
+    assert first == {"matchers": ['alertname="CredentialExpiring"'], "receiver": "telegram", "repeat_interval": "24h"}
 
 
 # --- the rules themselves ---------------------------------------------------------------------

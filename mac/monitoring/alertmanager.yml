@@ -21,6 +21,10 @@ route:
     - matchers: ['tier="digest"']
       receiver: digest
       repeat_interval: 24h
+    # A week's notice, so once a day is enough.
+    - matchers: ['alertname="CredentialExpiring"']
+      receiver: telegram
+      repeat_interval: 24h
     - matchers: ['tier="urgent"']
       receiver: telegram
 

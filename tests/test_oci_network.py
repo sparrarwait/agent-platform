@@ -154,3 +154,10 @@ def test_the_macs_user_has_an_email_address_and_none_is_in_the_repo():
 def test_buckets_wait_for_the_key_policy_to_settle():
     for bucket in blocks("oci_objectstorage_bucket", tf_text()):
         assert "terraform_data.key_policy_settled" in bucket
+
+
+def test_applies_never_try_to_change_the_free_databases_cpu():
+    """Oracle records a free database as 0 cores and refuses any change to it, which stops the whole apply."""
+    text = (Path(__file__).resolve().parent.parent / "infra" / "oci" / "reporting.tf").read_text()
+    [ignored] = re.findall(r"ignore_changes\s*=\s*\[([^\]]*)\]", text)
+    assert {"admin_password", "cpu_core_count"} <= {x.strip() for x in ignored.split(",")}

@@ -28,8 +28,32 @@ groups:
             / node_filesystem_size_bytes{job="mac", mountpoint="/System/Volumes/Data"}
           )
 
+      # When each credential that expires stops working. The date is set by hand: after
+      # replacing the credential, change it here to the new expiry (date -u +%s) by pull
+      # request. If that is forgotten the alert keeps firing, which is the safe way round.
+      - record: platform:credential_expires:timestamp_seconds
+        expr: vector(1800536400)  # 2027-01-21 13:00 UTC
+        labels:
+          credential: anthropic-platform
+
   - name: platform-alerts
     rules:
+      # --- credentials that expire (B5, B99) ------------------------------------------------
+      - alert: CredentialExpiring
+        # Urgent although there is a week left, because only urgent alerts reach Telegram.
+        # Alertmanager repeats it once a day, not every 4 hours.
+        expr: platform:credential_expires:timestamp_seconds - time() < 7 * 86400
+        labels:
+          tier: urgent
+          decision: B99
+        annotations:
+          summary: "Replace the {{ $labels.credential }} key"
+          description: >-
+            {{ $labels.credential }} expires within 7 days, or already has. Create a new
+            key, run scripts/new-secret.sh {{ $labels.credential }}, have the Mac fetch its
+            secrets again, revoke the old key, then update the date in
+            mac/monitoring/rules/platform.yml.
+
       # --- the watchman (B102) ------------------------------------------------------------
       - alert: WatchmanSilent
         # Both paths to the watchman are dead: the heartbeat has not been accepted for 10
