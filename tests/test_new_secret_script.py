@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -24,6 +25,8 @@ args = sys.argv[1:]
 body = open("/dev/stdin").read() if "file:///dev/stdin" in args else ""
 with open(os.environ["LOG"], "a") as log:
     log.write(json.dumps({"args": args, "body": body}) + "\\n")
+if "--service-endpoint" in args:
+    sys.exit("no such option")  # the kms commands call it --endpoint
 if args[:3] == ["vault", "secret", "list"]:
     print(os.environ.get("EXISTING", ""), end="")
 elif "vault" in args and "get" in args:
@@ -91,3 +94,25 @@ def test_a_wrong_value_or_name_never_reaches_oracle(tmp_path, name, answers):
     done, calls = run(tmp_path, name, answers)
     assert done.returncode != 0
     assert calls == []
+
+
+def test_no_pattern_repeats_more_than_macos_allows():
+    # Above 255, bash on macOS rejects every value; Linux allows more, so CI wouldn't notice.
+    counts = [int(n) for n in re.findall(r"\{\d+,(\d+)\}", SCRIPT.read_text())]
+    assert counts and max(counts) <= 255
+
+
+def test_the_state_move_sends_the_whole_access_key(tmp_path):
+    """The secret half ends in "=", which a split on "=" would lose."""
+    script = (SCRIPT.parent / "oci-state-to-bucket.sh").read_text()
+    function = re.search(r"^key_status\(\) \{.*?^\}", script, re.MULTILINE | re.DOTALL).group(0)
+    creds = tmp_path / "credentials"
+    creds.write_text("[other]\naws_access_key_id = no\naws_secret_access_key = no\n"
+                     "[oci-tfstate]\naws_access_key_id = id1\naws_secret_access_key = ab/c+d=\n")
+    curl = tmp_path / "curl"
+    curl.write_text("#!/bin/sh\ncat\n")
+    curl.chmod(0o755)
+    done = subprocess.run(
+        ["bash", "-c", f"profile=oci-tfstate creds={creds} region=r namespace=n\n{function}\nkey_status"],
+        env=os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}"}, capture_output=True, text=True, check=True)
+    assert done.stdout == 'user = "id1:ab/c+d="\n'

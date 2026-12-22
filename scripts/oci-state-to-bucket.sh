@@ -84,8 +84,11 @@ fi
 # touches the state until this one works. curl reads the key from standard input, so it
 # never shows in the process list.
 key_status() {
-  awk -F' *= *' -v p="[$profile]" '/^\[/{s=($0==p)} s && $1=="aws_access_key_id"{i=$2}
-    s && $1=="aws_secret_access_key"{k=$2} END{printf "user = \"%s:%s\"\n", i, k}' "$creds" \
+  # The secret itself ends in "=", so cut only the name and the first "=" off each line.
+  awk -v p="[$profile]" '/^\[/{s=($0==p)}
+    s && sub(/^aws_access_key_id *= */, ""){i=$0}
+    s && sub(/^aws_secret_access_key *= */, ""){k=$0}
+    END{printf "user = \"%s:%s\"\n", i, k}' "$creds" \
     | curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -K - --head \
         --aws-sigv4 "aws:amz:${region}:s3" \
         "https://${namespace}.compat.objectstorage.${region}.oraclecloud.com/platform-tfstate" || true

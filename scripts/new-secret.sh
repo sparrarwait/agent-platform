@@ -35,6 +35,7 @@ ask() {  # prompt, extended regex for the whole value, what it should look like;
   fi
 }
 
+# macOS allows a repeat count of at most 255.
 # Every pattern below excludes quotes and backslashes, so the values are safe inside JSON.
 case "$name" in
   mac-telegram-alerts | telegram-alerts)
@@ -46,9 +47,9 @@ case "$name" in
     ask "Claude API key" '^sk-ant-[A-Za-z0-9_-]{20,200}$' "a key starting sk-ant-"
     value="$answer" ;;
   t212-demo-api)
-    ask "Trading 212 Practice API key" '^[A-Za-z0-9_+/=.-]{8,256}$' "letters and numbers, at least 8"
+    ask "Trading 212 Practice API key" '^[A-Za-z0-9_+/=.-]{8,255}$' "letters and numbers, at least 8"
     api_key="$answer"
-    ask "Trading 212 Practice API secret" '^[A-Za-z0-9_+/=.-]{8,256}$' "letters and numbers, at least 8"
+    ask "Trading 212 Practice API secret" '^[A-Za-z0-9_+/=.-]{8,255}$' "letters and numbers, at least 8"
     value="{\"api_key\":\"$api_key\",\"api_secret\":\"$answer\"}" ;;
   tailscale-watchman-authkey)
     ask "Tailscale auth key" '^tskey-auth-[A-Za-z0-9-]{10,200}$' "a key starting tskey-auth-"
@@ -73,7 +74,7 @@ if [ -n "$existing" ] && [ "$existing" != "null" ]; then
   echo "Replaced $name. Revoke the old value where it came from."
 else
   endpoint=$(oci kms management vault get --vault-id "$vault" --query 'data."management-endpoint"' --raw-output)
-  key=$(oci kms management key list --compartment-id "$comp" --service-endpoint "$endpoint" \
+  key=$(oci kms management key list --compartment-id "$comp" --endpoint "$endpoint" \
     --query "data[?\"display-name\"=='platform-master' && \"lifecycle-state\"=='ENABLED'].id | [0]" --raw-output)
   if [ -z "$key" ] || [ "$key" = "null" ]; then
     echo "can't find the master key platform-master" >&2
