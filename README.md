@@ -45,10 +45,10 @@ controls are running rather than only designed.
 |---|---|---|
 | 0 | Repo foundation: CI security pipeline, decision log, hygiene tests | Done; repository settings applied by hand on 13 Dec 2026, adopted by `infra/github` on setup day |
 | 1 | Mac base: Brewfile, Ansible, hardening, attestation tests ([setup day](docs/mac-setup.md)) | Ready for the Mac |
-| 2 | Private network: Tailscale with ACL tests ([infra/tailscale](infra/tailscale)) | Ready to apply |
-| 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Code merged |
-| 4 | Secrets: Vault as store of record, rotation drill | Mac key, fetcher and Vault code ready; rotation drill not started |
-| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Mac stack and watchman receiver ready; alerting, dashboards and the ops agent (B99 to B104) planned |
+| 2 | Private network: Tailscale with ACL tests ([infra/tailscale](infra/tailscale)) | Deployed 22 Dec 2026 |
+| 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Deployed 22 Dec 2026 |
+| 4 | Secrets: Vault as store of record, rotation drill | The Mac reads its secrets from the Vault; rotation drill not started |
+| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Grafana stack, dashboards and Telegram alerts from both hosts running; the ops agent (B103, B104) planned |
 | 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Code and tests ready; root key created on setup day |
 | 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed by Ansible with rotating certificates; starts on setup day |
 | 8 | Local models: vllm-metal, quantisation comparison | Service, eval cases and harness ready; run on setup day |

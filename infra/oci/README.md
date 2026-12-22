@@ -212,20 +212,14 @@ number) and a pull request when M1 is agreed.
 
 ## Things to confirm on the first apply
 
-- The reporting database's access list accepts the NAT address on the free tier
-  (Oracle's docs describe ACLs for Autonomous Database generally, not Always Free
-  specifically).
+Confirmed on 22 December 2026: the access list works on the free tier (the database answers
+through the watchman's proxy), the dynamic group was created, state locking works, and the
+Mac's fetch by name works. Still open, or useful for a rebuild:
+
 - If the watchman fails with "Out of host capacity", set `TF_VAR_watchman_ad_index=2` and re-apply. The
   free Arm allowance is in availability domains 1 and 3 (indexes 0 and 2); domain 2 has none.
-- Dynamic groups: newer tenancies use identity domains; if the dynamic group fails to create, it moves to the Default domain in a follow-up.
 - Which OML features the free tier allows. The investment thread will run a small
   test once data is flowing.
-- The state lock: if `oci-state-to-bucket.sh` fails on the lock file, Object Storage's
-  S3 API isn't honouring conditional writes. Set `use_lockfile = false` in
-  `backend.tf` (only one person applies).
-- The Mac's first secret fetch: Oracle maps fetching a secret by name to the same
-  permission as fetching it by ID, which the policy grants. If the fetch still
-  returns 404, the policy needs one more line scoped to the same two names.
 - The retention rule is created **unlocked**. Locking is permanent (not even Oracle
   Support can undo it), so it's a separate decision once backups have run cleanly.
 

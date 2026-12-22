@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import stat
 from pathlib import Path
 
@@ -322,3 +323,18 @@ def test_a_writable_alertmanager_directory_is_refused(settings, reg):
     shared.chmod(0o777)
     problems = fetch.run(settings, reg, vault(GOOD))
     assert len(problems) == 2 and all("writable by other accounts" in p for p in problems)
+
+
+def test_each_log_line_says_when(tmp_path, capsys, monkeypatch):
+    """The log keeps old runs: without a time, an old failure above a success looks new."""
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps(dict(good_settings(tmp_path), vault_id="vault")))
+    assert fetch.main(["run", "--settings", str(path)]) == 1
+    assert re.match(r"\d{4}-\d\d-\d\dT[\d:]{8}\+00:00 FAIL  settings: vault_id", capsys.readouterr().err)
+
+    path.write_text(json.dumps(good_settings(tmp_path)))
+    monkeypatch.setattr(fetch.registry_mod, "load", lambda _: None)
+    monkeypatch.setattr(fetch, "run", lambda *_: [])
+    monkeypatch.setattr(fetch, "plan", lambda *_: [1, 2, 3, 4])
+    assert fetch.main(["run", "--settings", str(path)]) == 0
+    assert re.match(r"\d{4}-\d\d-\d\dT[\d:]{8}\+00:00 Delivered 4 secret file\(s\)\.$", capsys.readouterr().out.strip())

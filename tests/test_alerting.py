@@ -115,7 +115,9 @@ def test_expiry_reminder_starts_7_days_before_and_keeps_firing(tmp_path):
         rule = by_name()["CredentialExpiring"]
         return {
             "name": f"at {when}", "interval": "1m", "start_timestamp": when, "input_series": [],
-            "alert_rule_test": [{"eval_time": "0m", "alertname": "CredentialExpiring", "exp_alerts": [
+            # Not at 0m: promtool runs the rule groups in no fixed order, so on the first tick
+            # the alert can be judged before the date it reads has been recorded.
+            "alert_rule_test": [{"eval_time": "2m", "alertname": "CredentialExpiring", "exp_alerts": [
                 {"exp_labels": {"tier": "urgent", "decision": "B99", "credential": c},
                  "exp_annotations": {k: v.replace("{{ $labels.credential }}", c)
                                      for k, v in rule["annotations"].items()}}
