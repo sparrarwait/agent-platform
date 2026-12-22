@@ -350,8 +350,22 @@ def test_the_drift_check_runs_on_mondays(world):
 def test_the_digest_uses_the_local_model_and_keeps_the_facts(world):
     ops(world).tick()
     [digest] = world.kinds("ops.digest")
-    assert digest["text"] == "All is well." and "Mac disk used: no data" in digest["facts"]
+    assert digest["text"] == "No alert is firing now.\n\nAll is well." and "Mac disk used: no data" in digest["facts"]
     assert {b["model"] for b in world.bodies} == {"local"}
+
+
+def test_the_digest_opens_with_the_alerts_whatever_the_model_says(world):
+    """On the Mac the local model wrote "nothing needs attention" on a day with two urgent alerts."""
+    world.metrics = lambda promql, at: [
+        ({"alertname": "KillSwitchEngaged", "tier": "digest"}, 600.0), ({"alertname": "WatchmanSilent", "tier": "urgent"}, 9.0),
+        ({"alertname": "DiskNearlyFull", "tier": "urgent"}, 30.0)] if "ALERTS" in promql else []
+    ops(world).digest([alert("KillSwitchEngaged", "digest"), alert("DiskNearlyFull")], NOW)
+    [digest] = world.kinds("ops.digest")
+    assert digest["text"].startswith(
+        "Firing now: DiskNearlyFull (urgent), KillSwitchEngaged. "
+        "Urgent alerts in the last 24 hours that have since stopped: WatchmanSilent.\n\n")
+    assert "WatchmanSilent (urgent): fired for about 9 minutes in all, over now" in digest["facts"]
+    assert "DiskNearlyFull (urgent): fired for about 30 minutes in all, still firing" in digest["facts"]
 
 
 def test_a_failed_model_still_leaves_a_digest(world):
@@ -371,7 +385,7 @@ def test_every_block_stays_under_the_tool_result_cap():
             return [({"alertname": f"A{i}", "tier": "digest"}, 1.0) for i in range(500)]
 
     noisy = Noisy()
-    blocks = [evidence.error_counts(noisy, NOW), evidence.fired(noisy, NOW),
+    blocks = [evidence.error_counts(noisy, NOW), evidence.fired([], evidence.last_day(noisy, NOW), NOW),
               evidence.table(noisy, "t", evidence.HEALTH, NOW),
               *evidence.logs_around(noisy, "BackupMissed", NOW, NOW)]
     assert all(len(b.render()) < 5500 for b in blocks)

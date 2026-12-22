@@ -192,22 +192,24 @@ class Ops:
     # --- the digest and the drift check --------------------------------------------------------------
 
     def digest(self, alerts: list[dict[str, Any]], now: datetime) -> None:
+        recent = evidence.last_day(self.appliance, now)
         self._write_up("digest", [
-            evidence.waiting(alerts, now), evidence.fired(self.appliance, now),
+            evidence.waiting(alerts, now), evidence.fired(alerts, recent, now),
             evidence.table(self.appliance, "Health", evidence.HEALTH, now),
             evidence.error_counts(self.appliance, now),
-        ], "Write today's digest.", now)
+        ], "Write today's digest.", now, evidence.headline(alerts, recent) + "\n\n")
 
     def drift(self, now: datetime) -> None:
         self._write_up("drift", [evidence.table(self.appliance, "This week", evidence.WEEK, now)],
                        "Write this week's drift check.", now)
 
-    def _write_up(self, job: str, blocks: list[Block], question: str, now: datetime) -> None:
+    def _write_up(self, job: str, blocks: list[Block], question: str, now: datetime,
+                  opening: str = "") -> None:
         """The facts are always kept beside the model's words, so a slip in the words can be seen."""
         try:
             text, model = self.models().ask("local", job, blocks, question, now), "local"
         except (ModelRefused, ApplianceError) as exc:
             text, model = f"The local model couldn't write this ({exc}). The facts are below.", None
         self.appliance.record(f"ops.{job}", {
-            "text": text[:4000], "model": model, "facts": "\n\n".join(b.render() for b in blocks)[:12000]})
+            "text": (opening + text)[:4000], "model": model, "facts": "\n\n".join(b.render() for b in blocks)[:12000]})
         self.log(f"wrote the {job}")

@@ -5,7 +5,8 @@ changed and will become a problem if nobody acts.
 Write at most 120 words of plain English.
 
 - Start with one sentence that says whether anything is drifting.
-- Compare this week with last week where both numbers are given. Copy numbers exactly.
+- Compare this week with last week only where both numbers are given. If last week has no data, say
+  it can't be compared yet, never that nothing changed. Copy numbers exactly.
 - Any container not running the image in the repository matters: say so first.
 - "no data" means nothing was measured. Say so. It does not mean zero or healthy.
 - Use only the facts given. Never guess a cause.
