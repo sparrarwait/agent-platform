@@ -138,7 +138,11 @@ def _tls(registry: Registry) -> dict[str, Any]:
     }
 
 
-def _ext_authz() -> dict[str, Any]:
+def _ext_authz(*, read_body: bool) -> dict[str, Any]:
+    """Ask OPA about each request. Only the model listener reads the body (for the model's name):
+    a CONNECT request has no end until the tunnel closes, so waiting for its body never finishes.
+    """
+    body = {"with_request_body": {"max_request_bytes": MAX_BODY_BYTES, "allow_partial_message": False}}
     return {
         "name": "envoy.filters.http.ext_authz",
         "typed_config": {
@@ -146,7 +150,7 @@ def _ext_authz() -> dict[str, Any]:
             "transport_api_version": "V3",
             "failure_mode_allow": False,  # fail closed: OPA down means nothing gets through
             "include_peer_certificate": True,
-            "with_request_body": {"max_request_bytes": MAX_BODY_BYTES, "allow_partial_message": False},
+            **(body if read_body else {}),
             "grpc_service": {"envoy_grpc": {"cluster_name": "opa"}, "timeout": "0.5s"},
         },
     }
@@ -282,13 +286,13 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
                 "route": {"cluster": "litellm", "timeout": "300s"},
                 "request_headers_to_add": [{"header": {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"},
                                             "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}],
-            }], [_ext_authz(), _router()]),
+            }], [_ext_authz(read_body=True), _router()]),
             registry,
         ),
         _listener(
             "egress", EGRESS_PORT,
             _hcm("egress", egress_routes, [
-                _ext_authz(),
+                _ext_authz(read_body=False),
                 {
                     "name": "envoy.filters.http.dynamic_forward_proxy",
                     "typed_config": {

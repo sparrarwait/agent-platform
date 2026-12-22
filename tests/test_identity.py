@@ -7,10 +7,12 @@ locked out within one certificate lifetime.
 from __future__ import annotations
 
 import copy
+import ssl
 from pathlib import Path
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
@@ -21,6 +23,7 @@ from agent_platform.identity.ca import (
     Issuer,
     SoftwareSigner,
     TrustBundle,
+    issue_system,
     verify_certificate,
 )
 from agent_platform.identity.requests import RequestVerifier, sign_request
@@ -104,6 +107,42 @@ def test_issued_certificate_proves_the_agent(issuer, trust):
     agent = verify_certificate(cert, trust, REGISTRY, NOW + timedelta(minutes=30))
     assert agent.name == "news"
     assert cert.not_valid_after_utc - NOW <= timedelta(hours=1)
+
+
+def test_a_real_tls_stack_accepts_the_agent_and_server_certificates(root, tmp_path):
+    """Envoy uses BoringSSL; OpenSSL checks the same chain rules, name constraints included."""
+    now = datetime.now(UTC)
+    live = Issuer.start(root, REGISTRY, now)
+    ca = tmp_path / "ca.pem"
+    ca.write_bytes(live.intermediate_cert.public_bytes(serialization.Encoding.PEM))
+
+    def context(side, cert, key):
+        pem = tmp_path / f"{side.name}.pem"
+        pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM) + key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        ctx = ssl.SSLContext(side)
+        ctx.load_cert_chain(pem)
+        ctx.load_verify_locations(ca)
+        ctx.verify_mode = ssl.CERT_REQUIRED
+        return ctx
+
+    server_key, agent_key = (ec.generate_private_key(ec.SECP256R1()) for _ in range(2))
+    server = context(ssl.PROTOCOL_TLS_SERVER, issue_system(live, "appliance", server_key.public_key(), now), server_key)
+    client = context(ssl.PROTOCOL_TLS_CLIENT, live.issue("execution", agent_key.public_key(), now), agent_key)
+
+    to_server, to_client = ssl.MemoryBIO(), ssl.MemoryBIO()
+    c = client.wrap_bio(to_client, to_server, server_hostname="appliance")
+    s = server.wrap_bio(to_server, to_client, server_side=True)
+    pending = [c, s]
+    for _ in range(10):
+        for end in list(pending):
+            try:
+                end.do_handshake()
+                pending.remove(end)
+            except ssl.SSLWantReadError:
+                pass
+    assert not pending
+    assert s.getpeercert()["subjectAltName"] == (("URI", "spiffe://platform/agent/execution"),)
 
 
 def test_unknown_agents_get_no_certificate(issuer):
@@ -291,6 +330,7 @@ def test_secure_enclave_signer_with_a_fake_helper(tmp_path):
     helper.write_text(f"""#!{sys.executable}
 import sys
 from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 k = serialization.load_pem_private_key(open({str(pem)!r}, "rb").read(), None)
 if sys.argv[1] == "pubkey":

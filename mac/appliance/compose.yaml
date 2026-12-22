@@ -13,6 +13,8 @@ name: appliance
 services:
   envoy:
     image: envoyproxy/envoy:distroless-v1.40.2@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded
+    labels:
+      config-sha256: "${ENVOY_CONFIG_SHA:-}"  # set by the playbook, so new config recreates it
     command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
     volumes:
       - ./generated/envoy.yaml:/etc/envoy/envoy.yaml:ro
@@ -53,6 +55,8 @@ services:
 
   litellm:
     image: ghcr.io/berriai/litellm:main-v1.83.14-stable@sha256:c81eb79cd4333c6cfe374c0ec929110fd23f0ee5f7fd198855a6fbddc77b83ba
+    labels:
+      config-sha256: "${LITELLM_CONFIG_SHA:-}"  # set by the playbook, so new config recreates it
     command: ["--config", "/etc/litellm/config.yaml", "--port", "4000"]
     volumes:
       - ./generated/litellm.yaml:/etc/litellm/config.yaml:ro

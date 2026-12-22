@@ -175,8 +175,8 @@
   vars:
     daemon_name: issuer
     daemon_template: "{{ playbook_dir }}/roles/appliance/templates/issuer.plist.j2"
-    # It reads the pin only when it starts.
-    daemon_reload: "{{ root_public is defined and root_public is not skipped }}"
+    # It reads the pin, and its own code, only when it starts.
+    daemon_reload: "{{ (root_public is defined and root_public is not skipped) or platform_code.changed }}"
   when: identity_ready | bool
 
 - name: Wait for the first trust set
@@ -194,11 +194,25 @@
     msg: "The appliance is prepared but not started. Missing: {{ appliance_missing | join(', ') }}"
   when: appliance_missing | length > 0
 
+# Envoy and LiteLLM read their config only when they start, and docker-compose doesn't notice
+# when a mounted file changes. A label with the file's checksum makes it recreate them.
+- name: Fingerprint the config Envoy and LiteLLM start from
+  ansible.builtin.stat:
+    path: "{{ appliance_dir }}/generated/{{ item }}.yaml"
+    checksum_algorithm: sha256
+  loop: [envoy, litellm]
+  register: appliance_config
+  become: true
+  when: appliance_missing | length == 0
+
 - name: Start the appliance
   ansible.builtin.command:
     argv: [docker-compose, --project-directory, "{{ appliance_dir }}", up, --detach, --remove-orphans, --wait, --wait-timeout, "300"]
     chdir: "{{ appliance_dir }}"
-  environment: "{{ platform_docker_env }}"
+  environment: >-
+    {{ platform_docker_env | combine({
+      'ENVOY_CONFIG_SHA': appliance_config.results[0].stat.checksum,
+      'LITELLM_CONFIG_SHA': appliance_config.results[1].stat.checksum}) }}
   changed_when: true
   become: true
   become_user: "{{ platform_user }}"

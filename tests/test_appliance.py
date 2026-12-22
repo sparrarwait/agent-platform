@@ -331,6 +331,16 @@ def test_agents_network_has_no_way_out():
     assert "internal" not in nets["egress"]
 
 
+def test_only_the_model_listener_waits_for_a_request_body():
+    """A CONNECT request's body never ends, so waiting for it would hang every tunnel."""
+    listeners = {li["name"]: li for li in render.envoy_config(REGISTRY, WATCHMAN)["static_resources"]["listeners"]}
+    for name, reads_body in (("models", True), ("egress", False)):
+        filters = listeners[name]["filter_chains"][0]["filters"][0]["typed_config"]["http_filters"]
+        authz = filters[0]
+        assert authz["name"] == "envoy.filters.http.ext_authz", "OPA is asked first"
+        assert ("with_request_body" in authz["typed_config"]) is reads_body
+
+
 def test_envoy_is_the_only_door_from_the_agents_network():
     on_agents = [n for n, s in SERVICES.items() if "agents" in s["networks"]]
     assert on_agents == ["envoy"]

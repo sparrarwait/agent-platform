@@ -445,6 +445,24 @@ def test_the_macs_ocids_stay_out_of_the_repo():
             assert task["ansible.builtin.slurp"]["src"].endswith("_public.pem")
 
 
+def test_new_code_and_config_reach_the_running_appliance():
+    """The issuer, Envoy and LiteLLM read theirs only when they start."""
+    tasks = {t["name"]: t for t in yaml.safe_load((ROLES / "appliance" / "tasks" / "main.yml").read_text())}
+    issuer = next(t for n, t in tasks.items() if n.startswith("Issuer daemon"))
+    assert "platform_code.changed" in issuer["vars"]["daemon_reload"]
+    copied = [t for t in yaml.safe_load((ROLES / "attestation" / "tasks" / "main.yml").read_text())
+              if t.get("register") == "platform_code"]
+    assert copied and "src/agent_platform" in copied[0]["ansible.builtin.copy"]["src"]
+
+    services = yaml.safe_load((ROOT / "mac" / "appliance" / "compose.yaml").read_text())["services"]
+    order = tasks["Fingerprint the config Envoy and LiteLLM start from"]["loop"]
+    env = tasks["Start the appliance"]["environment"]
+    for i, name in enumerate(order):
+        var = f"{name.upper()}_CONFIG_SHA"
+        assert f"'{var}': appliance_config.results[{i}].stat.checksum" in env
+        assert var in services[name]["labels"]["config-sha256"]
+
+
 def test_issuer_runs_as_platform_user_from_the_root_owned_venv():
     plist = _plist("appliance", "issuer.plist.j2")
     assert plist["UserName"] == VARS["platform_user"]
