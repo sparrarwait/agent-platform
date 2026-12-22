@@ -93,8 +93,8 @@ B21:
   state: deployed
   tests: [test_canary.py::test_scanner_flags_a_planted_secret]
 B22:
-  state: built
-  review: Settings live in infra/github; a plan from Chris's machine should show no drift.
+  state: deployed
+  review: Settings live in infra/github; a plan from the Mac should show no drift.
 B23:
   state: deployed
   tests: [test_decision_guards.py::test_b14_b23_repository_settings_code_keeps_the_agreed_settings]
