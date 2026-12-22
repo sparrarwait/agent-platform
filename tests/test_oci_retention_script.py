@@ -28,8 +28,8 @@ verb, args = sys.argv[3], sys.argv[4:]
 opt = lambda name: args[args.index(name) + 1]
 assert opt("--bucket-name") == "platform-backups"
 if verb == "list":
-    if objects:
-        print(json.dumps({"data": [{"name": n} for n in objects]}))
+    # As the real CLI answers: no "data" at all when nothing matches.
+    print(json.dumps({"prefixes": []} | ({"data": [{"name": n} for n in objects]} if objects else {})))
     sys.exit()
 name = opt("--name")
 assert name.startswith("drill/retention-test-"), "never touch a real backup"

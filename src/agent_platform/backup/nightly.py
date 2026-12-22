@@ -95,11 +95,14 @@ class Bucket:
 
     def journal_copies(self) -> list[str]:
         """Names of the journal copies, oldest first."""
-        out = self._oci("list", "--prefix", JOURNAL_PREFIX, "--all", "--output", "json").strip()
-        if not out:
-            return []  # the CLI prints nothing for an empty list
+        out = self._oci("list", "--prefix", JOURNAL_PREFIX, "--all", "--output", "json")
         try:
-            names = [o["name"] for o in json.loads(out)["data"]]
+            answer = json.loads(out)
+            # With nothing to list the CLI leaves "data" out and prints only "prefixes". Any
+            # other shape is an error: mistaking it for an empty bucket would skip the check
+            # against the last copy.
+            objects = [] if set(answer) == {"prefixes"} else answer["data"]
+            names = [o["name"] for o in objects]
         except (ValueError, KeyError, TypeError):
             raise BackupError("unexpected answer when listing the bucket") from None
         return sorted(n for n in names if JOURNAL_NAME.match(n))

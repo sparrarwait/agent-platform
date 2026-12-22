@@ -23,13 +23,11 @@ trap 'rm -rf "$work"' EXIT
 listing=$(oci os object list --bucket-name "$bucket" --prefix drill/retention-test- --all) \
   || { echo "FAIL  could not list $bucket; are you signed in?" >&2; exit 2; }
 
-# The CLI prints nothing for an empty list. A file made in the last 28 days is still protected.
-name=""
-if [ -n "$listing" ]; then
-  name=$(jq -r '(now - 28 * 86400 | strftime("%Y%m%d")) as $oldest
-    | [.data[].name | select(capture("^drill/retention-test-(?<day>[0-9]{8})(T[0-9]{6}Z)?\\.txt$").day > $oldest)]
+# With nothing to list the CLI leaves "data" out and prints only "prefixes". A file made in
+# the last 28 days is still protected.
+name=$(jq -er '(now - 28 * 86400 | strftime("%Y%m%d")) as $oldest
+    | [(if keys == ["prefixes"] then empty else .data[].name end) | select(capture("^drill/retention-test-(?<day>[0-9]{8})(T[0-9]{6}Z)?\\.txt$").day > $oldest)]
     | max // ""' <<<"$listing") || { echo "FAIL  unexpected answer when listing $bucket" >&2; exit 2; }
-fi
 if [ -z "$name" ]; then
   name="drill/retention-test-$(date -u +%Y%m%d).txt"
   echo "Test file for scripts/oci-retention-test.sh. It holds nothing." >"$work/test.txt"
