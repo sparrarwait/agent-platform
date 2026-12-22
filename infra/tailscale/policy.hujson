@@ -1,5 +1,6 @@
 // Tailnet policy for the agent platform (decisions B4, B32 to B34).
 // Applied by OpenTofu from infra/tailscale; Tailscale rejects the apply if any test fails.
+// OpenTofu renders this file as a template; admin_login is its only variable.
 // Comments are whole lines starting with // so tests/test_tailscale_policy.py can parse this.
 // Default deny: anything not granted below is blocked.
 {
@@ -57,8 +58,11 @@
       "accept": ["tag:mac:9100"],
       "deny": ["tag:mac:22", "tag:mac:3000", "tag:mac:8000", "tag:mac:4000", "tag:mac:2375"]
     },
+    // Tailscale's tests need a real login as the source, not an autogroup. OpenTofu fills it
+    // in from var.admin_login, so no email address is in this file (B34). It also proves that
+    // the login really is covered by autogroup:admin above.
     {
-      "src": "autogroup:admin",
+      "src": "${admin_login}",
       "proto": "tcp",
       "accept": ["tag:mac:3000", "tag:watchman:3129"],
       "deny": ["tag:mac:22", "tag:mac:9100", "tag:mac:8000", "tag:watchman:22", "tag:watchman:9101"]
