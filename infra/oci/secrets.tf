@@ -1,4 +1,4 @@
-# Runtime secrets the Mac reads from Vault (decisions B5, B61, B99 and B144).
+# Runtime secrets the Mac reads from Vault (decisions B5, B61, B99, B144 and B146).
 #
 # OpenTofu creates the names and the access, never the values: secret values
 # would end up in state. Chris creates each secret once in Cloud Shell
@@ -12,6 +12,7 @@ locals {
     anthropic = "anthropic-platform"  # Claude API key; the $5 monthly limit is set on the key at Anthropic
     telegram  = "mac-telegram-alerts" # {"token": "...", "chat_id": "..."}: the Mac's own alert bot, never the watchman's (B99)
     reporting = "reporting-db-reader" # {"host": "...", "password": "..."}: the reporting database's read-only login (B144)
+    tiingo    = "tiingo-api"          # Tiingo key: daily US share prices, free plan (B146)
   }
 }
 

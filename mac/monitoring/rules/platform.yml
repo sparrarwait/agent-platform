@@ -280,6 +280,18 @@ groups:
             Oracle stops a free database after 7 days without a connection, and may delete it
             90 days later. The reason is in /var/log/agent-platform/reporting-check.log.
 
+      - alert: PricesNotFetched
+        expr: time() - platform_prices_last_run_timestamp_seconds > 3 * 86400
+        for: 10m
+        labels:
+          tier: digest
+          decision: B146
+        annotations:
+          summary: Share prices have not been fetched for 3 days
+          description: >-
+            The strategy sweeps carry on with the prices they have. The reason is in
+            /var/log/agent-platform/prices.log.
+
       # --- backups (B132) --------------------------------------------------------------------
       - alert: BackupMissed
         # Urgent, because until it is fixed the Mac may hold the only copy of the record.

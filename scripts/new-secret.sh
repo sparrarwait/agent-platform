@@ -17,6 +17,7 @@ usage: scripts/new-secret.sh <name>
   anthropic-platform          the Claude API key, from a workspace with a $5 limit
   t212-demo-api               the Trading 212 Practice key (key and secret)
   tailscale-watchman-authkey  the watchman's one-off Tailscale key, tag:watchman
+  tiingo-api                  the Tiingo key, from a free account
   reporting-db-reader         made by scripts/reporting-db.sh reader, not by hand
 TXT
   exit 2
@@ -54,6 +55,9 @@ case "$name" in
     value="{\"api_key\":\"$api_key\",\"api_secret\":\"$answer\"}" ;;
   tailscale-watchman-authkey)
     ask "Tailscale auth key" '^tskey-auth-[A-Za-z0-9-]{10,200}$' "a key starting tskey-auth-"
+    value="$answer" ;;
+  tiingo-api)
+    ask "Tiingo API token" '^[A-Za-z0-9]{20,80}$' "letters and numbers, at least 20"
     value="$answer" ;;
   reporting-db-reader)
     ask "Reporting database host" '^[A-Za-z0-9.-]+\.oraclecloudapps\.com$' "a name ending .oraclecloudapps.com"

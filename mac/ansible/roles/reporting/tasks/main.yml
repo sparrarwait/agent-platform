@@ -17,3 +17,12 @@
     daemon_name: reporting-check
     daemon_template: "{{ playbook_dir }}/roles/reporting/templates/reporting-check.plist.j2"
   when: oci_configured
+
+- name: Fetch daily share prices for the strategy sweeps (B146)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: prices
+    daemon_template: "{{ playbook_dir }}/roles/reporting/templates/prices.plist.j2"
+  when: oci_configured

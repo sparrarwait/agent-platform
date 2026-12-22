@@ -54,6 +54,23 @@ tests:
               summary: The reporting database has not been read for 3 days
               description: Oracle stops a free database after 7 days without a connection, and may delete it 90 days later. The reason is in /var/log/agent-platform/reporting-check.log.
 
+  - name: no share prices for 3 days is a digest item
+    interval: 5m
+    input_series:
+      - series: 'platform_prices_last_run_timestamp_seconds{job="mac"}'
+        values: '0x900'
+    alert_rule_test:
+      - eval_time: 71h
+        alertname: PricesNotFetched
+        exp_alerts: []
+      - eval_time: 73h
+        alertname: PricesNotFetched
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B146, job: mac}
+            exp_annotations:
+              summary: Share prices have not been fetched for 3 days
+              description: The strategy sweeps carry on with the prices they have. The reason is in /var/log/agent-platform/prices.log.
+
   - name: OPA refusals jumping above a week's baseline is a digest item
     interval: 5m
     input_series:
