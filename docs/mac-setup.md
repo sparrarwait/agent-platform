@@ -139,13 +139,10 @@ sudo tailscale up --advertise-tags=tag:mac
 ## 9. OCI, part 1: everything except the watchman
 
 The watchman reads its Tailscale key from the Vault once, when it first boots, so the
-Vault and its secrets must exist first. Bitwarden's command line needs unlocking before
-the OCI steps can read the database password from it:
-
-```sh
-bw login          # once; then each session:
-export BW_SESSION="$(bw unlock --raw)"
-```
+Vault and its secrets must exist first. In the Bitwarden app, create a login item named
+`oci-reporting-admin` with a generated password of 20 to 30 letters and numbers: at least
+one upper case letter, one lower case letter and one number, and not containing "admin".
+You paste it into the Terminal in the next part, so Bitwarden's command line isn't needed.
 
 From your admin account, follow "Apply from the Mac" in
 [infra/oci/README.md](../infra/oci/README.md) steps 1 to 3, but run the first apply

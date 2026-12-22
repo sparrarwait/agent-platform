@@ -51,8 +51,13 @@ OpenTofu reads the same profile: `oci_auth` defaults to `SecurityToken` and
 cd ~/agent-platform/infra/oci
 export TF_VAR_tenancy_ocid=$(awk -F= '/^\[agent-platform\]/{s=1;next} /^\[/{s=0} s&&$1=="tenancy"{print $2}' ~/.oci/config)
 export TF_VAR_alert_email="you@example.com"                  # your address
-export TF_VAR_reporting_admin_password="$(bw get password oci-reporting-admin)"   # from Bitwarden
+read -rs TF_VAR_reporting_admin_password && export TF_VAR_reporting_admin_password
+echo ${#TF_VAR_reporting_admin_password}                     # its length, to check the paste
 ```
+
+The `read` line waits for the `oci-reporting-admin` password, copied from the Bitwarden app;
+nothing shows as you paste. Run it on its own, then the `echo`. When you've finished,
+`unset TF_VAR_reporting_admin_password`.
 
 **3. First apply only.** The state bucket doesn't exist yet, so keep state on the
 Mac's encrypted disk for this one run:
