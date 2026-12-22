@@ -123,7 +123,7 @@ build.
 | 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39, B132, B133 | built |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
 | | 3.3 Reporting database and the nightly Parquet copy | B35, B111 (and B112, reserved, not written yet) | planned |
-| | 3.4 OCI batch capacity in use | B107 to B110 | planned |
+| | 3.4 OCI batch capacity in use | B107 to B110, B134 to B137 | planned |
 | 4 Platform core and SRE | 4.1 Root of trust and issuer | B6, B46, B83, B105 | deployed |
 | | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | built |
 | | 4.3 Local model and the 4-bit versus 8-bit comparison | B10, B11, B31, B52 to B55 | deployed |
@@ -180,7 +180,7 @@ check `tailscale status` by hand each day and note it in the reality log.
 | 3.1 Backups | Nightly journal copy to `platform-backups`, and a restore that verifies the hash chain ([restoring](restore.md)); state for every root in its bucket | A restore of last night's copy to a scratch path verifies; deleting the copy is refused by retention |
 | 3.2 Broker route | Envoy's broker listener to the watchman's 3128 proxy | A test CONNECT to `demo.trading212.com` leaves from the watchman's NAT address; any other host is refused |
 | 3.3 Reporting database | B35 and B111: Parquet export, bucket, load | One night's Parquet lands and loads; the database holds a copy only, nothing writes back |
-| 3.4 Batch capacity | B107 to B110 jobs on OCI at lowest priority | Utilisation visible in Grafana; the $1 tripwire stays silent |
+| 3.4 Batch capacity | B107 to B110 jobs on OCI at lowest priority; sweeps in the reporting database (B134 to B137) | Utilisation visible in Grafana; the database averages 80% CPU for three days; the $1 tripwire stays silent |
 
 3.1 must pass before any journal entry you can't recreate (wave 6a). 3.3 and 3.4 have no
 data to work on until wave 6b, so they wait for it.
