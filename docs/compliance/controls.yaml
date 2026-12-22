@@ -185,9 +185,9 @@ controls:
     tests: [test_heartbeat.py::test_telegram_uses_verified_tls]
   - id: CSF:PR.DS-11
     title: Backups of data are created, protected, maintained and tested
-    status: gap
-    decisions: [B37]
-    gap: Increment 9. The backups bucket exists with retention, but nothing copies the journal to it and no restore drill has run.
+    status: partial
+    decisions: [B37, B132]
+    gap: The nightly backup is written and tested but has not run on the Mac yet, and no restore drill has run.
   - id: CSF:PR.PS-01
     title: Configuration management practices are established and applied
     status: met
@@ -221,7 +221,7 @@ controls:
     title: Mechanisms achieve resilience requirements in normal and adverse situations
     status: partial
     decisions: [B57, B58]
-    gap: Restart after power loss is covered; no tested restore from backup (increment 9), and Wi-Fi is a single link (B15).
+    gap: Restart after power loss is covered; no restore drill has run yet (B132), and Wi-Fi is a single link (B15).
   - id: CSF:DE.CM-01
     title: Networks and network services are monitored for adverse events
     status: met
@@ -256,8 +256,9 @@ controls:
     gap: The watchman rebuilds from cloud-init; the Mac has no written rebuild-and-restore runbook beyond setup day.
   - id: CSF:RC.RP-03
     title: The integrity of backups and other restoration assets is verified
-    status: gap
-    gap: Increment 9. Add a restore drill that verifies the journal's hash chain after restoring.
+    status: partial
+    decisions: [B132]
+    gap: Every backup is restored and its hash chain verified in code; the drill in docs/restore.md has not run yet.
   - id: CSF:GV.RR-02
     title: Roles, responsibilities and authorities are established and communicated
     status: met
@@ -417,9 +418,9 @@ controls:
     decisions: [B42, B81, B52]
   - id: SP800-53:CP-9
     title: System backup
-    status: gap
-    decisions: [B37]
-    gap: Increment 9 (see CSF PR.DS-11).
+    status: partial
+    decisions: [B37, B132]
+    gap: Not running yet (see CSF PR.DS-11).
   - id: SP800-53:CP-10
     title: System recovery and reconstitution
     status: partial
@@ -671,7 +672,7 @@ controls:
     status: partial
     decisions: [B19, B37]
     note: Data stays in uk-london-1.
-    gap: Backups are not yet written to the bucket (increment 9).
+    gap: The nightly backup (B132) has not run on the Mac yet.
   - id: CSP:3
     title: Separation between customers
     status: inherited

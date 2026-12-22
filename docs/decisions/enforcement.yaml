@@ -528,3 +528,17 @@ B131:
     - test_investment.py::test_exits_go_before_entries
     - test_investment.py::test_execution_is_registered_for_trading212_demo_only
   review: Seven clean reconciliations in a row against Trading 212 demo, and the 3.1 backup holding them, are the wave 6a exit test on the real account.
+B132:
+  state: built
+  tests:
+    - test_backup.py::test_a_copy_restores_with_its_chain_intact
+    - test_backup.py::test_a_replaced_journal_is_refused
+    - test_backup.py::test_a_copy_that_reads_back_differently_fails
+    - test_backup.py::test_a_failed_run_records_the_attempt_but_no_success
+    - test_oci_network.py::test_the_mac_can_add_and_read_backups_but_never_replace_or_delete_them
+    - test_mac_ansible.py::test_backup_runs_nightly_and_after_a_restart_from_root_owned_code
+  review: The restore drill in docs/restore.md, every three months.
+B133:
+  state: built
+  tests: [test_oci_network.py::test_every_root_keeps_its_state_in_the_bucket_under_its_own_name]
+  review: No terraform.tfstate with resources in it is left under infra/ on the Mac.

@@ -1,7 +1,7 @@
-# Two private, versioned buckets encrypted with the Vault master key:
-# - tfstate: OpenTofu state for all OCI and GitHub infrastructure
-# - backups: encrypted nightly journal and Mac backups, kept 30 days and
-#   not overwritable (retention rule)
+# Two private buckets encrypted with the Vault master key:
+# - tfstate: versioned OpenTofu state for every root module
+# - backups: nightly copies of the journal and of the Mac's own settings files, which
+#   can't be overwritten or deleted for 30 days (retention rule)
 # Always Free covers 20 GB in total.
 
 data "oci_objectstorage_namespace" "this" {
@@ -72,4 +72,15 @@ resource "oci_objectstorage_bucket" "backups" {
   lifecycle {
     prevent_destroy = true
   }
+}
+
+# The Mac adds a new copy each night and reads copies back to prove they restore (B132).
+# It has no permission to overwrite or delete one, whatever the retention rule says.
+resource "oci_identity_policy" "mac_backups" {
+  compartment_id = oci_identity_compartment.platform.id
+  name           = "mac-adds-and-reads-backups"
+  description    = "The Mac may add, list and read objects in the backups bucket, never overwrite or delete them"
+  statements = [
+    "Allow group ${oci_identity_group.mac.name} to manage objects in compartment id ${oci_identity_compartment.platform.id} where all {target.bucket.name = '${oci_objectstorage_bucket.backups.name}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
+  ]
 }

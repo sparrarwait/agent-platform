@@ -218,6 +218,25 @@ groups:
             The nightly Parquet push to OCI has not succeeded for 36 hours. The reporting
             database stops after 7 idle days.
 
+      # --- backups (B132) --------------------------------------------------------------------
+      - alert: BackupMissed
+        # Urgent, because until it is fixed the Mac may hold the only copy of the record.
+        # The second half catches a backup that has been tried but has never once worked.
+        expr: |
+          (time() - max(platform_backup_last_success_timestamp_seconds) > 36 * 3600)
+          or
+          (max(platform_backup_last_attempt_timestamp_seconds) unless max(platform_backup_last_success_timestamp_seconds))
+        for: 2h
+        labels:
+          tier: urgent
+          decision: B132
+        annotations:
+          summary: The journal has not been backed up
+          description: >-
+            No backup of the journal has succeeded for 36 hours, or none ever has. The reason
+            is in /var/log/agent-platform/backup.log. If it says the journal no longer
+            contains an event, engage the kill switch and read docs/restore.md first.
+
       # --- the appliance's refusals (B7) ----------------------------------------------------
       - alert: EnvoyRefusalsHigh
         # More than 20 refusals in the last hour, and over three times the weekly rate.

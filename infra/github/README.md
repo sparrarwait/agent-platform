@@ -10,7 +10,7 @@ request, not clicking in the web UI.
 ```sh
 cd infra/github
 export GITHUB_TOKEN="$(gh auth token)"   # needs admin on the repo
-tofu init
+tofu init -backend-config="$HOME/.config/agent-platform/oci-backend.hcl"
 tofu plan     # read it: the first plan imports 3 resources and changes a few settings
 tofu apply
 ```
@@ -24,9 +24,9 @@ then makes these changes on top:
 
 ## State
 
-State stays on the machine that runs `tofu apply` for now (it is git-ignored and
-holds no secrets for these resources). Step 3 moves it to an encrypted OCI Object
-Storage bucket so it is backed up and shared.
+State is in the private, versioned `platform-tfstate` bucket (B133), under
+`github/terraform.tfstate`. The endpoint file and the credential are the ones
+`scripts/oci-state-to-bucket.sh` made for `infra/oci`.
 
 ## Drift
 

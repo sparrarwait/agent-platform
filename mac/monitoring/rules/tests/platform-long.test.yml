@@ -44,3 +44,39 @@ tests:
       - eval_time: 10170m
         alertname: EnvoyRefusalsHigh
         exp_alerts: []
+
+  - name: no successful backup for 36 hours is urgent
+    interval: 5m
+    input_series:
+      - series: 'platform_backup_last_attempt_timestamp_seconds{job="mac"}'
+        values: '0+300x500'
+      - series: 'platform_backup_last_success_timestamp_seconds{job="mac"}'
+        values: '0x500'
+    alert_rule_test:
+      - eval_time: 35h
+        alertname: BackupMissed
+        exp_alerts: []
+      - eval_time: 39h
+        alertname: BackupMissed
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B132}
+            exp_annotations:
+              summary: The journal has not been backed up
+              description: No backup of the journal has succeeded for 36 hours, or none ever has. The reason is in /var/log/agent-platform/backup.log. If it says the journal no longer contains an event, engage the kill switch and read docs/restore.md first.
+
+  - name: a backup that has never worked is urgent too
+    interval: 5m
+    input_series:
+      - series: 'platform_backup_last_attempt_timestamp_seconds{job="mac"}'
+        values: '0+300x60'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: BackupMissed
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: BackupMissed
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B132}
+            exp_annotations:
+              summary: The journal has not been backed up
+              description: No backup of the journal has succeeded for 36 hours, or none ever has. The reason is in /var/log/agent-platform/backup.log. If it says the journal no longer contains an event, engage the kill switch and read docs/restore.md first.
