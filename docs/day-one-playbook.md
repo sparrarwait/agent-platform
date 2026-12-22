@@ -120,7 +120,7 @@ build.
 | | 2.3 Power cut recovery | B57 | built |
 | | 2.4 Alertmanager, urgent and digest tiers | B99 | deployed |
 | | 2.5 Mac watches OCI | B9, B102 | built |
-| 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39, B132, B133 | built |
+| 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39, B132, B133 | deployed |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
 | | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | built |
 | | 3.4 OCI batch capacity in use | B107 to B110, B134 to B139 | planned |
@@ -385,3 +385,4 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 1.1 to 1.6 | Gate 1 passed, and with it setup day's final checks: `tofu plan` shows no changes in all three roots, all 11 `oci-attest.sh` checks pass, and the Mac's own bot delivered an urgent test and its recovery after the monitoring fix | Setup day is done. Next: backups (3.1), then the `ops` agent (4.5) | No |
 | 2026-12-22 | 3.1 | The first backup failed before uploading anything: `unexpected answer when listing the bucket`. With nothing to list, Oracle's command line leaves the list out of its answer, and the job took that for a broken reply. The test's stand-in had answered differently | The job accepts exactly that answer as an empty bucket and still refuses any other it can't read. The whole job was then run with the real command line against a stand-in server | Yes, until a backup passes |
 | 2026-12-22 | 3.1 | Passed: Oracle refused to delete a file from the backups bucket (403 `RetentionRuleViolation`), even for an administrator | `scripts/oci-retention-test.sh` repeats the test, and tries overwriting too | No |
+| 2026-12-22 | 3.1 | Passed: with the fix installed, the job's own retry at 17:35 backed up the journal (2 events) and both settings files. The drill, run from the admin account, restored the copy with its hash chain intact, and the settings match the originals. Oracle refused both overwriting and deleting | B39, B132 and B133 marked deployed. Still to see: the first scheduled run, at 03:30 on 23 December | No |

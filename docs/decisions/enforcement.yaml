@@ -157,7 +157,7 @@ B38:
     - test_oci_watchman.py::test_broker_proxy_reaches_only_trading212
     - test_oci_watchman.py::test_auth_key_fetch_retries_before_tailscale_up
 B39:
-  state: built
+  state: deployed
   tests:
     - test_journal.py::test_history_cannot_be_rewritten_through_sqlite
     - test_journal.py::test_tampering_behind_sqlites_back_is_detected
@@ -541,7 +541,7 @@ B131:
     - test_investment.py::test_execution_is_registered_for_trading212_demo_only
   review: Seven clean reconciliations in a row against Trading 212 demo, and the 3.1 backup holding them, are the wave 6a exit test on the real account.
 B132:
-  state: built
+  state: deployed
   tests:
     - test_backup.py::test_a_copy_restores_with_its_chain_intact
     - test_backup.py::test_a_replaced_journal_is_refused
@@ -552,7 +552,7 @@ B132:
     - test_oci_retention_script.py::test_being_signed_out_or_not_permitted_is_not_a_pass
   review: The restore drill and scripts/oci-retention-test.sh (docs/restore.md), every three months.
 B133:
-  state: built
+  state: deployed
   tests: [test_oci_network.py::test_every_root_keeps_its_state_in_the_bucket_under_its_own_name]
   review: No terraform.tfstate with resources in it is left under infra/ on the Mac.
 B134:
