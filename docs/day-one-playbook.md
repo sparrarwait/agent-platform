@@ -126,7 +126,7 @@ build.
 | | 3.4 OCI batch capacity in use | B107 to B110 | planned |
 | 4 Platform core and SRE | 4.1 Root of trust and issuer | B6, B46, B83, B105 | built |
 | | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | built |
-| | 4.3 Local model and the 4-bit versus 8-bit comparison | B10, B11, B31, B52 to B55 | built |
+| | 4.3 Local model and the 4-bit versus 8-bit comparison | B10, B11, B31, B52 to B55 | deployed |
 | | 4.4 Dashboards and appliance metrics | B100, B101 | built |
 | | 4.5 `ops` agent | B47, B103, B104 | planned |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
@@ -373,3 +373,5 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 4.2 | Every outbound tunnel, Trading 212's included, would have hung: Envoy waited for the body of a CONNECT request, which never ends, before asking OPA | Only the model listener reads the body. In the same rig, the kill switch refuses models and tunnels at once; with it off, only the local model and the demo broker get through | Yes, until the playbook is re-run |
 | 2026-12-22 | 4.2 | First run of the gateway test, before the two fixes above were installed: on the Mac, Envoy refuses clients with no certificate or a forged one on both listeners, nothing on the agents' network can reach the internet, the local model, OPA or LiteLLM directly, and OPA refuses a valid request while the kill switch is on. LiteLLM settles at 1.05 GB of 2 GB | The old gateway refused every certificate, so `scripts/gateway-test.sh` has to run again after the next playbook run. Still to see: a valid agent certificate going through Envoy on the Mac, which needs the first agent, and Envoy picking up a new certificate set | Yes, until the repeat passes |
 | 2026-12-22 | 4.3 | Nothing created the journal's directory, so the model comparison couldn't have saved its results. Found by reading the code before the first run | Created by hand for the first run; the playbook now creates it | No |
+| 2026-12-22 | 4.3 | Passed: Qwen3-8B scored 7 out of 10 at both 4 and 8 bits and failed the same three cases, all on format. The 4-bit version writes 18.5 tokens a second against 12.9 and needs about half the memory. Prometheus reads the model from inside Colima through `host.docker.internal:8000` | 4-bit stays the default. One failure was unfair: the case wanted the words "share buyback" without saying so. It now lists the allowed answers, so later scores aren't comparable with these two | No |
+| 2026-12-22 | 4.2 | The gateway test passed again after the playbook run that installed the certificate and tunnel fixes | Still to see: a valid agent certificate going through Envoy on the Mac, which needs the first agent | No |

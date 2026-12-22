@@ -53,12 +53,12 @@ B9:
   tests: [test_heartbeat.py::test_silence_alerts_once_then_recovers_once]
   review: The Mac does not yet monitor OCI; only the watchman monitors the Mac.
 B10:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_colima_daemon_runs_as_platform_user_with_fixed_resources
     - test_mac_ansible.py::test_brewfile_has_no_casks_and_only_reviewed_taps
 B11:
-  state: built
+  state: deployed
   tests: [test_mac_ansible.py::test_vllm_serves_the_chosen_variant_on_loopback_as_platform_user]
 B12:
   state: deployed
@@ -217,20 +217,20 @@ B51:
     - test_appliance.py::test_broker_host_goes_through_the_watchman_tunnel_only
     - test_appliance.py::test_live_broker_has_no_route_until_the_registry_grants_it
 B52:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_brewfile_has_no_casks_and_only_reviewed_taps
     - test_mac_ansible.py::test_every_tapped_formula_has_its_tap_declared
 B53:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_vllm_memory_share_stays_inside_the_model_budget
     - test_mac_ansible.py::test_litellm_routes_to_the_served_model_name
 B54:
-  state: built
+  state: deployed
   tests: [test_mac_ansible.py::test_model_variants_differ_only_in_bit_width]
 B55:
-  state: built
+  state: deployed
   tests:
     - test_models_compare.py::test_remote_endpoints_are_refused
     - test_models_compare.py::test_run_scores_records_and_reports
