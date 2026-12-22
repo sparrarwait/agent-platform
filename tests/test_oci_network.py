@@ -197,3 +197,15 @@ def test_the_reporting_feed_only_flows_one_way():
     assert "where target.bucket.name = 'platform-reporting-feed'" in service
     assert all(p.count("Allow ") == 1 for p in (mac, db, service))
     assert [p for p in policies if "dynamic_group.reporting" in p] == [db]
+
+
+def test_the_reporting_database_lets_in_only_our_own_network():
+    """Traffic from the watchman arrives through the service gateway, so the database sees a
+    private address. The network's ID must come with the subnet: a private range alone means
+    nothing to Oracle, and the network alone would let in more than the watchman's subnet."""
+    (db,) = blocks("oci_database_autonomous_database", tf_text())
+    allowed = re.search(r"whitelisted_ips\s*=\s*\[(.*?)\]", db, re.S).group(1)
+    assert [x.strip() for x in allowed.split(",") if x.strip()] == [
+        "oci_core_nat_gateway.egress.nat_ip",
+        '"${oci_core_vcn.platform.id};${var.private_subnet_cidr}"',
+    ]

@@ -23,10 +23,14 @@ resource "oci_database_autonomous_database" "reporting" {
 
   admin_password = var.reporting_admin_password
 
-  # Only the platform's NAT address may connect: the nightly push goes through
-  # the watchman's reporting proxy (port 3129), which leaves from it (B38).
+  # Only the watchman's subnet and the platform's NAT address may connect (B38, B141).
+  # The watchman reaches Oracle's own services through the service gateway, so the database
+  # sees its private address in our network and never the NAT address.
   # ACLs also cover APEX, Database Actions, Graph Studio and OML Notebooks.
-  whitelisted_ips             = [oci_core_nat_gateway.egress.nat_ip]
+  whitelisted_ips = [
+    oci_core_nat_gateway.egress.nat_ip,
+    "${oci_core_vcn.platform.id};${var.private_subnet_cidr}",
+  ]
   is_mtls_connection_required = true
 
   lifecycle {
