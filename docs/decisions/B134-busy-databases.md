@@ -1,6 +1,6 @@
-# B134 to B137: Keeping the free databases busy
+# B134 to B139: Keeping the free databases busy
 
-- **Status:** Proposed
+- **Status:** Agreed (signed off 2026-12-22)
 - **Date:** 2026-12-22
 
 ## Context
@@ -32,8 +32,24 @@ Facts, checked 22 December 2026:
   target for three days.
 - **B136:** Oracle's free metrics exporter runs on the watchman with its own read-only
   login, and its connections also keep the database awake.
-- **B137:** every variant is counted, and a result must beat luck before it can be
-  proposed for paper trading.
+- **B137:** every variant is counted, and a result must beat luck before it goes
+  into paper trading.
+- **B138:** every sweep answers a listed question that names what it could change.
+- **B139:** evidence, not approval, decides what happens in paper trading. Real money is
+  outside it.
+
+### How a result is used
+
+1. The `research` agent picks the next question. Until it is live, Claude Code does.
+2. A sweep tests variants of the mechanical rules against that question.
+3. A variant that passes the luck check starts as a paper portfolio by itself.
+4. After at least three months, a variant that passes B139's test replaces the current
+   paper rules. The journal and the digest say what changed and why.
+5. The investment agents choose from the shortlist those rules produce (B90). Their own
+   choices are never tested on past data, because the models may remember it (B91).
+
+Paper trading arrives with step 6c, after the wave 5 review. Until then the sweeps settle
+the starting rules for 6c and the baseline the agents have to beat in 6d.
 
 ### Order of work
 
@@ -43,7 +59,7 @@ Facts, checked 22 December 2026:
 3. The exporter, its Grafana panel and its alerts (B136).
 4. Price history: the Mac fetches free end-of-day prices (B94) and sends them by the same
    route. Only this part of step 6b moves forward.
-5. The matching check against the Python backtest, then sweeps (B135, B137).
+5. The matching check against the Python backtest, then sweeps (B135, B137, B138).
 6. The second database.
 
 Steps 1 to 5 are the aim for 31 December. The second database probably falls in January.
@@ -56,6 +72,7 @@ Steps 1 to 5 are the aim for 31 December. The second database probably falls in 
 | Only step 3.3 | Keeps the database awake but mostly idle |
 | Sweeps on the watchman only | Leaves the database's CPU unused |
 | Grafana's Oracle plugin | [Needs a paid plan](https://grafana.com/docs/plugins/grafana-oracle-datasource/latest/install/) |
+| Chris approving each candidate | Slow; paper trading can be undone, so evidence can decide (B139) |
 | Database Management | Free-tier support and cost not confirmed |
 
 ## Consequences
