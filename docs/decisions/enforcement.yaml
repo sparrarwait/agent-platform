@@ -268,11 +268,11 @@ B60:
   tests: [test_oci_network.py::test_state_backend_is_the_private_bucket_and_names_no_namespace]
   review: State has been migrated to the bucket with scripts/oci-state-to-bucket.sh and the local copy shredded. Only Chris can check this.
 B61:
-  state: built
+  state: deployed
   tests:
     - test_oci_network.py::test_mac_identity_reads_only_its_named_secrets
     - test_oci_network.py::test_no_live_trading212_secret_until_the_live_tier
-  review: The Anthropic workspace's monthly spend limit is $5. Only Chris can check this.
+  review: The Anthropic workspace's monthly spend limit is $5 (set on 22 December 2026). Only Chris can check this.
 B80:
   state: deployed
   tests:
@@ -357,7 +357,7 @@ B98:
     - test_tax_check.py::test_every_heads_up_carries_the_disclaimer
   review: The checks aren't wired into trade execution yet (no order code exists). When it is, call tax_check.check before each order and transfer, and refuse on a `stop`.
 B99:
-  state: built
+  state: deployed
   tests:
     - test_alerting.py::test_rule_files_pass_promtool_check
     - test_alerting.py::test_rule_unit_tests_pass
@@ -370,7 +370,7 @@ B99:
     - test_alerting.py::test_no_rule_depends_on_a_model_or_an_agent
     - test_secrets_fetch.py::test_the_mac_telegram_secret_is_not_the_watchmans
     - test_secrets_fetch.py::test_alertmanager_gets_the_telegram_files_it_reads
-  review: Setup day proves delivery (playbook 2.4) and that Alertmanager can read the 0644 Telegram files inside Colima. The reporting-push rule waits for B111 to write its timestamp, and the agent half of the certificate rule waits for the B121 scheduler's `platform_agents_scheduled`.
+  review: Delivery to Telegram was proven on 22 December 2026 (playbook 2.4). The reporting-push rule waits for B111 to write its timestamp, and the agent half of the certificate rule waits for the B121 scheduler's `platform_agents_scheduled`.
 B100:
   state: built
   tests:

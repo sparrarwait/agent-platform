@@ -113,12 +113,12 @@ build.
 | | 1.2 GitHub settings | B22, B23 | deployed |
 | | 1.3 Tailscale policy and devices | B4, B33, B34 | deployed |
 | | 1.4 OCI base, Vault, watchman | B3, B5, B19, B25, B37, B38, B58, B60, B96 | deployed |
-| | 1.5 Mac reads Vault | B59, B61, B80 | built |
+| | 1.5 Mac reads Vault | B59, B61, B80 | deployed |
 | | 1.6 Provider lock files committed | B3, B22 | deployed |
 | 2 Monitoring | 2.1 Mac stack published to the tailnet | B8, B40 | built |
 | | 2.2 Heartbeat and dead-man's switch to Telegram | B17, B41, B45 | built |
 | | 2.3 Power cut recovery | B57 | built |
-| | 2.4 Alertmanager, urgent and digest tiers | B99 | built |
+| | 2.4 Alertmanager, urgent and digest tiers | B99 | deployed |
 | | 2.5 Mac watches OCI | B9, B102 | built |
 | 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39 | not started |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
@@ -361,6 +361,7 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 1.4 | Passed: the watchman was built in 48 seconds and joined the tailnet five minutes later as `tag:watchman` only; all 11 `oci-attest.sh` checks pass; SSH is closed | Both proxies were then tested from the Mac: each reaches only its own site and refuses the others. The 1.4 decisions and B4 are marked deployed. Break-glass Run Command (B58) hasn't been tried | No |
 | 2026-12-22 | 1.5 | An apply from a new Terminal window without the Mac's public key would have deleted it, cutting the Mac off from its secrets. Found by reading the code, before it happened | Setup step 12 saves the public key in a git-ignored file OpenTofu always reads | No |
 | 2026-12-22 | 1.5 | The secrets fetcher refused the real vault ID: a vault's OCID has one part more than the made-up one in its tests | The check and the tests use the real shape | Yes, until the secrets are delivered |
-| 2026-12-22 | 1.5 | Passed: `Delivered 4 secret file(s).` after the vault ID fix. The log's old error, above the success and without a time, looked like a new one | B59 and B80 marked deployed; B61 waits for the $5 workspace limit to be confirmed. Each fetcher log line now starts with the time | No |
+| 2026-12-22 | 1.5 | Passed: `Delivered 4 secret file(s).` after the vault ID fix. The log's old error, above the success and without a time, looked like a new one | B59, B61 and B80 marked deployed; the Claude workspace has its $5 monthly limit. Its credit is prepaid ($20 at least) with no automatic top-up, so Claude calls stop if it runs out. Each fetcher log line now starts with the time | No |
 | 2026-12-22 | 2.2 | The watchman's first beats reported a failed attestation. The saved result came from 07:43, partway through the first setup run, and passing runs by hand never replaced it | A fresh run passed all 27 checks and the recovery message arrived. The playbook now ends by attesting again and saving the result | No |
 | 2026-12-22 | 1.4 | Any program on the Mac can use the watchman's Trading 212 proxy, because Tailscale's rules work per device | Nothing to change now: the proxy reaches only the demo site, and every call still needs the key, which only the platform account can read | No |
+| 2026-12-22 | 2.4 | Passed: the urgent test alert reached Telegram through the Mac's own bot | B99 marked deployed | No |
