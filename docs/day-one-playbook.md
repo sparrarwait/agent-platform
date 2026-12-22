@@ -58,7 +58,7 @@ Rules for the loop:
       in Bitwarden. Wave 2 cannot pass without them.
 - [ ] **Accounts open:** Tailscale; OCI in `uk-london-1` on Pay As You Go (B19);
       Trading 212 **Practice** account; an Anthropic workspace with a $5 limit (B50);
-      Bitwarden CLI logged in.
+      Bitwarden app signed in.
 - [ ] **OCI signing gap accepted on paper.** OCI API keys must be RSA and the Secure
       Enclave holds only P-256, so the Mac's Vault key is an RSA-3072 software key on the
       FileVault disk (B59, B61). Wave 5's threat model names it as an accepted risk.
