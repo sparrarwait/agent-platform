@@ -115,7 +115,7 @@ Delete the API key and that credential in the console when you're done.
 
 ## Secrets the Mac reads
 
-OpenTofu creates the Mac's identity and its permission to read three named secrets,
+OpenTofu creates the Mac's identity and its permission to read four named secrets,
 but never the values (they would end up in state). Create each one from your admin account
 after signing in (step 1). The script asks for each part, hides what you paste, checks its
 shape and never puts a value in shell history or on a command line:
@@ -125,6 +125,9 @@ shape and never puts a value in shell history or on a command line:
 ./scripts/new-secret.sh anthropic-platform   # the Claude API key
 ./scripts/new-secret.sh mac-telegram-alerts  # the Mac's own alert bot: token and chat ID
 ```
+
+The fourth, the reporting database's read-only login, makes itself (see "The reporting
+feed" below).
 
 - **Trading 212 demo key:** create it in the Practice account under Settings → API.
   Allow-list the address from `tofu output -raw egress_ip`, and leave every
@@ -196,7 +199,7 @@ snapshots bucket and nothing else.
 The snapshots bucket and its identity become a new decision and a pull request when M1 is
 agreed.
 
-## The reporting feed (B111, B112)
+## The reporting feed (B111, B112, B144)
 
 Each night at 04:15 the Mac adds a Parquet copy of the whole journal to
 `platform-reporting-feed`, and an hourly job in the database loads the newest one. After the
@@ -206,9 +209,12 @@ your admin account:
 ```sh
 cd ~/agent-platform && ./scripts/reporting-db.sh setup
 ./scripts/reporting-db.sh load     # loads the newest file now and shows what is held
+./scripts/reporting-db.sh reader   # makes the read-only login, or replaces its password
+./scripts/reporting-db.sh check    # reads as that login and proves it can't do more
 ```
 
-Both ask for the `oci-reporting-admin` password from Bitwarden. A new permission can take up
+The first three ask for the `oci-reporting-admin` password from Bitwarden. `check` asks for
+nothing: it uses the read-only login (B144), as the Mac does every hour from then on. A new permission can take up
 to two hours to reach the database, so if `load` is refused straight after the apply, try
 again later. If the journal is ever restored from a backup and no longer matches the copy,
 the load fails on purpose: empty `reporting.journal_events` and `reporting.feed_loads` as
