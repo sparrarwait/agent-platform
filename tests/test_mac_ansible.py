@@ -193,6 +193,22 @@ def test_first_image_downloads_outlast_colimas_dns_setup():
     assert up["retries"] * up["delay"] >= 120
 
 
+def test_colima_forwards_nothing_that_listens_on_all_addresses():
+    """Colima would forward the VM's own services, such as DNS on 53, to every Mac address."""
+    rules = yaml.safe_load((ROLES / "colima" / "files" / "lima-override.yaml").read_text())["portForwards"]
+    assert rules == [{"guestIP": "0.0.0.0", "guestIPMustBeZero": True,
+                      "guestPortRange": [1, 65535], "proto": "any", "ignore": True}]
+    copy = next(t["ansible.builtin.copy"] for n, t in tasks() if n == "colima: Keep the VM's own services off the network")
+    assert copy["dest"].endswith("/.colima/_lima/_config/override.yaml")
+
+
+def test_everything_the_containers_publish_is_loopback_only():
+    for compose in MAC.glob("*/compose.yaml"):
+        for name, service in yaml.safe_load(compose.read_text())["services"].items():
+            for port in service.get("ports", []):
+                assert str(port).startswith("127.0.0.1:"), f"{compose.parent.name}/{name} publishes {port}"
+
+
 def test_tasks_run_as_the_platform_user_need_nothing_from_the_admins_home():
     """The admin's home is private: its .venv and Ansible's temp files are out of reach."""
     host = yaml.safe_load((ANSIBLE / "inventory.yml").read_text())["all"]["hosts"]["localhost"]

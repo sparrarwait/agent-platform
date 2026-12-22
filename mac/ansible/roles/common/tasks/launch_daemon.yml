@@ -1,6 +1,7 @@
 # Install and (re)load one launch daemon that runs as the platform user, from a template.
 # Vars: daemon_name (label suffix), daemon_template (path to the .plist.j2, built from
-# playbook_dir: role_path is worked out late, so in here it means this role, not the caller).
+# playbook_dir: role_path is worked out late, so in here it means this role, not the caller),
+# daemon_reload (optional: true to restart it because something else it reads has changed).
 
 # launchd opens a daemon's log as the daemon's own user. The log directory is root's, so
 # the platform user can't create the file there, and launchd then refuses to start the
@@ -37,12 +38,28 @@
 
 - name: "Unload the old {{ daemon_name }} definition"
   ansible.builtin.command: "launchctl bootout system/{{ launchd_prefix }}.{{ daemon_name }}"
-  when: (daemon_plist.changed or daemon_log.changed) and daemon_loaded.rc == 0
+  when: >-
+    (daemon_plist.changed or daemon_log.changed or daemon_reload | default(false) | bool)
+    and daemon_loaded.rc == 0
+  register: daemon_unload
   changed_when: true
   become: true
 
+# bootout can return while the daemon is still stopping (Colima shuts a VM down), and
+# launchd refuses to load a daemon that has not gone yet.
+- name: "Wait for the old {{ daemon_name }} to stop"
+  ansible.builtin.command: "launchctl print system/{{ launchd_prefix }}.{{ daemon_name }}"
+  register: daemon_gone
+  until: daemon_gone.rc != 0
+  retries: 75
+  delay: 2
+  changed_when: false
+  failed_when: daemon_gone.rc == 0
+  become: true
+  when: daemon_unload is changed
+
 - name: "Load {{ daemon_name }}"
   ansible.builtin.command: "launchctl bootstrap system /Library/LaunchDaemons/{{ launchd_prefix }}.{{ daemon_name }}.plist"
-  when: daemon_plist.changed or daemon_log.changed or daemon_loaded.rc != 0
+  when: daemon_unload is changed or daemon_loaded.rc != 0
   changed_when: true
   become: true
