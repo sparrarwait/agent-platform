@@ -159,6 +159,24 @@ def test_sshd_drop_in(password_auth, expected):
     assert settings["AllowTcpForwarding"] == "no"
 
 
+def test_launch_daemon_templates_exist_where_the_include_looks():
+    """role_path is worked out inside the included role, so callers must use playbook_dir."""
+    includes = [t for _, t in tasks()
+                if t.get("ansible.builtin.include_role", {}).get("tasks_from") == "launch_daemon"]
+    assert includes
+    for task in includes:
+        path = task["vars"]["daemon_template"]
+        assert "role_path" not in path, f"{task['name']}: role_path would point at roles/common"
+        assert Path(path.replace("{{ playbook_dir }}", str(ANSIBLE))).is_file(), path
+
+
+def test_tasks_run_as_the_platform_user_need_nothing_from_the_admins_home():
+    """The admin's home is private: its .venv and Ansible's temp files are out of reach."""
+    host = yaml.safe_load((ANSIBLE / "inventory.yml").read_text())["all"]["hosts"]["localhost"]
+    assert host["ansible_python_interpreter"] == "{{ python_bin }}"
+    assert host["ansible_pipelining"] is True
+
+
 def test_sshd_config_is_checked_without_host_keys():
     from agent_platform.host import attest
 

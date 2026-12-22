@@ -8,4 +8,4 @@
     tasks_from: launch_daemon
   vars:
     daemon_name: journal-snapshot
-    daemon_template: "{{ role_path }}/templates/journal-snapshot.plist.j2"
+    daemon_template: "{{ playbook_dir }}/roles/analytics/templates/journal-snapshot.plist.j2"

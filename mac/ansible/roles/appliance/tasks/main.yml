@@ -82,7 +82,7 @@
     tasks_from: launch_daemon
   vars:
     daemon_name: issuer
-    daemon_template: "{{ role_path }}/templates/issuer.plist.j2"
+    daemon_template: "{{ playbook_dir }}/roles/appliance/templates/issuer.plist.j2"
   when: identity_ready | bool
 
 - name: Wait for the first trust set

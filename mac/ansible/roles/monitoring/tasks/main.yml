@@ -17,7 +17,7 @@
     tasks_from: launch_daemon
   vars:
     daemon_name: node-exporter
-    daemon_template: "{{ role_path }}/templates/node-exporter.plist.j2"
+    daemon_template: "{{ playbook_dir }}/roles/monitoring/templates/node-exporter.plist.j2"
 
 - name: Heartbeat to the watchman every minute
   ansible.builtin.include_role:
@@ -25,7 +25,7 @@
     tasks_from: launch_daemon
   vars:
     daemon_name: heartbeat
-    daemon_template: "{{ role_path }}/templates/heartbeat.plist.j2"
+    daemon_template: "{{ playbook_dir }}/roles/monitoring/templates/heartbeat.plist.j2"
 
 - name: Copy the monitoring stack to the platform user's home
   ansible.builtin.copy:

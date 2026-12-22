@@ -1,5 +1,6 @@
 # Install and (re)load one launch daemon from a template.
-# Vars: daemon_name (label suffix), daemon_template (path to the .plist.j2).
+# Vars: daemon_name (label suffix), daemon_template (path to the .plist.j2, built from
+# playbook_dir: role_path is worked out late, so in here it means this role, not the caller).
 
 - name: "Install launch daemon {{ daemon_name }}"
   ansible.builtin.template:
