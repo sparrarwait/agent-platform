@@ -78,8 +78,31 @@ if ! grep -qx "\[$profile\]" "$creds" 2>/dev/null; then
   unset key_json
   chmod 600 "$creds"
   echo "Created a customer secret key and saved it as profile $profile."
-  echo "New keys can take a minute to work; waiting 60 seconds."
-  sleep 60
+fi
+
+# New keys take a few minutes to be accepted (about five on the first run). Nothing below
+# touches the state until this one works. curl reads the key from standard input, so it
+# never shows in the process list.
+key_status() {
+  # The secret itself ends in "=", so cut only the name and the first "=" off each line.
+  awk -v p="[$profile]" '/^\[/{s=($0==p)}
+    s && sub(/^aws_access_key_id *= */, ""){i=$0}
+    s && sub(/^aws_secret_access_key *= */, ""){k=$0}
+    END{printf "user = \"%s:%s\"\n", i, k}' "$creds" \
+    | curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -K - --head \
+        --aws-sigv4 "aws:amz:${region}:s3" \
+        "https://${namespace}.compat.objectstorage.${region}.oraclecloud.com/platform-tfstate" || true
+}
+status=$(key_status)
+for _ in $(seq 1 40); do
+  [ "$status" = "200" ] && break
+  echo "Waiting for Oracle to accept the new key (HTTP $status)..."
+  sleep 15
+  status=$(key_status)
+done
+if [ "$status" != "200" ]; then
+  echo "Oracle still refuses the key after 10 minutes. Nothing was moved; run this again later." >&2
+  exit 1
 fi
 
 # 2. Endpoint, kept outside the repository.
