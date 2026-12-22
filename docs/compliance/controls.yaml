@@ -197,7 +197,7 @@ controls:
     status: partial
     tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
     decisions: [B30]
-    gap: Dependabot covers Python, Actions and compose images. OpenTofu providers have no committed lock file and no update bot, and the nightly attestation does not check that macOS installs OS updates automatically (the playbook sets it).
+    gap: Dependabot covers Python, Actions and compose images. OpenTofu provider versions are locked but have no update bot, and the nightly attestation does not check that macOS installs OS updates automatically (the playbook sets it).
   - id: CSF:PR.PS-04
     title: Log records are generated and made available for continuous monitoring
     status: partial
@@ -510,9 +510,9 @@ controls:
     decisions: [B39, B81, B42]
   - id: SP800-53:SR-3
     title: Supply chain controls and processes
-    status: partial
+    status: met
+    tests: [test_repo_hygiene.py::test_every_opentofu_root_locks_its_providers]
     decisions: [B20, B42, B81, B52]
-    gap: OpenTofu providers float within `~> 9.15` with no committed `.terraform.lock.hcl`.
 
   # --- NIST AI RMF 1.0 ------------------------------------------------------------------
   - id: AIRMF:GV.1
@@ -753,7 +753,7 @@ controls:
     title: Secure your supply chain
     status: partial
     decisions: [B52, B81, B20]
-    gap: Model weights not pinned by revision and hash; OpenTofu providers have no lock file.
+    gap: Model weights not pinned by revision and hash.
   - id: AICOP:8
     title: Document your data, models and prompts
     status: partial

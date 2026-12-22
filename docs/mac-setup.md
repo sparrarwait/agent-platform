@@ -134,9 +134,7 @@ sudo brew services start tailscale
 sudo tailscale up --advertise-tags=tag:mac
 ```
 
-While you are in the Tailscale admin console, create the watchman's auth key for step 10:
-**Settings > Keys > Generate auth key**, one-off, pre-approved, tag `tag:watchman`. Keep
-the page open, or paste the key straight into step 10; don't save it anywhere else.
+`tailscale status` should list this Mac as a tagged device, plus your own devices.
 
 ## 9. OCI, part 1: everything except the watchman
 
@@ -163,10 +161,13 @@ point; everything else should pass) and move the state to the bucket.
 ## 10. Create the secrets
 
 Follow "Secrets the Mac reads" in [infra/oci/README.md](../infra/oci/README.md). With
-its `new_secret` helper, create all five:
+its `new_secret` helper, create all five. Make the watchman's auth key now, because
+Tailscale only shows it once: in the Tailscale admin console, **Settings > Keys >
+Generate auth key**, one-off, pre-approved, tag `tag:watchman`. Paste it straight into the
+first command and don't save it anywhere else.
 
 ```sh
-new_secret tailscale-watchman-authkey   # the auth key from step 8
+new_secret tailscale-watchman-authkey   # the auth key you just made
 new_secret telegram-alerts              # {"token": "...", "chat_id": "..."} for the watchman's bot
 new_secret t212-demo-api                # {"api_key":"...","api_secret":"..."}, Practice account
 new_secret anthropic-platform           # the Claude key, from a $5-limited workspace

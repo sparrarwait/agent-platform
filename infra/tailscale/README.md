@@ -44,8 +44,8 @@ tofu apply
 unset TAILSCALE_OAUTH_CLIENT_SECRET TAILSCALE_OAUTH_CLIENT_ID TF_VAR_admin_login
 ```
 
-Then commit `.terraform.lock.hcl` (with `tofu providers lock -platform=darwin_arm64
--platform=linux_amd64`) in a pull request.
+`.terraform.lock.hcl` pins the provider. After changing its version, run `tofu providers
+lock -platform=darwin_arm64 -platform=linux_amd64` and commit the file in a pull request.
 
 The first apply replaces Tailscale's default allow-all policy, so do it before tagging
 any device.

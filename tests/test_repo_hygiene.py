@@ -124,3 +124,19 @@ def test_no_cloud_identifiers_or_ip_addresses():
                 if all(o <= 255 for o in octets) and not _harmless_ip(match.group(0)):
                     findings.append(f"{rel}:{lineno}: IP address {match.group(0)}")
     assert not findings, "keep identifiers out of the public repo:\n" + "\n".join(findings)
+
+
+def test_every_opentofu_root_locks_its_providers():
+    """Each root pins every provider it uses to one version, with registry checksums."""
+    roots = sorted(p.parent for p in (ROOT / "infra").glob("*/versions.tf"))
+    assert roots, "no OpenTofu roots found"
+    files = tracked_files()
+    for root in roots:
+        lock = root / ".terraform.lock.hcl"
+        assert lock.relative_to(ROOT).as_posix() in files, f"{root.name}: commit .terraform.lock.hcl"
+        blocks = re.findall(r'^provider "[^"/]+/([^"]+)" \{\n(.*?)^\}', lock.read_text(), re.M | re.S)
+        used = set(re.findall(r'source\s*=\s*"([^"]+)"', (root / "versions.tf").read_text()))
+        assert used and used <= {name for name, _ in blocks}, f"{root.name}: {used} not all locked"
+        for name, body in blocks:
+            assert re.search(r'version\s*=\s*"\d+\.\d+\.\d+"', body), f"{root.name}: {name}"
+            assert '"zh:' in body and '"h1:' in body, f"{root.name}: {name} has no checksums"

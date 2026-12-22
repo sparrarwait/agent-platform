@@ -133,10 +133,10 @@ B32:
     - test_tailscale_policy.py::test_broker_and_reporting_routes_are_separate_ports
     - test_tailscale_policy.py::test_only_the_mac_can_use_the_broker_proxy
 B33:
-  state: built
+  state: deployed
   tests: [test_tailscale_policy.py::test_tailscale_tests_agree_with_the_offline_evaluation]
 B34:
-  state: built
+  state: deployed
   tests:
     - test_tailscale_policy.py::test_only_admins_own_tags
     - test_tailscale_policy.py::test_nothing_reaches_peoples_devices
