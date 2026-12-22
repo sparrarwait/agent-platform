@@ -57,7 +57,8 @@ MAC_TELEGRAM = "mac-telegram-alerts"
 # one bot, a single leaked token or revoked bot would silence both sides (B99).
 WATCHMAN_TELEGRAM = "telegram-alerts"
 ALLOWED_SECRETS = frozenset({ANTHROPIC, T212_DEMO, MAC_TELEGRAM})
-OCID = re.compile(r"^ocid1\.[a-z0-9]+\.oc1\.[a-z0-9-]*\.[a-z0-9]+$")
+# A vault's OCID has one part more than most: ocid1.vault.oc1.<region>.<vault prefix>.<unique ID>
+VAULT_OCID = re.compile(r"ocid1\.vault\.oc1\.[a-z0-9-]+\.[a-z0-9]+\.[a-z0-9]+")
 REGION = re.compile(r"^[a-z]{2}-[a-z]+-[0-9]$")
 ANTHROPIC_KEY = re.compile(r"^sk-ant-[A-Za-z0-9_-]{20,200}$")
 T212_FIELD = re.compile(r"^[A-Za-z0-9_\-+/=.]{8,256}$")
@@ -109,7 +110,7 @@ def load_settings(path: str | Path) -> Settings:
     keys = {"vault_id", "region", "oci_config", "oci_bin", "appliance_dir", "agents_dir", "registry", "monitoring_dir"}
     if not isinstance(data, dict) or set(data) != keys:
         raise SecretError(f"settings need exactly: {sorted(keys)}")
-    if not isinstance(data["vault_id"], str) or not OCID.match(data["vault_id"]) or ".vault." not in data["vault_id"]:
+    if not isinstance(data["vault_id"], str) or not VAULT_OCID.fullmatch(data["vault_id"]):
         raise SecretError("vault_id must be a vault OCID")
     if not isinstance(data["region"], str) or not REGION.match(data["region"]):
         raise SecretError("region must look like uk-london-1")
