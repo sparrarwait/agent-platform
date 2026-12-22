@@ -11,6 +11,7 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | Vault (DEFAULT, free) and an HSM master key | Single store of record for secrets (B5) |
 | Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |
 | Bucket `platform-backups` | Private, encrypted; a 30-day retention rule stops past copies being overwritten or deleted. The Mac adds a copy each night (B132, [restoring](../../docs/restore.md)) |
+| Bucket `platform-reporting-feed` | Private, encrypted; the Mac adds a nightly Parquet copy of the journal, the database reads it, and copies are deleted after 7 days (B112) |
 | Autonomous Database `platform-reporting` (Always Free, 26ai) | One-way reporting copy of the journal for APEX, Graph and OML; ACL allows only the platform's NAT address; mTLS required |
 | Watchman instance (2 OCPU / 12 GB Arm, Ubuntu 24.04) | Tailnet member `tag:watchman`; proxies 3128 (Trading 212 only) and 3129 (reporting database only), node metrics on 9100; reads its Tailscale key from Vault |
 
@@ -181,34 +182,37 @@ If the DuckDB plus Parquet decision (M1) is agreed, OCI's part is small and free
   backups. Snapshots need a size budget, and the $1 tripwire catches any overspill.
 - No paid service. The OCI AI Data Platform was rejected at about £125 a month.
 
-**The reporting database's nightly feed (B35, refined by B111).**
-The Autonomous Database loads its reporting copy from Parquet in Object Storage,
-not from a direct push. That Parquet goes in a **separate bucket,
-`platform-reporting-feed`**, not in `platform-snapshots`:
-
-- The feed is rebuilt every night, so it has to be overwritten. A retention rule
-  applies to the whole bucket, so a write-once bucket can't hold it, and keeping
-  every night's copy would fill the 20 GB.
-- The bucket is private and encrypted, with a lifecycle rule that deletes objects
-  after 7 days. That keeps a week to reload from and caps its share of the space at
-  about seven nightly copies.
-- The Mac's ingest identity may write to it. The database reads it with its
-  **resource principal**: a dynamic group matching only the reporting database, and
-  a policy that lets it read objects in that bucket and nothing else. No password or
-  key is stored in the database. Resource principal on the Always Free tier goes on
-  the first-apply check list.
-- Space: state and the backups' 30 days take very little. Snapshots and the feed
-  share what's left, so the snapshot size budget is set with the feed in mind.
+**Object Storage space.** Oracle now lists 10 GB of Standard storage for paid accounts, and
+ours became Pay As You Go on 22 December 2026, so check the real allowance before setting
+the snapshot budget. The reporting feed below shares it.
 
 B110 also runs large parameter sweeps on OCI Always Free compute. Before that is
-built, B112 also has to say how sweep code reaches the watchman (it has no SSH and is
+built, a new decision has to say how sweep code reaches the watchman (it has no SSH and is
 rebuilt from cloud-init, so the code would come from a pinned, hash-checked bundle in
 Object Storage), which unprivileged user runs it at the lowest priority with B108's
 reserved slice, and the one policy that lets the watchman write results to the
 snapshots bucket and nothing else.
 
-Both buckets and their identities become one new OCI decision (B112, the next
-number) and a pull request when M1 is agreed.
+The snapshots bucket and its identity become a new decision and a pull request when M1 is
+agreed.
+
+## The reporting feed (B111, B112)
+
+Each night at 04:15 the Mac adds a Parquet copy of the whole journal to
+`platform-reporting-feed`, and an hourly job in the database loads the newest one. After the
+apply that creates the bucket, and a playbook run on the Mac, set up the database once from
+your admin account:
+
+```sh
+cd ~/agent-platform && ./scripts/reporting-db.sh setup
+./scripts/reporting-db.sh load     # loads the newest file now and shows what is held
+```
+
+Both ask for the `oci-reporting-admin` password from Bitwarden. A new permission can take up
+to two hours to reach the database, so if `load` is refused straight after the apply, try
+again later. If the journal is ever restored from a backup and no longer matches the copy,
+the load fails on purpose: empty `reporting.journal_events` and `reporting.feed_loads` as
+ADMIN, then run `load` again.
 
 ## Things to confirm on the first apply
 

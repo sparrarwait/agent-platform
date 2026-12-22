@@ -20,6 +20,7 @@
     - secrets
     - analytics
     - backup
+    - reporting
     - appliance
     - local_models
   post_tasks:

@@ -1,0 +1,10 @@
+# The nightly one-way copy of the journal for the reporting database (decisions B111, B112).
+
+- name: Nightly copy for the reporting database
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: reporting-export
+    daemon_template: "{{ playbook_dir }}/roles/reporting/templates/reporting-export.plist.j2"
+  when: oci_configured
