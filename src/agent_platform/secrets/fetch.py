@@ -43,6 +43,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from agent_platform.identity import registry as registry_mod
@@ -312,12 +313,18 @@ def main(argv: list[str] | None = None) -> int:
         print(fingerprint(args.public_key.read_text()))
         return 0
     os.umask(0o077)
-    settings = load_settings(args.settings)
+    try:
+        settings = load_settings(args.settings)
+    except (SecretError, OSError, ValueError) as exc:
+        reason = exc.reason if isinstance(exc, SecretError) else type(exc).__name__
+        print(f"{datetime.now(UTC).isoformat(timespec='seconds')} FAIL  settings: {reason}", file=sys.stderr)
+        return 1
     problems = run(settings, registry_mod.load(settings.registry))
+    at = datetime.now(UTC).isoformat(timespec="seconds")  # the log keeps old runs, so say when
     for problem in problems:
-        print(f"FAIL  {problem}", file=sys.stderr)
+        print(f"{at} FAIL  {problem}", file=sys.stderr)
     if not problems:
-        print(f"Delivered {len(plan(settings, registry_mod.load(settings.registry)))} secret file(s).")
+        print(f"{at} Delivered {len(plan(settings, registry_mod.load(settings.registry)))} secret file(s).")
     return 1 if problems else 0
 
 

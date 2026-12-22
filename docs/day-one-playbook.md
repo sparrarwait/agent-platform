@@ -111,10 +111,10 @@ build.
 |---|---|---|---|
 | 1 Infrastructure | 1.1 Mac base and hardening | B2, B27 to B31, B56 | built |
 | | 1.2 GitHub settings | B22, B23 | deployed |
-| | 1.3 Tailscale policy and devices | B4, B33, B34 | built |
-| | 1.4 OCI base, Vault, watchman | B3, B5, B19, B25, B37, B38, B58, B60, B96 | built |
+| | 1.3 Tailscale policy and devices | B4, B33, B34 | deployed |
+| | 1.4 OCI base, Vault, watchman | B3, B5, B19, B25, B37, B38, B58, B60, B96 | deployed |
 | | 1.5 Mac reads Vault | B59, B61, B80 | built |
-| | 1.6 Provider lock files committed | B3, B22 | built |
+| | 1.6 Provider lock files committed | B3, B22 | deployed |
 | 2 Monitoring | 2.1 Mac stack published to the tailnet | B8, B40 | built |
 | | 2.2 Heartbeat and dead-man's switch to Telegram | B17, B41, B45 | built |
 | | 2.3 Power cut recovery | B57 | built |
@@ -358,6 +358,9 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 1.4 | Passed, part 1: 23 items in the state, which is in the bucket with locking. `oci-attest.sh` gave 10 passes and one expected failure, the watchman. The free database accepts only the NAT gateway's address and requires mTLS | The watchman (step 11) is next; the OCI decisions stay as they are until it is proven | No |
 | 2026-12-22 | 1.4 | The Claude key expires on 21 January 2027 and nothing would have said so | A daily Telegram reminder starts 7 days before the date recorded in the alert rules. The watchman's Tailscale key needs none, because it works once | No |
 | 2026-12-22 | 1.4 | The apply for the watchman failed on the database: Oracle records a free database as 0 CPU cores, the code asks for 1, and Oracle refuses the change on the free tier | OpenTofu now ignores that setting. A plan against the live account then gave 3 to add and nothing to change | Yes, until the next apply |
-| 2026-12-22 | 1.4 | Passed: the watchman was built in 48 seconds and joined the tailnet five minutes later as `tag:watchman` only; all 11 `oci-attest.sh` checks pass; SSH is closed | Its proxies and alerts are proven in later steps, so the OCI decisions stay `built` for now | No |
+| 2026-12-22 | 1.4 | Passed: the watchman was built in 48 seconds and joined the tailnet five minutes later as `tag:watchman` only; all 11 `oci-attest.sh` checks pass; SSH is closed | Both proxies were then tested from the Mac: each reaches only its own site and refuses the others. The 1.4 decisions and B4 are marked deployed. Break-glass Run Command (B58) hasn't been tried | No |
 | 2026-12-22 | 1.5 | An apply from a new Terminal window without the Mac's public key would have deleted it, cutting the Mac off from its secrets. Found by reading the code, before it happened | Setup step 12 saves the public key in a git-ignored file OpenTofu always reads | No |
 | 2026-12-22 | 1.5 | The secrets fetcher refused the real vault ID: a vault's OCID has one part more than the made-up one in its tests | The check and the tests use the real shape | Yes, until the secrets are delivered |
+| 2026-12-22 | 1.5 | Passed: `Delivered 4 secret file(s).` after the vault ID fix. The log's old error, above the success and without a time, looked like a new one | B59 and B80 marked deployed; B61 waits for the $5 workspace limit to be confirmed. Each fetcher log line now starts with the time | No |
+| 2026-12-22 | 2.2 | The watchman's first beats reported a failed attestation. The saved result came from 07:43, partway through the first setup run, and passing runs by hand never replaced it | A fresh run passed all 27 checks and the recovery message arrived. The playbook now ends by attesting again and saving the result | No |
+| 2026-12-22 | 1.4 | Any program on the Mac can use the watchman's Trading 212 proxy, because Tailscale's rules work per device | Nothing to change now: the proxy reaches only the demo site, and every call still needs the key, which only the platform account can read | No |

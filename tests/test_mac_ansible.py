@@ -238,6 +238,14 @@ def test_pmset_never_sleeps_and_restarts_after_power_loss():
     assert VARS["pmset_settings"]["autorestart"] == 1
 
 
+def test_the_playbook_ends_by_saving_a_fresh_attestation():
+    """The heartbeat reports the saved result, so a run must not leave the one from before its changes."""
+    [play] = yaml.safe_load((ANSIBLE / "site.yml").read_text())
+    last = play["post_tasks"][-1]
+    assert last["ansible.builtin.command"] == "launchctl kickstart -k system/{{ launchd_prefix }}.attest"
+    assert last["become"] is True
+
+
 def test_attestation_and_playbook_agree():
     """The nightly check must test what the playbook sets."""
     from agent_platform.host import attest

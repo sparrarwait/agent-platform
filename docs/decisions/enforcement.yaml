@@ -23,15 +23,15 @@ B2:
   tests: [test_mac_ansible.py::test_playbook_syntax]
   review: The OCI Linux side is not yet configured with Ansible.
 B3:
-  state: built
+  state: deployed
   review: The CI infra job runs `tofu validate` on every root module; no test asserts OpenTofu over Terraform.
 B4:
-  state: built
+  state: deployed
   tests:
     - test_oci_network.py::test_no_ingress_rules_anywhere
     - test_tailscale_policy.py::test_grants_match_the_expected_matrix_exactly
 B5:
-  state: built
+  state: deployed
   tests: [test_oci_network.py::test_vault_is_the_free_default_type]
   review: Secrets reach agents only from Vault; increment 4 adds the rotation drill.
 B6:
@@ -84,7 +84,7 @@ B18:
   state: built
   review: Data flows to the ServiceNow employee instance only as permitted; increment 10 builds it.
 B19:
-  state: built
+  state: deployed
   tests: [test_decision_guards.py::test_b19_oci_budget_tripwire_stays_at_one_dollar_with_alerts]
 B20:
   state: deployed
@@ -99,7 +99,7 @@ B23:
   state: deployed
   tests: [test_decision_guards.py::test_b14_b23_repository_settings_code_keeps_the_agreed_settings]
 B25:
-  state: built
+  state: deployed
   tests:
     - test_oci_network.py::test_no_internet_gateway
     - test_oci_network.py::test_every_subnet_forbids_public_ips
@@ -146,10 +146,10 @@ B35:
     - test_oci_network.py::test_reporting_database_is_free_locked_down_and_one_way
     - test_journal.py::test_export_since_feeds_the_nightly_push
 B37:
-  state: built
+  state: deployed
   tests: [test_oci_network.py::test_buckets_are_private_encrypted_and_keep_history]
 B38:
-  state: built
+  state: deployed
   tests:
     - test_oci_watchman.py::test_each_port_is_tied_to_its_own_list
     - test_oci_watchman.py::test_squid_listens_only_on_the_tailnet_and_denies_by_default
@@ -247,7 +247,7 @@ B57:
     - test_mac_ansible.py::test_attestation_daemon_runs_root_owned_code_in_isolated_mode
   review: No test yet checks the journal's synchronous = FULL, containers' unless-stopped, or that the execution agent reconciles before ordering after a restart (it isn't built yet).
 B58:
-  state: built
+  state: deployed
   tests: [test_oci_watchman.py::test_watchman_has_no_ssh_and_uses_run_command]
 B62:
   state: deployed
@@ -257,14 +257,14 @@ B62:
     - test_decisions.py::test_amendments_are_marked_on_both_decisions
     - test_decisions.py::test_every_decision_says_how_far_it_has_got
 B59:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_the_macs_ocids_stay_out_of_the_repo
     - test_secrets_fetch.py::test_fingerprint_matches_openssl_md5_of_der
     - test_mac_ansible.py::test_colima_mounts_only_what_containers_use_and_logs_read_only
   review: The private key exists only in ~platform/.oci on the Mac. Only Chris can check this.
 B60:
-  state: built
+  state: deployed
   tests: [test_oci_network.py::test_state_backend_is_the_private_bucket_and_names_no_namespace]
   review: State has been migrated to the bucket with scripts/oci-state-to-bucket.sh and the local copy shredded. Only Chris can check this.
 B61:
@@ -274,7 +274,7 @@ B61:
     - test_oci_network.py::test_no_live_trading212_secret_until_the_live_tier
   review: The Anthropic workspace's monthly spend limit is $5. Only Chris can check this.
 B80:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_secrets_fetcher_runs_as_platform_user_at_boot_and_retries
     - test_secrets_fetch.py::test_only_the_broker_agent_gets_the_trading_212_secret
@@ -338,7 +338,7 @@ B95:
   tests: [test_secrets_fetch.py::test_there_is_no_live_trading_secret]
   review: The live account is a Stocks ISA funded with £30 a month. Only Chris can check this.
 B96:
-  state: built
+  state: deployed
   tests: [test_oci_network.py::test_applies_use_a_browser_session_not_a_stored_admin_key]
   review: The bootstrap API key from any Cloud Shell break-glass has been deleted. Only Chris can check this.
 B97:

@@ -21,3 +21,10 @@
     - analytics
     - appliance
     - local_models
+  post_tasks:
+    # The heartbeat reports the saved result (B45). Without this, a first install would report
+    # the check that ran before the later roles had finished, and alert until 02:30.
+    - name: Attest again now that everything is in place, and save the result
+      ansible.builtin.command: "launchctl kickstart -k system/{{ launchd_prefix }}.attest"
+      changed_when: false # attesting reads the Mac and changes nothing
+      become: true
