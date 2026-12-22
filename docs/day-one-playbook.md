@@ -337,3 +337,4 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | Date | Increment | What happened | What was done | Blocks |
 |---|---|---|---|---|
 | 2026-12-13 | Before | Baseline: 8 of 86 decisions deployed, 419 tests, 90% coverage, no agent code | Playbook written | No |
+| 2026-12-22 | 1.1 | `brew bundle` stopped: Homebrew 6 refuses formulae from third-party taps until they are trusted | `trusted: true` on the one reviewed formula (B52) in the Brewfile, not on the whole tap; the Brewfile test enforces it | Yes, until the bootstrap passes |
