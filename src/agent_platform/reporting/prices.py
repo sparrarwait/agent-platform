@@ -6,8 +6,9 @@ The launch daemon runs this every hour as the platform account:
    everything Tiingo has ever listed, companies that later failed included.
 2. Fetch up to 40 of the histories that are missing or over four weeks old, which stays
    inside the free plan (50 requests an hour, 500 symbols a month).
+   One share Tiingo answers badly for is set aside for a day; the rest carry on.
 3. If a price we already held has changed, keep the old file beside the new one and count it.
-4. When every history is fresh, send them all to the reporting bucket as one Parquet file.
+4. When every other history is fresh, send them all to the reporting bucket as one Parquet file.
 
 The free plan is for personal use: the prices stay on the Mac and in our own private bucket
 and database. The key is read from Vault for each run and never written to disk.
@@ -52,6 +53,8 @@ SHARES = 450
 MARKET = "SPY"  # the market itself, for the regime filter (S2)
 PER_RUN = 40
 MAX_AGE = 28 * 86400
+RETRY_AFTER = 86400  # a share that was set aside
+MAX_ASIDE = 20  # more than this is a problem with Tiingo or with us, not with a share or two
 # Our name, then Tiingo's. Prices are as traded; adj_close also allows for splits and dividends.
 FIELDS = {"open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume",
           "div_cash": "divCash", "split_factor": "splitFactor", "adj_close": "adjClose"}
@@ -62,6 +65,10 @@ Get = Callable[[str, str | None], bytes]
 
 class PriceError(Exception):
     """Prices could not be fetched or are not usable. Never holds the key."""
+
+
+class BadShare(PriceError):
+    """One share's history can't be used. Says nothing about the others."""
 
 
 class LimitReached(PriceError):
@@ -78,7 +85,8 @@ def get(url: str, key: str | None) -> bytes:
             raise LimitReached("Tiingo's request limit is reached") from None
         if exc.code == 404:
             return b"[]"
-        raise PriceError(f"Tiingo answered HTTP {exc.code}") from None
+        # A refused key fails for every share; anything else may be this one alone.
+        raise (PriceError if exc.code in (401, 403) else BadShare)(f"Tiingo answered HTTP {exc.code}") from None
     except OSError as exc:
         raise PriceError(f"Tiingo could not be reached ({type(exc).__name__})") from None
 
@@ -107,9 +115,9 @@ def parse(ticker: str, answer: bytes) -> list[dict]:
                 for r in json.loads(answer)]
         days = [datetime.strptime(r["day"], "%Y-%m-%d").replace(tzinfo=UTC) for r in rows]
     except (ValueError, KeyError, TypeError):
-        raise PriceError(f"{ticker}: unexpected answer from Tiingo") from None
+        raise BadShare("unexpected answer from Tiingo") from None
     if days != sorted(set(days)) or any(r["close"] <= 0 or r["split_factor"] <= 0 for r in rows):
-        raise PriceError(f"{ticker}: repeated days or impossible prices")
+        raise BadShare("repeated days or impossible prices")
     return rows
 
 
@@ -148,8 +156,9 @@ def to_parquet(folder: Path, dest: Path, scratch: Path) -> int:
 
 
 def run(folder: Path, bucket: Bucket, key: str, now: datetime, getter: Get = get,
-        pause: float = 1.0) -> tuple[int, int, str | None]:
-    """Returns how many histories are still due, how many days were revised, and what was sent."""
+        pause: float = 1.0) -> tuple[int, int, list[str], str | None]:
+    """Returns how many histories are still due, how many days were revised, the shares set
+    aside, and what was sent."""
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     chosen, sent = folder / "shares.txt", folder / "sent.txt"
     if not chosen.exists():
@@ -159,26 +168,42 @@ def run(folder: Path, bucket: Bucket, key: str, now: datetime, getter: Get = get
     def age(path: Path) -> float:
         return now.timestamp() - path.stat().st_mtime if path.exists() else float("inf")
 
-    due = sorted((t for t in files if age(files[t]) > MAX_AGE), key=lambda t: -age(files[t]))
+    def aside(ticker: str) -> Path:
+        return folder / f"{ticker}.aside"
+
+    def waiting() -> list[str]:
+        late = [t for t in files if age(files[t]) > MAX_AGE and age(aside(t)) > RETRY_AFTER]
+        return sorted(late, key=lambda t: -age(files[t]))
+
+    due = waiting()
     revised = 0
     for ticker in due[:PER_RUN]:
         try:
             rows = parse(ticker, getter(PRICES_URL.format(ticker=ticker, start=FIRST_DAY), key))
         except LimitReached:
             break
-        revised += save(files[ticker], rows, f"{now:%Y%m%d}")
-        os.utime(files[ticker], (now.timestamp(), now.timestamp()))
+        except BadShare as exc:
+            # A history we already hold is kept and still used.
+            aside(ticker).write_text(f"{exc}\n")
+            os.utime(aside(ticker), (now.timestamp(), now.timestamp()))
+        else:
+            revised += save(files[ticker], rows, f"{now:%Y%m%d}")
+            os.utime(files[ticker], (now.timestamp(), now.timestamp()))
+            aside(ticker).unlink(missing_ok=True)
         time.sleep(pause)
-    left = sum(age(p) > MAX_AGE for p in files.values())
+    left = len(waiting())
+    bad = [t for t in files if aside(t).exists()]
+    if len(bad) > MAX_ASIDE or MARKET in bad:
+        raise PriceError(f"{len(bad)} shares can't be used, too many or the market itself: {' '.join(bad[:10])}")
     newest = str(max((p.stat().st_mtime for p in files.values() if p.exists()), default=0))
     if left or (sent.exists() and sent.read_text() == newest):
-        return left, revised, None
+        return left, revised, bad, None
     with tempfile.TemporaryDirectory(prefix="prices-") as tmp:
         parquet = Path(tmp) / "prices.parquet"
         name = f"{PREFIX}{now:%Y%m%dT%H%M%SZ}-rows{to_parquet(folder, parquet, Path(tmp))}.parquet"
         bucket.put(name, parquet)
     sent.write_text(newest)
-    return 0, revised, name
+    return 0, revised, bad, name
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -196,15 +221,17 @@ def main(argv: list[str] | None = None) -> int:
         key = fetch.fetch_secret(fetch.TIINGO, settings).decode("ascii", "replace").strip()
         if not KEY.fullmatch(key):
             raise PriceError(f"{fetch.TIINGO} does not look like a Tiingo key")
-        left, revised, name = run(args.folder, Bucket(settings.oci_bin, settings.oci_config, bucket=BUCKET), key, now)
+        left, revised, bad, name = run(args.folder, Bucket(settings.oci_bin, settings.oci_config, bucket=BUCKET), key, now)
         textfile.write(args.textfile_dir, "prices.prom", [
             textfile.Gauge("platform_prices_last_run_timestamp_seconds", "Last run that worked.", now.timestamp()),
             textfile.Gauge("platform_prices_due", "Histories missing or over four weeks old.", left),
+            textfile.Gauge("platform_prices_set_aside", "Shares whose history can't be used.", len(bad)),
         ])
     except (PriceError, BackupError, fetch.SecretError, OSError, ValueError, duckdb.Error, zipfile.BadZipFile) as exc:
         print(f"{at} FAIL  {exc}", file=sys.stderr)
         return 1
-    print(f"{at} PASS  {left} histories due, {revised} days revised, {f'sent {name}' if name else 'nothing to send'}")
+    print(f"{at} PASS  {left} histories due, {revised} days revised, set aside: {' '.join(bad) or 'none'}, "
+          f"{f'sent {name}' if name else 'nothing to send'}")
     return 0
 
 

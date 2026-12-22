@@ -642,6 +642,7 @@ B146:
     - test_prices.py::test_the_pick_is_repeatable_and_blind_to_failure
     - test_prices.py::test_a_run_stays_inside_the_free_plan_and_sends_only_a_full_set
     - test_prices.py::test_a_changed_price_is_counted_and_the_old_file_kept
+    - test_prices.py::test_one_bad_share_is_set_aside_and_the_rest_carry_on
     - test_prices.py::test_bad_answers_are_refused
     - test_prices.py::test_the_key_is_only_ever_in_the_header
     - test_prices.py::test_the_loader_replaces_all_or_nothing

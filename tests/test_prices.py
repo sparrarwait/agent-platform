@@ -50,8 +50,8 @@ def answer(close=10.0, days=("2026-12-21", "2026-12-22")):
 
 
 class Tiingo:
-    def __init__(self, close=10.0, limit=10**6):
-        self.calls, self.close, self.limit = [], close, limit
+    def __init__(self, close=10.0, limit=10**6, bad=()):
+        self.calls, self.close, self.limit, self.bad = [], close, limit, bad
 
     def __call__(self, url, key):
         self.calls.append((url, key))
@@ -59,7 +59,7 @@ class Tiingo:
             return listing(LISTED)
         if len(self.calls) > self.limit:
             raise prices.LimitReached("slow down")
-        return answer(self.close)
+        return answer(0.0 if url.split("/")[5] in self.bad else self.close)
 
 
 class FakeBucket:
@@ -98,14 +98,14 @@ def test_the_pick_is_repeatable_and_blind_to_failure():
 def test_a_run_stays_inside_the_free_plan_and_sends_only_a_full_set(tmp_path):
     assert prices.PER_RUN < 50 and prices.SHARES + 1 <= 500
     tiingo, bucket = Tiingo(), FakeBucket(tmp_path)
-    assert go(tmp_path, tiingo, bucket) == (411, 0, None)
+    assert go(tmp_path, tiingo, bucket) == (411, 0, [], None)
     assert len(tiingo.calls) == 1 + prices.PER_RUN
     # Told to slow down, it keeps what it has and carries on next time.
-    assert go(tmp_path, Tiingo(limit=5), bucket) == (406, 0, None)
+    assert go(tmp_path, Tiingo(limit=5), bucket) == (406, 0, [], None)
     runs = [go(tmp_path, tiingo, bucket) for _ in range(12)]
-    assert [r[2] for r in runs[:10]] == [None] * 10 and bucket.sent == [runs[10][2]]
+    assert [r[3] for r in runs[:10]] == [None] * 10 and bucket.sent == [runs[10][3]]
     assert re.fullmatch(r"prices/20261223T120000Z-rows902\.parquet", bucket.sent[0])
-    assert runs[11] == (0, 0, None), "the same prices are never sent twice"
+    assert runs[11] == (0, 0, [], None), "the same prices are never sent twice"
     held = duckdb.read_parquet(str(tmp_path / "sent.parquet"))
     assert held.columns == list(prices.COLUMNS)
     assert held.filter("ticker = 'SPY'").count("*").fetchall()[0][0] == 2
@@ -121,6 +121,27 @@ def test_a_changed_price_is_counted_and_the_old_file_kept(tmp_path):
         assert [r["close"] for r in csv.DictReader(fh)] == ["10.0"] * 3
 
 
+def test_one_bad_share_is_set_aside_and_the_rest_carry_on(tmp_path):
+    chosen, bucket = prices.choose(listing(LISTED)), FakeBucket(tmp_path)
+    bad = chosen[0]
+    runs = [go(tmp_path, Tiingo(bad=[bad]), bucket) for _ in range(12)]
+    assert runs[-1][:3] == (0, 0, [bad]) and len(bucket.sent) == 1 and "rows900" in bucket.sent[0]
+    # Tried again a day later, and sent again now that it works.
+    later = go(tmp_path, Tiingo(), bucket, NOW + timedelta(days=2))
+    assert later[:3] == (0, 0, []) and "rows902" in bucket.sent[1]
+
+
+@pytest.mark.parametrize("bad", [["SPY"], prices.choose(listing(LISTED))[:30]])
+def test_nothing_is_sent_without_the_market_or_with_many_shares_missing(tmp_path, bad):
+    bucket = FakeBucket(tmp_path)
+    for _ in range(14):
+        try:
+            go(tmp_path, Tiingo(bad=bad), bucket)
+        except prices.PriceError as exc:
+            problem = str(exc)
+    assert not bucket.sent and "can't be used" in problem
+
+
 def test_histories_are_refreshed_after_four_weeks(tmp_path):
     bucket = FakeBucket(tmp_path)
     for _ in range(12):
@@ -134,7 +155,7 @@ def test_histories_are_refreshed_after_four_weeks(tmp_path):
     answer(days=("2026-12-22", "2026-12-21")), answer(days=("2026-12-22", "2026-12-22")),
 ])
 def test_bad_answers_are_refused(bad):
-    with pytest.raises(prices.PriceError):
+    with pytest.raises(prices.BadShare):
         prices.parse("ABC", bad)
 
 
