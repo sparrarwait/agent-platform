@@ -67,7 +67,7 @@ HEALTH: tuple[Row, ...] = (
     ("Requests the gateway refused, last 24 hours", "sum(increase(envoy_http_ext_authz_denied[24h]))", _number),
     ("Time since the last journal backup", "time() - max(platform_backup_last_success_timestamp_seconds)", _hours),
     ("Time since the last reporting copy", "time() - max(platform_reporting_push_last_success_timestamp_seconds)", _hours),
-    ("Time since the watchman last answered", "time() - max(platform_heartbeat_last_success_timestamp_seconds)", _hours),
+    ("Time since the watchman last answered (under 5 minutes is normal)", "time() - max(platform_heartbeat_last_success_timestamp_seconds)", _hours),
     ("Age of the gateway's certificate",
      'time() - max(platform_certificate_newest_issued_timestamp_seconds{kind="appliance"})', _hours),
     ("Days until the next credential expires", "min(platform:credential_expires:timestamp_seconds) - time()", _days),

@@ -142,6 +142,9 @@ class Ops:
         if verdict:
             payload |= {"probably": verdict.probably, "checked": verdict.checked, "do": verdict.do, "reason": verdict.reason}
             text = (f"Probably: {verdict.probably}\n\nI checked: {verdict.checked}\n\nYou could: {verdict.do}")
+            if model == "local":
+                # Tried on the Mac on 22 December: it blamed unrelated errors and doubted true alerts.
+                text += "\n\nClaude couldn't answer, so the Mac's small local model wrote this. Check it before acting on it."
             if engage and not allowed:
                 text += "\n\nI would have engaged the kill switch, but this alert isn't one I may do that for."
         else:
@@ -200,8 +203,12 @@ class Ops:
         ], "Write today's digest.", now, evidence.headline(alerts, recent) + "\n\n")
 
     def drift(self, now: datetime) -> None:
-        self._write_up("drift", [evidence.table(self.appliance, "This week", evidence.WEEK, now)],
-                       "Write this week's drift check.", now)
+        week = evidence.table(self.appliance, "This week", evidence.WEEK, now)
+        # Said by code: the local model calls a missing week "no change".
+        opening = ("Some of last week's numbers are missing, so not everything can be compared yet.\n\n"
+                   if any(line.endswith("no data") for line in week.text.splitlines()
+                          if "a week ago" in line or "the 7 days before" in line) else "")
+        self._write_up("drift", [week], "Write this week's drift check.", now, opening)
 
     def _write_up(self, job: str, blocks: list[Block], question: str, now: datetime,
                   opening: str = "") -> None:

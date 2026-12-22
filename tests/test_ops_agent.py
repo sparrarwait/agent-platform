@@ -344,7 +344,22 @@ def test_the_drift_check_runs_on_mondays(world):
     ops(world).tick()
     assert not world.kinds("ops.drift")
     ops(world, MONDAY).tick()
-    assert len(world.kinds("ops.drift")) == 1
+    [drift] = world.kinds("ops.drift")
+    assert drift["text"].startswith("Some of last week's numbers are missing")
+
+
+def test_the_drift_check_only_says_numbers_are_missing_when_they_are(world):
+    world.metrics = lambda promql, at: [({}, 1.0)]
+    ops(world).drift(MONDAY)
+    assert world.kinds("ops.drift")[0]["text"] == "All is well."
+
+
+def test_a_note_says_when_the_local_model_wrote_it(world):
+    world.answers["local"] = json.dumps(GOOD)
+    ops(world).triage(alert(), NOW)
+    world.down.add("claude-sonnet")
+    ops(world).triage(alert("BackupMissed", fingerprint="f2"), NOW)
+    assert ["small local model" in text for _, text in world.notes] == [False, True]
 
 
 def test_the_digest_uses_the_local_model_and_keeps_the_facts(world):
