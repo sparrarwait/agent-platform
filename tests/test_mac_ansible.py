@@ -186,6 +186,13 @@ def test_platform_daemons_get_a_log_file_they_can_write():
         assert logs == {f"{name}.log"}, f"{name}: logs to {logs}"
 
 
+def test_first_image_downloads_outlast_colimas_dns_setup():
+    """Docker answers before Colima has written the VM's resolv.conf, so one try is not enough."""
+    up = next(t for n, t in tasks() if n == "monitoring: Start or update the monitoring stack")
+    assert up["until"] == "compose_up.rc == 0"
+    assert up["retries"] * up["delay"] >= 120
+
+
 def test_tasks_run_as_the_platform_user_need_nothing_from_the_admins_home():
     """The admin's home is private: its .venv and Ansible's temp files are out of reach."""
     host = yaml.safe_load((ANSIBLE / "inventory.yml").read_text())["all"]["hosts"]["localhost"]
