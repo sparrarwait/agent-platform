@@ -161,19 +161,22 @@ point; everything else should pass) and move the state to the bucket.
 
 ## 10. Create the secrets
 
-Follow "Secrets the Mac reads" in [infra/oci/README.md](../infra/oci/README.md). With
-its `new_secret` helper, create all five. Make the watchman's auth key now, because
-Tailscale only shows it once: in the Tailscale admin console, **Settings > Keys >
-Generate auth key**, one-off, pre-approved, tag `tag:watchman`. Paste it straight into the
-first command and don't save it anywhere else.
+Sign in to Oracle as in step 9, then create all five. The script asks for each part, hides
+what you paste and checks its shape before sending it. Notes on where each one comes from
+are in "Secrets the Mac reads" in [infra/oci/README.md](../infra/oci/README.md).
 
 ```sh
-new_secret tailscale-watchman-authkey   # the auth key you just made
-new_secret telegram-alerts              # {"token": "...", "chat_id": "..."} for the watchman's bot
-new_secret t212-demo-api                # {"api_key":"...","api_secret":"..."}, Practice account
-new_secret anthropic-platform           # the Claude key, from a $5-limited workspace
-new_secret mac-telegram-alerts          # {"token": "...", "chat_id": "..."} for the Mac's own bot (B99)
+cd ~/agent-platform
+./scripts/new-secret.sh mac-telegram-alerts          # the Mac's own bot (B99)
+./scripts/new-secret.sh telegram-alerts              # the watchman's bot
+./scripts/new-secret.sh anthropic-platform           # the Claude key, from a $5-limited workspace
+./scripts/new-secret.sh t212-demo-api                # Practice account key and secret
+./scripts/new-secret.sh tailscale-watchman-authkey   # see below
 ```
+
+Make the watchman's auth key last, because Tailscale only shows it once: in the Tailscale
+admin console, **Settings > Keys > Generate auth key**, one-off, pre-approved, tag
+`tag:watchman`. Paste it straight into the script and don't save it anywhere else.
 
 ## 11. OCI, part 2: the watchman
 

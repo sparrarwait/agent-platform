@@ -115,24 +115,14 @@ Delete the API key and that credential in the console when you're done.
 ## Secrets the Mac reads
 
 OpenTofu creates the Mac's identity and its permission to read three named secrets,
-but never the values (they would end up in state). Create each one once from your
-admin account after signing in (step 1). The value is read from the keyboard, so it
-never lands in shell history:
+but never the values (they would end up in state). Create each one from your admin account
+after signing in (step 1). The script asks for each part, hides what you paste, checks its
+shape and never puts a value in shell history or on a command line:
 
 ```sh
-comp=$(tofu -chdir=infra/oci output -raw compartment_id)
-vault=$(tofu -chdir=infra/oci output -raw vault_id)
-key=$(oci kms management key list --compartment-id "$comp" \
-  --service-endpoint "$(oci kms management vault get --vault-id "$vault" --query 'data."management-endpoint"' --raw-output)" \
-  --query "data[?\"display-name\"=='platform-master'].id | [0]" --raw-output)
-
-new_secret() {  # name, then paste the value and press Ctrl-D
-  oci vault secret create-base64 --compartment-id "$comp" --vault-id "$vault" --key-id "$key" \
-    --secret-name "$1" --secret-content-content "$(base64 | tr -d '\n')" >/dev/null && echo "created $1"
-}
-new_secret t212-demo-api        # {"api_key":"...","api_secret":"..."} from Trading 212 (Practice account)
-new_secret anthropic-platform   # the Claude API key
-new_secret mac-telegram-alerts  # {"token":"...","chat_id":"..."} for the Mac's own alert bot
+./scripts/new-secret.sh t212-demo-api        # the Trading 212 key and secret (Practice account)
+./scripts/new-secret.sh anthropic-platform   # the Claude API key
+./scripts/new-secret.sh mac-telegram-alerts  # the Mac's own alert bot: token and chat ID
 ```
 
 - **Trading 212 demo key:** create it in the Practice account under Settings → API.
@@ -147,8 +137,8 @@ new_secret mac-telegram-alerts  # {"token":"...","chat_id":"..."} for the Mac's 
 - **The Mac's key pair:** the Mac makes its own and prints the public half. Paste it
   into `TF_VAR_mac_api_public_key` and re-apply. The private key never leaves the Mac.
 
-To rotate a secret, run `oci vault secret update-base64 --secret-id ... --secret-content-content "$(base64 | tr -d '\n')"`
-and revoke the old value at its source.
+To rotate a secret, run the same script again with the new value, then revoke the old one
+at its source.
 
 ## Administering the watchman
 
