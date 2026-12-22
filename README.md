@@ -52,7 +52,7 @@ controls are running rather than only designed.
 | 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Code and tests ready; root key created on setup day |
 | 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed by Ansible with rotating certificates; starts on setup day |
 | 8 | Local models: vllm-metal, quantisation comparison | Service, eval cases and harness ready; run on setup day |
-| 9 | Backups and restore drill ([restoring](docs/restore.md)) | Code and tests ready; first run and drill on the Mac next |
+| 9 | Backups and restore drill ([restoring](docs/restore.md)) | Deployed 22 Dec 2026; restore drill passed |
 | — | Analytics: DuckDB on the Mac, Parquet snapshots, reporting feed (B85, B110, B111) | DuckDB limits, journal copy and the nightly reporting feed built (B112); snapshots and sweeps planned |
 | 10 | ServiceNow: traces and evals to the employee instance | Not started |
 
