@@ -99,11 +99,15 @@ groups:
             The Mac's data volume is {{ $value | humanizePercentage }} full. The SSD is
             256 GB; the journal stops being safe to write when it fills.
 
+      # The forecast only counts above 60%: below that, one afternoon of downloads looks like a trend.
       - alert: DiskFilling
         expr: |
           platform:mac_data_volume_used:ratio > 0.80
           or
-          predict_linear(node_filesystem_avail_bytes{job="mac", mountpoint="/System/Volumes/Data"}[6h], 7 * 86400) < 0
+          (
+            predict_linear(node_filesystem_avail_bytes{job="mac", mountpoint="/System/Volumes/Data"}[6h], 7 * 86400) < 0
+            and platform:mac_data_volume_used:ratio > 0.60
+          )
         for: 1h
         labels:
           tier: digest
@@ -111,8 +115,8 @@ groups:
         annotations:
           summary: Mac disk over 80% full or filling within 7 days
           description: >-
-            The Mac's data volume is over 80% full or, at the last 6 hours' rate, fills
-            within a week.
+            The Mac's data volume is over 80% full, or over 60% full and, at the last 6 hours'
+            rate, full within a week.
 
       - alert: MemoryPressure
         # The B31 budget leaves no room for swap. A few hundred MB is macOS housekeeping,

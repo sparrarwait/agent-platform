@@ -101,14 +101,14 @@ tests:
           - exp_labels: {tier: digest, decision: B99, job: mac, host: mac, instance: "host.docker.internal:9100", mountpoint: /System/Volumes/Data}
             exp_annotations:
               summary: Mac disk over 80% full or filling within 7 days
-              description: The Mac's data volume is over 80% full or, at the last 6 hours' rate, fills within a week.
+              description: The Mac's data volume is over 80% full, or over 60% full and, at the last 6 hours' rate, full within a week.
 
   - name: disk filling fast is a digest item even below 80%
     interval: 1m
     input_series:
-      # 50% free, losing 1% an hour: empty in about 2 days.
+      # 35% free, losing 1% an hour: empty in about a day and a half.
       - series: 'node_filesystem_avail_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
-        values: '50-0.01666x500'
+        values: '35-0.01666x500'
       - series: 'node_filesystem_size_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
         values: '100x500'
     alert_rule_test:
@@ -118,7 +118,20 @@ tests:
           - exp_labels: {tier: digest, decision: B99, job: mac, host: mac, instance: "host.docker.internal:9100", mountpoint: /System/Volumes/Data}
             exp_annotations:
               summary: Mac disk over 80% full or filling within 7 days
-              description: The Mac's data volume is over 80% full or, at the last 6 hours' rate, fills within a week.
+              description: The Mac's data volume is over 80% full, or over 60% full and, at the last 6 hours' rate, full within a week.
+
+  - name: an afternoon of downloads on a half-empty disk is not
+    interval: 1m
+    input_series:
+      # The same rate, from 60% free.
+      - series: 'node_filesystem_avail_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
+        values: '60-0.01666x500'
+      - series: 'node_filesystem_size_bytes{job="mac", host="mac", instance="host.docker.internal:9100", mountpoint="/System/Volumes/Data"}'
+        values: '100x500'
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: DiskFilling
+        exp_alerts: []
 
   - name: sustained swap is a digest item; a little is not
     interval: 1m
