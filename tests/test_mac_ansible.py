@@ -157,8 +157,6 @@ def test_attestation_daemon_runs_root_owned_code_in_isolated_mode():
     assert not plist["WorkingDirectory"].startswith("/Users/")
     assert "UserName" not in plist  # runs as root because several checks need it
     assert plist["RunAtLoad"] is True, "attest after every boot, not only nightly (B57)"
-    args = plist["ProgramArguments"]
-    assert args[args.index("--retry-for") + 1] == "300", "services are still starting at boot"
 
 
 @pytest.mark.parametrize("password_auth, expected", [(False, "no"), (True, "yes")])

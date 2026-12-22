@@ -22,7 +22,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -36,7 +35,6 @@ FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 
 PMSET_REQUIRED = {"sleep": "0", "disksleep": "0", "autorestart": "1", "powernap": "0"}
 SOFTWAREUPDATE_REQUIRED = (
-    "AutomaticCheckEnabled",
     "AutomaticDownload",
     "CriticalUpdateInstall",
     "ConfigDataInstall",
@@ -248,6 +246,10 @@ def checks() -> list[Check]:
         Check("Platform home is private", ("stat", "-f", "%Su %Lp", PLATFORM_HOME),
               _owner_mode(PLATFORM_USER, "700"), f"sudo chmod 700 {PLATFORM_HOME}"),
     ]
+    # Not from the settings file: macOS 27 removes AutomaticCheckEnabled from it after a
+    # restart, although checking stays on.
+    out.append(Check("Automatic updates: checking is on", ("softwareupdate", "--schedule"),
+                     _matches(r"automatic check\w* .*turned on"), "sudo softwareupdate --schedule on"))
     out += [
         Check(f"Automatic updates: {key}", ("defaults", "read", su, key), _defaults_true,
               "re-run the playbook (hardening role)")
@@ -281,24 +283,9 @@ def attest(runner: Runner = run_command, selected: Sequence[Check] | None = None
     return outcomes
 
 
-def attest_until_settled(retry_for: float, runner: Runner = run_command, *, every: float = 15,
-                         clock: Callable[[], float] = time.monotonic,
-                         sleep: Callable[[float], None] = time.sleep) -> list[Outcome]:
-    """Run every check again until all pass or `retry_for` seconds are up.
-
-    At boot this job starts beside the services it checks, so a first look can fail only
-    because the Mac is still starting. Real drift still fails, a few minutes later.
-    """
-    deadline = clock() + retry_for
-    while True:
-        outcomes = attest(runner)
-        if all(o.passed for o in outcomes) or clock() + every > deadline:
-            return outcomes
-        sleep(every)
-
-
 def report(outcomes: Sequence[Outcome]) -> str:
-    lines = []
+    # The log keeps every run, so each one says when it was.
+    lines = [f"Attestation at {datetime.now(UTC).isoformat(timespec='seconds')}"]
     for o in outcomes:
         lines.append(f"{'PASS' if o.passed else 'FAIL'}  {o.name}")
         if not o.passed:
@@ -329,8 +316,6 @@ def share_with_platform_group(path: str) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--json", metavar="PATH", help="also write the results as JSON")
-    parser.add_argument("--retry-for", type=float, default=0, metavar="SECONDS",
-                        help="keep checking this long before reporting a failure")
     args = parser.parse_args(argv)
 
     if sys.platform != "darwin":
@@ -340,7 +325,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("run as root (sudo): several checks read root-only state", file=sys.stderr)
         return 2
 
-    outcomes = attest_until_settled(args.retry_for)
+    outcomes = attest()
     print(report(outcomes))
     if args.json:
         payload = {

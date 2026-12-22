@@ -55,8 +55,8 @@ pmset_settings:
 
 # Automatic updates. macOS restarts for updates are authenticated restarts, so FileVault
 # does not block them; an unplanned power cut does (see docs/mac-setup.md).
+# Checking for updates is set with `softwareupdate --schedule on` (hardening role).
 softwareupdate_settings:
-  AutomaticCheckEnabled: true
   AutomaticDownload: true
   CriticalUpdateInstall: true
   ConfigDataInstall: true

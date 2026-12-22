@@ -48,6 +48,25 @@ def test_host_mounts_are_read_only(name):
             assert volume.endswith(":ro"), f"{name}: mount {source} read-only"
 
 
+def test_nothing_signals_containers_with_docker_kill():
+    """Docker then counts them as stopped by hand, and they stay down after a power cut."""
+    for tasks in (ROOT / "mac" / "ansible").rglob("tasks/*.yml"):
+        code = "\n".join(line.split("#")[0] for line in tasks.read_text().splitlines())
+        assert not re.search(r"docker(-compose| compose)?\s+kill", code), tasks
+
+
+def test_every_service_that_ships_metrics_or_logs_is_scraped():
+    jobs = {j["job_name"] for j in yaml.safe_load((MON / "prometheus.yml").read_text())["scrape_configs"]}
+    assert {"prometheus", "alertmanager", "loki", "alloy"} <= jobs
+
+
+def test_alloy_can_write_its_state_directory():
+    """The image's own /var/lib/alloy belongs to a user the container doesn't run as."""
+    svc = SERVICES["alloy"]
+    assert "--storage.path=/alloy-state" in svc["command"]
+    assert "alloy-state:/alloy-state" in svc["volumes"]
+
+
 def test_stack_fits_inside_the_colima_budget():
     def gb(value: str) -> float:
         number, unit = float(value[:-1]), value[-1].lower()
