@@ -210,11 +210,12 @@ your admin account:
 cd ~/agent-platform && ./scripts/reporting-db.sh setup
 ./scripts/reporting-db.sh load     # loads the newest file now and shows what is held
 ./scripts/reporting-db.sh reader   # makes the read-only login, or replaces its password
+./scripts/reporting-db.sh views    # updates what that login may see
 ./scripts/reporting-db.sh check    # reads as that login and proves it can't do more
 ```
 
-The first three ask for the `oci-reporting-admin` password from Bitwarden. `check` asks for
-nothing: it uses the read-only login (B144), as the Mac does every hour from then on. A new permission can take up
+All but `check` ask for the `oci-reporting-admin` password from Bitwarden. `check` asks for
+nothing: it uses the read-only login (B144), as the Mac does every 5 minutes from then on (B145). A new permission can take up
 to two hours to reach the database, so if `load` is refused straight after the apply, try
 again later. If the journal is ever restored from a backup and no longer matches the copy,
 the load fails on purpose: empty `reporting.journal_events` and `reporting.feed_loads` as

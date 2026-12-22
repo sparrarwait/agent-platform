@@ -1,14 +1,16 @@
-"""Ask the reporting database whether last night's copy arrived (decision B144).
+"""Ask the reporting database whether last night's copy arrived and how busy it is (B144, B145).
 
-The launch daemon runs this every hour as the platform account:
+The launch daemon runs this every 5 minutes as the platform account:
 
 1. Read the read-only login from Vault with the Mac's own OCI identity. It is held in memory
    for this run only, never in a file.
-2. Sign in through the watchman's proxy and read one view, `reporting.load_status`.
-3. Leave the time of the newest load for Prometheus, which alerts when it grows old.
+2. Sign in through the watchman's proxy and read two views, `reporting.load_status` and
+   `reporting.database_use`.
+3. Leave the answers for Prometheus, which works out the CPU average and alerts when the
+   newest load, or the newest reading, grows old.
 
-The login can read that view and change nothing (infra/oci/reporting/reader.sql). Signing in
-also restarts the 7-day idle clock that stops a free database.
+The login can read those views and change nothing (infra/oci/reporting/). Signing in also
+restarts the 7-day idle clock that stops a free database.
 """
 
 from __future__ import annotations
@@ -28,7 +30,8 @@ from agent_platform.host import textfile
 from agent_platform.secrets import fetch
 
 PROXY = "http://watchman:3129"
-QUERY = "SELECT status, events, last_seq, loaded_at_epoch FROM reporting.load_status"
+QUERIES = """SELECT status, events, loaded_at_epoch FROM reporting.load_status;
+SELECT cpu_seconds, cpus, storage_bytes FROM reporting.database_use;"""
 HOST = re.compile(r"[A-Za-z0-9.-]+\.oraclecloudapps\.com")
 PASSWORD = re.compile(r"[A-Za-z0-9]{12,30}")
 
@@ -50,10 +53,10 @@ def login(value: bytes) -> tuple[str, str]:
 
 
 def ask(host: str, password: str) -> bytes:
-    """Run QUERY as the read-only login."""
+    """Run QUERIES as the read-only login."""
     token = base64.b64encode(f"REPORTING_READER:{password}".encode()).decode()
     request = urllib.request.Request(  # noqa: S310 - always https, to a checked Oracle host
-        f"https://{host}/ords/reader/_/sql", data=QUERY.encode(),
+        f"https://{host}/ords/reader/_/sql", data=QUERIES.encode(),
         headers={"Content-Type": "application/sql", "Authorization": f"Basic {token}"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({"https": PROXY}))
     try:
@@ -65,18 +68,40 @@ def ask(host: str, password: str) -> bytes:
         raise CheckError(f"the database could not be reached ({type(exc).__name__})") from None
 
 
-def loaded_at(answer: bytes) -> tuple[int, int]:
-    """When the newest copy was loaded, and how many events are held."""
+def rows(answer: bytes) -> list[dict | str]:
+    """One item per query: its row, or Oracle's reason for refusing it."""
     try:
-        (item,) = json.loads(answer)["items"]
-        if "resultSet" not in item:
-            raise CheckError(f"the database refused the query: {str(item.get('errorDetails'))[:200]}")
-        (row,) = item["resultSet"]["items"]
-        if row["status"] != "ready":
-            raise CheckError("the database holds no complete copy yet")
-        return int(row["loaded_at_epoch"]), int(row["events"])
-    except (ValueError, KeyError, TypeError):
+        items = json.loads(answer)["items"]
+        found = [i["resultSet"]["items"][0] if "resultSet" in i else f"refused: {str(i.get('errorDetails'))[:200]}"
+                 for i in items]
+    except (ValueError, KeyError, TypeError, IndexError):
         raise CheckError("unexpected answer from the database") from None
+    if len(found) != 2:
+        raise CheckError("unexpected answer from the database")
+    return found
+
+
+def load_gauges(row: dict | str) -> list[textfile.Gauge]:
+    if isinstance(row, str) or row.get("status") != "ready":
+        raise CheckError(f"load: {row if isinstance(row, str) else 'the database holds no complete copy yet'}")
+    return [
+        textfile.Gauge("platform_reporting_load_timestamp_seconds",
+                       "When the reporting database loaded its newest copy.", int(row["loaded_at_epoch"])),
+        textfile.Gauge("platform_reporting_events", "Journal events the reporting database holds.", int(row["events"])),
+    ]
+
+
+def use_gauges(row: dict | str, now: float) -> list[textfile.Gauge]:
+    if isinstance(row, str):
+        raise CheckError(f"use: {row}")
+    return [
+        textfile.Gauge("platform_reporting_use_timestamp_seconds", "When the database's use was last read.", now),
+        textfile.Gauge("platform_reporting_cpu_seconds", "CPU used since the database started.",
+                       float(row["cpu_seconds"])),
+        textfile.Gauge("platform_reporting_cpus", "CPUs the database may use.", int(row["cpus"])),
+        textfile.Gauge("platform_reporting_storage_bytes", "Storage the database takes, of 20 GB.",
+                       int(row["storage_bytes"])),
+    ]
 
 
 def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command,
@@ -86,20 +111,27 @@ def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command
     parser.add_argument("--textfile-dir", type=Path, required=True)
     args = parser.parse_args(argv)
 
-    at = datetime.now(UTC).isoformat(timespec="seconds")
+    now = datetime.now(UTC)
+    problems = []
     try:
         secret = fetch.fetch_secret(fetch.REPORTING_READER, fetch.load_settings(args.settings), runner)
-        when, events = loaded_at(asker(*login(secret)))
-        textfile.write(args.textfile_dir, "reporting_load.prom", [
-            textfile.Gauge("platform_reporting_load_timestamp_seconds",
-                           "When the reporting database loaded its newest copy.", when),
-            textfile.Gauge("platform_reporting_events", "Journal events the reporting database holds.", events),
-        ])
+        load, use = rows(asker(*login(secret)))
+        # Each stands alone, so one that fails doesn't hide the other.
+        for name, gauges in (("load", lambda: load_gauges(load)), ("use", lambda: use_gauges(use, now.timestamp()))):
+            try:
+                textfile.write(args.textfile_dir, f"reporting_{name}.prom", gauges())
+            except (KeyError, TypeError, ValueError):
+                problems.append(f"{name}: unexpected answer from the database")
+            except CheckError as exc:
+                problems.append(str(exc))
     except (CheckError, fetch.SecretError, OSError, ValueError) as exc:
-        print(f"{at} FAIL  {exc}", file=sys.stderr)
-        return 1
-    print(f"{at} PASS  {events} events, loaded {datetime.fromtimestamp(when, UTC).isoformat()}")
-    return 0
+        problems.append(str(exc))
+    at = now.isoformat(timespec="seconds")
+    for problem in problems:
+        print(f"{at} FAIL  {problem}", file=sys.stderr)
+    if not problems:
+        print(f"{at} PASS  read the load and the database's use")
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

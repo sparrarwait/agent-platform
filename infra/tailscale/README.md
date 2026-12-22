@@ -9,7 +9,7 @@ OpenTofu. Everything is denied unless a grant below allows it (decision B4).
 | Chris's devices | Watchman (`tag:watchman`) | 3129 | browser proxy to APEX on the reporting database |
 | Mac | Watchman | 9101 | heartbeat to the dead-man's switch |
 | Mac | Watchman | 3128 | broker egress proxy: Trading 212 only, execution agent only (B32) |
-| Mac | Watchman | 3129 | reporting egress proxy: the hourly check of the reporting copy (B144) |
+| Mac | Watchman | 3129 | reporting egress proxy: reading the load and the database's use (B144, B145) |
 | Mac | Watchman | 9100, ping | the Mac watches OCI |
 | Watchman | Mac | 9100, ping | OCI watches the Mac |
 

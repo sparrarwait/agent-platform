@@ -227,17 +227,19 @@ def test_the_setup_script_shows_why_oracle_refused(tmp_path):
 # --- the read-only login (B144) ------------------------------------------------------
 
 def test_the_reader_sees_views_only_and_can_change_nothing():
-    sql = (ROOT / "infra" / "oci" / "reporting" / "reader.sql").read_text()
+    folder = ROOT / "infra" / "oci" / "reporting"
+    sql = (folder / "reader.sql").read_text() + (folder / "views.sql").read_text()
     grants = re.findall(r"^GRANT (.+) TO reporting_reader;", sql, re.MULTILINE)
-    assert grants == ["CREATE SESSION", "READ ON reporting.load_status"]
-    assert "CREATE OR REPLACE VIEW reporting.load_status" in sql
+    assert grants == ["CREATE SESSION", "READ ON reporting.load_status", "READ ON reporting.database_use"]
+    for name in ("load_status", "database_use"):
+        assert f"CREATE OR REPLACE VIEW reporting.{name} AS" in sql
     assert "ALTER USER reporting_reader READ ONLY;" in sql
 
 
 @needs_jq
 def test_the_reader_gets_a_password_nobody_sees_and_is_proved_read_only(tmp_path):
     refusals = [refused(c) for c in (942, 41900, 942, 28194, 201)]
-    done, calls = reporting_db(tmp_path, "reader", [READY, READY, *refusals], "admin-password\n",
+    done, calls = reporting_db(tmp_path, "reader", [READY, READY, READY, *refusals], "admin-password\n",
                                vault_slow=2)  # Vault can't give back a secret it was handed a moment ago
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.count("PASS  refused:") == 5
@@ -252,8 +254,8 @@ def test_the_reader_gets_a_password_nobody_sees_and_is_proved_read_only(tmp_path
 
 @needs_jq
 @pytest.mark.parametrize("answers", [
-    [READY, READY],          # a forbidden statement worked
-    [READY, refused(3113)],  # it failed, but not because it was refused
+    [READY],                        # a forbidden statement worked
+    [READY, READY, refused(3113)],  # it failed, but not because it was refused
 ])
 def test_a_reader_that_can_do_more_than_read_fails_the_check(tmp_path, answers):
     (tmp_path / "log.vault").write_bytes(reader_secret())
@@ -268,34 +270,42 @@ def test_a_secret_that_never_appears_fails_the_check(tmp_path):
     assert not [c for c in calls if c["tool"] == "curl"]
 
 
-def test_the_hourly_check_records_when_the_newest_copy_was_loaded(tmp_path, capsys):
+def test_the_check_records_the_load_and_how_busy_the_database_is(tmp_path, capsys):
     paths = ("oci_config", "oci_bin", "appliance_dir", "agents_dir", "registry", "monitoring_dir")
-    settings, prom = tmp_path / "settings.json", tmp_path / "m" / "reporting_load.prom"
+    settings, out = tmp_path / "settings.json", tmp_path / "metrics"
     settings.write_text(json.dumps({
         "vault_id": "ocid" + "1.vault.oc1.uk-london-1." + "b" * 13 + "." + "a" * 60,
         "region": "uk-london-1"} | {p: f"/{p}" for p in paths}))
     bundle = json.dumps({"data": {"secret-bundle-content": {
         "content-type": "BASE64", "content": reader_secret().decode()}}}).encode()
 
-    def answer(**changed):
-        row = {"status": "ready", "events": 2, "last_seq": 2, "loaded_at_epoch": 1797965225} | changed
-        return {"items": [{"resultSet": {"items": [row]}}]}
+    def result(row):
+        return {"resultSet": {"items": [row]}}
 
-    def go(answer, vault_exit=0):
+    load = result({"status": "ready", "events": 2, "loaded_at_epoch": 1797965225})
+    use = result({"cpu_seconds": 24.59, "cpus": 2, "storage_bytes": 718602240})
+    (no,) = refused(942)["items"]
+
+    def go(items, vault_exit=0):
+        for old in out.glob("*.prom"):
+            old.unlink()
         asked = []
-        code = check.main(["--settings", str(settings), "--textfile-dir", str(prom.parent)],
+        code = check.main(["--settings", str(settings), "--textfile-dir", str(out)],
                           runner=lambda cmd: fetch.Proc(vault_exit, bundle, b""),
-                          asker=lambda *login: asked.append(login) or json.dumps(answer).encode())
-        return code, asked
+                          asker=lambda *login: asked.append(login) or json.dumps({"items": items}).encode())
+        return code, asked, sorted(p.name for p in out.glob("*.prom"))
 
-    assert go(answer(), vault_exit=1) == (1, []), "no secret, so the database is never asked"
-    for bad in (refused(942), answer(status="not ready"), {}, {"items": []}):
-        assert go(bad)[0] == 1
-    assert not prom.exists(), "only a complete copy counts"
-    assert go(answer()) == (0, [(HOST, READER_PASSWORD)])
-    assert "platform_reporting_load_timestamp_seconds 1797965225" in prom.read_text()
-    out = capsys.readouterr()
-    assert READER_PASSWORD not in out.out + out.err
+    assert go([load, use], vault_exit=1) == (1, [], []), "no secret, so the database is never asked"
+    for bad in ([], [load], [no, no], [result({}), result({})]):
+        assert go(bad)[::2] == (1, [])
+    # Each stands alone: one that fails says so and doesn't hide the other.
+    assert go([load, no])[::2] == (1, ["reporting_load.prom"])
+    assert go([result({"status": "not ready"}), use])[::2] == (1, ["reporting_use.prom"])
+    assert go([load, use]) == (0, [(HOST, READER_PASSWORD)], ["reporting_load.prom", "reporting_use.prom"])
+    assert "platform_reporting_load_timestamp_seconds 1797965225" in (out / "reporting_load.prom").read_text()
+    assert "platform_reporting_cpu_seconds 24.59" in (out / "reporting_use.prom").read_text()
+    seen = capsys.readouterr()
+    assert READER_PASSWORD not in seen.out + seen.err
 
 
 @pytest.mark.parametrize("value", [
@@ -307,8 +317,8 @@ def test_the_password_only_goes_to_oracle(value):
         check.login(value)
 
 
-def test_the_mac_checks_the_load_every_hour():
+def test_the_mac_reads_the_database_every_5_minutes():
     plist = _plist("reporting", "reporting-check.plist.j2")
-    assert plist["UserName"] == VARS["platform_user"] and plist["StartInterval"] == 3600
+    assert plist["UserName"] == VARS["platform_user"] and plist["StartInterval"] == 300
     args = plist["ProgramArguments"]
     assert args[args.index("-m") + 1] == "agent_platform.reporting.check"

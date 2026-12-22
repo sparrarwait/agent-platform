@@ -9,7 +9,7 @@
     daemon_template: "{{ playbook_dir }}/roles/reporting/templates/reporting-export.plist.j2"
   when: oci_configured
 
-- name: Hourly read of what the reporting database holds, with its read-only login (B144)
+- name: Read what the reporting database holds and how busy it is, with its read-only login (B144, B145)
   ansible.builtin.include_role:
     name: common
     tasks_from: launch_daemon

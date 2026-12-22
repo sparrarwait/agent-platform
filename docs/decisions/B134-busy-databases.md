@@ -32,6 +32,8 @@ Facts, checked 22 December 2026:
   target for three days.
 - **B136:** Oracle's free metrics exporter runs on the watchman with its own read-only
   login, and its connections also keep the database awake.
+- **B145 (replaces B136, same day):** the Mac reads CPU and storage itself, through the
+  read-only login B144 added, so the exporter isn't needed.
 - **B137:** every variant is counted, and a result must beat luck before it goes
   into paper trading.
 - **B138:** every sweep answers a listed question that names what it could change.
@@ -57,7 +59,7 @@ the starting rules for 6c and the baseline the agents have to beat in 6d.
 
 1. Before 13:37 on 29 December: one sign-in and one query, to reset the idle clock.
 2. Step 3.3 as already agreed (B35, B111). B112 covers the bucket and its identities.
-3. The exporter, its Grafana panel and its alerts (B136).
+3. Monitoring: CPU and storage in Grafana, and its alert (B145, which replaced B136).
 4. Price history: the Mac fetches free end-of-day prices (B94) and sends them by the same
    route. Only this part of step 6b moves forward.
 5. The matching check against the Python backtest, then sweeps (B135, B137, B138).
@@ -80,8 +82,7 @@ Steps 1 to 5 are the aim for 31 December. The second database probably falls in 
 
 - The mechanical rules exist twice, in Python and in the database. The matching check is
   what keeps them the same.
-- The watchman gains a database login and one more service, and has to be rebuilt to get
-  them (B58).
+- The Mac holds a read-only database login, in memory only (B144). The watchman is unchanged.
 - The database holds price history as well as the journal copy. It still never writes
   back to the Mac.
 - Revisit if lowest-priority jobs can't fill the CPU on their own, if reports slow down
