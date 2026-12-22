@@ -282,8 +282,8 @@ Mac's own bot; the digest one must not:
 am() { sudo -u platform env DOCKER_HOST=unix:///Users/platform/.colima/default/docker.sock \
   HOME=/Users/platform /opt/homebrew/bin/docker exec monitoring-alertmanager-1 \
   amtool --alertmanager.url=http://localhost:9093 "$@"; }
-am alert add SetupDayTest tier=urgent --annotation=summary="Setup day: urgent test"
-am alert add SetupDayDigest tier=digest --annotation=summary="Setup day: digest test"
+am alert add SetupDayTest tier=urgent --annotation='summary="Setup day: urgent test"'
+am alert add SetupDayDigest tier=digest --annotation='summary="Setup day: digest test"'
 am alert query    # both listed; only the urgent one arrives on Telegram, within a minute
 ```
 
