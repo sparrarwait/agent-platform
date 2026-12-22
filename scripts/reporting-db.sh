@@ -1,48 +1,109 @@
 #!/usr/bin/env bash
-# Set up the reporting database's nightly load, or run it now (decisions B111 and B112).
+# Set up the reporting database, load it now, or check it (decisions B111, B112 and B144).
 #
-#   ./scripts/reporting-db.sh setup   create the tables, the loader and its hourly job
-#   ./scripts/reporting-db.sh load    load the newest file now and show what is held
+#   ./scripts/reporting-db.sh setup    create the tables, the loader and its hourly job
+#   ./scripts/reporting-db.sh load     load the newest file now and show what is held
+#   ./scripts/reporting-db.sh reader   make the read-only login, or give it a new password
+#   ./scripts/reporting-db.sh check    read as that login, and prove it can do nothing else
 #
-# Run it from your admin account after `oci session authenticate`. It asks for the database's
-# ADMIN password, which is in Bitwarden as `oci-reporting-admin`, and never puts it on a
+# Run it from your admin account after `oci session authenticate`. The first three change the
+# database, so they ask for its ADMIN password, which is in Bitwarden as `oci-reporting-admin`.
+# `check` asks for nothing: it reads the read-only login from Vault. No password goes on a
 # command line or in a file. The database only answers through the watchman's proxy (B38).
-# Needs: oci CLI, jq, tofu, curl.
+# Needs: oci CLI, jq, tofu, curl, openssl.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-case "${1:-}" in
-  setup | load) sql_file="$root/infra/oci/reporting/$1.sql" ;;
-  *) echo "usage: scripts/reporting-db.sh setup|load" >&2; exit 2 ;;
+command="${1:-}"
+case "$command" in
+  setup | load | reader | check) ;;
+  *) echo "usage: scripts/reporting-db.sh setup|load|reader|check" >&2; exit 2 ;;
 esac
 
-host=$(tofu -chdir="$root/infra/oci" output -raw reporting_apex_url | cut -d/ -f3)
-namespace=$(oci os ns get --query data --raw-output)
+ask() {  # login, its path, SQL; prints Oracle's answer. Reads $password.
+  local quoted=${password//\\/\\\\} answer
+  quoted=${quoted//\"/\\\"}
+  # The password and the SQL reach curl on pipes, so neither shows in a process list.
+  answer=$(curl -sS --fail-with-body --max-time 300 --proxy http://watchman:3129 --config - \
+    -H 'Content-Type: application/sql' --data-binary @<(printf '%s' "$3") "https://$host/ords/$2/_/sql" \
+    < <(printf 'user = "%s:%s"\n' "$1" "$quoted")) || {
+    echo "FAIL  $command: the database refused the request or could not be reached. Its answer was:" >&2
+    # A refusal is a web page: show its words, not its markup.
+    tr '\n' ' ' <<<"$answer" | sed -e 's/<style[^>]*>.*<\/style>//g' -e 's/<[^>]*>/ /g' | tr -s ' ' | cut -c1-600 >&2
+    return 1
+  }
+  printf '%s' "$answer"
+}
+
+errors_in() {
+  jq -r '.items[] | select(.errorCode or .errorDetails) | "statement \(.statementId): \(.errorDetails // .errorCode)"' <<<"$1"
+}
+
+pass_if_ready() {  # Oracle's answer: every statement worked and the last row says ready
+  local errors last
+  errors=$(errors_in "$1")
+  if [ -n "$errors" ]; then printf 'FAIL  %s\n' "$errors" >&2; exit 1; fi
+  last=$(jq -c '[.items[] | .resultSet.items // empty] | last | .[0]' <<<"$1")
+  if [ "$(jq -r '.status? // empty' <<<"$last")" = "ready" ]; then echo "PASS  $command: $last"
+  else echo "FAIL  $command: ${last:-no answer}" >&2; exit 1; fi
+}
+
+if [ "$command" = check ]; then
+  vault=$(tofu -chdir="$root/infra/oci" output -raw vault_id)
+  secret=$(oci secrets secret-bundle get-secret-bundle-by-name --secret-name reporting-db-reader --vault-id "$vault" \
+    --stage CURRENT --query 'data."secret-bundle-content".content' --raw-output | jq -Rr '@base64d')
+  host=$(jq -r .host <<<"$secret")
+  password=$(jq -r .password <<<"$secret")
+  unset secret
+else
+  host=$(tofu -chdir="$root/infra/oci" output -raw reporting_apex_url | cut -d/ -f3)
+fi
 [[ "$host" =~ ^[A-Za-z0-9.-]+\.oraclecloudapps\.com$ ]] || { echo "unexpected database address" >&2; exit 1; }
-[[ "$namespace" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "could not read the Object Storage namespace" >&2; exit 1; }
-feed="https://objectstorage.uk-london-1.oraclecloud.com/n/$namespace/b/platform-reporting-feed/o/journal/"
+
+if [ "$command" = check ]; then
+  answer=$(ask REPORTING_READER reader 'SELECT * FROM reporting.load_status')
+  pass_if_ready "$answer"
+  # Each of these must be refused. If one weren't, no journal data would change.
+  while IFS= read -r sql; do
+    answer=$(ask REPORTING_READER reader "$sql")
+    # No such table, no privilege, read only, or no such procedure.
+    if grep -qE '(ORA-|PLS-)?(00942|01031|41900|28194|00201)' <<<"$(errors_in "$answer")"; then echo "PASS  refused: $sql"
+    else echo "FAIL  not refused: $sql" >&2; exit 1; fi
+  done <<'SQL'
+SELECT seq FROM reporting.journal_events WHERE 1 = 0
+DELETE FROM reporting.load_status WHERE 1 = 0
+DELETE FROM reporting.feed_loads WHERE 1 = 0
+CREATE GLOBAL TEMPORARY TABLE reader_probe (n NUMBER)
+BEGIN reporting.load_journal; END;
+SQL
+  exit 0
+fi
 
 printf 'ADMIN password (oci-reporting-admin in Bitwarden): ' >&2
 IFS= read -rs password || true
 printf '\n' >&2
 [ -n "$password" ] || { echo "No password entered. Nothing was sent." >&2; exit 1; }
-password=${password//\\/\\\\}
-password=${password//\"/\\\"}
 
-sql=$(sed "s|__FEED_URI__|$feed|" "$sql_file")
-# The password reaches curl on standard input, so it never shows in a process list.
-answer=$(curl -sS --fail-with-body --max-time 300 --proxy http://watchman:3129 --config - \
-  -H 'Content-Type: application/sql' --data-binary "$sql" "https://$host/ords/admin/_/sql" \
-  <<<"user = \"ADMIN:$password\"") || {
-  echo "FAIL  $1: the database refused the request or could not be reached. Its answer was:" >&2
-  # A refusal is a web page: show its words, not its markup.
-  tr '\n' ' ' <<<"$answer" | sed -e 's/<style[^>]*>.*<\/style>//g' -e 's/<[^>]*>/ /g' | tr -s ' ' | cut -c1-600 >&2
-  exit 1
-}
-unset password
+sql=$(<"$root/infra/oci/reporting/$command.sql")
+case "$command" in
+  setup)
+    namespace=$(oci os ns get --query data --raw-output)
+    [[ "$namespace" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "could not read the Object Storage namespace" >&2; exit 1; }
+    sql=${sql//__FEED_URI__/https://objectstorage.uk-london-1.oraclecloud.com/n/$namespace/b/platform-reporting-feed/o/journal/} ;;
+  reader)
+    # 104 random bits, with the capital letter and digit Oracle insists on.
+    reader_password="Rb1$(openssl rand -hex 13)"
+    sql=${sql//__READER_PASSWORD__/$reader_password} ;;
+esac
+answer=$(ask ADMIN admin "$sql")
+unset password sql
+pass_if_ready "$answer"
 
-errors=$(jq -r '.items[] | select(.errorCode or .errorDetails) | "statement \(.statementId): \(.errorDetails // .errorCode)"' <<<"$answer")
-if [ -n "$errors" ]; then printf 'FAIL  %s\n' "$errors" >&2; exit 1; fi
-last=$(jq -c '[.items[] | .resultSet.items // empty] | last | .[0]' <<<"$answer")
-if [ "$(jq -r '.status? // empty' <<<"$last")" = "ready" ]; then echo "PASS  $1: $last"
-else echo "FAIL  $1: ${last:-no answer}" >&2; exit 1; fi
+if [ "$command" = reader ]; then
+  saved=$(printf '%s\n%s\n' "$host" "$reader_password" | "$root/scripts/new-secret.sh" reporting-db-reader 2>&1) || {
+    printf '%s\nFAIL  the login exists but its password is not in Vault. Run this again.\n' "$saved" >&2
+    exit 1
+  }
+  unset reader_password
+  exec "$root/scripts/reporting-db.sh" check
+fi

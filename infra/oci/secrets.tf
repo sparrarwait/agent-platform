@@ -1,4 +1,4 @@
-# Runtime secrets the Mac reads from Vault (decisions B5, B61 and B99).
+# Runtime secrets the Mac reads from Vault (decisions B5, B61, B99 and B144).
 #
 # OpenTofu creates the names and the access, never the values: secret values
 # would end up in state. Chris creates each secret once in Cloud Shell
@@ -11,6 +11,7 @@ locals {
     t212_demo = "t212-demo-api"       # {"api_key": "...", "api_secret": "..."} for demo.trading212.com
     anthropic = "anthropic-platform"  # Claude API key; the $5 monthly limit is set on the key at Anthropic
     telegram  = "mac-telegram-alerts" # {"token": "...", "chat_id": "..."}: the Mac's own alert bot, never the watchman's (B99)
+    reporting = "reporting-db-reader" # {"host": "...", "password": "..."}: the reporting database's read-only login (B144)
   }
 }
 

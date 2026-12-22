@@ -1,7 +1,8 @@
-"""The nightly Parquet copy for the reporting database, and the script that sets it up (B111, B112)."""
+"""The nightly Parquet copy for the reporting database, and the script that sets it up (B111, B112, B144)."""
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -16,7 +17,8 @@ from test_mac_ansible import VARS, _plist
 
 from agent_platform.backup import nightly
 from agent_platform.journal import Journal
-from agent_platform.reporting import export
+from agent_platform.reporting import check, export
+from agent_platform.secrets import fetch
 
 ROOT = Path(__file__).resolve().parent.parent
 ACTOR = "spiffe://platform/system/model-eval"
@@ -133,46 +135,168 @@ def test_the_loader_checks_before_it_keeps_anything():
     assert re.search(pattern, "journal/20261223T041500Z-rows2-seq2.parquet")
 
 
-@pytest.mark.skipif(not shutil.which("jq"), reason="jq not installed")
+HOST = "abc-platformrpt.adb.uk-london-1.oraclecloudapps.com"
+READER_PASSWORD = "Rb1" + "a" * 26
+READY = {"items": [{"statementId": 1, "resultSet": {"items": [{"status": "ready"}]}}]}
+# Records what reached it by argument and by pipe, then gives the next line of the answers file.
+CURL = """#!/usr/bin/env python3
+import json, os, sys
+args, path = sys.argv[1:], os.environ["LOG"]
+data = open(args[args.index("--data-binary") + 1].removeprefix("@")).read()
+sent = sum('"curl"' in line for line in open(path))
+with open(path, "a") as log:
+    log.write(json.dumps({"tool": "curl", "args": args, "config": sys.stdin.read(), "data": data}) + "\\n")
+answers = open(os.environ["ANSWERS"]).read().splitlines()
+answer = answers[min(sent, len(answers) - 1)]
+print(answer)
+sys.exit(22 if answer.startswith("<") else 0)
+"""
+# Stands in for Vault: keeps the last secret written, and gives it back.
+OCI = """#!/usr/bin/env python3
+import json, os, sys
+args, store = sys.argv[1:], os.environ["LOG"] + ".vault"
+with open(os.environ["LOG"], "a") as log:
+    log.write(json.dumps({"tool": "oci", "args": args}) + "\\n")
+if "file:///dev/stdin" in args:
+    open(store, "w").write(json.load(sys.stdin)["secretContentContent"])
+elif "get-secret-bundle-by-name" in args:
+    print(open(store).read())
+elif "key" in args and "list" in args:
+    print("key-id")
+elif "list" not in args:
+    print("mynamespace")
+"""
+
+
+def reader_secret() -> bytes:
+    return base64.b64encode(json.dumps({"host": HOST, "password": READER_PASSWORD}).encode())
+
+
+def reporting_db(tmp_path, command, answers, typed=""):
+    for name, body in {"tofu": f"#!/bin/sh\necho https://{HOST}/ords/apex\n", "oci": OCI, "curl": CURL}.items():
+        (tmp_path / name).write_text(body)
+        (tmp_path / name).chmod(0o755)
+    log, lines = tmp_path / "log", tmp_path / "answers"
+    log.write_text("")
+    lines.write_text("\n".join(a if isinstance(a, str) else json.dumps(a) for a in answers))
+    env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "LOG": str(log), "ANSWERS": str(lines)}
+    done = subprocess.run(["bash", str(ROOT / "scripts" / "reporting-db.sh"), command], check=False, text=True,
+                          input=typed, capture_output=True, env=env)
+    return done, [json.loads(line) for line in log.read_text().splitlines()]
+
+
+def refused(code):
+    return {"items": [{"statementId": 1, "errorCode": code, "errorDetails": f"{code:05d}. 00000 - refused"}]}
+
+
+needs_jq = pytest.mark.skipif(not shutil.which("jq"), reason="jq not installed")
+
+
+@needs_jq
 @pytest.mark.parametrize("answer, code", [
-    ({"items": [{"statementId": 1}, {"statementId": 2, "resultSet": {"items": [{"status": "ready"}]}}]}, 0),
-    ({"items": [{"statementId": 1, "errorCode": 942, "errorDetails": "ORA-00942"},
-                {"statementId": 2, "resultSet": {"items": [{"status": "ready"}]}}]}, 1),
+    ({"items": [{"statementId": 1}, *READY["items"]]}, 0),
+    ({"items": [{"statementId": 1, "errorCode": 942, "errorDetails": "ORA-00942"}, *READY["items"]]}, 1),
     ({"items": [{"statementId": 1, "resultSet": {"items": [{"status": "not ready"}]}}]}, 1),
     ({"items": []}, 1),
 ])
 def test_the_setup_script_only_passes_on_a_ready_answer(tmp_path, answer, code):
-    stubs = {
-        "tofu": "echo https://abc-platformrpt.adb.uk-london-1.oraclecloudapps.com/ords/apex",
-        "oci": "echo mynamespace",
-        "curl": f"printf '%s\\n' \"$@\" > {tmp_path}/args; cat > {tmp_path}/stdin; cat {tmp_path}/answer",
-    }
-    for name, line in stubs.items():
-        (tmp_path / name).write_text(f"#!/bin/sh\n{line}\n")
-        (tmp_path / name).chmod(0o755)
-    (tmp_path / "answer").write_text(json.dumps(answer))
-    done = subprocess.run(["bash", str(ROOT / "scripts" / "reporting-db.sh"), "setup"], check=False, text=True,
-                          input='pa"ss\\word\n', capture_output=True,
-                          env=os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}"})
+    done, calls = reporting_db(tmp_path, "setup", [answer], 'pa"ss\\word\n')
     assert done.returncode == code, done.stdout + done.stderr
-    args = (tmp_path / "args").read_text()
-    assert "ss\\word" not in args + done.stdout + done.stderr, "the password only travels on standard input"
-    assert (tmp_path / "stdin").read_text().strip() == 'user = "ADMIN:pa\\"ss\\\\word"'
-    assert "/n/mynamespace/b/platform-reporting-feed/o/journal/" in args and "__FEED_URI__" not in args
-    assert "http://watchman:3129" in args
+    (sent,) = [c for c in calls if c["tool"] == "curl"]
+    assert not any("word" in a for a in sent["args"]), "the password only travels on a pipe"
+    assert "ss\\word" not in done.stdout + done.stderr
+    assert sent["config"].strip() == 'user = "ADMIN:pa\\"ss\\\\word"'
+    assert "/n/mynamespace/b/platform-reporting-feed/o/journal/" in sent["data"]
+    assert "__FEED_URI__" not in sent["data"]
+    assert "http://watchman:3129" in sent["args"]
 
 
+@needs_jq
 def test_the_setup_script_shows_why_oracle_refused(tmp_path):
-    for name, line in {
-        "tofu": "echo https://abc-platformrpt.adb.uk-london-1.oraclecloudapps.com/ords/apex",
-        "oci": "echo mynamespace",
-        "curl": "cat > /dev/null; printf '<html><style>p {}</style>\\n<p>IP Address Rejected</p></html>'; exit 22",
-    }.items():
-        (tmp_path / name).write_text(f"#!/bin/sh\n{line}\n")
-        (tmp_path / name).chmod(0o755)
-    done = subprocess.run(["bash", str(ROOT / "scripts" / "reporting-db.sh"), "load"], check=False, text=True,
-                          input="secret-password\n", capture_output=True,
-                          env=os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}"})
+    page = "<html><style>p {}</style><p>IP Address Rejected</p></html>"
+    done, _ = reporting_db(tmp_path, "load", [page], "secret-password\n")
     assert done.returncode == 1
     assert "IP Address Rejected" in done.stderr and "<" not in done.stderr and "p {}" not in done.stderr
     assert "secret-password" not in done.stdout + done.stderr
+
+
+# --- the read-only login (B144) ------------------------------------------------------
+
+def test_the_reader_sees_views_only_and_can_change_nothing():
+    sql = (ROOT / "infra" / "oci" / "reporting" / "reader.sql").read_text()
+    grants = re.findall(r"^GRANT (.+) TO reporting_reader;", sql, re.MULTILINE)
+    assert grants == ["CREATE SESSION", "READ ON reporting.load_status"]
+    assert "CREATE OR REPLACE VIEW reporting.load_status" in sql
+    assert "ALTER USER reporting_reader READ ONLY;" in sql
+
+
+@needs_jq
+def test_the_reader_gets_a_password_nobody_sees_and_is_proved_read_only(tmp_path):
+    refusals = [refused(c) for c in (942, 41900, 942, 28194, 201)]
+    done, calls = reporting_db(tmp_path, "reader", [READY, READY, *refusals], "admin-password\n")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("PASS  refused:") == 5
+    sent = [c for c in calls if c["tool"] == "curl"]
+    password = re.search(r'IDENTIFIED BY "(\w+)"', sent[0]["data"]).group(1)
+    assert check.PASSWORD.fullmatch(password)
+    assert password not in done.stdout + done.stderr + json.dumps([c["args"] for c in calls])
+    # ADMIN only creates it. Everything after that signs in as the reader, from Vault.
+    assert "ADMIN:" in sent[0]["config"]
+    assert {c["config"].strip() for c in sent[1:]} == {f'user = "REPORTING_READER:{password}"'}
+
+
+@needs_jq
+@pytest.mark.parametrize("answers", [
+    [READY, READY],          # a forbidden statement worked
+    [READY, refused(3113)],  # it failed, but not because it was refused
+])
+def test_a_reader_that_can_do_more_than_read_fails_the_check(tmp_path, answers):
+    (tmp_path / "log.vault").write_bytes(reader_secret())
+    done, _ = reporting_db(tmp_path, "check", answers)
+    assert done.returncode == 1 and "FAIL  not refused" in done.stderr
+
+
+def test_the_hourly_check_records_when_the_newest_copy_was_loaded(tmp_path, capsys):
+    paths = ("oci_config", "oci_bin", "appliance_dir", "agents_dir", "registry", "monitoring_dir")
+    settings, prom = tmp_path / "settings.json", tmp_path / "m" / "reporting_load.prom"
+    settings.write_text(json.dumps({
+        "vault_id": "ocid" + "1.vault.oc1.uk-london-1." + "b" * 13 + "." + "a" * 60,
+        "region": "uk-london-1"} | {p: f"/{p}" for p in paths}))
+    bundle = json.dumps({"data": {"secret-bundle-content": {
+        "content-type": "BASE64", "content": reader_secret().decode()}}}).encode()
+
+    def answer(**changed):
+        row = {"status": "ready", "events": 2, "last_seq": 2, "loaded_at_epoch": 1797965225} | changed
+        return {"items": [{"resultSet": {"items": [row]}}]}
+
+    def go(answer, vault_exit=0):
+        asked = []
+        code = check.main(["--settings", str(settings), "--textfile-dir", str(prom.parent)],
+                          runner=lambda cmd: fetch.Proc(vault_exit, bundle, b""),
+                          asker=lambda *login: asked.append(login) or json.dumps(answer).encode())
+        return code, asked
+
+    assert go(answer(), vault_exit=1) == (1, []), "no secret, so the database is never asked"
+    for bad in (refused(942), answer(status="not ready"), {}, {"items": []}):
+        assert go(bad)[0] == 1
+    assert not prom.exists(), "only a complete copy counts"
+    assert go(answer()) == (0, [(HOST, READER_PASSWORD)])
+    assert "platform_reporting_load_timestamp_seconds 1797965225" in prom.read_text()
+    out = capsys.readouterr()
+    assert READER_PASSWORD not in out.out + out.err
+
+
+@pytest.mark.parametrize("value", [
+    b"{}", b"[]", b"not json", b'{"host": "example.com", "password": "Rb1aaaaaaaaaaaaaaaa"}',
+    b'{"host": "a.oraclecloudapps.com", "password": "short"}',
+])
+def test_the_password_only_goes_to_oracle(value):
+    with pytest.raises(check.CheckError):
+        check.login(value)
+
+
+def test_the_mac_checks_the_load_every_hour():
+    plist = _plist("reporting", "reporting-check.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"] and plist["StartInterval"] == 3600
+    args = plist["ProgramArguments"]
+    assert args[args.index("-m") + 1] == "agent_platform.reporting.check"
