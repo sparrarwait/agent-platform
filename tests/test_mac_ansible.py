@@ -159,6 +159,40 @@ def test_sshd_drop_in(password_auth, expected):
     assert settings["AllowTcpForwarding"] == "no"
 
 
+def test_launch_daemon_templates_exist_where_the_include_looks():
+    """role_path is worked out inside the included role, so callers must use playbook_dir."""
+    includes = [t for _, t in tasks()
+                if t.get("ansible.builtin.include_role", {}).get("tasks_from") == "launch_daemon"]
+    assert includes
+    for task in includes:
+        path = task["vars"]["daemon_template"]
+        assert "role_path" not in path, f"{task['name']}: role_path would point at roles/common"
+        assert Path(path.replace("{{ playbook_dir }}", str(ANSIBLE))).is_file(), path
+
+
+def test_platform_daemons_get_a_log_file_they_can_write():
+    """launchd won't start a daemon (exit 78) whose user can't open its log in root's log directory."""
+    shared = {t["vars"]["daemon_name"] for _, t in tasks()
+              if t.get("ansible.builtin.include_role", {}).get("tasks_from") == "launch_daemon"}
+    log_task = yaml.safe_load((ROLES / "common" / "tasks" / "launch_daemon.yml").read_text())[0]["ansible.builtin.file"]
+    assert (log_task["state"], log_task["owner"]) == ("touch", "{{ platform_user }}")
+    for template in ROLES.glob("*/templates/*.plist.j2"):
+        text = template.read_text()
+        if "<key>UserName</key>" not in text:
+            continue  # runs as root
+        name = template.name.removesuffix(".plist.j2")
+        assert name in shared, f"{name}: install it with common/launch_daemon, which creates its log"
+        logs = set(re.findall(r"<string>\{\{ log_dir \}\}/(\S+\.log)</string>", text))
+        assert logs == {f"{name}.log"}, f"{name}: logs to {logs}"
+
+
+def test_tasks_run_as_the_platform_user_need_nothing_from_the_admins_home():
+    """The admin's home is private: its .venv and Ansible's temp files are out of reach."""
+    host = yaml.safe_load((ANSIBLE / "inventory.yml").read_text())["all"]["hosts"]["localhost"]
+    assert host["ansible_python_interpreter"] == "{{ python_bin }}"
+    assert host["ansible_pipelining"] is True
+
+
 def test_sshd_config_is_checked_without_host_keys():
     from agent_platform.host import attest
 

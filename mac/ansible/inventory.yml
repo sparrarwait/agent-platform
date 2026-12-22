@@ -3,4 +3,8 @@ all:
   hosts:
     localhost:
       ansible_connection: local
-      ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      # Tasks that act as the platform user can't read anything in the admin's home, which
+      # is private: not this repo's .venv, nor Ansible's temporary files. So modules run on
+      # Homebrew's Python and are piped to it rather than written to disk first.
+      ansible_python_interpreter: "{{ python_bin }}"
+      ansible_pipelining: true

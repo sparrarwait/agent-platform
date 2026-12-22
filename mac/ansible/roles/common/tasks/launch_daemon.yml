@@ -1,5 +1,21 @@
-# Install and (re)load one launch daemon from a template.
-# Vars: daemon_name (label suffix), daemon_template (path to the .plist.j2).
+# Install and (re)load one launch daemon that runs as the platform user, from a template.
+# Vars: daemon_name (label suffix), daemon_template (path to the .plist.j2, built from
+# playbook_dir: role_path is worked out late, so in here it means this role, not the caller).
+
+# launchd opens a daemon's log as the daemon's own user. The log directory is root's, so
+# the platform user can't create the file there, and launchd then refuses to start the
+# daemon (last exit code 78, EX_CONFIG) without logging anything.
+- name: "Create the log file {{ daemon_name }} writes to"
+  ansible.builtin.file:
+    path: "{{ log_dir }}/{{ daemon_name }}.log"
+    state: touch
+    owner: "{{ platform_user }}"
+    group: "{{ platform_group }}"
+    mode: "0644" # the directory (0750) keeps other accounts out
+    access_time: preserve
+    modification_time: preserve
+  become: true
+  register: daemon_log
 
 - name: "Install launch daemon {{ daemon_name }}"
   ansible.builtin.template:
@@ -21,12 +37,12 @@
 
 - name: "Unload the old {{ daemon_name }} definition"
   ansible.builtin.command: "launchctl bootout system/{{ launchd_prefix }}.{{ daemon_name }}"
-  when: daemon_plist.changed and daemon_loaded.rc == 0
+  when: (daemon_plist.changed or daemon_log.changed) and daemon_loaded.rc == 0
   changed_when: true
   become: true
 
 - name: "Load {{ daemon_name }}"
   ansible.builtin.command: "launchctl bootstrap system /Library/LaunchDaemons/{{ launchd_prefix }}.{{ daemon_name }}.plist"
-  when: daemon_plist.changed or daemon_loaded.rc != 0
+  when: daemon_plist.changed or daemon_log.changed or daemon_loaded.rc != 0
   changed_when: true
   become: true
