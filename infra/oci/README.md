@@ -115,7 +115,7 @@ Delete the API key and that credential in the console when you're done.
 
 ## Secrets the Mac reads
 
-OpenTofu creates the Mac's identity and its permission to read four named secrets,
+OpenTofu creates the Mac's identity and its permission to read five named secrets,
 but never the values (they would end up in state). Create each one from your admin account
 after signing in (step 1). The script asks for each part, hides what you paste, checks its
 shape and never puts a value in shell history or on a command line:
@@ -124,9 +124,10 @@ shape and never puts a value in shell history or on a command line:
 ./scripts/new-secret.sh t212-demo-api        # the Trading 212 key and secret (Practice account)
 ./scripts/new-secret.sh anthropic-platform   # the Claude API key
 ./scripts/new-secret.sh mac-telegram-alerts  # the Mac's own alert bot: token and chat ID
+./scripts/new-secret.sh tiingo-api           # share prices: a free account at tiingo.com
 ```
 
-The fourth, the reporting database's read-only login, makes itself (see "The reporting
+The fifth, the reporting database's read-only login, makes itself (see "The reporting
 feed" below).
 
 - **Trading 212 demo key:** create it in the Practice account under Settings → API.
@@ -211,6 +212,7 @@ cd ~/agent-platform && ./scripts/reporting-db.sh setup
 ./scripts/reporting-db.sh load     # loads the newest file now and shows what is held
 ./scripts/reporting-db.sh reader   # makes the read-only login, or replaces its password
 ./scripts/reporting-db.sh views    # updates what that login may see
+./scripts/reporting-db.sh prices   # adds the share price tables and loader (B146), and does `views`
 ./scripts/reporting-db.sh check    # reads as that login and proves it can't do more
 ```
 

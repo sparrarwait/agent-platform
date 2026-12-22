@@ -1,0 +1,165 @@
+"""Share prices for the strategy sweeps (B146)."""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import io
+import json
+import re
+import zipfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import duckdb
+import pytest
+from test_mac_ansible import VARS, _plist
+
+from agent_platform.reporting import prices
+
+ROOT = Path(__file__).resolve().parent.parent
+NOW = datetime(2026, 12, 23, 12, tzinfo=UTC)
+KEY = "k" * 40
+
+
+def listing(rows):
+    text = io.StringIO()
+    out = csv.writer(text)
+    out.writerow(["ticker", "exchange", "assetType", "priceCurrency", "startDate", "endDate"])
+    out.writerows(rows)
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as z:
+        z.writestr("supported_tickers.csv", text.getvalue())
+    return data.getvalue()
+
+
+def name(n):
+    return "".join(chr(65 + n // 26**p % 26) for p in (2, 1, 0))
+
+
+# Every third company failed.
+LISTED = [[name(n), "NYSE", "Stock", "USD", "2001-01-02", "2017-05-01" if n % 3 == 0 else "2026-12-22"]
+          for n in range(900)]
+
+
+def answer(close=10.0, days=("2026-12-21", "2026-12-22")):
+    return json.dumps([{
+        "date": f"{d}T00:00:00.000Z", "open": 9, "high": 11, "low": 8, "close": close, "volume": 100,
+        "adjOpen": 9, "adjHigh": 11, "adjLow": 8, "adjClose": close, "adjVolume": 100, "divCash": 0.0,
+        "splitFactor": 1.0} for d in days]).encode()
+
+
+class Tiingo:
+    def __init__(self, close=10.0, limit=10**6):
+        self.calls, self.close, self.limit = [], close, limit
+
+    def __call__(self, url, key):
+        self.calls.append((url, key))
+        if url == prices.LIST_URL:
+            return listing(LISTED)
+        if len(self.calls) > self.limit:
+            raise prices.LimitReached("slow down")
+        return answer(self.close)
+
+
+class FakeBucket:
+    def __init__(self, folder):
+        self.folder, self.sent = folder, []
+
+    def put(self, name, file):
+        self.sent.append(name)
+        (self.folder / "sent.parquet").write_bytes(file.read_bytes())
+
+
+def go(tmp_path, tiingo, bucket, now=NOW):
+    return prices.run(tmp_path / "tiingo", bucket, KEY, now, tiingo, pause=0)
+
+
+def test_the_pick_is_repeatable_and_blind_to_failure():
+    wrong = [
+        ["ZZZA", "NYSE", "ETF", "USD", "2001-01-02", "2026-12-22"],
+        ["ZZZB", "PINK", "Stock", "USD", "2001-01-02", "2026-12-22"],
+        ["ZZZC", "NYSE", "Stock", "USD", "2001-01-02", "2014-12-31"],
+        ["ZZZDW", "NASDAQ", "Stock", "USD", "2001-01-02", "2026-12-22"],
+        ["ZZ-P", "NYSE", "Stock", "USD", "2001-01-02", "2026-12-22"],
+        ["ZZZE", "NYSE", "Stock", "USD", "2001-01-02", "2016-12-22"],  # one ticker, two companies
+        ["ZZZE", "NYSE", "Stock", "USD", "2019-01-02", "2026-12-22"],
+    ]
+    picked = prices.choose(listing(LISTED + wrong))
+    assert picked == prices.choose(listing(wrong + LISTED[::-1])), "the order of the list doesn't matter"
+    assert len(picked) == len(set(picked)) == prices.SHARES + 1 and picked[-1] == "SPY"
+    assert not [t for t in picked if t.startswith("ZZ")]
+    failed = {r[0] for r in LISTED if r[5] < "2026"}
+    assert 0.25 < len(failed & set(picked)) / prices.SHARES < 0.42, "failed companies are in it, in proportion"
+    with pytest.raises(prices.PriceError):
+        prices.choose(listing(LISTED[:100]))
+
+
+def test_a_run_stays_inside_the_free_plan_and_sends_only_a_full_set(tmp_path):
+    assert prices.PER_RUN < 50 and prices.SHARES + 1 <= 500
+    tiingo, bucket = Tiingo(), FakeBucket(tmp_path)
+    assert go(tmp_path, tiingo, bucket) == (411, 0, None)
+    assert len(tiingo.calls) == 1 + prices.PER_RUN
+    # Told to slow down, it keeps what it has and carries on next time.
+    assert go(tmp_path, Tiingo(limit=5), bucket) == (406, 0, None)
+    runs = [go(tmp_path, tiingo, bucket) for _ in range(12)]
+    assert [r[2] for r in runs[:10]] == [None] * 10 and bucket.sent == [runs[10][2]]
+    assert re.fullmatch(r"prices/20261223T120000Z-rows902\.parquet", bucket.sent[0])
+    assert runs[11] == (0, 0, None), "the same prices are never sent twice"
+    held = duckdb.read_parquet(str(tmp_path / "sent.parquet"))
+    assert held.columns == list(prices.COLUMNS)
+    assert held.filter("ticker = 'SPY'").count("*").fetchall()[0][0] == 2
+
+
+def test_a_changed_price_is_counted_and_the_old_file_kept(tmp_path):
+    path = tmp_path / "ABC.csv.gz"
+    assert prices.save(path, prices.parse("ABC", answer(10.0)), "20261223") == 0
+    more = answer(10.0, ("2026-12-21", "2026-12-22", "2026-12-23"))
+    assert prices.save(path, prices.parse("ABC", more), "20270120") == 0, "a new day is not a revision"
+    assert prices.save(path, prices.parse("ABC", answer(12.5)), "20270217") == 3, "two changed, one gone"
+    with gzip.open(tmp_path / "revised" / "ABC-20270217.csv.gz", "rt") as fh:
+        assert [r["close"] for r in csv.DictReader(fh)] == ["10.0"] * 3
+
+
+def test_histories_are_refreshed_after_four_weeks(tmp_path):
+    bucket = FakeBucket(tmp_path)
+    for _ in range(12):
+        go(tmp_path, Tiingo(), bucket)
+    assert go(tmp_path, Tiingo(), bucket, NOW + timedelta(days=27))[0] == 0
+    assert go(tmp_path, Tiingo(), bucket, NOW + timedelta(days=29))[0] == 451 - prices.PER_RUN
+
+
+@pytest.mark.parametrize("bad", [
+    b"not json", b'{"detail": "Invalid token"}', b'[{"date": "2026-12-22"}]', answer(0.0),
+    answer(days=("2026-12-22", "2026-12-21")), answer(days=("2026-12-22", "2026-12-22")),
+])
+def test_bad_answers_are_refused(bad):
+    with pytest.raises(prices.PriceError):
+        prices.parse("ABC", bad)
+
+
+def test_the_key_is_only_ever_in_the_header(tmp_path):
+    tiingo = Tiingo()
+    go(tmp_path, tiingo, FakeBucket(tmp_path))
+    assert not [url for url, _ in tiingo.calls if KEY in url]
+    assert {key for url, key in tiingo.calls if url == prices.LIST_URL} == {None}
+    assert not [p for p in (tmp_path / "tiingo").rglob("*") if p.is_file() and KEY.encode() in p.read_bytes()]
+
+
+def test_the_loader_replaces_all_or_nothing():
+    sql = (ROOT / "infra" / "oci" / "reporting" / "prices.sql").read_text()
+    body = sql.split("PROCEDURE reporting.load_prices", 1)[1].split("\n/\n", 1)[0]
+    assert body.index("-20003") < body.index("DELETE FROM reporting.prices;") < body.index("COMMIT")
+    pattern = re.search(r"REGEXP_SUBSTR\(object_name, '([^']+)'", body).group(1)
+    assert re.search(pattern, "prices/20261223T120000Z-rows902.parquet")
+    stage = re.search(r"prices_stage \((.+?)\n\);", sql, re.DOTALL).group(1)
+    assert re.findall(r"(\w+) (?:VARCHAR2|DATE|BINARY_DOUBLE)", stage) == list(prices.COLUMNS)
+
+
+def test_the_mac_fetches_prices_hourly():
+    plist = _plist("reporting", "prices.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"] and plist["StartInterval"] == 3600
+    assert "KeepAlive" not in plist and "RunAtLoad" not in plist, "a retry would spend the hour's requests twice"
+    args = plist["ProgramArguments"]
+    assert args[args.index("-m") + 1] == "agent_platform.reporting.prices"
+    assert "/data/marketdata/" in args[args.index("--folder") + 1]

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Set up the reporting database, load it now, or check it (decisions B111, B112, B144 and B145).
+# Set up the reporting database, load it now, or check it (decisions B111, B112 and B144 to B146).
 #
 #   ./scripts/reporting-db.sh setup    create the tables, the loader and its hourly job
 #   ./scripts/reporting-db.sh load     load the newest file now and show what is held
 #   ./scripts/reporting-db.sh reader   make the read-only login, or give it a new password
 #   ./scripts/reporting-db.sh views    update what that login may see (needs the login first)
+#   ./scripts/reporting-db.sh prices   create the price tables and their loader, then do `views`
 #   ./scripts/reporting-db.sh check    read as that login, and prove it can do nothing else
 #
 # Run it from your admin account after `oci session authenticate`. All but `check` change the
@@ -17,8 +18,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 command="${1:-}"
 case "$command" in
-  setup | load | reader | views | check) ;;
-  *) echo "usage: scripts/reporting-db.sh setup|load|reader|views|check" >&2; exit 2 ;;
+  setup | load | reader | views | prices | check) ;;
+  *) echo "usage: scripts/reporting-db.sh setup|load|reader|views|prices|check" >&2; exit 2 ;;
 esac
 
 ask() {  # login, its path, SQL; prints Oracle's answer. Reads $password.
@@ -98,10 +99,14 @@ printf '\n' >&2
 
 sql=$(<"$root/infra/oci/reporting/$command.sql")
 case "$command" in
-  setup)
+  setup | prices)
     namespace=$(oci os ns get --query data --raw-output)
     [[ "$namespace" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "could not read the Object Storage namespace" >&2; exit 1; }
-    sql=${sql//__FEED_URI__/https://objectstorage.uk-london-1.oraclecloud.com/n/$namespace/b/platform-reporting-feed/o/journal/} ;;
+    feed="https://objectstorage.uk-london-1.oraclecloud.com/n/$namespace/b/platform-reporting-feed/o"
+    sql=${sql//__FEED_URI__/$feed/journal/}
+    sql=${sql//__PRICES_URI__/$feed/prices/}
+    # Together, so ADMIN's password is typed once.
+    if [ "$command" = prices ]; then sql+=$'\n'$(<"$root/infra/oci/reporting/views.sql"); fi ;;
   reader)
     # 104 random bits, with the capital letter and digit Oracle insists on.
     reader_password="Rb1$(openssl rand -hex 13)"

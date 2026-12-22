@@ -203,7 +203,7 @@ rebuild it, follow "Administering the watchman" in
 
 The Mac reads its three runtime secrets (the Claude key, the Trading 212 demo key and its
 own Telegram alert bot) from OCI Vault as its own OCI user. That user can read those three, the
-reporting database's read-only login (B144) and nothing else (decisions B59, B61, B80, B99). The bootstrap already made the Mac's key pair and printed the public half.
+reporting database's read-only login (B144), the share price key (B146) and nothing else (decisions B59, B61, B80, B99). The bootstrap already made the Mac's key pair and printed the public half.
 Print it again:
 
 ```sh

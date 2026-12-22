@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_platform.reporting import check
+from agent_platform.reporting import check, prices
 from agent_platform.secrets import fetch
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "new-secret.sh"
@@ -58,6 +58,7 @@ CASES = [
     ("anthropic-platform", ["sk-ant-" + "x" * 40], fetch.render_litellm_env),
     ("t212-demo-api", ["k" * 12, "s/+=" * 4], fetch.render_t212),
     ("reporting-db-reader", ["abc-platformrpt.adb.uk-london-1.oraclecloudapps.com", "Rb1" + "a" * 26], check.login),
+    ("tiingo-api", ["a1" * 20], lambda v: prices.KEY.fullmatch(v.decode())),
     ("tailscale-watchman-authkey", ["tskey-auth-abc123-DEF456"], bytes),
 ]
 

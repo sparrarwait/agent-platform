@@ -60,7 +60,7 @@ the starting rules for 6c and the baseline the agents have to beat in 6d.
 1. Before 13:37 on 29 December: one sign-in and one query, to reset the idle clock.
 2. Step 3.3 as already agreed (B35, B111). B112 covers the bucket and its identities.
 3. Monitoring: CPU and storage in Grafana, and its alert (B145, which replaced B136).
-4. Price history: the Mac fetches free end-of-day prices (B94) and sends them by the same
+4. Price history: the Mac fetches free daily US prices (B146) and sends them by the same
    route. Only this part of step 6b moves forward.
 5. The matching check against the Python backtest, then sweeps (B135, B137, B138).
 6. The second database.
