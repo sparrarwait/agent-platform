@@ -37,7 +37,16 @@ oci os object list --bucket-name platform-backups --prefix journal/ --all \
   --profile agent-platform --auth security_token --query 'data[].name'
 ```
 
-Run the drill every three months, and after any change to the journal or the backup code.
+Then prove that Oracle refuses to delete or overwrite a backup. The script tries on a test
+file of its own, never on a real copy:
+
+```sh
+export OCI_CLI_AUTH=security_token OCI_CLI_PROFILE=agent-platform
+./scripts/oci-retention-test.sh
+```
+
+Run both every three months, and after any change to the journal, the backup code or the
+bucket.
 
 ## Putting a restored journal back
 
