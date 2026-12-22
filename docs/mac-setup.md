@@ -103,8 +103,8 @@ turns stealth mode off, and turning it back on does not restore it.
 
 ## 7. Apply the GitHub repository settings
 
-Secret scanning, push protection and Dependabot security updates are still off on the live
-repo, because [infra/github](../infra/github) has never been applied (decision B22).
+This puts the live repo's settings under OpenTofu's control, from
+[infra/github](../infra/github) (decision B22). The first apply imports what already exists.
 
 ```sh
 gh auth login
@@ -117,8 +117,9 @@ tofu apply
 unset GITHUB_TOKEN
 ```
 
-Read the plan before typing `yes`: it should only change repository settings. Then commit
-`infra/github/.terraform.lock.hcl` on a branch and open a pull request.
+Read the plan before typing `yes`: it should only change repository settings, with nothing
+to destroy. If `git status` shows a change to `infra/github/.terraform.lock.hcl`, commit it
+on a branch and open a pull request.
 
 ## 8. Join Tailscale
 
