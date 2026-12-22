@@ -2,6 +2,7 @@
 #
 #   urgent  Telegram at once, through the Mac's own bot (never the watchman's: B99), with a
 #           message when it recovers.
+#   note    A short note from an agent (B150), sent once by the same bot. platformd puts it here.
 #   digest  Held here for the daily ops digest (B103), which reads it from Alertmanager's
 #           API. It never reaches Telegram on its own.
 #
@@ -26,6 +27,11 @@ route:
       repeat_interval: 24h
     - matchers: ['tier="heartbeat"']
       receiver: heartbeat
+    # Each note is its own message, straight away. It lapses after 10 minutes and never repeats.
+    - matchers: ['tier="note"']
+      receiver: telegram-notes
+      group_by: [note]
+      group_wait: 0s
     # Weeks or days of notice, so once a day is enough.
     - matchers: ['alertname=~"CredentialExpiring|ClaudeCreditCheck"']
       receiver: telegram
@@ -39,6 +45,14 @@ receivers:
       - bot_token_file: /etc/alertmanager/secrets/telegram_token
         chat_id_file: /etc/alertmanager/secrets/telegram_chat_id
         send_resolved: true
+  - name: telegram-notes
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/secrets/telegram_token
+        chat_id_file: /etc/alertmanager/secrets/telegram_chat_id
+        send_resolved: false
+        # Plain text: a stray < or * in a note must not make Telegram refuse it.
+        parse_mode: ""
+        message: "{{ range .Alerts }}{{ .Annotations.summary }}\n\n{{ .Annotations.description }}{{ end }}"
   # No integrations: digest alerts wait in Alertmanager for the ops digest.
   - name: digest
   # No integrations: Watchdog only has to be here.

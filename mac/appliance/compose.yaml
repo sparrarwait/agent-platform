@@ -20,6 +20,9 @@ services:
       - ./generated/envoy.yaml:/etc/envoy/envoy.yaml:ro
       - ./generated/sds:/etc/envoy/sds:ro
       - ./trust:/etc/appliance/trust:ro
+    extra_hosts:
+      # The platform's own services (B150) and the local model's tokenizer, on the Mac's loopback.
+      - "host.docker.internal:host-gateway"
     networks: [agents, control, egress, metrics]
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -41,16 +44,35 @@ services:
       - --watch
       - /policy
       - /generated/opa
-      - /state
     volumes:
       - ./policy:/policy:ro
       - ./generated/opa:/generated/opa:ro
-      - ./state:/state:ro
     networks: [control]
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     mem_limit: 256m
+    restart: unless-stopped
+
+  killswitch:
+    # Tells OPA, for every request, what the kill switch file says at that moment (B151).
+    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    command: ["python", "-I", "/app/serve.py"]
+    volumes:
+      # The directory, not the file: a file mounted on its own keeps pointing at the old copy
+      # after the switch is flipped, because it is replaced and not edited.
+      - ./state:/state:ro
+      - ./killswitch:/app:ro
+    networks: [control]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8090/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
     restart: unless-stopped
 
   litellm:

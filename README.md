@@ -48,7 +48,7 @@ controls are running rather than only designed.
 | 2 | Private network: Tailscale with ACL tests ([infra/tailscale](infra/tailscale)) | Deployed 22 Dec 2026 |
 | 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Deployed 22 Dec 2026 |
 | 4 | Secrets: Vault as store of record, rotation drill | The Mac reads its secrets from the Vault; rotation drill not started |
-| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Grafana stack, dashboards and Telegram alerts from both hosts running; the ops agent (B103, B104) planned |
+| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Grafana stack, dashboards and Telegram alerts from both hosts running; the ops agent (B103, B104) built, not yet live |
 | 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Code and tests ready; root key created on setup day |
 | 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed by Ansible with rotating certificates; starts on setup day |
 | 8 | Local models: vllm-metal, quantisation comparison | Service, eval cases and harness ready; run on setup day |

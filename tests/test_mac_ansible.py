@@ -412,10 +412,12 @@ def test_model_variants_differ_only_in_bit_width():
 def test_litellm_routes_to_the_served_model_name():
     from agent_platform.appliance import render
 
-    text = (ROOT / "src" / "agent_platform" / "appliance" / "render.py").read_text()
-    assert f"host.docker.internal:{VARS['local_model_port']}/v1" in text
-    assert f"hosted_vllm/{VARS['local_model_served_name']}" in text
-    assert render  # imported cleanly
+    from agent_platform.identity.registry import load
+
+    local = next(m for m in render.litellm_config(load())["model_list"] if m["model_name"] == "local")["litellm_params"]
+    assert local["api_base"] == f"http://host.docker.internal:{VARS['local_model_port']}/v1"
+    assert local["model"] == f"hosted_vllm/{VARS['local_model_served_name']}"
+    assert render.LOCAL_MODEL_PORT == VARS["local_model_port"]
 
 
 def test_secrets_fetcher_runs_as_platform_user_at_boot_and_retries():
@@ -510,3 +512,48 @@ def test_backup_runs_nightly_and_after_a_restart_from_root_owned_code():
     assert settings == [f"{home}/backup-settings/localhost.yml", f"{home}/backup-settings/local.auto.tfvars.json"]
     # The containers' VM can't see the settings.
     assert "backup-settings" not in VARS["colima_mounts"]
+
+
+def test_platformd_listens_on_loopback_and_runs_as_platform_user():
+    from agent_platform import platformd
+
+    assert platformd.HOST == "127.0.0.1"
+    plist = _plist("platformd", "platformd.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    args = plist["ProgramArguments"]
+    assert args[0] == f"{VARS['deploy_root']}/venv/bin/python" and args[4] == "agent_platform.platformd"
+    home = f"/Users/{VARS['platform_user']}"
+    assert args[args.index("--root-pub") + 1].startswith(VARS["deploy_root"]), "the pin is root-owned"
+    assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
+    assert args[args.index("--killswitch") + 1] == f"{home}/appliance/state/killswitch/data.json"
+    assert plist["KeepAlive"] is True and plist["RunAtLoad"] is True
+    assert "platform_code.changed" in _role_tasks("platformd")["Platform services daemon"]["vars"]["daemon_reload"]
+
+
+def test_image_pins_are_checked_before_the_monday_drift_check():
+    from agent_platform.agents.ops import jobs
+
+    plist = _plist("agents", "image-pins.plist.j2")
+    assert plist["StartCalendarInterval"]["Hour"] < jobs.DIGEST_HOUR
+    stacks = {Path(a).parent.name for a in plist["ProgramArguments"] if a.endswith("compose.yaml")}
+    assert stacks == {p.parent.name for p in MAC.glob("*/compose.yaml")}
+
+
+def test_agents_get_hash_checked_linux_packages_and_restart_on_new_code():
+    install = yaml.safe_load((ROLES / "agents" / "tasks" / "main.yml").read_text())
+    steps = {t["name"]: t for t in flat(install)}
+    argv = steps["Install the packages for Linux (hash-checked wheels only)"]["ansible.builtin.command"]["argv"]
+    assert {"--require-hashes", "--no-deps", "--only-binary=:all:", "manylinux2014_aarch64"} <= set(argv)
+    names = list(steps)
+    assert names.index("Mark them as complete") > names.index("Install the packages for Linux (hash-checked wheels only)")
+    start = steps["Start the agents"]
+    assert start["when"] == "appliance_missing | length == 0" and start["become_user"] == "{{ platform_user }}"
+    assert "agent_runtime.files" in start["environment"] and "PLATFORM_UID" in start["environment"]
+    ops = yaml.safe_load((MAC / "agents" / "compose.yaml").read_text())["services"]["ops"]
+    assert "AGENT_RUNTIME_SHA" in ops["labels"]["runtime-sha256"] and "PLATFORM_UID" in ops["user"]
+
+
+def test_the_appliance_and_its_services_start_before_the_agents():
+    [play] = yaml.safe_load((ANSIBLE / "site.yml").read_text())
+    roles = play["roles"]
+    assert roles.index("appliance") < roles.index("platformd") < roles.index("agents")

@@ -33,3 +33,12 @@ updates:
         patterns: ["*"]
     cooldown:
       default-days: 7
+  - package-ecosystem: docker-compose
+    directory: /mac/agents
+    schedule:
+      interval: weekly
+    groups:
+      agents:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7

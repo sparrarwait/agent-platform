@@ -129,7 +129,7 @@ build.
 | | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | built |
 | | 4.3 Local model and the 4-bit versus 8-bit comparison | B10, B11, B31, B52 to B55 | deployed |
 | | 4.4 Dashboards and appliance metrics | B100, B101 | built |
-| | 4.5 `ops` agent | B47, B103, B104 | planned |
+| | 4.5 `ops` agent | B47, B103, B104, B150, B151 | built |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131 | built |
@@ -197,7 +197,7 @@ the journal; price history joins it for the sweeps in 3.4 (B135).
 | 4.2 Appliance | Playbook re-run, kill switch **engaged** | Envoy picks up a new certificate set within a minute; with the kill switch engaged every request is refused |
 | 4.3 Local model | Setup day step 15 | The model answers from inside Colima via `host.docker.internal:8000`; comparison report pasted, winner merged |
 | 4.4 Dashboards | Playbook re-run once the appliance and model are up | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
-| 4.5 `ops` agent | Build B103 and B104, register it | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused; "Model requests" and the two Claude spend panels in Grafana show its calls |
+| 4.5 `ops` agent | Only once 2.6 has passed. Playbook re-run, `scripts/gateway-test.sh`, `scripts/ops-test.sh check`, kill switch off, `scripts/ops-test.sh drill` ([steps](mac-setup.md#18-turn-on-the-ops-agent)) | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused; "Model requests" and the two Claude spend panels in Grafana show its calls |
 
 The non-agent half of SRE (metrics, logs, alerts, the watchman) is already running from
 wave 2, outside the appliance. `ops` is an agent, so it needs identity and the appliance
@@ -389,3 +389,4 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 3.1 | Passed: Oracle refused to delete a file from the backups bucket (403 `RetentionRuleViolation`), even for an administrator | `scripts/oci-retention-test.sh` repeats the test, and tries overwriting too | No |
 | 2026-12-22 | 3.1 | Passed: with the fix installed, the job's own retry at 17:35 backed up the journal (2 events) and both settings files. The drill, run from the admin account, restored the copy with its hash chain intact, and the settings match the originals. Oracle refused both overwriting and deleting | B39, B132 and B133 marked deployed. Still to see: the first scheduled run, at 03:30 on 23 December | No |
 | 2026-12-22 | 3.3 | The Mac's first copy reached the bucket at 18:13, but the database refused every connection: 403 "IP Address Rejected". Its access list held only the NAT address, and the watchman reaches Oracle's services through the service gateway. An earlier check had taken the refusal for an answer | The list now names the watchman's subnet in our network (B141), and `scripts/reporting-db.sh` shows Oracle's reason | No |
+| 2026-12-22 | 4.5 | Built and run away from the Mac, through the pinned Envoy, OPA, Prometheus, Loki and Alertmanager with stand-ins for the two models: the digest was written, the drill alert led `ops` to engage the kill switch and say why, and turning the switch off was refused | Two faults found while building. OPA learnt of a kill switch change from a file event, which may not cross into the VM, so it now asks on every request (B151). Nothing gave an agent its certificate, so the issuer now does (B150) | No |

@@ -403,11 +403,22 @@ B102:
     - test_host_heartbeat.py::test_a_failed_beat_keeps_the_last_success_so_it_ages
   review: Setup day checks that a Colima container reaches the watchman's tailnet address (playbook 2.5). The nightly reporting push records its success (B111).
 B103:
-  state: planned
-  review: Not built yet. When built, add tests that the ops agent has no egress, no broker access and a $1 budget in config/agents.yaml, and that OPA allows it only GET on the Prometheus and Loki query paths.
+  state: built
+  tests:
+    - test_ops_agent.py::test_ops_has_no_way_out_and_a_small_claude_budget
+    - test_appliance.py::test_service_routes_are_exact_and_the_only_ones
+    - test_appliance.py::test_rego_policy_passes_opa_test
+    - test_ops_agent.py::test_the_digest_is_written_once_a_day_after_7_uk_time
+    - test_ops_agent.py::test_the_drift_check_runs_on_mondays
+    - test_ops_agent.py::test_an_urgent_alert_gets_one_note
+  review: The digest is in the journal and Grafana; the newsletter that would carry it isn't built.
 B104:
-  state: planned
-  review: Not built yet. When built, add OPA tests that the ops agent can set the kill switch to engaged and is refused when it tries to disengage it or reach anything else.
+  state: built
+  tests:
+    - test_platformd.py::test_nothing_turns_the_kill_switch_off
+    - test_platformd.py::test_engaging_the_kill_switch_records_and_tells
+    - test_ops_agent.py::test_no_answer_can_engage_it_for_another_alert
+    - test_appliance.py::test_rego_policy_passes_opa_test
 B105:
   state: deployed
   tests:
@@ -452,28 +463,41 @@ B113:
     - test_context.py::test_a_budget_over_the_window_is_refused
     - test_context.py::test_over_budget_call_is_refused_not_truncated
     - test_context.py::test_claude_context_matches_the_claude_spend_budget
-  review: The budgets and the checker are built; when agent code is built, add a test that every model call goes through context.check_call with a tokenizer count and journals a refusal.
+    - test_ops_agent.py::test_over_budget_calls_are_not_sent
+  review: Every agent must make its model calls through agents/model.py; check this when the next agent is built.
 B114:
   state: built
-  tests: [test_context.py::test_tool_loops_have_a_turn_cap]
-  review: The turn caps and their check are built; when the agent runner is built, add tests that it takes no history between runs and that execution and the veto pass never compact.
+  tests:
+    - test_context.py::test_tool_loops_have_a_turn_cap
+    - test_ops_agent.py::test_the_turn_cap_holds_whatever_the_answers_were
+  review: ops keeps no history and never compacts. When execution and the veto pass are built, add tests that they don't either.
 B115:
   state: planned
   review: Not built yet. When the news agent and veto pass are built, add schema tests for claim records and a test that the veto prompt holds no record for a symbol outside the shortlist.
 B116:
   state: built
-  tests: [test_context.py::test_tool_results_are_bounded]
-  review: The per-agent cap and its check are built; when each tool wrapper is built (Loki, Prometheus, journal, web fetch), add a test with an oversized fixture.
+  tests:
+    - test_context.py::test_tool_results_are_bounded
+    - test_ops_agent.py::test_every_block_stays_under_the_tool_result_cap
+    - test_platformd.py::test_reading_is_bounded_and_says_what_it_left_out
+  review: When web fetch is built, add a test with an oversized page.
 B117:
   state: built
-  tests: [test_context.py::test_stale_and_undated_items_are_left_out]
-  review: The age limits and freshness check are built; when the prompt builder is built, add a test that it rejects an undated block and states the run date.
+  tests:
+    - test_context.py::test_stale_and_undated_items_are_left_out
+    - test_ops_agent.py::test_the_prompt_is_dated_ordered_and_ends_with_the_question
 B118:
   state: planned
-  review: Not built yet. Add long-context cases to config/model-eval.yaml before the 4-bit versus 8-bit choice on setup day (playbook 4.3), then a telemetry test that each call records its token counts.
+  tests:
+    - test_ops_agent.py::test_a_call_is_recorded_with_its_tokens_cost_and_hash
+  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. Still to build are the long-context cases in config/model-eval.yaml and the budget-fill digest alert.
 B119:
-  state: planned
-  review: Not built yet. When the first agent is built, add tests that every registered agent has a prompts/<agent>/ directory and that the prompt builder keeps the fixed order.
+  state: built
+  tests:
+    - test_ops_agent.py::test_every_prompt_the_agent_uses_exists
+    - test_ops_agent.py::test_the_prompt_is_dated_ordered_and_ends_with_the_question
+    - test_ops_agent.py::test_claude_is_sent_nothing_it_refuses
+  review: Every new agent needs its own prompts directory and the same test.
 B120:
   state: built
   tests:
@@ -596,3 +620,24 @@ B143:
     - test_alerting.py::test_expiry_reminder_repeats_daily
     - test_alerting.py::test_rule_unit_tests_pass
   review: A person checks that the $5 workspace is still the only thing using the Claude credit.
+B150:
+  state: built
+  tests:
+    - test_appliance.py::test_service_routes_are_exact_and_the_only_ones
+    - test_appliance.py::test_rego_policy_passes_opa_test
+    - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
+    - test_platformd.py::test_a_request_needs_a_fresh_signature_from_a_real_agent
+    - test_platformd.py::test_agents_without_the_service_are_refused_even_past_opa
+    - test_agentcerts.py::test_an_agent_gets_a_certificate_for_the_key_it_made
+    - test_agentcerts.py::test_a_strange_request_is_refused_and_nothing_hangs
+    - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+    - test_ops_agent.py::test_no_answer_can_engage_it_for_another_alert
+    - test_alerting.py::test_notes_are_sent_once_as_plain_text
+B151:
+  state: built
+  tests:
+    - test_appliance.py::test_opa_watches_its_policy_and_asks_for_the_kill_switch
+    - test_ops_agent.py::test_anything_but_an_explicit_false_is_engaged
+    - test_ops_agent.py::test_the_reader_follows_the_command
+    - test_appliance.py::test_rego_policy_passes_opa_test
+  review: Increment 4.5's drill proves on the Mac that a change made there is seen inside the VM at once.

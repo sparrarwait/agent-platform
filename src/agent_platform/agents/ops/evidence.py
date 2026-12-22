@@ -1,0 +1,151 @@
+"""What the ops agent looks at (B103, B116, B117).
+
+Every query is written here and reviewed; the model never writes one. Each function returns one
+dated block, short by construction, and says how much it left out.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+from agent_platform.agents.appliance import Appliance
+from agent_platform.agents.model import Block
+
+MAX_LOG_LINES = 25
+MAX_LINE = 160
+MAX_ROWS = 25
+
+# Alloy names each stream by the file inside its container (config.alloy).
+LOGS = "/host/log"
+ERRORS = r'|~ "(?i)(error|fail|refus|denied|traceback|exception|killed)"'
+# The agent's own events are in platformd's log too. Reading them back would let a note feed on itself.
+NOT_OURS = r'!~ "\"agent\": \"ops\""'
+LOG_FOR_ALERT = {
+    "BackupMissed": "backup.log",
+    "CertificatesNotRotating": "issuer.log",
+    "ReportingPushMissed": "reporting-export.log",
+    "WatchmanSilent": "heartbeat.log",
+}
+
+
+def _percent(v: float) -> str:
+    return f"{v:.0%}"
+
+
+def _dollars(v: float) -> str:
+    return f"${v:.2f}"
+
+
+def _hours(v: float) -> str:
+    return f"{v / 3600:.1f} hours"
+
+
+def _days(v: float) -> str:
+    return f"{v / 86400:.0f} days"
+
+
+def _number(v: float) -> str:
+    return f"{v:.0f}"
+
+
+def _gigabytes(v: float) -> str:
+    return f"{v / 1e9:.1f} GB"
+
+
+Row = tuple[str, str, Callable[[float], str]]
+
+HEALTH: tuple[Row, ...] = (
+    ("Mac disk used", "platform:mac_data_volume_used:ratio", _percent),
+    ("Mac swap used", 'sum(node_memory_swap_used_bytes{job="mac"})', _gigabytes),
+    ("Scrape targets down now", "count(up == 0) or vector(0)", _number),
+    ("Claude spend, last 24 hours", "sum(increase(litellm_spend_metric_total[24h]))", _dollars),
+    ("Claude spend, last 30 days (cap $5)", "platform:claude_spend_usd:30d", _dollars),
+    ("Model requests, last 24 hours", "sum(increase(litellm_requests_metric_total[24h]))", _number),
+    ("Requests the gateway refused, last 24 hours", "sum(increase(envoy_http_ext_authz_denied[24h]))", _number),
+    ("Time since the last journal backup", "time() - max(platform_backup_last_success_timestamp_seconds)", _hours),
+    ("Time since the last reporting copy", "time() - max(platform_reporting_push_last_success_timestamp_seconds)", _hours),
+    ("Time since the watchman last answered", "time() - max(platform_heartbeat_last_success_timestamp_seconds)", _hours),
+    ("Age of the gateway's certificate",
+     'time() - max(platform_certificate_newest_issued_timestamp_seconds{kind="appliance"})', _hours),
+    ("Days until the next credential expires", "min(platform:credential_expires:timestamp_seconds) - time()", _days),
+)
+
+WEEK: tuple[Row, ...] = (
+    ("Disk used now", "platform:mac_data_volume_used:ratio", _percent),
+    ("Disk used a week ago", "platform:mac_data_volume_used:ratio offset 7d", _percent),
+    ("Claude spend, last 7 days", "sum(increase(litellm_spend_metric_total[7d]))", _dollars),
+    ("Claude spend, the 7 days before", "sum(increase(litellm_spend_metric_total[7d] offset 7d))", _dollars),
+    ("Longest the gateway's certificate went without renewal (it should be about 0.3 hours)",
+     'max_over_time((time() - max(platform_certificate_newest_issued_timestamp_seconds{kind="appliance"}))[7d:5m])', _hours),
+    ("Most swap used at once", 'max_over_time(sum(node_memory_swap_used_bytes{job="mac"})[7d:5m])', _gigabytes),
+    ("Containers not running their pinned image", "sum(platform_image_pin_mismatch)", _number),
+    ("Hours since images were last checked", "time() - max(platform_image_pins_checked_timestamp_seconds)", _hours),
+)
+
+
+def table(appliance: Appliance, source: str, rows: tuple[Row, ...], now: datetime) -> Block:
+    lines = []
+    for label, query, show in rows:
+        result = appliance.metrics(query, now)
+        # Missing isn't zero: say so, or a dead exporter reads as good news.
+        lines.append(f"- {label}: {show(result[0][1]) if result else 'no data'}")
+    return Block(source, now, "\n".join(lines))
+
+
+def _rows(lines: list[str], none: str) -> str:
+    shown = lines[:MAX_ROWS]
+    if len(lines) > MAX_ROWS:
+        shown.append(f"[{len(lines) - MAX_ROWS} more left out]")
+    return "\n".join(shown) or none
+
+
+def fired(appliance: Appliance, now: datetime) -> Block:
+    """Every alert that fired in the last day, and for how long. The Watchdog has its own tier."""
+    result = appliance.metrics(
+        'sum by (alertname, tier) (count_over_time(ALERTS{alertstate="firing", tier=~"urgent|digest"}[24h])) / 2', now)
+    lines = [f"- {m.get('alertname')} ({m.get('tier')}): fired for about {v:.0f} minutes"
+             for m, v in sorted(result, key=lambda r: (r[0].get("tier") != "urgent", -r[1]))]
+    return Block("Alerts in the last 24 hours", now, _rows(lines, "None."))
+
+
+def waiting(alerts: list[dict[str, Any]], now: datetime) -> Block:
+    lines = [f"- {a['labels']['alertname']} ({a['labels'].get('tier')}), since {a['startsAt'][:16]}: "
+             f"{str(a.get('annotations', {}).get('summary', ''))[:MAX_LINE]}" for a in alerts]
+    return Block("Alerts firing now", now, _rows(lines, "None."))
+
+
+def error_counts(appliance: Appliance, now: datetime) -> Block:
+    lines = appliance.logs(f'{{host="mac"}} {ERRORS} {NOT_OURS}', now - timedelta(hours=24), now, 500)
+    recent = [f"{at:%H:%M} {line.strip()[:MAX_LINE]}" for at, line in lines[-12:]]
+    many = "500 or more" if len(lines) >= 500 else str(len(lines))
+    text = f"{many} log lines mention an error or a refusal. The newest {len(recent)}:\n" + "\n".join(recent)
+    return Block("Errors in the logs, last 24 hours", now, text if lines else "None.")
+
+
+def logs_around(appliance: Appliance, alertname: str, began: datetime, now: datetime) -> list[Block]:
+    start = max(began - timedelta(minutes=30), now - timedelta(hours=24))
+    blocks = [_log_block("Log lines mentioning errors", appliance.logs(
+        f'{{host="mac"}} {ERRORS} {NOT_OURS}', start, now, MAX_LOG_LINES + 1), now)]
+    name = LOG_FOR_ALERT.get(alertname)
+    if name:
+        blocks.append(_log_block(f"The end of {name}", appliance.logs(
+            f'{{filename="{LOGS}/{name}"}}', now - timedelta(hours=36), now, MAX_LOG_LINES + 1), now))
+    return blocks
+
+
+def _log_block(source: str, lines: list[tuple[datetime, str]], now: datetime) -> Block:
+    shown = [f"{at:%d %b %H:%M:%S} {line.strip()[:MAX_LINE]}" for at, line in lines[-MAX_LOG_LINES:]]
+    if len(lines) > MAX_LOG_LINES:
+        shown.insert(0, "[older lines left out]")
+    return Block(source, now, "\n".join(shown) or "None.")
+
+
+def alert_block(alert: dict[str, Any], now: datetime) -> Block:
+    labels = {k: v for k, v in sorted(alert["labels"].items()) if k not in ("tier", "decision")}
+    notes = alert.get("annotations", {})
+    return Block("The alert", now, "\n".join([
+        f"Name: {alert['labels']['alertname']}", f"Firing since: {alert['startsAt'][:19]}",
+        f"Labels: {', '.join(f'{k}={str(v)[:60]}' for k, v in labels.items())}",
+        f"Summary: {str(notes.get('summary', ''))[:200]}", f"Description: {str(notes.get('description', ''))[:800]}"]))

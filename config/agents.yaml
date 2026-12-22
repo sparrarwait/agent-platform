@@ -3,6 +3,11 @@
 # and the appliance (increment 7) enforces the rest. Changes go through pull request review.
 #
 # Removing an agent locks it out within one certificate lifetime (one hour).
+#
+# `services` lists the platform's own services an agent may use (B150), from this fixed set:
+# metrics (query Prometheus), logs (query Loki), alerts (read Alertmanager), journal (read it,
+# and add events under the agent's own name), notes (send Chris a Telegram note) and
+# killswitch-engage (turn the kill switch on; nothing can turn it off through the appliance).
 
 trust_domain: platform
 certificate_lifetime_minutes: 60
@@ -13,21 +18,34 @@ agents:
     egress: []            # filled in when the news agent is built
     claude_budget_usd_month: 0
     broker: false
+    services: []
 
   - name: newsletter
     description: Consolidates the other agents' output into a weekly email.
     egress: []
     claude_budget_usd_month: 0
     broker: false
+    services: []
 
   - name: research
     description: Runs overnight backtests. No broker access, ever.
     egress: []
     claude_budget_usd_month: 0
     broker: false
+    services: []
 
   - name: execution
     description: The only agent that may reach Trading 212, through the watchman's broker proxy.
     egress: ["demo.trading212.com"]
     claude_budget_usd_month: 0
     broker: true
+    services: []
+
+  - name: ops
+    description: >-
+      Reads metrics, logs, alerts and the journal, writes the daily health digest, a note on
+      each urgent alert and a weekly drift check. Its only lever is engaging the kill switch.
+    egress: []
+    claude_budget_usd_month: 1
+    broker: false
+    services: [metrics, logs, alerts, journal, notes, killswitch-engage]

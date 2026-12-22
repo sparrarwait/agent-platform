@@ -1,0 +1,142 @@
+# The agents (decisions B42, B49, B103, B150). They run in the plain pinned Python image with
+# everything they need mounted read-only from agents/runtime, so nothing is built and nothing
+# is downloaded when one starts. Starting them is harmless while the kill switch is engaged:
+# the appliance refuses every request, and they say so once in their log.
+
+- name: Create the agents' directories
+  ansible.builtin.file:
+    path: "{{ agents_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0755" # the platform home above it is 0700
+  loop:
+    - .
+    - runtime
+    - runtime/lib
+    - runtime/config
+    - ops
+    - ops/identity
+    - ops/identity/request
+    - ops/identity/issued
+  become: true
+
+- name: Copy the agents' code, prompts and context budgets
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item.src }}"
+    dest: "{{ agents_dir }}/{{ item.dest }}"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: u=rwX,go=rX
+  loop:
+    - { src: src/agent_platform, dest: runtime/lib/ }
+    - { src: prompts, dest: runtime/ }
+    - { src: config/context.yaml, dest: runtime/config/ }
+    - { src: mac/agents/compose.yaml, dest: ./ }
+  become: true
+
+- name: Copy the deployed agent registry
+  ansible.builtin.copy:
+    src: "{{ deploy_root }}/config/agents.json"
+    remote_src: true
+    dest: "{{ agents_dir }}/runtime/config/agents.json"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+  become: true
+
+# The same hash-checked packages as the Mac's own (B81), as Linux wheels for the containers.
+# The marker is named after the lock file and written last, so a half-finished install is redone.
+- name: Fingerprint the locked runtime requirements
+  ansible.builtin.stat:
+    path: "{{ deploy_root }}/requirements-runtime.txt"
+    checksum_algorithm: sha256
+  register: agent_requirements
+
+- name: Look for the agents' packages
+  ansible.builtin.stat:
+    path: "{{ agents_dir }}/runtime/site/.installed-{{ agent_requirements.stat.checksum }}"
+  register: agent_packages
+  become: true
+
+- name: Install the agents' packages
+  when: not agent_packages.stat.exists
+  become: true
+  become_user: "{{ platform_user }}"
+  block:
+    - name: Clear the old packages
+      ansible.builtin.file:
+        path: "{{ agents_dir }}/runtime/site"
+        state: absent
+
+    - name: Install the packages for Linux (hash-checked wheels only)
+      ansible.builtin.command:
+        argv:
+          - "{{ venv_python }}"
+          - -m
+          - pip
+          - install
+          - --target
+          - "{{ agents_dir }}/runtime/site"
+          - --platform
+          - manylinux_2_28_aarch64
+          - --platform
+          - manylinux2014_aarch64
+          - --python-version
+          - "3.12"
+          - --implementation
+          - cp
+          - --require-hashes
+          - --no-deps
+          - "--only-binary=:all:"
+          - --no-cache-dir
+          - --no-input
+          - --disable-pip-version-check
+          - -r
+          - "{{ deploy_root }}/requirements-runtime.txt"
+        chdir: "{{ agents_dir }}"
+      changed_when: true
+
+    - name: Mark them as complete
+      ansible.builtin.copy:
+        content: ""
+        dest: "{{ agents_dir }}/runtime/site/.installed-{{ agent_requirements.stat.checksum }}"
+        mode: "0644"
+
+# A running agent keeps the code it started with, and docker-compose doesn't notice when a
+# mounted file changes. A label with this fingerprint makes it recreate the containers.
+- name: Fingerprint what the agents run
+  ansible.builtin.find:
+    paths: ["{{ agents_dir }}/runtime/lib", "{{ agents_dir }}/runtime/config", "{{ agents_dir }}/runtime/prompts"]
+    recurse: true
+    excludes: ["*.pyc"]
+    get_checksum: true
+  register: agent_runtime
+  become: true
+
+- name: Look up the platform account's number
+  ansible.builtin.command: "id -u {{ platform_user }}"
+  register: platform_uid
+  changed_when: false
+
+- name: Start the agents
+  ansible.builtin.command:
+    argv: [docker-compose, --project-directory, "{{ agents_dir }}", up, --detach, --remove-orphans]
+    chdir: "{{ agents_dir }}"
+  environment: >-
+    {{ platform_docker_env | combine({
+      'PLATFORM_UID': platform_uid.stdout,
+      'AGENT_RUNTIME_SHA': ((agent_runtime.files | sort(attribute='path') | map(attribute='checksum') | join)
+                            ~ agent_requirements.stat.checksum) | hash('sha256')}) }}
+  changed_when: true
+  become: true
+  become_user: "{{ platform_user }}"
+  when: appliance_missing | length == 0
+
+- name: Daily check that every container runs its pinned image
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: image-pins
+    daemon_template: "{{ playbook_dir }}/roles/agents/templates/image-pins.plist.j2"
