@@ -93,9 +93,13 @@ This is increment 1's "done when". Turn the firewall off, check it is reported, 
 sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate off
 (cd /opt/agent-platform/lib && sudo /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.attest) ; echo "exit code $?"
 sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setstealthmode on
+(cd /opt/agent-platform/lib && sudo /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.attest) ; echo "exit code $?"
 ```
 
-Expect `FAIL  Firewall is on` and a non-zero exit code, then a clean run after.
+Expect `FAIL  Firewall is on`, `FAIL  Firewall stealth mode is on` and a non-zero exit code
+from the first run, then `All checks passed.` from the second. Turning the firewall off also
+turns stealth mode off, and turning it back on does not restore it.
 
 ## 7. Apply the GitHub repository settings
 

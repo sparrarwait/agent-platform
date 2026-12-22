@@ -107,23 +107,23 @@ B26:
   state: built
   tests: [test_repo_hygiene.py::test_no_cloud_identifiers_or_ip_addresses]
 B27:
-  state: built
+  state: deployed
   tests: [test_mac_ansible.py::test_platform_user_is_not_an_admin_name]
 B28:
-  state: built
+  state: deployed
   tests: [test_host_attest.py::test_hardened_mac_passes_every_check]
 B29:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_only_builtin_modules_are_used
     - test_mac_ansible.py::test_no_shell_module
 B30:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_attestation_daemon_runs_root_owned_code_in_isolated_mode
     - test_host_attest.py::test_every_check_fails_closed
 B31:
-  state: built
+  state: deployed
   tests:
     - test_mac_ansible.py::test_memory_budget_fits
     - test_mac_monitoring.py::test_stack_fits_inside_the_colima_budget
