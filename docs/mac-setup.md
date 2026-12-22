@@ -353,6 +353,13 @@ cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -
 
 There are no agents yet, so leave it engaged on setup day.
 
+Then check that the gateway refuses what it should. This changes nothing, and every line
+should say `refused` or `blocked`, with no `PROBLEM`:
+
+```sh
+~/agent-platform/scripts/gateway-test.sh
+```
+
 Things to confirm on the day, because they can only be tested on the real Mac: that the
 Secure Enclave still answers the issuer after a restart, before anyone logs in, that Envoy's container user
 can read the trust files through Colima's file share, and that Envoy picks up a new
