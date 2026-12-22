@@ -74,17 +74,18 @@ def run_command(cmd: Sequence[str]) -> Proc:
 
 @dataclass(frozen=True)
 class Bucket:
-    """The backups bucket, through the OCI CLI."""
+    """One bucket, through the OCI CLI: the backups, or the reporting feed (B112)."""
 
     oci_bin: Path
     config: Path
     profile: str = "DEFAULT"
     auth: str = "api_key"
     runner: Runner = run_command
+    bucket: str = BUCKET
 
     def _oci(self, *args: str) -> bytes:
         proc = self.runner([
-            str(self.oci_bin), "os", "object", *args, "--bucket-name", BUCKET,
+            str(self.oci_bin), "os", "object", *args, "--bucket-name", self.bucket,
             "--config-file", str(self.config), "--profile", self.profile, "--auth", self.auth,
         ])
         if proc.returncode != 0:

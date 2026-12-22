@@ -1,4 +1,4 @@
-# B134 to B139: Keeping the free databases busy
+# B134 to B140: Keeping the free databases busy
 
 - **Status:** Agreed (signed off 2026-12-22)
 - **Date:** 2026-12-22
@@ -37,6 +37,8 @@ Facts, checked 22 December 2026:
 - **B138:** every sweep answers a listed question that names what it could change.
 - **B139:** evidence, not approval, decides what happens in paper trading. Real money is
   outside it.
+- **B140:** live trading comes to follow the same logic once paper trading is proven,
+  behind a gate only Chris opens. Infrastructure changes always need Chris's approval.
 
 ### How a result is used
 
@@ -54,8 +56,7 @@ the starting rules for 6c and the baseline the agents have to beat in 6d.
 ### Order of work
 
 1. Before 13:37 on 29 December: one sign-in and one query, to reset the idle clock.
-2. Step 3.3 as already agreed (B35, B111). Its pull request also writes B112, which is
-   reserved for the bucket and its identities.
+2. Step 3.3 as already agreed (B35, B111). B112 covers the bucket and its identities.
 3. The exporter, its Grafana panel and its alerts (B136).
 4. Price history: the Mac fetches free end-of-day prices (B94) and sends them by the same
    route. Only this part of step 6b moves forward.

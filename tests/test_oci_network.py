@@ -61,6 +61,8 @@ def test_buckets_are_private_encrypted_and_keep_history():
     for body in buckets:
         assert re.search(r'access_type\s*=\s*"NoPublicAccess"', body)
         assert "kms_key_id" in body
+        if '"platform-reporting-feed"' in body:
+            continue  # every file there is a whole copy, and the backups bucket keeps history (B112)
         versioned = re.search(r'versioning\s*=\s*"Enabled"', body)
         retained = "retention_rules" in body
         assert versioned or retained, "each bucket must keep past copies (versioning or retention)"
@@ -179,3 +181,19 @@ def test_every_root_keeps_its_state_in_the_bucket_under_its_own_name():
         assert re.search(rf'key\s*=\s*"{root.name}/terraform.tfstate"', backend), root.name
         assert re.search(r"use_lockfile\s*=\s*true", backend), root.name
         assert "endpoints" not in backend and "oraclecloud.com" not in backend, root.name
+
+
+def test_the_reporting_feed_only_flows_one_way():
+    """The Mac may add to it and the database may read it. Neither may do the other's half,
+    and Object Storage's own permission to delete expired files stops at this bucket."""
+    policies = blocks("oci_identity_policy", tf_text())
+    (mac,) = [b for b in policies if '"mac-adds-to-the-feed"' in b]
+    assert set(re.findall(r"request\.permission = '(\w+)'", mac)) == {"OBJECT_CREATE", "OBJECT_INSPECT"}
+    assert "where all {target.bucket.name = '${oci_objectstorage_bucket.feed.name}', any {request.permission" in mac
+    (db,) = [b for b in policies if '"reporting-database-reads-the-feed"' in b]
+    assert "to read objects in" in db
+    assert "where target.bucket.name = '${oci_objectstorage_bucket.feed.name}'" in db
+    (service,) = [b for b in policies if '"object-storage-expires-the-feed"' in b]
+    assert "where target.bucket.name = 'platform-reporting-feed'" in service
+    assert all(p.count("Allow ") == 1 for p in (mac, db, service))
+    assert [p for p in policies if "dynamic_group.reporting" in p] == [db]
