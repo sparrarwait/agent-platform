@@ -123,7 +123,7 @@ build.
 | | 2.6 Watchman watches the Mac's alerting | B142 | built |
 | 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39, B132, B133 | deployed |
 | | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
-| | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | built |
+| | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | deployed |
 | | 3.4 OCI batch capacity in use | B107 to B110, B134 to B139 | planned |
 | 4 Platform core and SRE | 4.1 Root of trust and issuer | B6, B46, B83, B105 | deployed |
 | | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | built |
@@ -391,4 +391,5 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 3.1 | Passed: Oracle refused to delete a file from the backups bucket (403 `RetentionRuleViolation`), even for an administrator | `scripts/oci-retention-test.sh` repeats the test, and tries overwriting too | No |
 | 2026-12-22 | 3.1 | Passed: with the fix installed, the job's own retry at 17:35 backed up the journal (2 events) and both settings files. The drill, run from the admin account, restored the copy with its hash chain intact, and the settings match the originals. Oracle refused both overwriting and deleting | B39, B132 and B133 marked deployed. Still to see: the first scheduled run, at 03:30 on 23 December | No |
 | 2026-12-22 | 3.3 | The Mac's first copy reached the bucket at 18:13, but the database refused every connection: 403 "IP Address Rejected". Its access list held only the NAT address, and the watchman reaches Oracle's services through the service gateway. An earlier check had taken the refusal for an answer | The list now names the watchman's subnet in our network (B141), and `scripts/reporting-db.sh` shows Oracle's reason | No |
+| 2026-12-22 | 3.3 | The first copy loaded at 18:31 (2 events, as sent), but the script's closing query was refused (ORA-00937). Reading it back then needed ADMIN and a person. The new read-only login reads it without either, and Oracle refused all five things it shouldn't do; SQL Firewall is available on the free tier. Its first check failed only because Vault needed a moment with the new secret | Query fixed; B144 added; the check now retries for a minute. Still to see: the first night's copy loaded with nobody involved, on 23 December | No |
 | 2026-12-22 | 4.5 | Built and run away from the Mac, through the pinned Envoy, OPA, Prometheus, Loki and Alertmanager with stand-ins for the two models: the digest was written, the drill alert led `ops` to engage the kill switch and say why, and turning the switch off was refused | Two faults found while building. OPA learnt of a kill switch change from a file event, which may not cross into the VM, so it now asks on every request (B151). Nothing gave an agent its certificate, so the issuer now does (B150) | No |

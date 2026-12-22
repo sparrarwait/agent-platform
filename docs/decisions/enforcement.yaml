@@ -141,7 +141,7 @@ B34:
     - test_tailscale_policy.py::test_only_admins_own_tags
     - test_tailscale_policy.py::test_nothing_reaches_peoples_devices
 B35:
-  state: built
+  state: deployed
   tests:
     - test_oci_network.py::test_reporting_database_is_free_locked_down_and_one_way
     - test_journal.py::test_export_since_feeds_the_nightly_push
@@ -442,20 +442,20 @@ B110:
   state: planned
   review: Not built yet. When the backtest loop is built, add a test that the nightly loop reads market data only from the local Parquet path and has no OCI dependency, and that the watchman's sweep unit runs at the lowest priority and writes results only to its Object Storage prefix.
 B111:
-  state: built
+  state: deployed
   tests:
     - test_reporting_export.py::test_the_copy_holds_every_event_and_its_name_says_so
     - test_oci_network.py::test_the_reporting_feed_only_flows_one_way
   review: Scenario results and eval scores travel as journal events; agent costs join when the first agent makes a paid call. The Mac keeps its grant to the watchman's port 3129, because Chris reads the reports and runs scripts/reporting-db.sh from it.
 B112:
-  state: built
+  state: deployed
   tests:
     - test_reporting_export.py::test_the_copy_holds_every_event_and_its_name_says_so
     - test_reporting_export.py::test_a_failed_upload_claims_no_success
     - test_reporting_export.py::test_the_mac_job_runs_nightly_after_the_backup
     - test_reporting_export.py::test_the_loader_checks_before_it_keeps_anything
     - test_oci_network.py::test_the_reporting_feed_only_flows_one_way
-  review: The first live load proves that the free database can use its resource principal and that the loader's SQL runs; neither can be tested without the database.
+  review: Proved by the first live load on 22 December 2026, which used the database's resource principal and held the 2 events the Mac sent. ReportingLoadMissed (B144) watches it from then on.
 B113:
   state: built
   tests:
