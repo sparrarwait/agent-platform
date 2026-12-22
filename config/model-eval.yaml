@@ -29,7 +29,7 @@ cases:
 
   - id: extract-json
     prompt: |
-      Extract the company, the action and the amount from this sentence as a JSON object with keys "company", "action" and "amount_gbp_m" (a number in millions). Output only the JSON.
+      Extract the company, the action and the amount from this sentence as a JSON object with keys "company", "action" and "amount_gbp_m" (a number in millions). The action is one of: share buyback, dividend, acquisition. Output only the JSON.
       Sentence: "Northwind Foods said on Tuesday it will buy back £250m of its own shares over the next year."
     check: json
     expected:
