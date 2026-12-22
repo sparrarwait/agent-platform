@@ -424,7 +424,8 @@ B105:
   tests:
     - test_identity.py::test_software_keys_are_p384_and_certificates_use_sha384
     - test_appliance.py::test_appliance_server_key_is_p384
-  review: Agent keys and the Secure Enclave root are still P-256; revisit agent keys when the first agent is built.
+    - test_identity.py::test_only_p384_keys
+  review: The Secure Enclave root is still P-256, the only curve the chip supports.
 B106:
   state: planned
   review: Not built yet. When paper trading is built, add a test that the live strategy's schedule and rules are not changed by paper portfolio settings, and that every paper portfolio records its variant and model.

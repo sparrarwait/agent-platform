@@ -200,8 +200,8 @@ class Issuer:
         agent = self.registry.get(agent_name)
         if agent is None:
             raise IdentityError(f"{agent_name!r} is not in the registry")
-        if not isinstance(agent_key, ec.EllipticCurvePublicKey) or agent_key.curve.name != "secp256r1":
-            raise IdentityError("agent keys must be P-256")
+        if not isinstance(agent_key, ec.EllipticCurvePublicKey) or agent_key.curve.name != "secp384r1":
+            raise IdentityError("agent keys must be P-384")
         lifetime = timedelta(minutes=self.registry.certificate_lifetime_minutes)
         not_after = min(now + lifetime, self.intermediate_cert.not_valid_after_utc)
         return (

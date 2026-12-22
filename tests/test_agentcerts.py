@@ -75,7 +75,7 @@ def test_renewal_is_every_20_minutes_or_when_the_intermediate_changes(home):
 def _write(path, kind):
     if kind == "link":
         secret = path.parent.parent / "secret.pem"
-        secret.write_bytes(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(PEM, SPKI))
+        secret.write_bytes(ec.generate_private_key(ec.SECP384R1()).public_key().public_bytes(PEM, SPKI))
         path.symlink_to(secret)
     elif kind == "pipe":
         os.mkfifo(path)
@@ -87,11 +87,11 @@ def _write(path, kind):
         path.write_text("hello")
     elif kind == "rsa":
         path.write_bytes(rsa.generate_private_key(65537, 2048).public_key().public_bytes(PEM, SPKI))
-    elif kind == "p384":
-        path.write_bytes(ec.generate_private_key(ec.SECP384R1()).public_key().public_bytes(PEM, SPKI))
+    elif kind == "p256":
+        path.write_bytes(ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(PEM, SPKI))
 
 
-@pytest.mark.parametrize("kind", ["link", "pipe", "directory", "big", "rubbish", "rsa", "p384"])
+@pytest.mark.parametrize("kind", ["link", "pipe", "directory", "big", "rubbish", "rsa", "p256"])
 def test_a_strange_request_is_refused_and_nothing_hangs(home, kind):
     _write(home / "ops" / "identity" / "request" / agentcerts.REQUEST, kind)
     served, problems = AgentCertificates(home).refresh(issuer(), NOW)

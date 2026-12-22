@@ -29,7 +29,7 @@ class Caller:
     """An agent with its own certificate, signing its requests."""
 
     def __init__(self, issuer: Issuer, name: str) -> None:
-        self.key = ec.generate_private_key(ec.SECP256R1())
+        self.key = ec.generate_private_key(ec.SECP384R1())
         self.cert = issuer.issue(name, self.key.public_key(), NOW)
 
     def sign(self, method: str, target: str, body: bytes) -> str:

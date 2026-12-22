@@ -56,7 +56,7 @@ def trust(root, issuer):
 
 
 def new_key():
-    return ec.generate_private_key(ec.SECP256R1())
+    return ec.generate_private_key(ec.SECP384R1())
 
 
 # --- registry -----------------------------------------------------------------------------
@@ -126,7 +126,7 @@ def test_a_real_tls_stack_accepts_the_agent_and_server_certificates(root, tmp_pa
         ctx.verify_mode = ssl.CERT_REQUIRED
         return ctx
 
-    server_key, agent_key = (ec.generate_private_key(ec.SECP256R1()) for _ in range(2))
+    server_key, agent_key = (ec.generate_private_key(ec.SECP384R1()) for _ in range(2))
     server = context(ssl.PROTOCOL_TLS_SERVER, issue_system(live, "appliance", server_key.public_key(), now), server_key)
     client = context(ssl.PROTOCOL_TLS_CLIENT, live.issue("execution", agent_key.public_key(), now), agent_key)
 
@@ -150,9 +150,9 @@ def test_unknown_agents_get_no_certificate(issuer):
         issuer.issue("intruder", new_key().public_key(), NOW)
 
 
-def test_only_p256_keys(issuer):
-    with pytest.raises(IdentityError, match="P-256"):
-        issuer.issue("news", ec.generate_private_key(ec.SECP384R1()).public_key(), NOW)
+def test_only_p384_keys(issuer):
+    with pytest.raises(IdentityError, match="P-384"):
+        issuer.issue("news", ec.generate_private_key(ec.SECP256R1()).public_key(), NOW)
 
 
 def test_software_keys_are_p384_and_certificates_use_sha384(issuer):

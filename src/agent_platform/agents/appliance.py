@@ -50,7 +50,7 @@ class Identity:
     def __init__(self, directory: Path, scratch: Path | None = None) -> None:
         self.issued = directory / "issued" / ISSUED
         self._scratch = Path(tempfile.mkdtemp(prefix="identity-", dir=scratch))
-        self.key = ec.generate_private_key(ec.SECP256R1())
+        self.key = ec.generate_private_key(ec.SECP384R1())
         spki = serialization.PublicFormat.SubjectPublicKeyInfo
         self._public = self.key.public_key().public_bytes(serialization.Encoding.PEM, spki)
         request = directory / "request" / REQUEST
