@@ -6,6 +6,8 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+# Left behind by `pip download`; packages are pinned by hash in requirements/, never committed
+*.whl
 
 # Local tools installed by scripts/install-ci-tools.sh
 .tools/

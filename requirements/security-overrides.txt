@@ -1,0 +1,6 @@
+# Semgrep pins versions of these with open security alerts. Only `semgrep scan` runs here and
+# it works with the fixed versions, so replace Semgrep's own limits. Because these break its
+# declared requirements, security.txt must be installed with --no-deps.
+# Remove a line once Semgrep itself allows the fixed version.
+mcp==1.30.0
+wcmatch==11.2
