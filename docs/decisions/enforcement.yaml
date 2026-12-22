@@ -163,7 +163,7 @@ B39:
     - test_journal.py::test_tampering_behind_sqlites_back_is_detected
     - test_journal.py::test_unattributed_writes_are_refused
 B40:
-  state: built
+  state: deployed
   tests:
     - test_host_attest.py::test_a_new_listener_on_the_network_is_drift
     - test_mac_monitoring.py::test_ports_are_published_on_loopback_only

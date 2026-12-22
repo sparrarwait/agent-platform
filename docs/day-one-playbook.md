@@ -195,7 +195,7 @@ data to work on until wave 6b, so they wait for it.
 | 4.2 Appliance | Playbook re-run, kill switch **engaged** | Envoy picks up a new certificate set within a minute; with the kill switch engaged every request is refused |
 | 4.3 Local model | Setup day step 15 | The model answers from inside Colima via `host.docker.internal:8000`; comparison report pasted, winner merged |
 | 4.4 Dashboards | Playbook re-run once the appliance and model are up | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
-| 4.5 `ops` agent | Build B103 and B104, register it | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused |
+| 4.5 `ops` agent | Build B103 and B104, register it | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused; "Model requests" and the two Claude spend panels in Grafana show its calls |
 
 The non-agent half of SRE (metrics, logs, alerts, the watchman) is already running from
 wave 2, outside the appliance. `ops` is an agent, so it needs identity and the appliance
@@ -381,3 +381,5 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 4.1 | Passed: the root key signed a new intermediate after both restarts | B6, B46, B83 and B105 marked deployed. Unlocking FileVault also logs that account in, so "nobody logged in" isn't strictly tested | No |
 | 2026-12-22 | 4.2 | Passed: Envoy picked up a new certificate set in 13 to 43 seconds without a restart, and refuses every request with the kill switch engaged | B42, B49, B82 and B84 marked deployed. B7, B48 and B50 wait for a real agent's request | No |
 | 2026-12-22 | 2.4 | `DiskFilling` went pending with 132 GB free: the day's downloads looked like a trend that would fill the disk in a week | The forecast now counts only once the disk is over 60% full | No |
+| 2026-12-22 | 2.1 | Passed: Grafana opens from the phone over Tailscale and its dashboards show data. Four panels are empty because nothing has fed them yet: two on Claude spend, "Model requests" and "Last reporting push" | B40 marked deployed. The first three are now part of 4.5's test; the last waits for 3.3. B8 stays built until something sends OpenTelemetry | No |
+| 2026-12-22 | 1.1 to 1.6 | Gate 1 passed, and with it setup day's final checks: `tofu plan` shows no changes in all three roots, all 11 `oci-attest.sh` checks pass, and the Mac's own bot delivered an urgent test and its recovery after the monitoring fix | Setup day is done. Next: backups (3.1), then the `ops` agent (4.5) | No |
