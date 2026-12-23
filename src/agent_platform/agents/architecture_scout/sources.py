@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
 from agent_platform.agents.web import SiteError, host_ok, one_line, plain_text, when, xml
+from agent_platform.identity.registry import HOST
 
 Get = Callable[[str], str]
 
@@ -53,6 +54,7 @@ class Item:
     published: date
     text: str = ""
     source: str = ""  # the company or site it came from, if it isn't a person's
+    links: tuple[str, ...] = ()  # other sites it points to, which are counted and never visited
 
 
 @dataclass(frozen=True)
@@ -165,10 +167,16 @@ def posts(get: Get, source: str, since: date, today: date) -> list[Item]:
                 or entry.findtext(f"{_ATOM}content") or entry.findtext(f"{_ATOM}summary") or "")
         address = address.split("#")[0]
         if at and since <= at <= today and title and host_ok(address, host):
-            found.append(Item("Post", title, address, at, cut(plain_text(body)), source))
+            found.append(Item("Post", title, address, at, cut(plain_text(body)), source, linked(body, host)))
     if not entries:
         raise SiteError(f"{source}: the feed is empty")
     return found
+
+
+def linked(body: str, own: str) -> tuple[str, ...]:
+    """The names of the sites a post links to, once each. The addresses themselves are dropped."""
+    names = {n.lower().removeprefix("www.") for n in re.findall(r"""href=["']https?://([\w.-]+)""", body)}
+    return tuple(sorted(n for n in names if HOST.fullmatch(n) and n != own.removeprefix("www.")))
 
 
 def _day(text: str | None) -> date | None:

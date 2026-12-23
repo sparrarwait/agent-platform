@@ -114,6 +114,7 @@ class Field:
     def __init__(self, alex: OpenAlex, today: date, problems: list[str], log: Callable[[str], None]) -> None:
         self.alex, self.today, self.problems, self.log = alex, today, problems, log
         self.people: dict[str, Person] = {}  # by name
+        self.venues: Counter[str] = Counter()  # where the papers they cite in common were published
 
     def person(self, name: str, org: str = "") -> Person:
         p = self.people.setdefault(key(name), Person(name))
@@ -195,6 +196,7 @@ class Field:
         citing.clear()
         cited = [w for w in self.alex.papers(shared, self.today - CITED_BACK) if len(w.authors) <= MOST_AUTHORS and area_of(w.title)]
         self.log(f"{len(seeds)} people cite {len(cited)} papers in common")
+        self.venues = Counter(w.venue for w in cited if w.venue)
         self._credit(cited, held, wrote_with, seeds)
 
     def _credit(self, cited: Sequence[Paper], citing: dict[str, int], wrote_with: dict[str, int], seeds: dict[str, Person]) -> None:

@@ -1011,3 +1011,8 @@ B213:
     - test_architecture_scout.py::test_a_suggestion_that_fails_a_check_is_never_repaired
     - test_architecture_scout.py::test_there_are_at_most_three_changes_and_none_twice
     - test_architecture_scout.py::test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them
+B214:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_each_run_records_what_a_review_of_the_sources_needs
+  review: Thirty days after the scout is switched on, a person reads the review and decides which sources to add or drop.

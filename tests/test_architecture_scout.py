@@ -92,14 +92,16 @@ class FakeWeb:
                          work(902, "Attacks on potato crops", [author(100, "Ada Example"), author(777, "Someone Else")], 2)]
         self.own[101] = []
         self.shared = [work(900, "Prompt injection attacks on agents", [author(100, "Ada Example"), author(101, "Bo Sample")], 400,
-                            locations=[{"source": {"display_name": "Neural Information Processing Systems"}}])]
+                            locations=[{"source": {"display_name": "Neural Information Processing Systems", "type": "conference"}}])]
         self.speakers = [speaker("Eve Builder", "Sandboxing agents that write code")]
         self.episodes = episode("How to test agents — Gus Guest, Acme")
         self.feeds = {"deepmind": rss(("A safer agent", "https://deepmind.google/blog/safer/", "Mon, 28 Dec 2026 09:00:00 GMT", "Agents <b>checked</b>.")),
                       "thoughtworks": rss(("Tools for agents", "https://www.thoughtworks.com/insights/tools", "Wed Dec 23 00:00:00 UTC 2026", "Words.")),
                       "simonwillison": ('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Prompt injection again</title>'
                                         '<link href="https://simonwillison.net/2026/Dec/20/again/#atom"/><published>2026-12-20T10:00:00Z</published>'
-                                        "<summary>It is unsolved.</summary></entry></feed>"),
+                                        '<content type="html">&lt;p&gt;It is &lt;a href="https://www.newplace.example/a?b=1"&gt;unsolved&lt;/a&gt;, '
+                                        '&lt;a href="https://newplace.example/2"&gt;still&lt;/a&gt;. See &lt;a href="https://simonwillison.net/x"&gt;me'
+                                        '&lt;/a&gt;, &lt;a href="https://10.0.0.1/"&gt;this&lt;/a&gt;.&lt;/p&gt;</content></entry></feed>'),
                       "owasp": rss(("Old news", "https://genai.owasp.org/old/", "Mon, 02 Mar 2026 09:00:00 GMT", "x"))}
 
     def __call__(self, url):
@@ -400,6 +402,18 @@ def test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them(world):
     own = {ROOT / "src/agent_platform/host/architecture_scout.py", *(ROOT / "src/agent_platform/agents/architecture_scout").glob("*.py")}
     others = [p for p in [*(ROOT / "src").rglob("*.py"), *(ROOT / "infra").rglob("*.sql")] if p not in own]
     assert len(others) > 50 and not [p for p in others if "architecture_scout" in p.read_text()]
+
+
+def test_each_run_records_what_a_review_of_the_sources_needs(world):
+    """B214: what each source gave, and the names of places we don't read."""
+    world.verdicts = [verdict()]
+    scout(world).run()
+    held = world.kinds(jobs.REPORT)[0]["sources"]
+    assert held["gave"]["OpenAlex"][0] >= 1 and held["gave"]["GitHub"] == [5, 5, 0] and held["gave"]["Thoughtworks"][:2] == [1, 1]
+    assert sum(n[2] for n in held["gave"].values()) == 1, "one suggestion, credited to one source"
+    assert held["links"] == {"newplace.example": 1}, "names only, once a post, and none of them is visited"
+    assert held["venues"] == {"Neural Information Processing Systems": 1}
+    assert not any("newplace" in url for url in world.web.asked)
 
 
 def test_nothing_worth_changing_is_a_good_answer(world):

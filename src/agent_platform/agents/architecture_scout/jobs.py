@@ -116,7 +116,7 @@ class Scout:
         before = self.last_map(due)
         alex = OpenAlex(self.get)
         posts = self.posts(since, now, problems)
-        chosen, dropped = self.who(alex, posts, before, today, problems)
+        chosen, dropped, venues = self.who(alex, posts, before, today, problems)
         told = {s["url"] for e in self._events(REPORT, now - MEMORY, 20) if datetime.fromisoformat(e["at"]) < due
                 for s in e["payload"].get("suggestions", [])}
         fresh = self.whats_new(alex, chosen, posts, since, told, problems)
@@ -125,7 +125,7 @@ class Scout:
         self.write(now, chosen, posts, {
             "run": now.isoformat(), "read": len(fresh), "matched": len(matches), "suggestions": suggestions,
             "joined": sum(p.fresh for p in chosen), "left": dropped[:60], "first": not before,
-            "check": self.check(alex, now, problems), "notes": notes, "refused": dict(refused),
+            "check": self.check(alex, now, problems), "sources": evidence(fresh, matches, suggestions, posts, venues), "notes": notes, "refused": dict(refused),
             "problems": [p[:200] for p in problems[:20]]})
         self.log(f"{len(chosen)} people on the map, {len(fresh)} things read, {len(suggestions)} suggestions, {len(problems)} problems")
 
@@ -143,7 +143,7 @@ class Scout:
         return [p for e in self._events(PEOPLE, since, 60) if e["payload"]["run"] == run for p in e["payload"]["people"]]
 
     def who(self, alex: OpenAlex, posts: Sequence[Item], before: Sequence[dict[str, Any]], today: date,
-            problems: list[str]) -> tuple[list[Person], list[str]]:
+            problems: list[str]) -> tuple[list[Person], list[str], Counter[str]]:
         """Without the citations there is no map worth having, so then the run stops and is tried again."""
         look = Field(alex, today, problems, self.log)
         researchers = self._try(lambda: sources.researchers(self.get), problems)
@@ -162,7 +162,7 @@ class Scout:
         for p in chosen:
             p.total = dict(totals).get(p.id, 0)
         stayed = {people.key(p.name) for p in chosen}
-        return chosen, [p["n"] for p in before if people.key(p["n"]) not in stayed]
+        return chosen, [p["n"] for p in before if people.key(p["n"]) not in stayed], look.venues
 
     @staticmethod
     def _try[T](ask: Callable[[], list[T]], problems: list[str]) -> list[T]:
@@ -317,6 +317,23 @@ class Scout:
             for group in pieces(rows):
                 self.appliance.record(kind, {"run": run, name: group})
         self.appliance.record(REPORT, {**report, "people": len(held), "works": len(works)})
+
+
+def evidence(fresh: Sequence[Item], matches: Sequence[Match], suggestions: Sequence[dict[str, str]], posts: Sequence[Item],
+             venues: Counter[str]) -> dict[str, dict[str, Any]]:
+    """What the review of our sources needs (B214): what each one gave us, and where they point that we don't look."""
+    named = {(s["url"], s["source"]) for s in suggestions if s["verdict"] in advice.CHANGES}
+    gave = {origin(i): [0, 0, 0] for i in fresh}
+    for item in fresh:
+        gave[origin(item)][0] += 1
+        gave[origin(item)][2] += (item.url, item.title) in named
+    for m in matches:
+        gave[origin(m.item)][1] += m.strong
+    return {"gave": gave, "links": dict(Counter(n for p in posts for n in p.links).most_common(40)), "venues": dict(venues.most_common(20))}
+
+
+def origin(item: Item) -> str:
+    return {"Paper": "OpenAlex", "Talk": "AI Engineer", "Release": "GitHub"}.get(item.kind, item.source)
 
 
 def pieces(rows: Sequence[dict[str, Any]]) -> list[list[dict[str, Any]]]:

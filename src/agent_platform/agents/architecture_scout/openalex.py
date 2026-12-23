@@ -44,6 +44,7 @@ class Paper:
     refs: tuple[str, ...] = ()
     reviewed: str = ""  # the conference that accepted it, if it is one we count
     abstract: str = ""
+    venue: str = ""  # the journal or conference, if it has one
 
 
 def _short(value: Any) -> str:
@@ -81,10 +82,13 @@ def _paper(entry: dict[str, Any]) -> Paper | None:
         return None
     places = " ".join(f"{(p.get('source') or {}).get('display_name') or ''} {p.get('raw_source_name') or ''}"
                       for p in entry.get("locations") or []).lower()
+    venues = [one_line(s["display_name"], 80) for p in entry.get("locations") or []
+              if (s := p.get("source") or {}).get("display_name") and s.get("type") in ("journal", "conference")]
     return Paper(number, title, date.fromisoformat(entry["publication_date"]),
                  f"https://arxiv.org/abs/{arxiv[1]}" if arxiv else doi if safe else f"https://openalex.org/{number}",
                  _authors(entry), tuple(filter(None, map(_short, entry.get("referenced_works") or []))),
-                 next((name for name, words in REVIEWED.items() if words in places), ""), _abstract(entry.get("abstract_inverted_index")))
+                 next((name for name, words in REVIEWED.items() if words in places), ""), _abstract(entry.get("abstract_inverted_index")),
+                 venues[0] if venues else "")
 
 
 class OpenAlex:
