@@ -9,6 +9,9 @@ BEGIN
     APEX_INSTANCE_ADMIN.ADD_WORKSPACE(p_workspace => 'REPORTING', p_primary_schema => 'REPORTING_APP');
     l_id := APEX_UTIL.FIND_SECURITY_GROUP_ID('REPORTING');
   END IF;
+  -- An error below, on the first run, leaves the workspace half made: the app installs, but
+  -- every page is "not found". This finishes it, and changes nothing when it is already in use.
+  APEX_INSTANCE_ADMIN.ENABLE_WORKSPACE(p_workspace => 'REPORTING');
   APEX_UTIL.SET_SECURITY_GROUP_ID(l_id);
   IF c_password IS NOT NULL THEN
     IF APEX_UTIL.GET_USER_ID('READER') IS NOT NULL THEN

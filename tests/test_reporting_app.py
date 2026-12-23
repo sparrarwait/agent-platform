@@ -276,6 +276,14 @@ def test_a_weak_report_password_is_refused_before_anything_is_sent(tmp_path):
     assert not [c for c in calls if c["tool"] == "curl"]
 
 
+def test_a_first_run_that_stopped_early_is_finished_by_the_next():
+    """On 23 Dec 2026 a run with no password left the workspace unassigned, and every page was a 404."""
+    sql = (ROOT / "infra" / "oci" / "reporting" / "workspace.sql").read_text()
+    made, enabled, refused = (sql.index(x) for x in ("ADD_WORKSPACE(", "ENABLE_WORKSPACE(", "-20021"))
+    assert made < enabled < refused
+    assert sql[made:enabled].count("END IF;") == 1, "enabled on every run, not only the one that makes it"
+
+
 def test_the_committed_sql_is_made_in_ci():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
     assert "./scripts/build-reporting-app.sh --check" in workflow
