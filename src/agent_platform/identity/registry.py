@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 
 
@@ -17,6 +18,8 @@ SERVICES = frozenset({"metrics", "logs", "alerts", "journal", "journal-own", "no
 AREAS = ("reporting", "investment", "platform", "personal-data", "shopping")
 LEVELS = {0: "analyse", 1: "advise", 2: "act on approval", 3: "act within caps", 4: "break on purpose"}
 BROKER_HOSTS = {"demo.trading212.com", "live.trading212.com"}
+TICKER = re.compile(r"^[A-Za-z0-9_.]{1,40}$")  # Trading 212's own names, such as VUSAl_EQ
+MAX_ORDERS_PER_DAY = 20  # the most the registry may ask for; a daily system needs far fewer
 
 
 class RegistryError(ValueError):
@@ -50,11 +53,22 @@ class Planned:
 
 
 @dataclass(frozen=True)
+class BrokerGateway:
+    """The gateway's own route to Trading 212 demo, and the orders it lets through (B163)."""
+
+    live: bool = False
+    max_orders_per_day: int = 0
+    # Ticker -> the largest quantity one order may buy or sell. Empty: no orders at all.
+    max_quantity: dict[str, Decimal] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class Registry:
     trust_domain: str
     certificate_lifetime_minutes: int
     agents: dict[str, Agent]
     planned: tuple[Planned, ...] = ()
+    broker_gateway: BrokerGateway = BrokerGateway()
 
     def get(self, name: str) -> Agent | None:
         """An agent that is switched on (B165). `agents` holds every agent, on or off."""
@@ -94,11 +108,34 @@ def _describe(entry: dict, seen: set[str]) -> tuple[str, str, int]:
     return name, area, level
 
 
+def _broker_gateway(entry: object) -> BrokerGateway:
+    if not isinstance(entry, dict) or set(entry) != {"live", "max_orders_per_day", "max_quantity"}:
+        raise RegistryError("broker_gateway needs exactly live, max_orders_per_day and max_quantity")
+    live, daily, limits = entry["live"], entry["max_orders_per_day"], entry["max_quantity"]
+    if not isinstance(live, bool):
+        raise RegistryError("broker_gateway: live must be true or false")
+    if not isinstance(daily, int) or isinstance(daily, bool) or not 0 <= daily <= MAX_ORDERS_PER_DAY:
+        raise RegistryError(f"broker_gateway: max_orders_per_day must be 0 to {MAX_ORDERS_PER_DAY}")
+    if not isinstance(limits, dict):
+        raise RegistryError("broker_gateway: max_quantity must map tickers to quantities")
+    checked = {}
+    for ticker, quantity in limits.items():
+        if not isinstance(ticker, str) or not TICKER.match(ticker):
+            raise RegistryError(f"broker_gateway: bad ticker {ticker!r}")
+        if not isinstance(quantity, int | float) or isinstance(quantity, bool) or not 0 < quantity <= 1_000_000:
+            raise RegistryError(f"broker_gateway: {ticker} needs a quantity above 0 and at most 1,000,000")
+        checked[ticker] = Decimal(str(quantity))
+    if bool(checked) != bool(daily):
+        raise RegistryError("broker_gateway: orders need both max_quantity and max_orders_per_day, or neither")
+    return BrokerGateway(live, daily, checked)
+
+
 def parse(data: object) -> Registry:
     if not isinstance(data, dict) or set(data) != {
-        "trust_domain", "certificate_lifetime_minutes", "agents", "planned"
+        "trust_domain", "certificate_lifetime_minutes", "agents", "planned", "broker_gateway"
     }:
-        raise RegistryError("expected exactly trust_domain, certificate_lifetime_minutes, agents, planned")
+        raise RegistryError("expected exactly trust_domain, certificate_lifetime_minutes, agents, "
+                            "planned, broker_gateway")
     domain = data["trust_domain"]
     if not isinstance(domain, str) or not NAME.match(domain):
         raise RegistryError("trust_domain must be a short lower-case name")
@@ -159,4 +196,4 @@ def parse(data: object) -> Registry:
             raise RegistryError(f"a planned agent has only a name, description, area and level: {entry!r}")
         name, area, level = _describe(entry, seen)
         planned.append(Planned(name, str(entry["description"]), area, level))
-    return Registry(domain, lifetime, agents, tuple(planned))
+    return Registry(domain, lifetime, agents, tuple(planned), _broker_gateway(data["broker_gateway"]))

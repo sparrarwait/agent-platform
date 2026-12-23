@@ -26,6 +26,7 @@
     - { path: "{{ appliance_dir }}/state/killswitch", mode: "0755" }
     - { path: "{{ appliance_dir }}/trust", mode: "0700" }
     - { path: "{{ appliance_dir }}/secrets", mode: "0700" }
+    - { path: "{{ appliance_dir }}/secrets/broker", mode: "0700" }
     - { path: "{{ identity_dir }}", mode: "0700" }
   become: true
 
@@ -131,14 +132,27 @@
       failed_when: false # it isn't loaded if it never started
       become: true
 
+- name: Read whether the gateway makes the Trading 212 calls itself (B163)
+  ansible.builtin.set_fact:
+    broker_gateway_live: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../config/agents.yaml') | from_yaml).broker_gateway.live }}"
+
+- name: Wait for the secrets job to bring the gateway its key
+  ansible.builtin.stat:
+    path: "{{ appliance_dir }}/secrets/broker/key.json"
+  register: broker_key
+  until: broker_key.stat.exists
+  retries: 12
+  delay: 5
+  failed_when: false # reported below, with anything else that is missing
+  become: true
+  when: broker_gateway_live | bool
+
 - name: Check what the appliance needs
   ansible.builtin.stat:
     path: "{{ item }}"
-  loop:
-    - "{{ identity_root_pub }}"
-    - "{{ identity_dir }}/root.key"
-    - "{{ se_sign_bin }}"
-    - "{{ appliance_dir }}/secrets/litellm.env"
+  loop: >-
+    {{ [identity_root_pub, identity_dir ~ '/root.key', se_sign_bin, appliance_dir ~ '/secrets/litellm.env']
+       + ([appliance_dir ~ '/secrets/broker/key.json'] if broker_gateway_live | bool else []) }}
   register: appliance_inputs
   become: true
 

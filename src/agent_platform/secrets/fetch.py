@@ -6,7 +6,9 @@ It may read exactly five secret bundles. Three are delivered to files:
 
     anthropic-platform  ->  <appliance>/secrets/litellm.env  (ANTHROPIC_API_KEY=...)
     t212-demo-api       ->  <agents>/<name>/secrets/t212.json  for each broker agent
-                            that the registry lets reach demo.trading212.com
+                            that the registry lets reach demo.trading212.com, or
+                            <appliance>/secrets/broker/key.json for Envoy instead, once
+                            the registry's broker_gateway is live (B163)
     mac-telegram-alerts ->  <monitoring>/secrets/alertmanager/telegram_token and
                             telegram_chat_id, for the Mac's own alert bot (B99)
 
@@ -72,6 +74,7 @@ T212_FIELD = re.compile(r"^[A-Za-z0-9_\-+/=.]{8,256}$")
 TELEGRAM_TOKEN = re.compile(r"^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}$")
 TELEGRAM_CHAT = re.compile(r"^-?[0-9]{1,20}$")
 MAX_SECRET_BYTES = 4096
+BROKER_KEY_NAME = "trading212_demo"  # agent_platform.appliance.render asks Envoy for it by this name
 
 
 class SecretError(Exception):
@@ -148,6 +151,17 @@ def render_t212(value: bytes) -> bytes:
     return (json.dumps(data, sort_keys=True) + "\n").encode()
 
 
+def render_t212_for_envoy(value: bytes) -> bytes:
+    """The same key as the header Trading 212 expects, in the form Envoy reads secrets (B163)."""
+    key = json.loads(render_t212(value))
+    header = "Basic " + base64.b64encode(f"{key['api_key']}:{key['api_secret']}".encode()).decode()
+    return json.dumps({"resources": [{
+        "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret",
+        "name": BROKER_KEY_NAME,
+        "generic_secret": {"secret": {"inline_string": header}},
+    }]}).encode()
+
+
 def _telegram(value: bytes) -> dict[str, str]:
     """The same shape as the watchman's secret: {"token": "...", "chat_id": "..."}."""
     try:
@@ -176,6 +190,10 @@ def render_telegram_chat_id(value: bytes) -> bytes:
 
 # --- who gets what -------------------------------------------------------------------
 
+def _envoy_key(settings: Settings) -> Path:
+    return settings.appliance_dir / "secrets" / "broker" / "key.json"
+
+
 def plan(settings: Settings, reg: registry_mod.Registry) -> list[Delivery]:
     alertmanager = settings.monitoring_dir / "secrets" / "alertmanager"
     deliveries = [
@@ -183,6 +201,9 @@ def plan(settings: Settings, reg: registry_mod.Registry) -> list[Delivery]:
         Delivery(MAC_TELEGRAM, alertmanager / "telegram_token", render_telegram_token, vm_readable=True),
         Delivery(MAC_TELEGRAM, alertmanager / "telegram_chat_id", render_telegram_chat_id, vm_readable=True),
     ]
+    if reg.broker_gateway.live:
+        # The gateway holds the key, so no agent does; revoke_stale takes the agent's copy away.
+        return [*deliveries, Delivery(T212_DEMO, _envoy_key(settings), render_t212_for_envoy)]
     for agent in sorted(reg.agents.values(), key=lambda a: a.name):
         if agent.broker and T212_DEMO_HOST in agent.egress:
             deliveries.append(Delivery(T212_DEMO, settings.agents_dir / agent.name / "secrets" / "t212.json", render_t212))
@@ -256,12 +277,15 @@ def write_private(path: Path, data: bytes, vm_readable: bool = False) -> None:
 
 
 def revoke_stale(settings: Settings, planned: list[Delivery]) -> list[str]:
-    """Delete agent secret files the registry no longer plans (B47: removal revokes).
+    """Delete Trading 212 secret files the registry no longer plans (B47: removal revokes).
 
-    Returns the agents whose files were removed. Only names are reported, never contents.
+    Returns who held them: agents, or the gateway (B163). Only names are reported, never contents.
     """
     keep = {d.path for d in planned}
     removed = []
+    if _envoy_key(settings) not in keep and _envoy_key(settings).exists():
+        _envoy_key(settings).unlink()
+        removed.append("the gateway")
     if not settings.agents_dir.is_dir():
         return removed
     for path in sorted(settings.agents_dir.glob("*/secrets/t212.json")):
@@ -281,8 +305,8 @@ def run(settings: Settings, reg: registry_mod.Registry, runner: Runner = run_com
     fetched: dict[str, bytes] = {}
     deliveries = plan(settings, reg)
     # Revoke first, and even if Vault is unreachable: a lost permission never waits on a fetch.
-    for agent in revoke_stale(settings, deliveries):
-        print(f"Removed the Trading 212 secret from agent {agent}: no longer allowed.", file=sys.stderr)
+    for holder in revoke_stale(settings, deliveries):
+        print(f"Removed the Trading 212 secret from {holder}: no longer allowed.", file=sys.stderr)
     for delivery in deliveries:
         try:
             if delivery.bundle not in fetched:

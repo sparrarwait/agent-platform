@@ -12,8 +12,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from agent_platform.agents import tunnel
-from agent_platform.agents.appliance import Appliance, ApplianceError, Identity
+from agent_platform.agents.appliance import Appliance, ApplianceError, Identity, broker_request
 from agent_platform.agents.journal import RemoteJournal
+from agent_platform.identity import registry
 from agent_platform.investment.orderguard import EXECUTION
 from agent_platform.investment.run import RUN, run_once
 from agent_platform.investment.trading212 import HOST, Trading212Demo
@@ -37,11 +38,26 @@ def demo_transport(identity: Identity):
     return send
 
 
+def gateway_transport(identity: Identity):
+    """The same, but the gateway reads the request and adds the key (B163)."""
+    def send(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:
+        if not url.startswith(HOST + "/"):
+            raise VenueError(f"refusing a request outside {HOST}")
+        try:
+            return broker_request(identity, method, url[len(HOST):], headers, body)
+        except ApplianceError as exc:  # no certificate, so nothing was sent
+            raise VenueError(str(exc)) from exc
+
+    return send
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.agents.execution", description=__doc__.splitlines()[0])
     parser.add_argument("--identity", type=Path, default=Path("/identity"))
     parser.add_argument("--secret", type=Path, default=Path("/secrets/t212.json"))
+    parser.add_argument("--registry", type=Path, default=Path("/agent/config/agents.json"))
     args = parser.parse_args(argv)
+    gateway = registry.load(args.registry).broker_gateway.live
     appliance = Appliance(Identity(args.identity))
     journal = RemoteJournal(appliance, EXECUTION)
 
@@ -55,7 +71,10 @@ def main(argv: list[str] | None = None) -> int:
         appliance.identity.wait(60)
         engaged()
         try:
-            venue = Trading212Demo.from_secret_file(args.secret, transport=demo_transport(appliance.identity))
+            if gateway:
+                venue = Trading212Demo.through_gateway(gateway_transport(appliance.identity))
+            else:
+                venue = Trading212Demo.from_secret_file(args.secret, transport=demo_transport(appliance.identity))
         except VenueError as exc:
             journal.append(EXECUTION, RUN, {"venue": "demo", "outcome": "halted", "reason": str(exc),
                                             "steps": [], "orders": []})

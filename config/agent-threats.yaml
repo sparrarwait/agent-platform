@@ -244,7 +244,7 @@ agents:
           It holds the demo key itself, because the tunnel to the broker is encrypted end to end
           and the gateway can't add it. The key can place practice orders, which the gateway can't
           tell from reads. Chris accepted that on 23 December 2026. It is restricted to the
-          watchman's fixed address.
+          watchman's fixed address. B163 moves the key to the gateway before any order is placed.
       ASI04:
         defence: >-
           A pinned image, hash-checked packages, and code only from reviewed pull requests, all

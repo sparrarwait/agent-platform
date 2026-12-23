@@ -802,7 +802,21 @@ B162:
   tests:
     - test_investment.py::test_no_order_is_placed_on_trading212_until_m2
     - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
-  review: Before M2 starts, a person checks that the pre-trade check and where the key lives (open item 4 in docs/threat-model.md) are settled.
+  review: Before M2 starts, a person checks that the pre-trade check is settled and that the key has moved to the gateway (B163).
+B163:
+  state: built
+  tests:
+    - test_appliance.py::test_the_gateways_broker_route_does_not_exist_until_it_is_switched_on
+    - test_appliance.py::test_the_gateway_checks_then_counts_then_adds_the_key
+    - test_appliance.py::test_the_gateway_routes_only_trading212s_reads_and_market_orders_and_never_retries
+    - test_appliance.py::test_the_gateways_call_is_checked_tls_through_the_watchman
+    - test_appliance.py::test_the_agents_own_tunnel_to_a_broker_closes_when_the_gateway_takes_over
+    - test_appliance.py::test_rego_policy_passes_opa_test
+    - test_appliance.py::test_envoy_accepts_the_generated_config
+    - test_investment.py::test_an_order_is_written_the_one_way_the_gateway_accepts
+    - test_secrets_fetch.py::test_once_the_gateway_makes_the_calls_it_alone_holds_the_key
+    - test_execution_agent.py::test_once_the_gateway_makes_the_calls_the_agent_needs_no_key
+  review: Switched off until M2. Turning it on follows the steps under 6c in docs/day-one-playbook.md.
 B166:
   state: built
   tests:

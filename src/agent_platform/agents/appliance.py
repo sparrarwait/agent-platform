@@ -33,6 +33,7 @@ ENVOY = "envoy"
 SERVER_NAME = "appliance"  # the name in Envoy's certificate, whatever address it is reached by
 MODEL_PORT = 10001
 SERVICE_PORT = 10002
+BROKER_PORT = 10003
 MAX_ANSWER = 2_000_000
 
 
@@ -107,6 +108,27 @@ class _Connection(http.client.HTTPSConnection):
     def connect(self) -> None:
         raw = socket.create_connection((self.host, self.port), self.timeout)
         self.sock = self._tls.wrap_socket(raw, server_hostname=SERVER_NAME)
+
+
+def broker_request(identity: Identity, method: str, path: str, headers: dict[str, str], body: bytes | None,
+                   *, timeout: float = 35) -> tuple[int, bytes]:
+    """One Trading 212 demo request for the gateway to check, add the key to and send (B163).
+
+    Never retried here. Waits a little longer than the gateway does, so its answer arrives first.
+    An OSError means the outcome is unknown.
+    """
+    conn = _Connection(BROKER_PORT, identity.tls(), timeout)
+    try:
+        conn.request(method, path, body=body, headers=headers)
+        response = conn.getresponse()
+        answer = response.read(MAX_ANSWER + 1)
+    except http.client.HTTPException as exc:
+        raise OSError(f"no usable answer from the gateway: {type(exc).__name__}") from exc
+    finally:
+        conn.close()
+    if len(answer) > MAX_ANSWER:
+        raise OSError("the answer is too big")
+    return response.status, answer
 
 
 class Appliance:
