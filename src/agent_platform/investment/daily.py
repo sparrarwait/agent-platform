@@ -163,8 +163,8 @@ def find_names(shares: Path, listed: Path, found: Path, engaged: Callable[[], bo
     # Any account can write to that folder, so the file is made under a name nobody could have guessed.
     handle, tmp = tempfile.mkstemp(dir=found.parent)
     with os.fdopen(handle, "w") as out:
+        os.fchmod(out.fileno(), 0o644)  # another account reviews it, and it is a broker's public list
         out.write(text)
-    os.chmod(tmp, 0o644)
     os.replace(tmp, found)
     return 0, f"PASS  {len(names)} names found, waiting for review in {found}"
 
