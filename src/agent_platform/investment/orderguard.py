@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from agent_platform.journal import Journal
+from agent_platform.journal import Event, Journal
 
 from .venue import (
     OrderOutcomeUnknown,
@@ -70,13 +70,15 @@ class OrderGuard:
 
     # --- reading the log ---------------------------------------------------------------
 
+    def _events(self, *kinds: str, since: int = 0) -> list[Event]:
+        """In order. Asked for by kind, so an agent never pulls the whole journal through the gateway."""
+        return sorted((e for kind in kinds for e in self.journal.events(since=since, kind=kind)), key=lambda e: e.seq)
+
     def _records(self) -> tuple[dict[str, Intent], dict[str, dict], set[str]]:
         intents: dict[str, Intent] = {}
         outcomes: dict[str, dict] = {}
         claimed: set[str] = set()
-        for event in self.journal.events():
-            if not event.kind.startswith("order."):
-                continue
+        for event in self._events(INTENDED, SUBMITTED, REJECTED, RESOLVED):
             p = event.payload
             cid = p.get("client_order_id")
             if event.kind == INTENDED:
@@ -84,7 +86,7 @@ class OrderGuard:
                     cid, p["run_id"], datetime.fromisoformat(event.at),
                     OrderRequest(p["symbol"], Side(p["side"]), Decimal(p["quantity"]), OrderType(p["type"])),
                 )
-            elif event.kind in (SUBMITTED, REJECTED, RESOLVED):
+            else:
                 outcomes[cid] = {"kind": event.kind, **p}
                 if p.get("venue_order_id"):
                     claimed.add(p["venue_order_id"])
@@ -101,8 +103,8 @@ class OrderGuard:
         """Venue order IDs this guard recorded after journal event `seq`."""
         return {
             e.payload["venue_order_id"]
-            for e in self.journal.events(since=seq)
-            if e.kind in (SUBMITTED, RESOLVED) and e.payload.get("venue_order_id")
+            for e in self._events(SUBMITTED, RESOLVED, since=seq)
+            if e.payload.get("venue_order_id")
         }
 
     # --- placing -----------------------------------------------------------------------

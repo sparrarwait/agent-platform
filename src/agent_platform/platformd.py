@@ -60,6 +60,9 @@ MAX_REASON = 500
 NOTE_LIFE = timedelta(minutes=10)
 # Per agent, so a looping agent can't fill the journal or flood the phone (B120).
 LIMITS = {"requests": (300, 60.0), "events": (60, 60.0), "notes": (10, 3600.0)}
+# What an agent may write besides its own kinds (B161). No order.* kinds: the Trading 212 key is
+# read-only until M2, so an order in the journal before then could only be a mistake or a lie.
+EXTRA_KINDS = {"execution": frozenset({"investment.run", "reconcile.clean", "reconcile.halted"})}
 ALERT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 
 
@@ -180,12 +183,17 @@ class Service:
     # --- the four services ------------------------------------------------------------------
 
     def read_events(self, agent: registry_mod.Agent, data: dict[str, Any], now: datetime) -> dict[str, Any]:
-        """The newest events, oldest first. `kind` picks one kind, `since` a UTC time."""
+        """The newest events, oldest first. `kind` picks one kind, `since` a UTC time.
+
+        With `after`, a sequence number, it is the oldest events after that one instead, so a
+        caller that must see every event can page through them (B161).
+        """
         try:
+            after = int(data["after"]) if "after" in data else None
             limit = min(max(int(data.get("limit", 50)), 1), MAX_EVENTS)
             since = datetime.fromisoformat(data["since"]) if "since" in data else None
         except ValueError as exc:
-            raise Refused(400, "limit must be a number and since an ISO time") from exc
+            raise Refused(400, "limit and after must be numbers and since an ISO time") from exc
         if since is not None and since.tzinfo is None:
             raise Refused(400, "since needs a time zone")
         kind = data.get("kind")
@@ -194,14 +202,16 @@ class Service:
         matched = 0
         newest: deque[dict[str, Any]] = deque(maxlen=limit)
         with Journal(self.journal) as journal:
-            for event in journal.events(kind=kind):
+            for event in journal.events(since=after or 0, kind=kind):
                 if since is not None and datetime.fromisoformat(event.at) < since:
                     continue
                 matched += 1
+                if after is not None and len(newest) == limit:
+                    continue
                 newest.append({"seq": event.seq, "at": event.at, "actor": event.actor,
                                "kind": event.kind, "payload": event.payload})
         while newest and len(json.dumps(list(newest))) > MAX_ANSWER:
-            newest.popleft()
+            newest.popleft() if after is None else newest.pop()
         return {"events": list(newest), "left_out": matched - len(newest)}
 
     def _append(self, agent: registry_mod.Agent, kind: str, payload: dict[str, Any], now: datetime) -> int:
@@ -221,9 +231,11 @@ class Service:
     def add_event(self, agent: registry_mod.Agent, data: dict[str, Any], now: datetime) -> dict[str, Any]:
         self.limiter.check(agent.name, "events")
         kind, payload = data.get("kind"), data.get("payload")
-        # Its own kinds only: no agent can write an order, a run or a kill switch event.
-        if not isinstance(kind, str) or not kind.startswith(f"{agent.name.replace('-', '_')}."):
-            raise Refused(403, f"{agent.name} may only add {agent.name}.* events")
+        # Its own kinds, and for execution its runs and reconciliations (B161). No agent can
+        # write an order or a kill switch event.
+        if not isinstance(kind, str) or not (kind.startswith(f"{agent.name.replace('-', '_')}.")
+                                             or kind in EXTRA_KINDS.get(agent.name, ())):
+            raise Refused(403, f"{agent.name} may not add this kind of event")
         if not isinstance(payload, dict) or {"at", "agent", "kind", "seq"} & set(payload):
             raise Refused(400, "payload must be an object without at, agent, kind or seq")
         return {"seq": self._append(agent, kind, payload, now)}

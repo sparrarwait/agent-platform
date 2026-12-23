@@ -118,7 +118,7 @@ agents:
     reviewed: 2026-12-23
     access:
       egress: [demo.trading212.com]
-      services: []
+      services: [journal]
       claude_budget_usd_month: 0
       broker: true
     untrusted_input: >-
@@ -149,13 +149,18 @@ agents:
           It holds the demo key itself, because the tunnel to the broker is encrypted end to end
           and the gateway can't add it.
       ASI04:
-        defence: Hash-checked packages, and code only from reviewed pull requests.
+        defence: >-
+          A pinned image, hash-checked packages, and code only from reviewed pull requests, all
+          mounted read-only.
         tests:
+          - test_execution_agent.py::test_the_execution_container_is_locked_down_and_runs_once
           - test_runtime_requirements.py::test_every_pin_carries_hashes
       ASI05:
         defence: >-
-          Broker answers are parsed strictly and a malformed one halts the run.
+          Broker answers are parsed strictly and a malformed one halts the run. The container has a
+          read-only disk, no capabilities and no route but Envoy, and is gone when the run ends.
         tests:
+          - test_execution_agent.py::test_the_execution_container_is_locked_down_and_runs_once
           - test_investment.py::test_trading212_malformed_answers_fail_closed
       ASI06:
         defence: >-
@@ -163,8 +168,11 @@ agents:
         tests:
           - test_investment.py::test_a_deliberately_broken_local_state_halts
       ASI07:
-        defence: It takes no instruction from another agent. Runs are recorded in the journal.
+        defence: >-
+          It takes no instruction from another agent. In the journal it may write only its runs and
+          reconciliations, never an order.
         tests:
+          - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
           - test_investment.py::test_a_halted_reconciliation_is_still_journalled
       ASI08:
         defence: >-
@@ -180,9 +188,6 @@ agents:
         tests:
           - test_investment.py::test_an_order_the_guard_never_placed_halts
     before_live:
-      - >-
-        Give it a container like the ops agent's (pinned image, read-only disk, no capabilities,
-        Envoy as its only route) with a test, and add that to ASI04 and ASI05.
       - >-
         Create the Practice key with account, history, orders and portfolio reading only, no
         order placing, restricted to the watchman's fixed address (X7, X8).

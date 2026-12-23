@@ -19,6 +19,10 @@
     - ops/identity
     - ops/identity/request
     - ops/identity/issued
+    - execution
+    - execution/identity
+    - execution/identity/request
+    - execution/identity/issued
   become: true
 
 - name: Copy the agents' code, prompts and context budgets
@@ -160,3 +164,12 @@
   vars:
     daemon_name: eval-ops
     daemon_template: "{{ playbook_dir }}/roles/agents/templates/eval-ops.plist.j2"
+
+- name: Daily check of the Trading 212 demo account (B160)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: investment-check
+    daemon_template: "{{ playbook_dir }}/roles/agents/templates/investment-check.plist.j2"
+  when: appliance_missing | length == 0

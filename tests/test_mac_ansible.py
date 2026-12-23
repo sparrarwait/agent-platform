@@ -559,6 +559,21 @@ def test_the_appliance_and_its_services_start_before_the_agents():
     assert roles.index("appliance") < roles.index("platformd") < roles.index("agents")
 
 
+def test_the_demo_check_runs_before_the_london_open_and_retries_hourly():
+    """B160. As the platform account, from root-owned code, reading the journal on the Mac."""
+    plist = _plist("agents", "investment-check.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    args = plist["ProgramArguments"]
+    assert args[0] == f"{VARS['deploy_root']}/venv/bin/python" and args[4] == "agent_platform.investment.daily"
+    home = f"/Users/{VARS['platform_user']}"
+    assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
+    assert args[args.index("--killswitch") + 1] == f"{home}/appliance/state/killswitch/data.json"
+    assert args[args.index("--registry") + 1] == f"{VARS['deploy_root']}/config/agents.json"
+    assert plist["StartCalendarInterval"] == {"Hour": 6, "Minute": 30} and plist["RunAtLoad"] is True
+    assert plist["KeepAlive"] == {"SuccessfulExit": False} and plist["ThrottleInterval"] == 3600
+    assert plist["EnvironmentVariables"]["DOCKER_HOST"].startswith("unix://")
+
+
 def test_the_ops_test_runs_beside_the_agent_before_the_backup():
     """B172: it is the platform's own job, it never gets the agent's identity, and the night's
     backup (03:30) and reporting copy (04:15) hold its scores."""

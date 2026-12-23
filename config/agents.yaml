@@ -65,7 +65,7 @@ agents:
     egress: ["demo.trading212.com"]
     claude_budget_usd_month: 0
     broker: true
-    services: []
+    services: [journal]
     live: false
 
   - name: ops
