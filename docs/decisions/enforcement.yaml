@@ -995,3 +995,6 @@ B232:
 B233:
   state: planned
   review: Not built yet. When built, add tests that no request can start a build or reach an agent, that an analysis asks Claude at most once, and that the app holds no key that can start Claude.
+B234:
+  state: planned
+  review: Not built yet. When built, add tests that Claude's review never changes a score, that an analysis Chris hasn't agreed with is never proposed as a test, that at most three are proposed a week, and that some of Claude's answers are made without the model's.
