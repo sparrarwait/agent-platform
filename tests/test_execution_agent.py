@@ -70,6 +70,7 @@ class Broker(BaseHTTPRequestHandler):
         body = json.dumps(self.answers[self.path]).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")  # as real servers do, because the agent asks for it
         self.end_headers()
         self.wfile.write(body)
 
