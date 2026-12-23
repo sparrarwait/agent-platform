@@ -1,0 +1,21 @@
+# The learning area (decisions B180, B181). One read-only page, built from the checkout being
+# installed, so it describes what this Mac is running. It has no service behind it.
+
+- name: Build the learning area from this checkout
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", -m, agent_platform.learning.build, --out, "-"]
+  environment:
+    PYTHONPATH: "{{ playbook_dir }}/../../src"
+  register: learning_page
+  changed_when: false
+  check_mode: false
+
+# Owned by root, so no other account can alter what it teaches.
+- name: Put it where any account on this Mac can open it
+  ansible.builtin.copy:
+    content: "{{ learning_page.stdout }}\n"
+    dest: "{{ learning_page_path }}"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true

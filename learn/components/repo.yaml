@@ -1,0 +1,66 @@
+id: repo
+title: The code, on GitHub
+short:
+  - heading: Think of it as
+    text: The architect's drawings, where the builder follows them exactly. To change the building you change the drawing, and the old drawings are all kept.
+  - heading: The idea to take away
+    text: If it isn't in the code, it doesn't officially exist. That gives you a history, a review and a way to rebuild, all from one habit.
+inside:
+  - name: The code
+    role: What everything is built from
+    text: The agents, the gateway's rules, the dashboards, Oracle's setup and the words on this page.
+  - name: The tests
+    role: The building inspector
+    text: Run on every proposed change. A change that breaks a rule can't be merged.
+  - name: The decision log
+    role: Why it is like this
+    text: Each decision, the reasons for it and the options turned down. Each one is linked to a test that shows it is being kept.
+  - name: The playbook
+    role: The builder
+    text: Sets up the Mac to match the code. It can be run again at any time and changes only what is different.
+fails:
+  - part: GitHub is down
+    then: Nothing on the Mac changes. It doesn't need GitHub to run, only to be changed.
+  - part: A bad change is merged
+    then: It has no effect until the playbook is run, which you approve. It can be undone with another change.
+  - part: Someone poisons software we use
+    then: Every outside part is fixed to an exact fingerprint, so a swapped one is refused. A bad part that we choose to update to is the risk that remains.
+fails_note: There is a gap between merged and running. It gives you a last chance to stop, and it means the code may be ahead of the Mac. Each decision is marked as running or not for that reason.
+decisions:
+  - id: B14
+    question: Should the code be public?
+    chose: Yes.
+    gave_up: Privacy. Anyone can read how it is built.
+    otherwise: Private code would lose several free security checks. It could also tempt us to rely on secrecy, when the design should hold up even if everyone can read it.
+  - id: B62
+    question: How do you know a decision is still being followed?
+    chose: Each is tied to a test, or marked as needing a person to check.
+    gave_up: Speed. Every decision takes more work to record.
+    otherwise: The log would describe the platform as it was meant to be, and drift away from what it is.
+  - id: B22
+    question: Should even GitHub's own settings be code?
+    chose: Yes.
+    gave_up: Clicking a button to change them.
+    otherwise: They were first set by hand, and two of them were wrong. Nobody could see that until they were written down.
+what_if:
+  - q: The Mac is destroyed. What do you need to build another?
+    a: The code from GitHub, the secrets from the Vault, the journal from the backups and a few hours. Anything else you find yourself needing is something that should have been in one of the three.
+  - q: You fix something directly on the Mac because it is urgent. What happens next?
+    a: It works, until the next playbook run puts back what the code says. That is the system doing its job. Make the same fix in the code.
+  - q: A change passes every test. Is it right?
+    a: It breaks no rule that somebody thought to write down. Tests can't tell you that the idea was good. That part is still yours.
+deeper:
+  - heading: Describe the result, not the steps
+    text: The playbook and Oracle's setup say what should be true, such as "this program is running with these settings", and the tool works out how to get there. That is why it is safe to run them again, and why a plan of the changes can be shown first.
+  - heading: This page follows the same rule
+    text: The words are kept beside the code. The agents, limits and rules on these pages are read from the real settings. If a new part is added without an explanation, the tests refuse it.
+reading:
+  - title: Infrastructure as code
+    by: Martin Fowler
+    url: https://www.martinfowler.com/bliki/InfrastructureAsCode.html
+    minutes: 5
+    why: A short statement of the idea and why it is worth the effort.
+words:
+  - {word: Pull request, means: "A proposed change, shown for review and testing before it is accepted."}
+  - {word: Merge, means: "Accepting a proposed change into the main version."}
+  - {word: Deploy, means: "Putting a change into use. Merged isn't the same as deployed."}

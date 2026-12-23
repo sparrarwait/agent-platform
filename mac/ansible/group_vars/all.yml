@@ -17,6 +17,8 @@ platform_data_dirs:
 # Root-owned copy of the platform code that root-run jobs execute (never user-writable).
 deploy_root: /opt/agent-platform
 log_dir: /var/log/agent-platform
+# The learning area (B181): one page, opened in a browser.
+learning_page_path: /Users/Shared/How the platform works.html
 homebrew_prefix: /opt/homebrew
 python_bin: "{{ homebrew_prefix }}/bin/python3.12"
 # Root-owned virtual environment for code with third-party dependencies (decision B81).

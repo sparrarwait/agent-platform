@@ -1,0 +1,63 @@
+id: backups
+title: Storage and backups
+short:
+  - heading: Think of it as
+    text: A deposit box with a time lock. You can put things in at any time, and nobody can take them out or change them until the time is up. That includes you.
+  - heading: The idea to take away
+    text: A backup should survive the person or program that made it. If the Mac could delete its own backups, so could anyone who took over the Mac.
+inside:
+  - name: The backup box
+    role: Locked for 30 days
+    text: Holds a full copy of the journal for each night, and the few settings files that exist nowhere else.
+  - name: The reporting box
+    role: Emptied after 7 days
+    text: Holds copies on their way to the reporting database. They aren't backups, so they are cleared out.
+  - name: The setup box
+    role: What exists in Oracle
+    text: Holds the record of what has been built in the cloud, so that a change can be compared with what is there.
+fails:
+  - part: The Mac's disk fails
+    then: You lose at most the events since the last nightly copy. Everything else is rebuilt from the code.
+  - part: Someone takes over the Mac
+    then: They can add files to the box, but can't change or delete the ones already there.
+  - part: Oracle can't be reached
+    then: The backup is late. After 36 hours without one you get an urgent alert.
+fails_note: The accepted loss is up to a day of the journal. Real trading might make that too much, and it could then be copied more often.
+decisions:
+  - id: B37
+    question: How should copies be protected?
+    chose: By a rule that nothing can be deleted for 30 days.
+    gave_up: Tidying up. A mistake stays there for a month.
+    otherwise: Keeping old versions sounds similar, but someone with the right access could still delete them all.
+  - id: B132
+    question: Should backups have a second password of their own?
+    chose: No. Oracle encrypts them, with a master key kept in the Vault.
+    gave_up: A layer of secrecy from Oracle.
+    otherwise: You would have one more key to keep safe for years, and losing it would mean losing every backup.
+  - id: B112
+    question: Should each night send everything, or only what is new?
+    chose: The whole journal, every time.
+    gave_up: A little space.
+    otherwise: Sending only the changes is smaller, but one missed night leaves a hole in everything after it.
+what_if:
+  - q: Your files are encrypted by criminals who demand money. Are these backups safe?
+    a: They should be. That kind of attack usually looks for the backups and destroys them first. Here, nothing on the Mac has the power to do that.
+  - q: The journal was quietly damaged ten days ago and you only notice today. Can you recover?
+    a: Yes, from the copy made eleven days ago. That is why many nights are kept, not just the latest. The nightly check should also have refused the damaged copy at the time.
+  - q: A backup job has shown success for a year. Do you have backups?
+    a: You have a year of claims. You have a backup once something has been restored from it. That is why each copy here is restored every night, and why you ran a full drill.
+deeper:
+  - heading: Two questions for any backup
+    text: How much can you afford to lose, and how long can you afford to be without it? Here the answers are about a day, and about as long as it takes to set up a Mac. Businesses call these the recovery point and the recovery time.
+  - heading: What isn't backed up, and why
+    text: The programs aren't, because they are rebuilt from GitHub. The model isn't, because it can be downloaded again. The root key isn't, because it can't be copied. Only what can't be recreated needs a backup.
+reading:
+  - title: Principles for ransomware-resistant cloud backups
+    by: National Cyber Security Centre
+    url: https://www.ncsc.gov.uk/collection/ransomware-resistant-backups/principles-for-ransomware-resistant-cloud-backups
+    minutes: 7
+    why: Five principles. Read them as a checklist and see which ones this platform meets.
+words:
+  - {word: Retention, means: "How long something must be kept."}
+  - {word: Restore drill, means: "Practising the recovery before you need it."}
+  - {word: Bucket, means: "Cloud storage's name for a top-level folder with its own rules."}

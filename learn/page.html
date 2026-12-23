@@ -75,10 +75,15 @@ thead th{border-bottom:2px solid var(--rule)}
 details{padding:0!important}
 summary{cursor:pointer;font-weight:700;padding:14px 0;min-height:44px}
 details p{padding-bottom:6px}
+.mark{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:0 0 18px}.mark button[aria-pressed=true]{background:var(--m);border-color:var(--m);color:var(--on)}
+.score{font-weight:700}.score.r{color:var(--green)}.score.w{color:var(--red)}
+.near{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 6px;font-weight:600}
+.ends{display:flex;justify-content:space-between;gap:20px;margin-top:56px;padding-top:18px;border-top:3px solid var(--rule);font-weight:700}
+.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}.chain div{background:var(--bg);border:3px solid var(--green);border-radius:8px;padding:14px}.chain .bad{border-color:var(--red)}.chain input{width:100%;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--rule);border-radius:5px;padding:6px 8px;margin:4px 0 10px}.chain span{display:block;font-size:14px}
 .tag{display:inline-block;font-size:14px;color:var(--soft);font-weight:600}
 [hidden]{display:none!important}
-@media(max-width:900px){.board,.three{grid-template-columns:minmax(0,1fr)}.panel{min-height:0;order:-1}.pick{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}.gates{grid-template-columns:minmax(0,1fr)}.gates li{border-top:0;border-left:8px solid var(--hair);padding:0 0 20px 26px}.gates li::before{top:0;left:-18px}
+@media(max-width:900px){.board,.three{grid-template-columns:minmax(0,1fr)}.panel{min-height:0;order:-1}.pick{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}.gates,.chain{grid-template-columns:minmax(0,1fr)}.gates li{border-top:0;border-left:8px solid var(--hair);padding:0 0 20px 26px}.gates li::before{top:0;left:-18px}
 .rules thead{display:none}.rules tr{display:block;padding:10px 0;border-bottom:1px solid var(--hair)}.rules td,.rules th{display:block;border:0;padding:3px 0}.rules td::before{content:attr(data-l) ": ";font-weight:700}}
 </style>
 </head>
@@ -95,6 +100,15 @@ const parts=Object.fromEntries(D.map.parts.map(p=>[p.id,p]));
 const W=p=>p.wide?430:150,H=p=>p.wide?48:p.zone==='you'?52:60;
 const state=ids=>ids.map(i=>`${i} (${D.states[i].toLowerCase()})`).join(', ');
 let journey=null,step=0,chosen=null;
+// Your marks stay in this browser. They are kept by the question's own words, so a question that is rewritten starts again.
+let marks={};try{marks=JSON.parse(localStorage.getItem('learn-marks'))||{}}catch{}
+const keep=()=>{try{localStorage.setItem('learn-marks',JSON.stringify(marks))}catch{}};
+const order=D.map.parts.filter(p=>p.id!=='you').concat(parts.you),key=(g,x)=>g.id+'|'+x.q;
+const tally=g=>{const m=g.what_if.map(x=>marks[key(g,x)]);return{right:m.filter(x=>x==='right').length,wrong:m.filter(x=>x==='wrong').length,all:m.length}};
+const score=g=>{const t=tally(g);return t.right+t.wrong?`${t.right} of ${t.all} right${t.wrong?`, ${t.wrong} to revisit`:''}`:`${t.all} questions`};
+const link=p=>`<a href="#${p.id}">${esc(p.name)}</a>`;
+const mount=(q,on)=>{const m=marks[q];return `<div class="mark" data-q="${esc(q)}"><span>Were you right?</span><button data-m="right" aria-pressed="${m==='right'}" style="--m:var(--green)">I got it right</button><button data-m="wrong" aria-pressed="${m==='wrong'}" style="--m:var(--red)">I got it wrong</button></div>`};
+const badge=m=>m?` <span class="score ${m[0]}">${m==='right'?'Right':'To revisit'}</span>`:'';
 
 function mapPage(){
   const zones={mac:"On your Mac",outside:"Outside",oracle:"In Oracle's data centre",base:"What it all rests on"};
@@ -103,7 +117,7 @@ function mapPage(){
 <div class="lines" id="lines">${D.map.journeys.map(j=>`<button data-j="${j.id}" aria-pressed="false" style="--c:var(--${j.colour})">${esc(j.name)}</button>`).join('')}</div>
 <div class="board"><div class="scroll" tabindex="0" aria-label="Map of the platform">${svg()}</div><section class="panel" id="panel" aria-live="polite"></section></div>
 <h2>Every part, in a sentence</h2>
-${Object.entries(zones).map(([z,name])=>`<h3 style="margin-top:28px">${esc(name)}</h3><div class="rows">${D.map.parts.filter(p=>p.zone===z).map(p=>`<div class="row"><h3>${p.page?`<a href="#${p.page}">${esc(p.name)}</a>`:esc(p.name)}</h3><p>${md(p.what)}</p></div>`).join('')}</div>`).join('')}`;
+${Object.entries(zones).map(([z,name])=>`<h3 style="margin-top:28px">${esc(name)}</h3><div class="rows">${D.map.parts.filter(p=>p.zone===z).map(p=>`<div class="row"><h3>${link(p)}<br><span class="tag">${score(D.pages[p.id])}</span></h3><p>${md(p.what)}</p></div>`).join('')}</div>`).join('')}`;
   $('lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;const j=D.map.journeys.find(x=>x.id===b.dataset.j);journey=journey===j?null:j;step=0;chosen=null;paint()};
   document.querySelectorAll('.node').forEach(n=>{const go=()=>{journey=null;chosen=n.dataset.p;paint()};n.onclick=go;n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
   $('panel').onclick=e=>{const k=e.target.dataset.k;if(!k)return;if(k==='close'){journey=chosen=null}else step+=+k;paint();const f=$('panel').querySelector(`[data-k="${k}"]:not(:disabled)`)||$('panel').querySelector('button:not(:disabled)');f?.focus()};
@@ -123,43 +137,76 @@ function paint(){
   document.querySelectorAll('.node').forEach(n=>{const p=n.dataset.p;n.style.setProperty('--c',c);n.classList.toggle('now',now?now.at===p:chosen===p);n.classList.toggle('seen',before.some(x=>x.at===p))});
   document.querySelectorAll('.link').forEach(l=>{const i=l.dataset.l;l.style.setProperty('--c',c);l.classList.toggle('now',!!now?.links.includes(i));l.classList.toggle('seen',before.some(x=>x.links.includes(i)))});
   const P=$('panel');P.style.setProperty('--c',c);
-  if(now){P.innerHTML=`<p class="small">${md(journey.intro)}</p><p class="small">Step ${step+1} of ${s.length}</p><h2>${esc(parts[now.at].name)}</h2><p>${md(now.text)}</p><div class="stepper"><button data-k="-1" ${step?'':'disabled'}>Back</button><button data-k="1" ${step<s.length-1?'':'disabled'}>Next</button><button data-k="close">Close</button></div>`}
-  else if(chosen){const p=parts[chosen];P.innerHTML=`<h2>${esc(p.name)}</h2><p>${md(p.what)}</p><h3>Without it</h3><p>${md(p.without)}</p>${p.page?`<a class="go" href="#${p.page}">Open its full page</a>`:'<p class="small">Its full page isn’t written yet.</p>'}${p.open?`<p><a href="${esc(p.open)}">Open it on your Mac</a></p>`:''}<p class="small">From your decision log: ${state(p.decisions)}</p><div class="stepper"><button data-k="close">Close</button></div>`}
+  if(now){P.innerHTML=`<p class="small">${md(journey.intro)}</p><p class="small">Step ${step+1} of ${s.length}</p><h2>${esc(parts[now.at].name)}</h2><p>${md(now.text)}</p><a class="go" href="#${now.at}">More about this part</a><div class="stepper"><button data-k="-1" ${step?'':'disabled'}>Back</button><button data-k="1" ${step<s.length-1?'':'disabled'}>Next</button><button data-k="close">Close</button></div>`}
+  else if(chosen){const p=parts[chosen];P.innerHTML=`<h2>${esc(p.name)}</h2><p>${md(p.what)}</p><h3>Without it</h3><p>${md(p.without)}</p><a class="go" href="#${p.id}">Open its full page</a>${p.open?`<p><a href="${esc(p.open)}">Open it on your Mac</a></p>`:''}<p class="small">From your decision log: ${state(p.decisions)}</p><div class="stepper"><button data-k="close">Close</button></div>`}
   else P.innerHTML=`<h2>Three ideas hold it together</h2><dl><dt>One door</dt><dd>Agents can’t reach anything except through the <a href="#gateway">gateway</a>.</dd><dt>One record</dt><dd>Everything an agent does is written in a journal that can’t be changed afterwards.</dd><dt>Someone watching from outside</dt><dd>The Mac and Oracle check on each other, so a silent failure gets noticed.</dd></dl>`;
 }
 
 function componentPage(g){
-  const S=D.simulator,opt=(l)=>l.map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
+  const S=D.simulator,P=parts[g.id],at=order.indexOf(P),near=[...new Set(D.map.links.flatMap(l=>l.from===g.id?[l.to]:l.to===g.id?[l.from]:[]))];
+  const opt=(l)=>l.map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
   const rows=(l,h,b)=>`<div class="rows">${l.map(x=>`<div class="row"><h3>${h(x)}</h3><div>${b(x)}</div></div>`).join('')}</div>`;
   const folds=(l,h,b)=>`<div class="rows">${l.map(x=>`<details><summary>${md(x[h])}</summary><p>${md(x[b])}</p></details>`).join('')}</div>`;
-  $('main').innerHTML=`<h1>${esc(g.title)}</h1><p class="lead">${md(g.summary)}</p>
-<section class="try" aria-label="Try the gateway"><div class="pick">
+  $('main').innerHTML=`<h1>${esc(g.title)}</h1><p class="lead">${md(P.what)}</p>
+${near.length?`<p class="near"><span>Connected to</span>${near.map(i=>link(parts[i])).join('')}</p>`:''}
+${g.id==='gateway'?`<section class="try" aria-label="Try the gateway"><div class="pick">
 <div><label for="who">Who is asking</label><select id="who">${opt(S.callers)}</select></div>
 <div><label for="what">What they want</label><select id="what">${opt(S.requests)}</select></div>
 <div><label for="when">What else is going on</label><select id="when">${opt(S.conditions)}</select></div></div>
 <p class="verdict" id="verdict" aria-live="polite"></p><ol class="gates" id="gates"></ol></section>
-<p class="small" style="margin-top:10px">This is an explanation, not the live gateway, so nothing you choose here does anything. Its answers are tested against the real rules.</p>
-<div class="three">${g.short.map(x=>`<div><h3>${esc(x.heading)}</h3><p>${md(x.text)}</p></div>`).join('')}</div>
+<p class="small" style="margin-top:10px">This is an explanation, not the live gateway, so nothing you choose here does anything. Its answers are tested against the real rules.</p>`:''}${g.demo==='chain'?`<section class="try" aria-label="Try to tamper with the journal"><h2 style="margin-top:0">Try to tamper with it</h2><p>Change the words in any entry and see what happens to the ones after it.</p><div class="chain" id="chain"></div><p class="verdict" id="chainsays" aria-live="polite"></p><p><button id="reset">Put it back</button></p></section><p class="small" style="margin-top:10px">These are made-up entries with shortened fingerprints. The real ones are 64 characters long.</p>`:''}
+<div class="three">${[g.short[0],{heading:'Without it',text:P.without},g.short[1]].map(x=>`<div><h3>${esc(x.heading)}</h3><p>${md(x.text)}</p></div>`).join('')}</div>
 <h2>What is inside</h2>${rows(g.inside,x=>`${esc(x.name)}<br><span class="tag">${esc(x.role)}</span>`,x=>`<p>${md(x.text)}</p>`)}
-<h2>The rules in force</h2><p>${md(g.policies_intro)}</p>
+${g.register?`<h2>Your agents</h2><p>Read from the register when this page was built. Level 0 analyses, 1 advises, 2 acts once you approve, 3 acts within hard limits and 4 breaks things on purpose. An idea has no access to anything.</p>${rows(D.register,x=>`${esc(x.name)}<br><span class="tag">${x.state}, level ${x.level}</span>`,x=>`<p>${md(x.does)}</p>`)}`:''}
+${g.policies_intro?`<h2>The rules in force</h2><p>${md(g.policies_intro)}</p>
 <table class="rules"><thead><tr><th>Agent</th><th>Sites it may reach</th><th>Models</th><th>What it may ask the platform</th></tr></thead><tbody>${D.policies.map(p=>`<tr><th>${esc(p.name)}</th><td data-l="Sites">${p.sites.map(esc).join('<br>')||'None'}</td><td data-l="Models">${p.claude?'Local and Claude':'Local only'}</td><td data-l="May ask to">${esc(p.services.join(', ')||'Nothing')}</td></tr>`).join('')}</tbody></table>
-<p class="small" style="margin-top:12px">Switched off, so they may do nothing: ${esc(D.off.join(', ')||'none')}.</p>
+<p class="small" style="margin-top:12px">Switched off, so they may do nothing: ${esc(D.off.join(', ')||'none')}.</p>`:''}
 <h2>When something breaks</h2>${rows(g.fails,x=>esc(x.part),x=>`<p>${md(x.then)}</p>`)}<p style="margin-top:14px">${md(g.fails_note)}</p>
 <h2>The decisions behind it</h2>${rows(g.decisions,x=>`${esc(x.question)}<br><span class="tag">${x.id}. ${D.states[x.id]}</span>`,x=>`<p><strong>You chose:</strong> ${md(x.chose)}</p><p><strong>You gave up:</strong> ${md(x.gave_up)}</p><p><strong>If you had chosen differently:</strong> ${md(x.otherwise)}</p>`)}
-<h2>What if?</h2><p>Think of your answer before you open each one.</p>${folds(g.what_if,'q','a')}
+<h2>What if?</h2><p>Decide on your answer, open it, then mark yourself. <span class="score" id="score">${score(g)}</span></p><div class="rows" id="quiz">${g.what_if.map(x=>`<details><summary>${md(x.q)}<span data-b>${badge(marks[key(g,x)])}</span></summary><p>${md(x.a)}</p>${mount(key(g,x))}</details>`).join('')}</div>
 <h2>Go deeper</h2>${folds(g.deeper,'heading','text')}
 <h2>Worth reading</h2>${rows(g.reading,x=>`<a href="${esc(x.url)}">${esc(x.title)}</a><br><span class="tag">${esc(x.by)}, about ${x.minutes} minutes</span>`,x=>`<p>${md(x.why)}</p>`)}
-<h2>Words used here</h2>${rows(g.words,x=>esc(x.word),x=>`<p>${md(x.means)}</p>`)}`;
+<h2>Words used here</h2>${rows(g.words,x=>esc(x.word),x=>`<p>${md(x.means)}</p>`)}
+<div class="ends"><span>${at?'Before: '+link(order[at-1]):''}</span><span>${at<order.length-1?'Next: '+link(order[at+1]):'<a href="#questions">See how you did</a>'}</span></div>`;
+  marking($('quiz'),()=>{$('score').textContent=score(g)});
+  if(g.demo==='chain')chain();
+  if(g.id!=='gateway')return;
   const run=()=>{const a=S.answers[[$('who').value,$('what').value,$('when').value].join('|')],ok=a.gate===3;
     $('verdict').textContent=ok?'Allowed':'Refused at: '+S.gates[a.gate].toLowerCase();$('verdict').className='verdict '+(ok?'y':'n');
     $('gates').innerHTML=S.gates.map((n,i)=>`<li class="${i<a.gate||ok?'yes':i===a.gate?'no':''}"><b>${esc(n)}</b>${esc(a.why[i]||'Never reached.')}</li>`).join('')};
   for(const i of['who','what','when'])$(i).onchange=run;
   if(S.callers.some(c=>c.id==='news'))$('who').value='news';$('what').value='unlisted';run();
 }
+function marking(box,after){
+  box.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const q=b.parentNode.dataset.q;
+    if(marks[q]===b.dataset.m)delete marks[q];else marks[q]=b.dataset.m;keep();
+    b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',marks[q]===x.dataset.m));
+    b.closest('details').querySelector('[data-b]').innerHTML=badge(marks[q]);after()};
+}
+function chain(){
+  const start=['ops wrote the daily digest','news wrote the weekly digest','execution checked the account','ops sent a note'];
+  const print=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.codePointAt(0),16777619);return(h>>>0).toString(16).padStart(8,'0')};
+  const seal=[];start.forEach((t,i)=>seal.push(print((seal[i-1]||'start')+t)));
+  $('chain').innerHTML=start.map((t,i)=>`<div><label for="e${i}">Entry ${i+1}</label><input id="e${i}" value="${esc(t)}" autocomplete="off"><span>Before it: <code>${seal[i-1]||'none'}</code></span><span>Sealed as: <code>${seal[i]}</code></span><span data-f></span></div>`).join('');
+  const check=()=>{let prev='start',first=-1;[...$('chain').children].forEach((d,i)=>{prev=print(prev+d.querySelector('input').value);const ok=prev===seal[i];if(!ok&&first<0)first=i;d.className=ok?'':'bad';d.querySelector('[data-f]').innerHTML=`Works out as: <code>${prev}</code>`});
+    $('chainsays').textContent=first<0?'The chain is intact':`Broken from entry ${first+1} onwards`;$('chainsays').className='verdict '+(first<0?'y':'n')};
+  $('chain').oninput=check;$('reset').onclick=()=>{start.forEach((t,i)=>$('e'+i).value=t);check()};check();
+}
+function questionsPage(){
+  const all=order.flatMap(p=>D.pages[p.id].what_if.map(x=>({p,x,k:key(D.pages[p.id],x)})));
+  const draw=()=>{const wrong=all.filter(o=>marks[o.k]==='wrong'),right=all.filter(o=>marks[o.k]==='right').length;
+  $('main').innerHTML=`<h1>How you are doing</h1><p class="lead">${right+wrong.length?`You have marked ${right+wrong.length} of ${all.length} questions, and got ${right} right.`:`There are ${all.length} questions, a few on every page. None is marked yet.`}</p>
+<h2>To revisit</h2>${wrong.length?`<div class="rows" id="quiz">${wrong.map(o=>`<details><summary>${md(o.x.q)} <span class="tag">${esc(o.p.name)}</span><span data-b></span></summary><p>${md(o.x.a)}</p><p><a href="#${o.p.id}">Read the page again</a></p>${mount(o.k)}</details>`).join('')}</div>`:'<p>Nothing. Questions you mark as wrong are listed here until you mark them right.</p>'}
+<h2>Page by page</h2><div class="rows">${order.map(p=>`<div class="row"><h3>${link(p)}</h3><p>${score(D.pages[p.id])}</p></div>`).join('')}</div>
+<p class="small" style="margin-top:20px">Your marks are kept in this browser only.</p>${right+wrong.length?'<p><button id="clear">Clear all my marks</button></p>':''}`;
+  if($('quiz'))marking($('quiz'),()=>{});
+  if($('clear'))$('clear').onclick=e=>{if(e.target.dataset.sure){marks={};keep();draw()}else{e.target.dataset.sure=1;e.target.textContent='Press again to clear them'}}};
+  draw();
+}
 function route(){
   const id=location.hash.slice(1),g=D.pages[id];
-  $('nav').innerHTML=[['map','The map'],...Object.values(D.pages).map(p=>[p.id,p.title])].map(([i,n])=>`<a href="#${i}" ${i===(g?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
-  journey=chosen=null;g?componentPage(g):mapPage();scrollTo(0,0);
+  $('nav').innerHTML=[['map','The map'],['questions','How you are doing'],...(g?[[id,g.title]]:[])].map(([i,n])=>`<a href="#${i}" ${i===(g||id==='questions'?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
+  journey=chosen=null;g?componentPage(g):id==='questions'?questionsPage():mapPage();scrollTo(0,0);
 }
 addEventListener('hashchange',route);route();
 }

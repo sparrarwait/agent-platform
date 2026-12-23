@@ -1,13 +1,10 @@
 # The gateway's page (decision B180). See learn/map.yaml for how it is written.
 id: gateway
 title: The gateway
-summary: The only door out for your agents. It checks who is asking and whether that is allowed, then passes the request on or refuses it.
 
 short:
   - heading: Think of it as
     text: A building with one door and a guard. The guard checks your pass, phones the rule keeper about this exact request, and only then lets it through. The guard never relies on the visitor to behave.
-  - heading: Without it
-    text: Each agent would hold its own keys and decide for itself where to go. An article with a hidden instruction in it could then send your data anywhere, and nothing would be in the way.
   - heading: The idea to take away
     text: Don't try to build an agent that can't go wrong. Assume it will, and put the limits somewhere the agent can't reach.
 

@@ -1,0 +1,63 @@
+id: watchman
+title: The watchman
+short:
+  - heading: Think of it as
+    text: A neighbour who expects you to wave from the window every minute, and rings you if you stop.
+  - heading: The idea to take away
+    text: Nothing can report its own death. Whatever watches a system has to live somewhere else.
+inside:
+  - name: The dead man's switch
+    role: Listens for the Mac
+    text: The Mac sends a signal every minute. If five minutes pass without one, the watchman messages you.
+  - name: The broker's route
+    role: One fixed address
+    text: Passes traffic to Trading 212 and nowhere else, so the broker sees an address that never changes.
+  - name: The report's route
+    role: One database
+    text: Passes traffic to the reporting database and nowhere else.
+fails:
+  - part: The Mac goes silent
+    then: You hear within about five minutes, whether the cause is power, Wi-Fi or a fault.
+  - part: The watchman goes silent
+    then: The Mac watches it in return, and raises an urgent alert after ten minutes.
+  - part: Both go silent together
+    then: Nobody tells you. It would take two separate failures at the same time, in your home and in Oracle.
+fails_note: The signal carries more than "I'm alive". It includes the last security check and the journal's position, so the watchman notices a failed check, or a journal that has gone backwards.
+decisions:
+  - id: B9
+    question: Who watches the watcher?
+    chose: The Mac and the watchman watch each other.
+    gave_up: Nothing much. It uses a free machine.
+    otherwise: Watching only from the Mac would tell you about every fault except the biggest one.
+  - id: B38
+    question: Should the watchman be a general way out to the internet?
+    chose: No. It has two routes, and each goes to exactly one place.
+    gave_up: Flexibility. Each new destination has to be added on purpose.
+    otherwise: A general route would let anything on the Mac use your trusted address.
+  - id: B58
+    question: How do you repair it?
+    chose: You don't. It is thrown away and built again from its description, in a few minutes.
+    gave_up: Quick fixes by hand.
+    otherwise: A machine that is repaired by hand slowly becomes one that nobody could build again.
+what_if:
+  - q: Your home internet goes down for an hour. What do you see?
+    a: A message from the watchman after about five minutes, and another when the Mac is back. The Mac may be perfectly healthy. From outside, a healthy Mac with no internet looks the same as a dead one.
+  - q: Why not run the watchman on a Raspberry Pi in the same house?
+    a: It would share the power, the internet connection and the burglar. A watcher needs as little as possible in common with what it watches.
+  - q: The watchman could restart the Mac when it goes silent. Should it?
+    a: It would need the power to control the Mac, so breaking into the watchman would mean breaking into the Mac. For now it can only tell you, which keeps it harmless.
+deeper:
+  - heading: Cattle, not pets
+    text: Engineers use this phrase for machines that are replaced and not nursed. The watchman is like that and holds nothing that matters. The Mac is more of a pet, because it has a key that can't be copied, so more care goes into protecting it.
+  - heading: Where the money goes
+    text: It runs inside Oracle's free allowance. A $1 budget alert acts as a tripwire. Nothing there should cost anything, so any spending means that something has changed.
+reading:
+  - title: Monitoring distributed systems
+    by: Google, Site Reliability Engineering, chapter 6
+    url: https://sre.google/sre-book/monitoring-distributed-systems/
+    minutes: 20
+    why: The monitoring page suggests it too. For this page, look for the part on symptoms and causes.
+words:
+  - {word: Heartbeat, means: "A small regular signal that means I am still here."}
+  - {word: "Dead man's switch", means: "Something that acts when a signal stops, not when one arrives."}
+  - {word: Failure domain, means: "Everything that would be lost to the same event, such as one power cut."}

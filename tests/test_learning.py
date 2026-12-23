@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -43,7 +44,26 @@ def test_every_link_and_step_points_at_a_real_part():
         for step in journey["steps"]:
             assert step["at"] in IDS
             assert set(step["links"]) <= set(links)
-    assert {p["page"] for p in PARTS if "page" in p} == set(DATA["pages"])
+
+
+def test_every_part_has_a_full_page():
+    """learn/components/<id>.yaml, in the same shape as the others."""
+    assert set(DATA["pages"]) == IDS
+    for name, page in DATA["pages"].items():
+        assert page["id"] == name
+        for section in ("title", "short", "inside", "fails", "fails_note", "decisions", "what_if", "deeper", "reading", "words"):
+            assert page.get(section), f"{name} has no {section}"
+        assert len(page["short"]) == 2 and len(page["what_if"]) >= 3
+        questions = [w["q"] for w in page["what_if"]]
+        assert len(set(questions)) == len(questions)  # marks are kept by question
+        assert all(r["url"].startswith("https://") for r in page["reading"])
+
+
+def test_the_readme_says_the_same_as_the_learning_area():
+    """Run `python -m agent_platform.learning.build --readme` after changing learn/map.yaml."""
+    readme = build.README.read_text()
+    assert build.with_block(readme) == readme
+    assert all(p["what"] in readme for p in PARTS if p["id"] != "you")
 
 
 def test_only_live_decisions_are_explained():
@@ -106,3 +126,14 @@ def test_try_it_answers_match_the_real_policy(tmp_path, registry):
     assert len(answers) == len(cases) > 0
     assert True in answers and False in answers
     assert answers == expected
+
+
+def test_the_mac_gets_the_page_built_from_its_own_checkout():
+    ansible = ROOT / "mac" / "ansible"
+    make, put = yaml.safe_load((ansible / "roles" / "learning" / "tasks" / "main.yml").read_text())
+    argv = make["ansible.builtin.command"]["argv"]
+    printed = subprocess.run([sys.executable, *argv[1:]], capture_output=True, text=True, check=True,
+                             env={"PYTHONPATH": str(ROOT / "src"), "PATH": ""}).stdout
+    assert printed == build.page(build.content()) + "\n"
+    file = put["ansible.builtin.copy"]
+    assert (file["owner"], file["mode"]) == ("root", "0644")

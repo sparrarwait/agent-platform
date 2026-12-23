@@ -1,0 +1,64 @@
+id: local-model
+title: The local model
+short:
+  - heading: Think of it as
+    text: A capable junior in the office, next to an expensive consultant on the phone. The junior does most of the reading and drafting. The consultant is called when judgement matters.
+  - heading: The idea to take away
+    text: Use the cheapest thing that does the job well enough, and test whether it does. Don't assume it.
+inside:
+  - name: The model
+    role: The brain
+    text: An open model called Qwen3 with 8 billion parameters, which are the numbers it learned in training. The largest models have many times more, which is most of why they are better.
+  - name: vllm-metal
+    role: The engine
+    text: The software that runs the model on the Mac's graphics chip and answers requests. It is a version of vLLM, which companies use to serve models at scale.
+  - name: The {variant} version
+    role: The squeezed copy
+    text: The model's numbers are stored with less precision, so it takes about half the memory of the 8-bit version. It was compared with that version on this Mac, and kept.
+fails:
+  - part: The model stops
+    then: Agents that need it can't write. `ops` still records the facts it gathered, and says that the model couldn't be used.
+  - part: The question is too long
+    then: It is refused before it is sent. A question that was cut short without warning would give a confident answer to the wrong thing.
+  - part: The answer is wrong
+    then: Nothing tells you by itself. That is why code writes the opening of the daily digest and keeps the facts beside the model's words, and why models and agents are tested on fixed cases.
+fails_note: The last row is the hard one. A program that crashes is easy to notice, and a model that is wrong sounds the same as one that is right.
+decisions:
+  - id: B11
+    question: Which software should run the model?
+    chose: A version of vLLM, which is what large organisations use.
+    gave_up: Ease. Ollama would have been simpler to set up.
+    otherwise: Ollama would do the job. You would learn less about how models are served in a business.
+  - id: B54
+    question: How much could the model be squeezed?
+    chose: The same model was tried at 4-bit and 8-bit, so that the squeezing was the only difference.
+    gave_up: Trying a wider range of models.
+    otherwise: Comparing two different models would have shown which was better, but not why.
+  - id: B53
+    question: How much of the Mac should it have?
+    chose: Half of the memory, 16 GB of the 32, and no more.
+    gave_up: A larger, better model.
+    otherwise: A bigger model would starve everything else. The Mac would then use its disk as spare memory, which is slow and wears it out.
+what_if:
+  - q: The local model is free. Why not use it for everything?
+    a: It costs nothing per question, but its mistakes do cost something. In its first tests it wrote that nothing needed attention on a day with two urgent alerts. So it writes and summarises, and Claude makes the judgement that could stop the platform.
+  - q: Claude became ten times cheaper. What would you change?
+    a: More of the judgement could move to Claude. The bulk reading would probably stay here, because it also keeps private material in the house and works when the internet doesn't.
+  - q: You buy a Mac with twice the memory. What is the first thing to do?
+    a: Run the same tests on a larger model and compare the scores. The tests are what make the change safe, not the size of the model.
+deeper:
+  - heading: What squeezing a model does
+    text: Storing each number in 4 bits is like rounding prices to the nearest ten pence. Most sums still come out right. The errors show up more on long, detailed material, so the test questions include long ones.
+  - heading: How the tests are marked
+    text: Each question has an answer that code can check, such as an exact word or a number that must appear. Another model never does the marking, because then you would have two opinions and no fact.
+reading:
+  - title: A visual guide to quantization
+    by: Maarten Grootendorst
+    url: https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-quantization
+    minutes: 20
+    why: Squeezing a model, mostly in pictures. The first third is enough for the idea.
+words:
+  - {word: Parameters, means: "The numbers a model learned in training. More usually means more capable, and always means more memory."}
+  - {word: Quantisation, means: "Storing those numbers less precisely, so that the model is smaller and faster."}
+  - {word: Token, means: "A piece of a word. Models read, write and charge in tokens."}
+  - {word: Eval, means: "A fixed set of questions with known answers, used to test a model or an agent."}
