@@ -234,6 +234,44 @@ tests:
               summary: OPA refusals well above their weekly baseline
               description: OPA has refused over 20 requests in the last hour, more than three times its weekly rate. An agent may be trying routes it is not allowed.
 
+  - name: the nightly lock test's own refusals are not news, but others beside them are
+    interval: 1m
+    input_series:
+      # 21 refusals from the test at two hours, and another 40 an hour after that.
+      - series: 'envoy_http_ext_authz_denied{job="envoy"}'
+        values: '0x120 21x120 61x120'
+      - series: 'platform_chaos_gateway_refusals{job="mac"}'
+        values: '_x120 21x300'
+      - series: 'platform_chaos_last_run_timestamp_seconds{job="mac"}'
+        values: '_x120 7260x300'
+    alert_rule_test:
+      - eval_time: 150m
+        alertname: EnvoyRefusalsHigh
+        exp_alerts: []
+      - eval_time: 270m
+        alertname: EnvoyRefusalsHigh
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99}
+            exp_annotations:
+              summary: OPA refusals well above their weekly baseline
+              description: OPA has refused over 20 requests in the last hour, more than three times its weekly rate. An agent may be trying routes it is not allowed.
+
+  - name: anything that got through is urgent at once, and stops when a later run is clean
+    interval: 1m
+    input_series:
+      - series: 'platform_chaos_got_through{job="mac"}'
+        values: '0x10 2x10 0x10'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: LockBroken, exp_alerts: []}
+      - eval_time: 15m
+        alertname: LockBroken
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B188}
+            exp_annotations:
+              summary: The chaos agent got through a lock that should have held
+              description: 2 of the things no agent should be able to do worked. Nothing was sent or changed by the test itself. Turn the kill switch on, then see which in /var/log/agent-platform/chaos.log.
+      - {eval_time: 25m, alertname: LockBroken, exp_alerts: []}
+
   # --- B99/B122: certificates ---------------------------------------------------------------
   - name: a stale appliance certificate is urgent at any time
     interval: 1m

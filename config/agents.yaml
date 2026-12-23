@@ -22,8 +22,8 @@
 #                     1 advise (drafts or recommends, and Chris acts)
 #                     2 act on approval (Chris approves each action first)
 #                     3 act within caps (acts alone, inside hard limits it can't change)
-#                     4 break on purpose (attacks our own systems to find what gives way; never
-#                       has broker access, and stays an idea until its limits are agreed)
+#                     4 break on purpose (attacks our own systems to find what gives way; its
+#                       only access is writing its own results in the journal, B185)
 
 trust_domain: platform
 certificate_lifetime_minutes: 60
@@ -83,6 +83,18 @@ agents:
     services: [metrics, logs, alerts, journal, notes, killswitch-engage]
     live: true
 
+  - name: chaos
+    area: platform
+    permission_level: 4
+    description: >-
+      Tries every night what no agent should be able to do, and records whether each lock held.
+      It uses no model, and every attempt is harmless even if it works.
+    egress: []
+    claude_budget_usd_month: 0
+    broker: false
+    services: [journal-own]
+    live: false
+
 # The gateway's own route to Trading 212 demo (B163). While `live` is false it doesn't exist, and
 # `execution` reaches the demo host through an encrypted tunnel, holding the key itself. When it is
 # true the gateway holds the key, reads every request, and refuses the tunnel.
@@ -101,11 +113,6 @@ planned:
     area: investment
     permission_level: 0
     description: Hunts for unusual strategies to feed the overnight strategy tests.
-
-  - name: chaos
-    area: platform
-    permission_level: 4
-    description: Tries to break the platform, so that what gives way can be fixed.
 
   - name: architecture-scout
     area: platform

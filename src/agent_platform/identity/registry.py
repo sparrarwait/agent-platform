@@ -179,14 +179,14 @@ def parse(data: object) -> Registry:
         raise RegistryError(f"only one agent may have broker access, found {brokers}")
     # What a level says must be what the access allows (B175). Trading is the only way to act, and
     # nothing yet can hold an action until Chris approves it, so no real agent can be level 2.
-    # Level 4 waits for limits of its own.
+    # Level 4 attacks our own locks, so it is given nothing it could misuse if one gives way (B185).
     for a in agents.values():
         if a.broker != (a.permission_level == 3):
             raise RegistryError(f"{a.name}: broker access and permission_level 3 go together")
         if a.permission_level == 2:
             raise RegistryError(f"{a.name}: permission_level 2 needs an approval step, which isn't built")
-        if a.permission_level == 4:
-            raise RegistryError(f"{a.name}: permission_level 4 needs limits of its own, which aren't agreed")
+        if a.permission_level == 4 and (a.egress or a.claude_budget_usd_month or a.services != ("journal-own",)):
+            raise RegistryError(f"{a.name}: permission_level 4 may only write the journal, as itself (B185)")
 
     if not isinstance(data["planned"], list):
         raise RegistryError("planned must be a list")

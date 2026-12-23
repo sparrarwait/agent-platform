@@ -25,7 +25,11 @@ LOGS = "/host/log"
 ERRORS = r'|~ "(?i)(error|fail|refus|denied|traceback|exception|killed)"'
 # What agents write to the journal is in platformd's log too. Reading it back would let a note feed
 # on itself, and would put an article's words, from an agent that reads the web, into this prompt (B166).
-NOT_OURS = r'!~ "\"agent\": \""'
+# The nightly lock test's refusals are expected, and the Mac's own job says if one is missing (B188).
+NOT_OURS = r'!~ "\"agent\": \"|\"caller\": \"chaos\""'
+# What that test added to the gateway's count in the last day, or nothing.
+LOCK_TEST = ("(max(platform_chaos_gateway_refusals and on() "
+             "(time() - max(platform_chaos_last_run_timestamp_seconds) < 86400)) or vector(0))")
 LOG_FOR_ALERT = {
     "BackupMissed": "backup.log",
     "CertificatesNotRotating": "issuer.log",
@@ -129,7 +133,8 @@ HEALTH: tuple[Row, ...] = (
     ("Claude spend, last 24 hours", _counted("litellm_spend_metric_total", 1), _dollars),
     ("Claude spend, last 30 days (cap $5)", "platform:claude_spend_usd:30d", _dollars),
     ("Model requests, last 24 hours", _counted("litellm_requests_metric_total", 1), _number),
-    ("Requests the gateway refused, last 24 hours", "sum(increase(envoy_http_ext_authz_denied[24h]))", _number),
+    ("Requests the gateway refused, last 24 hours", 
+     f"clamp_min(sum(increase(envoy_http_ext_authz_denied[24h])) - {LOCK_TEST}, 0)", _number),
     ("Time since the last journal backup", "time() - max(platform_backup_last_success_timestamp_seconds)", _hours),
     ("Time since the last reporting copy", "time() - max(platform_reporting_push_last_success_timestamp_seconds)", _hours),
     ("Time since the watchman last answered (under 5 minutes is normal)", "time() - max(platform_heartbeat_last_success_timestamp_seconds)", _hours),

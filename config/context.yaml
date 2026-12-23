@@ -53,3 +53,8 @@ agents:
     input_tokens: {local: 6000, claude: 30000}
     max_turns: 2
     max_tool_result_tokens: 1500
+  chaos:
+    # It uses no model at all (B185). The smallest numbers the file allows.
+    input_tokens: {local: 1000, claude: 0}
+    max_turns: 1
+    max_tool_result_tokens: 100

@@ -86,6 +86,9 @@ BROKER_KEY_FILE = "/etc/envoy/broker/key.json"
 BROKER_KEY_NAME = "trading212_demo"
 SDS_POLL = "30s"
 MAX_BODY_BYTES = 65536
+# Which agent's certificate a request came with, over anything the agent sent under that name.
+CALLER_HEADER = {"header": {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"},
+                 "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}
 
 # Metrics (B101). The subnet is pinned by mac/monitoring/compose.yaml, which creates the
 # network; Envoy's metrics listener accepts connections from that subnet only.
@@ -345,7 +348,9 @@ def service_routes() -> list[dict[str, Any]]:
     routes: list[dict[str, Any]] = [
         {"match": {"path": path, "headers": [{"name": ":method", "string_match": {"exact": method}}]},
          "route": {"cluster": cluster, "timeout": "30s",
-                   **({"prefix_rewrite": upstream} if upstream != path else {})}}
+                   **({"prefix_rewrite": upstream} if upstream != path else {})},
+         # Only for platformd's log of refusals (B188). Who a caller is rests on its signature (B150).
+         **({"request_headers_to_add": [CALLER_HEADER]} if cluster == "platformd" else {})}
         for method, path, _, cluster, upstream in SERVICE_ROUTES
     ]
     return [*routes, {"match": {"prefix": "/"}, "direct_response": {"status": 404}}]
@@ -475,8 +480,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             }, {
                 "match": {"prefix": "/"},
                 "route": {"cluster": "litellm", "timeout": "300s"},
-                "request_headers_to_add": [{"header": {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"},
-                                            "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}],
+                "request_headers_to_add": [CALLER_HEADER],
             }], [_ext_authz(read_body=True), _router()]),
             registry,
         ),
