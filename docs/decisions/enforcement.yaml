@@ -196,6 +196,14 @@ B47:
     - test_identity.py::test_registry_mistakes_are_refused
     - test_identity.py::test_only_execution_can_reach_the_broker
     - test_identity.py::test_revoked_agent_is_locked_out
+B155:
+  state: deployed
+  tests:
+    - test_threats.py::test_every_agent_with_access_has_a_complete_threat_card
+    - test_threats.py::test_an_agent_given_any_access_needs_a_card
+    - test_threats.py::test_new_access_means_going_through_the_card_again
+    - test_threats.py::test_an_agent_cannot_be_live_with_work_left_on_its_card
+  review: A test can't judge an answer. When a card changes, a person reads whether its worst case and accepted risks are still true.
 B48:
   state: deployed
   tests:
@@ -700,11 +708,11 @@ B153:
 B154:
   state: deployed
   review: A person checks, at each weekly decision review, that no merged pull request changed a live system or held a decision Chris hadn't agreed.
-B155:
-  state: deployed
+B165:
+  state: built
   tests:
-    - test_threats.py::test_every_agent_with_access_has_a_complete_threat_card
-    - test_threats.py::test_an_agent_given_any_access_needs_a_card
-    - test_threats.py::test_new_access_means_going_through_the_card_again
-    - test_threats.py::test_an_agent_cannot_start_with_work_left_on_its_card
-  review: A test can't judge an answer. When a card changes, a person reads whether its worst case and accepted risks are still true.
+    - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+    - test_agentcerts.py::test_an_agent_switched_off_is_not_served_until_it_is_on_again
+    - test_platformd.py::test_an_agent_that_is_switched_off_is_refused_with_a_good_certificate
+    - test_appliance.py::test_an_agent_that_is_switched_off_is_unknown_to_opa
+    - test_identity.py::test_registry_mistakes_are_refused

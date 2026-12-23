@@ -11,7 +11,6 @@ from agent_platform import compliance, threats
 from agent_platform.identity import registry as registry_mod
 
 REGISTRY = registry_mod.load()
-CONTAINERS = threats.starting_containers(yaml.safe_load(threats.AGENTS_COMPOSE.read_text()))
 TESTS = compliance.existing_tests()
 
 
@@ -20,8 +19,8 @@ def cards():
     return copy.deepcopy(threats.load())
 
 
-def problems(data, registry=REGISTRY, containers=CONTAINERS):
-    return threats.validate(data, registry, containers, TESTS)
+def problems(data, registry=REGISTRY):
+    return threats.validate(data, registry, TESTS)
 
 
 def test_every_agent_with_access_has_a_complete_threat_card(cards):
@@ -36,7 +35,7 @@ def _registry(name, **changes):
 
 
 @pytest.mark.parametrize("change", [
-    {"egress": ["example.org"]}, {"services": ["journal"]}, {"claude_budget_usd_month": 1},
+    {"egress": ["example.org"]}, {"services": ["journal"]}, {"claude_budget_usd_month": 1}, {"live": True},
 ])
 def test_an_agent_given_any_access_needs_a_card(cards, change):
     cards["agents"].pop("newsletter", None)
@@ -48,15 +47,10 @@ def test_new_access_means_going_through_the_card_again(cards):
     assert any("ops: its access" in p for p in problems(cards, wider))
 
 
-def test_an_agent_cannot_start_with_work_left_on_its_card(cards):
+def test_an_agent_cannot_be_live_with_work_left_on_its_card(cards):
     cards["agents"]["execution"]["before_live"] = ["one more thing"]
-    assert not problems(cards, containers=CONTAINERS - {"execution"})
-    assert any("would start" in p for p in problems(cards, containers=CONTAINERS | {"execution"}))
-
-
-def test_a_container_behind_a_profile_is_not_started():
-    compose = {"services": {"on": {"image": "x"}, "off": {"image": "x", "profiles": ["later"]}}}
-    assert threats.starting_containers(compose) == {"on"}
+    assert not problems(cards, _registry("execution", live=False))
+    assert any("execution: it is live with 1 item" in p for p in problems(cards, _registry("execution", live=True)))
 
 
 @pytest.mark.parametrize(("spoil", "expected"), [
@@ -76,7 +70,6 @@ def test_an_incomplete_card_is_refused(cards, spoil, expected):
     assert any(expected in p for p in problems(cards)), problems(cards)
 
 
-def test_a_card_or_container_for_an_unknown_agent_is_refused(cards):
+def test_a_card_for_an_unknown_agent_is_refused(cards):
     cards["agents"]["ghost"] = cards["agents"]["ops"]
     assert "ghost: not in config/agents.yaml" in problems(cards)
-    assert "stray: not in config/agents.yaml" in problems(cards, containers=CONTAINERS | {"stray"})

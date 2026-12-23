@@ -444,11 +444,6 @@ def test_a_missing_or_different_image_is_a_mismatch(tmp_path):
     assert found == {"a": 0.0, "b": 1.0, "c": 1.0}
 
 
-def test_an_agent_kept_off_by_a_profile_is_not_missing(tmp_path):
-    (tmp_path / "compose.yaml").write_text("name: p\nservices: {a: {image: x@1}, b: {image: y@1, profiles: [later]}}\n")
-    assert images.pinned([tmp_path / "compose.yaml"]) == {("p", "a"): "x@1"}
-
-
 def test_images_are_read_from_docker_and_a_failure_writes_nothing(tmp_path):
     (tmp_path / "compose.yaml").write_text("name: p\nservices: {a: {image: x@1}}\n")
     container = [{"Config": {"Image": "x@1", "Labels": {"com.docker.compose.project": "p", "com.docker.compose.service": "a"}}}]

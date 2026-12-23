@@ -16,7 +16,6 @@ from agent_platform.identity.registry import Agent, Registry
 
 ROOT = Path(__file__).resolve().parents[2]
 CARDS = ROOT / "config" / "agent-threats.yaml"
-AGENTS_COMPOSE = ROOT / "mac" / "agents" / "compose.yaml"
 RISKS = tuple(f"ASI{n:02}" for n in range(1, 11))
 FIELDS = {"reviewed", "access", "untrusted_input", "worst_case", "risks", "before_live"}
 ANSWERS = ({"defence", "tests"}, {"defence", "tests", "accepted"}, {"not_applicable"})
@@ -31,16 +30,11 @@ def access(agent: Agent) -> dict[str, Any]:
     }
 
 
-def starting_containers(compose: dict[str, Any]) -> set[str]:
-    """Agents the next playbook run would start. A service behind a compose profile stays off."""
-    return {name for name, service in (compose.get("services") or {}).items() if not (service or {}).get("profiles")}
-
-
 def _text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def _card_problems(name: str, card: Any, agent: Agent, starts: bool, tests: set[str]) -> list[str]:
+def _card_problems(name: str, card: Any, agent: Agent, tests: set[str]) -> list[str]:
     if not isinstance(card, dict) or set(card) != FIELDS:
         return [f"{name}: a card has exactly {sorted(FIELDS)}"]
     problems = []
@@ -75,12 +69,12 @@ def _card_problems(name: str, card: Any, agent: Agent, starts: bool, tests: set[
     left = card["before_live"]
     if not isinstance(left, list) or not all(_text(item) for item in left):
         problems.append(f"{name}: `before_live` must be a list, empty once everything is done")
-    elif starts and left:
-        problems.append(f"{name}: its container would start with {len(left)} item(s) left under `before_live`")
+    elif agent.live and left:
+        problems.append(f"{name}: it is live with {len(left)} item(s) left under `before_live`")
     return problems
 
 
-def validate(data: Any, registry: Registry, containers: set[str], tests: set[str]) -> list[str]:
+def validate(data: Any, registry: Registry, tests: set[str]) -> list[str]:
     """Every problem with the cards, as one line each. An empty list means they pass."""
     if not isinstance(data, dict) or set(data) != {"risks", "agents"} or not isinstance(data["agents"], dict):
         return ["expected exactly `risks` and `agents`"]
@@ -88,13 +82,13 @@ def validate(data: Any, registry: Registry, containers: set[str], tests: set[str
     if not isinstance(data["risks"], dict) or tuple(data["risks"]) != RISKS:
         problems.append(f"`risks` must name {RISKS[0]} to {RISKS[-1]} in order")
     cards = data["agents"]
-    for name in sorted((set(cards) | containers) - set(registry.agents)):
+    for name in sorted(set(cards) - set(registry.agents)):
         problems.append(f"{name}: not in config/agents.yaml")
     for name, agent in registry.agents.items():
         if name in cards:
-            problems += _card_problems(name, cards[name], agent, name in containers, tests)
-        elif name in containers or any(access(agent).values()):
-            problems.append(f"{name}: has access or a container but no threat card (docs/threat-model.md)")
+            problems += _card_problems(name, cards[name], agent, tests)
+        elif agent.live or any(access(agent).values()):
+            problems.append(f"{name}: has access or is live but has no threat card (docs/threat-model.md)")
     return problems
 
 

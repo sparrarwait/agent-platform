@@ -10,18 +10,18 @@ it goes live (B155).
 ## The check before an agent goes live
 
 1. **Fill in a card** in the pull request that gives the agent its access. Copy the shape of
-   `ops`. CI asks for a card as soon as an agent has a website, a service, a Claude budget, the
-   broker or a container.
+   `ops`. CI asks for a card as soon as an agent has a website, a service, a Claude budget or the
+   broker.
 2. **Say what it reads that someone else can write.** Web pages, emails, log lines and another
    agent's notes all count. Assume that text will try to give the agent orders.
 3. **Say the worst it could do** if its model did exactly what an attacker wanted. If the answer
    involves money, a secret or a message sent in Chris's name, reduce its access first.
 4. **Answer all ten risks** below. "The prompt tells it not to" is not a defence. Name what the
    code, the gateway or the container refuses, and the test that proves it.
-5. **List what is still to do** under `before_live`. CI refuses to let the agent's container
-   start until that list is empty. Until then keep the container behind a compose `profiles:` key.
+5. **List what is still to do** under `before_live`. CI refuses `live: true` in
+   [config/agents.yaml](../config/agents.yaml) (B165) until that list is empty.
 6. **On the Mac**, run `scripts/gateway-test.sh` with the kill switch on, then the agent's own
-   drill. Turning it on is Chris's decision.
+   drill. Going live is Chris's decision.
 
 If the agent's access changes later, CI fails until the card has been gone through again.
 
@@ -71,7 +71,7 @@ The [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owa
 | ASI07 Insecure Inter-Agent Communication | A forged message between agents | Agents never talk directly; the journal records which agent wrote each event (B150) | One agent's words can reach another through the logs (open item 3) |
 | ASI08 Cascading Failures | One fault spreads, or a loop spends money | Rate, turn and spend limits; refuse on any doubt; one kill switch for all agents | One Mac runs everything |
 | ASI09 Human-Agent Trust Exploitation | A persuasive note leads Chris to do the wrong thing | Alerts come from plain rules, not models (B99). Agents can't ask for approvals | Read an agent's note as an opinion, and the alert as the fact |
-| ASI10 Rogue Agents | An agent drifts from its job | Narrow access, everything journalled, removal from the registry within the hour (B47) | Slow drift needs evals on a schedule, which are being built |
+| ASI10 Rogue Agents | An agent drifts from its job | Narrow access, everything journalled, and an off switch for each agent (B165) | Slow drift needs evals on a schedule, which are being built |
 
 ## Suppliers
 
@@ -120,7 +120,7 @@ the full feature list needs an account, so this may miss some).
 | Checks agents at the network boundary, before they act | Yes: Envoy and OPA |
 | Signed credentials for each agent, with post-quantum cryptography | Signed and one hour long, but P-384 rather than post-quantum. A decision is due before the NCSC's 2028 planning date |
 | Judges each request by identity, authority and context | Identity and authority, yes. Context only through the kill switch; trading hours come with B122 |
-| Revokes an agent, and all agents from the same source, at once | The kill switch stops all agents at once. Removing a single agent takes a reviewed change and a playbook run |
+| Revokes an agent, and all agents from the same source, at once | The kill switch stops all agents at once. Stopping only one (B165) takes a reviewed change and a playbook run |
 | Finds agents nobody approved | Partly: an unknown agent gets no certificate, and the nightly check reports unexpected listeners. Nothing looks for programs calling AI services from the Mac |
 | Tamper-evident audit trail of checks, decisions and revocations | The journal is tamper-evident, but the gateway's decisions aren't in it (open item 1) |
 | Shares events with other security tools (Fior Interop, open source) | Not needed: there are no such tools here |

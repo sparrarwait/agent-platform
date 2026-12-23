@@ -2,10 +2,10 @@
 # passes before it goes live; docs/threat-model.md explains how to fill one in.
 #
 # tests/test_threats.py fails a pull request when:
-#   - an agent has egress, a service, a Claude budget, broker access or a container, and no card;
+#   - an agent has egress, a service, a Claude budget or broker access, or is live, and has no card;
 #   - a card's `access` differs from config/agents.yaml, so new access means a fresh look here;
 #   - any of the ten OWASP risks is unanswered, or a named test doesn't exist;
-#   - an agent's container would start while its card still has something under `before_live`.
+#   - an agent is `live` (B165) while its card still has something under `before_live`.
 #
 # Each risk has either `defence` (what stops it, or limits the damage) with the `tests` that
 # prove it, or `not_applicable` with the reason. `accepted` says what risk is left over.

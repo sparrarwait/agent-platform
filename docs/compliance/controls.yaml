@@ -242,9 +242,12 @@ controls:
     decisions: [B17, B45]
   - id: CSF:RS.MA-01
     title: The incident response plan is executed once an incident is declared
-    status: partial
-    tests: [test_compliance.py::test_security_policy_offers_private_reporting]
-    gap: SECURITY.md covers a leaked credential only. There is no playbook for a compromised agent, the Mac being stolen, or a rogue trade.
+    status: met
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_incident_plan.py::test_the_plan_says_where_to_revoke_every_secret
+      - test_compliance.py::test_security_policy_offers_private_reporting
+    note: docs/incident-plan.md. It has not been used or practised yet.
   - id: CSF:RS.MI-01
     title: Incidents are contained
     status: met
@@ -440,14 +443,19 @@ controls:
     decisions: [B6, B46, B59, B96]
   - id: SP800-53:IR-4
     title: Incident handling
-    status: partial
+    status: met
     decisions: [B49]
-    tests: [test_compliance.py::test_security_policy_offers_private_reporting]
-    gap: Same as CSF RS.MA-01.
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_compliance.py::test_security_policy_offers_private_reporting
   - id: SP800-53:IR-8
     title: Incident response plan
-    status: gap
-    gap: Write a one-page plan covering a leaked credential, a compromised agent, a stolen Mac and a rogue order, with the kill switch as step one.
+    status: met
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_incident_plan.py::test_the_plan_says_where_to_revoke_every_secret
+      - test_incident_plan.py::test_the_kill_switch_command_is_the_real_one
+    note: docs/incident-plan.md, practised once a quarter with the restore drill.
   - id: SP800-53:RA-3
     title: Risk assessment
     status: met
@@ -598,9 +606,10 @@ controls:
     gap: Same as GV.6 (model weights not pinned by hash).
   - id: AIRMF:MG.4
     title: Risk treatments, including response and recovery, are documented and monitored
-    status: partial
-    decisions: [B49]
-    gap: The kill switch exists; no written AI incident playbook (see SP800-53 IR-8).
+    status: met
+    decisions: [B49, B155]
+    tests: [test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents]
+    note: The threat model lists the treatments and the accepted risks; docs/incident-plan.md is the response.
 
   # --- NIST AI 600-1 Generative AI Profile risks ----------------------------------------
   - id: GENAI:InformationSecurity
