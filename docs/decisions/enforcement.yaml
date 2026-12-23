@@ -951,3 +951,8 @@ B192:
     - test_paper.py::test_new_days_join_the_old_across_a_dividend_or_split
     - test_paper.py::test_nothing_is_decided_on_half_a_day
   review: The first night on the Mac shows whether every share is in before New York opens.
+B205:
+  state: built
+  tests:
+    - test_alerting.py::test_rule_unit_tests_pass
+    - test_dashboards.py::test_appliance_dashboard_counts_the_platforms_tokens

@@ -211,6 +211,27 @@ tests:
         eval_time: 55m
         exp_samples: [{labels: 'platform:claude_spend_usd:30d', value: 5}]
 
+  - name: tokens are counted once, by where they were used
+    interval: 1m
+    input_series:
+      # The gateway also counts the local model's calls, which the model has already counted.
+      - series: 'litellm_total_tokens_metric_total{job="litellm", requested_model="local", model="local"}'
+        values: '_x10 750+0x50'
+      # Claude's series first appears holding its first call.
+      - series: 'litellm_total_tokens_metric_total{job="litellm", requested_model="claude-sonnet", model="claude-sonnet-5-5"}'
+        values: '_x10 1420+0x50'
+      # The model restarts after 1,000 tokens in and starts again from nothing.
+      - series: 'vllm:prompt_tokens_total{job="vllm", model_name="local"}'
+        values: '0x5 1000x10 0x5 500x40'
+      - series: 'vllm:generation_tokens_total{job="vllm", model_name="local"}'
+        values: '0x5 100x55'
+    promql_expr_test:
+      - expr: platform:tokens:30d
+        eval_time: 55m
+        exp_samples:
+          - {labels: 'platform:tokens:30d{where="local"}', value: 1600}
+          - {labels: 'platform:tokens:30d{where="claude"}', value: 1420}
+
   - name: refusals count, but not while the kill switch is on or in the hour after
     interval: 1m
     input_series:
