@@ -94,6 +94,17 @@ def _raw():
         (lambda d: d["agents"][0].pop("live"), "wrong keys"),
         (lambda d: d["agents"][0].update(live="yes"), "live must be"),
         (lambda d: d.update(agents=[]), "non-empty"),
+        (lambda d: d["agents"][0].update(area="gardening"), "area must be"),
+        (lambda d: d["agents"][0].update(permission_level=5), "0 to 4"),
+        (lambda d: d["agents"][0].update(permission_level=True), "0 to 4"),
+        # The register can't claim less, or more, than the agent's real access (B175).
+        (lambda d: d["agents"][3].update(permission_level=0), "go together"),
+        (lambda d: d["agents"][0].update(permission_level=3), "go together"),
+        (lambda d: d["agents"][0].update(permission_level=2), "approval step"),
+        (lambda d: d["agents"][0].update(permission_level=4), "limits of its own"),
+        (lambda d: d["agents"][3].update(permission_level=4), "go together"),
+        (lambda d: d["planned"][0].update(egress=["example.com"]), "only a name"),
+        (lambda d: d["planned"][0].update(name="news"), "duplicate"),
     ],
 )
 def test_registry_mistakes_are_refused(mutate, message):
@@ -101,6 +112,19 @@ def test_registry_mistakes_are_refused(mutate, message):
     mutate(data)
     with pytest.raises(reg.RegistryError, match=message):
         reg.parse(data)
+
+
+def test_an_idea_is_listed_but_gets_nothing(issuer):
+    """The register shows planned agents (B175); no code that grants access can see them."""
+    from agent_platform.appliance import render
+
+    ideas = {p.name for p in REGISTRY.planned}
+    assert ideas and not ideas & set(REGISTRY.agents)
+    assert not ideas & set(render.opa_data(REGISTRY)["agents"])
+    for name in ideas:
+        assert REGISTRY.get(name) is None
+        with pytest.raises(IdentityError):
+            issuer.issue(name, new_key().public_key(), NOW)
 
 
 # --- certificates -------------------------------------------------------------------------

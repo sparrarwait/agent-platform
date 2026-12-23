@@ -716,3 +716,9 @@ B165:
     - test_platformd.py::test_an_agent_that_is_switched_off_is_refused_with_a_good_certificate
     - test_appliance.py::test_an_agent_that_is_switched_off_is_unknown_to_opa
     - test_identity.py::test_registry_mistakes_are_refused
+B175:
+  state: built
+  tests:
+    - test_identity.py::test_registry_mistakes_are_refused
+    - test_identity.py::test_an_idea_is_listed_but_gets_nothing
+  review: A person checks, when an agent is added, that its area and its level (0 or 1) describe what it really does.
