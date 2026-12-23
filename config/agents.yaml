@@ -95,6 +95,18 @@ agents:
     services: [journal-own]
     live: true
 
+  - name: crazy-dave
+    area: investment
+    permission_level: 0
+    description: >-
+      Hunts once a week for unusual strategies we could test, on a traders' forum, strategy blogs,
+      Hacker News and arXiv. It only makes a list; nothing it finds is tested or traded by itself.
+    egress: [www.elitetrader.com, feeds.feedburner.com, hn.algolia.com, export.arxiv.org]
+    claude_budget_usd_month: 0
+    broker: false
+    services: [journal-own]
+    live: false
+
 # The gateway's own route to Trading 212 demo (B163). While `live` is false it doesn't exist, and
 # `execution` reaches the demo host through an encrypted tunnel, holding the key itself. When it is
 # true the gateway holds the key, reads every request, and refuses the tunnel.
@@ -109,11 +121,6 @@ broker_gateway:
 # Ideas, so the register shows what may be coming (B175). Nothing here has an identity, access or
 # a budget: the code that grants those never reads this list. An idea that is agreed moves up.
 planned:
-  - name: crazy-dave
-    area: investment
-    permission_level: 0
-    description: Hunts for unusual strategies to feed the overnight strategy tests.
-
   - name: architecture-scout
     area: platform
     permission_level: 1

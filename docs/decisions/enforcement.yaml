@@ -398,7 +398,7 @@ B100:
     - test_dashboards.py::test_dashboard_parses_and_uses_only_provisioned_data_sources
     - test_dashboards.py::test_dashboard_is_read_only_and_tidy
     - test_dashboards.py::test_provisioning_makes_dashboards_read_only
-    - test_dashboards.py::test_the_five_agreed_dashboards_exist
+    - test_dashboards.py::test_the_six_agreed_dashboards_exist
   review: Panels querying vllm-metal use vLLM's standard metric names; look at them again when vllm-metal is updated.
 B101:
   state: deployed
@@ -951,3 +951,28 @@ B192:
     - test_paper.py::test_new_days_join_the_old_across_a_dividend_or_split
     - test_paper.py::test_nothing_is_decided_on_half_a_day
   review: The first night on the Mac shows whether every share is in before New York opens.
+B200:
+  state: built
+  tests:
+    - test_crazy_dave.py::test_it_can_read_four_sites_and_write_its_own_journal_and_nothing_more
+    - test_crazy_dave.py::test_the_mac_starts_it_once_a_week_and_believes_only_the_journal
+    - test_crazy_dave.py::test_launchd_and_the_container_agree_that_it_runs_once_a_week
+    - test_crazy_dave.py::test_the_mac_starts_nothing_while_it_is_switched_off
+B201:
+  state: built
+  tests:
+    - test_crazy_dave.py::test_it_can_read_four_sites_and_write_its_own_journal_and_nothing_more
+    - test_crazy_dave.py::test_the_sites_that_refuse_robots_are_not_on_the_list
+  review: Every three months a person checks each site's terms and robots file again, starting with the search service's terms.
+B202:
+  state: built
+  tests:
+    - test_crazy_dave.py::test_an_idea_about_one_company_is_thrown_out
+    - test_crazy_dave.py::test_an_answer_that_fails_a_check_is_never_repaired
+    - test_crazy_dave.py::test_only_shares_on_daily_prices_can_be_tested_now
+    - test_crazy_dave.py::test_each_post_is_read_alone_by_the_macs_own_model
+  review: After the first real list, a person reads the ideas beside their posts and checks that the small model isn't inventing or missing many.
+B203:
+  state: built
+  tests:
+    - test_crazy_dave.py::test_an_idea_only_ever_reaches_its_own_list

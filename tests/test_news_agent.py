@@ -15,9 +15,11 @@ from test_ops_agent import FakeAppliance
 from agent_platform import context
 from agent_platform.agents.appliance import ApplianceError
 from agent_platform.agents.model import ModelRefused
+from agent_platform.agents import web
 from agent_platform.agents.news import __main__ as entry
 from agent_platform.agents.news import digest, jobs, sources
-from agent_platform.agents.news.sources import Event, Item, Site, SiteError
+from agent_platform.agents.news.sources import Event, Item
+from agent_platform.agents.web import Site, SiteError
 from agent_platform.identity.registry import load
 from agent_platform.reporting import prices as price_job
 
@@ -136,22 +138,22 @@ def test_the_mac_fetches_the_shares_the_digest_shows():
 @pytest.mark.parametrize("url", ["https://evil.example/", "http://latent.space/", "https://latent.space:8443/",
                                  "https://latent.space@evil.example/", "https://latent.space.evil.example/", "file:///etc/passwd"])
 def test_any_other_address_is_refused_before_a_connection(url, monkeypatch):
-    monkeypatch.setattr(sources.tunnel, "request", lambda *a, **k: pytest.fail("it connected"))
+    monkeypatch.setattr(web.tunnel, "request", lambda *a, **k: pytest.fail("it connected"))
     with pytest.raises(SiteError, match="not a site"):
         Site(None, NEWS.egress, sleep=lambda _: None).get(url)
 
 
 def test_a_page_is_asked_for_slowly_and_without_saying_whose_agent_it_is(monkeypatch):
     asked, naps = [], []
-    monkeypatch.setattr(sources.tunnel, "request", lambda *a: asked.append(a) or (200, b"caf\xc3\xa9"))
+    monkeypatch.setattr(web.tunnel, "request", lambda *a: asked.append(a) or (200, b"caf\xc3\xa9"))
     assert Site("me", NEWS.egress, sleep=naps.append).get("https://latent.space/a?b=1") == "café"
     assert asked == [("me", "latent.space", "GET", "/a?b=1", {"User-Agent": "agent-platform/1.0"}, None)]
-    assert naps == [sources.PAUSE]
+    assert naps == [web.PAUSE]
 
 
 @pytest.mark.parametrize("status", [301, 302, 404, 429, 500])
 def test_a_redirect_or_an_error_is_never_followed(monkeypatch, status):
-    monkeypatch.setattr(sources.tunnel, "request", lambda *a: (status, b"x"))
+    monkeypatch.setattr(web.tunnel, "request", lambda *a: (status, b"x"))
     with pytest.raises(SiteError, match=str(status)):
         Site(None, NEWS.egress, sleep=lambda _: None).get("https://latent.space/")
 
@@ -162,10 +164,10 @@ def test_the_sites_trouble_and_the_gateways_are_told_apart(monkeypatch):
             raise exc
         return request
     site = Site(None, NEWS.egress, sleep=lambda _: None)
-    monkeypatch.setattr(sources.tunnel, "request", fail(TimeoutError()))
+    monkeypatch.setattr(web.tunnel, "request", fail(TimeoutError()))
     with pytest.raises(SiteError):
         site.get("https://latent.space/")
-    monkeypatch.setattr(sources.tunnel, "request", fail(ApplianceError("no tunnel", 403)))
+    monkeypatch.setattr(web.tunnel, "request", fail(ApplianceError("no tunnel", 403)))
     with pytest.raises(ApplianceError):
         site.get("https://latent.space/")
 
@@ -270,7 +272,7 @@ def test_the_week_is_seven_days_and_a_refused_one_is_asked_for_again():
 def test_hidden_text_is_not_read():
     page = ("<title>t</title><style>s</style><div style='display: NONE'><p>trick<br></div><p>Sales&nbsp;&amp; <b>profit</b></p>"
             "<span style='visibility:hidden'>x</span><p hidden>y</p><script>z</script><noscript>n</noscript>")
-    assert sources.plain_text(page) == "Sales & profit"
+    assert web.plain_text(page) == "Sales & profit"
 
 
 # --- the weekly run ----------------------------------------------------------------------------------------

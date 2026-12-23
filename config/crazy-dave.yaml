@@ -1,0 +1,23 @@
+# Crazy Dave, the strategy hunter (decisions B200 to B203).
+version: 1
+
+# The most posts or papers read from one site in a week, so that a busy site can't crowd out the rest.
+most_per_site: 40
+
+# Elite Trader's forums, as they are written in its addresses.
+forums: [automated-trading.48, technical-analysis.33, stocks.51, trading.1]
+
+# What to look for on Hacker News. Each line is one search.
+searches: [trading strategy, backtest, stock market anomaly, stock returns]
+
+# Subjects on arXiv: trading, portfolios and market statistics.
+subjects: [q-fin.TR, q-fin.PM, q-fin.ST]
+
+# Capital letters that are not a company. An idea with any others is thrown out, because it may be
+# pushing one share (B202). Funds that hold a whole market are allowed.
+not_companies: [
+  ADX, AI, ATH, ATM, ATR, AUM, BTC, CAPE, CAPM, CCI, CPI, DAX, DCA, DJIA, DTE, EBITDA, ECB, EMA, EOD, EPS,
+  EST, ET, ETF, ETFS, ETH, EU, EUR, FCF, FOMC, FTSE, FX, GARCH, GBP, GDP, GMT, HFT, HMM, IBS, IPO, IPOS,
+  ITM, IV, LLM, LSTM, MA, MACD, ML, MOC, NASDAQ, NAV, NYSE, OBV, OHLC, OHLCV, OOS, OTM, PCA, PCE, PE, PEAD,
+  PEG, PMI, PPI, QQQ, RL, ROC, ROE, ROI, RSI, RV, SMA, SPAC, SPACS, SPX, SPY, TLT, UK, US, USA, USD, VIX,
+  VRP, VWAP, WTI, YOY, YTD]

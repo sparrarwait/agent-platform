@@ -55,7 +55,8 @@ def test_every_port_on_the_mac_has_a_link_or_a_reason():
 
 def test_every_link_is_shown_and_leads_somewhere_safe():
     urls = hrefs(PAGE)
-    assert len(urls) == len(LINKS) + 1  # the incident plan is at the top as well
+    shown = [link for link in LINKS if "agent" not in link or REGISTRY.agents[link["agent"]].live]
+    assert len(urls) == len(shown) + 1  # the incident plan is at the top as well
     learning = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())["learning_page_path"]
     for url in urls:
         assert url.startswith(("https://", "http://localhost:")) or url == Path(learning).name.replace(" ", "%20")
