@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/agents). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.model-scout</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DOCKER_HOST</key>
+    <string>{{ platform_docker_env.DOCKER_HOST }}</string>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>PATH</key>
+    <string>{{ homebrew_prefix }}/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ venv_python }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.host.model_scout</string>
+    <string>--registry</string>
+    <string>{{ deploy_root }}/config/agents.json</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--killswitch</string>
+    <string>{{ appliance_dir }}/state/killswitch/data.json</string>
+    <string>--agents-dir</string>
+    <string>{{ agents_dir }}</string>
+    <string>--docker-compose</string>
+    <string>{{ homebrew_prefix }}/bin/docker-compose</string>
+  </array>
+  <!-- The 2nd of the month at 10:00, as in agents/model_scout/jobs.py (B218). At boot and when installed too, in
+       case the month's was missed: it does nothing if that is already done, or if the agent is
+       switched off. An hour after a run that wrote no report it tries again. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Day</key>
+    <integer>2</integer>
+    <key>Hour</key>
+    <integer>10</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>3600</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/model-scout.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/model-scout.log</string>
+</dict>
+</plist>

@@ -63,3 +63,8 @@ agents:
     input_tokens: {local: 6000, claude: 0}
     max_turns: 1
     max_tool_result_tokens: 1500
+  model-scout:
+    # The local model reads one maker's page at a time, then chooses among the few that code kept (B218).
+    input_tokens: {local: 6000, claude: 0}
+    max_turns: 1
+    max_tool_result_tokens: 1500

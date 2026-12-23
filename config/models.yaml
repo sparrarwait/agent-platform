@@ -257,3 +257,8 @@ jobs:
     by: local
     judgement: null
     test: crazy-dave-days
+  - agent: model-scout
+    job: Read what makers say about new models, and suggest at most two for a trial
+    by: local
+    judgement: null
+    test: null

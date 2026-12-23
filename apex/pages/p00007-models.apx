@@ -733,4 +733,151 @@ page 7 (
 
     )
 
+    region found (
+        name: What the model scout found last. Nothing here is tried without a yes from you
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select found, kind, suggested, facts, about, looked_on
+                  from reporting.app_model_found
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 60
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: The model scout has not looked yet.
+        }
+
+        column FOUND (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Found
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column KIND (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: What it is
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column SUGGESTED (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Suggested
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column FACTS (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Facts
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column ABOUT (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: What its maker says, and why it was chosen
+                alignment: start
+            }
+            layout {
+                sequence: 5
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column LOOKED_ON (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Looked on
+                alignment: start
+            }
+            layout {
+                sequence: 6
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
 )
