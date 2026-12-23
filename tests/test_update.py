@@ -1,0 +1,436 @@
+"""The one-command installer (B220 to B222), with stand-ins for everything it runs on the Mac."""
+
+from __future__ import annotations
+
+import json
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+
+from agent_platform.host import update as u
+
+ROOT = Path(__file__).resolve().parent.parent
+NOW = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+PASSWORD = "correct horse"  # noqa: S105
+OLD, NEW = "a" * 40, "b" * 40
+HOST = "abc123-platformrpt.adb.uk-london-1.oraclecloudapps.com"
+GREEN = [{"name": n, "status": "completed", "conclusion": "success", "app": {"slug": "github-actions"}}
+         for n in sorted(u.REQUIRED)]
+
+
+class Mac(u.Shell):
+    """Answers like the Mac. `breaks` names a command that fails; `during` runs as it starts."""
+
+    def __init__(self, tmp_path, breaks="", on=False, during=None, chaos="53 tried, 53 held"):
+        super().__init__(tmp_path / "log")
+        self.breaks, self.on, self.during, self.chaos = breaks, on, during or {}, chaos
+        self.writes, self.head, self.calls, self.checks = 1, OLD, [], GREEN
+        self.attest = {"at": NOW.isoformat(), "passed": True, "checks": []}
+        self.recorded = None
+        self.accepts = PASSWORD
+
+    def flip(self, on):
+        self.on, self.writes = on, self.writes + 1
+
+    def fetch(self, url):
+        assert NEW in url  # the commit in the list, not whatever main is by then
+        return {"check_runs": self.checks}
+
+    def run(self, argv, *, stdin="", cwd=u.ROOT, quiet=False, timeout=None):
+        line = " ".join(argv)
+        self.calls.append((line, stdin))
+        for word, act in self.during.items():
+            if word in line:
+                act(self)
+        code, out = (1, "it broke") if self.breaks and self.breaks in line else self.answer(argv, line, stdin)
+        if not quiet:
+            with self.log.open("a") as fh:
+                fh.write(f"{line}\n{out}\n")
+        return u.Done(code, out)
+
+    def answer(self, argv, line, stdin):
+        if argv[0] == "git":
+            if "merge --quiet" in line:
+                self.head = argv[-1]
+            return 0, {"rev-parse --abbrev-ref HEAD": "main", "rev-parse origin/main": NEW,
+                       "rev-parse HEAD": self.head}.get(" ".join(argv[1:]), "")
+        if "killswitch" in line and "python3.12" in line:
+            if "status" not in argv:
+                self.flip("on" in argv)
+            return 0, "ENGAGED: all agent traffic is refused" if self.on else "off: policy applies"
+        if "stat" in line and u.SWITCH in line:
+            return 0, f"{self.writes} 1.5"
+        if "sudo -S" in line:
+            return (0 if stdin == self.accepts + "\n" else 1), ""
+        if str(u.ATTEST) in line:
+            return 0, json.dumps(self.attest)
+        if "tee" in line:
+            self.recorded = stdin.strip()
+        if "tofu" in line:
+            return 0, json.dumps({"reporting_apex_url": {"value": f"https://{HOST}/ords/apex"}})
+        if "chaos-test" in line:
+            return 0, f"container noise\n2026-12-24T10:20:00+00:00 {self.chaos}"
+        return 0, ""
+
+    def order(self, *words):
+        return [w for line, _ in self.calls for w in words if w in line]
+
+
+@pytest.fixture
+def go(tmp_path, monkeypatch):
+    """Runs one update. Returns what Chris saw, and the exit code or the reason it stopped."""
+    monkeypatch.setattr(u, "ROOT", tmp_path)
+    monkeypatch.setattr(u, "DAEMONS", tmp_path / "daemons")
+    monkeypatch.setattr(u, "INSTALLED", tmp_path / "installed")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    def run(mac, answer=PASSWORD, **options):
+        said = []
+        try:
+            result = u.update(mac, said.append, ask=lambda _: answer, sleep=lambda _: None,
+                              now=lambda: NOW, **options)
+        except (u.Stop, KeyboardInterrupt) as exc:
+            result = str(exc) or type(exc).__name__
+        return result, "\n".join(said)
+
+    return run
+
+
+STEPS = ("merge --quiet", "killswitch on", "ansible-playbook", "gateway-test", "ops-test", "attest-latest",
+         "killswitch off", "chaos-test", "tee")
+
+
+def test_everything_happens_in_order_and_the_switch_comes_back_off(go, tmp_path):
+    mac = Mac(tmp_path)
+    result, said = go(mac)
+    assert result == 0
+    order = [w for w in mac.order(*STEPS)]
+    assert list(dict.fromkeys(order)) == list(STEPS)
+    assert not mac.on
+    assert (mac.head, mac.recorded) == (NEW, NEW)
+    assert said.strip().endswith("INSTALLED. Every check passed.")
+
+
+@pytest.mark.parametrize("breaks", ["ansible-playbook", "gateway-test", "ops-test", "attest-latest", "chaos-test"])
+def test_a_failure_stops_there_with_the_switch_on(go, tmp_path, breaks):
+    mac = Mac(tmp_path, breaks=breaks)
+    result, said = go(mac)
+    assert result != 0
+    assert mac.on
+    assert mac.recorded is None
+    assert "The kill switch is ON" in said
+    later = STEPS[STEPS.index(breaks) + 1:]
+    assert not mac.order(*later) or breaks == "chaos-test"
+
+
+def test_a_failed_security_check_or_an_old_result_is_not_a_pass(go, tmp_path):
+    mac = Mac(tmp_path)
+    mac.attest = {"at": NOW.isoformat(), "passed": False, "checks": [{"name": "Firewall is on", "passed": False}]}
+    assert "Firewall is on" in go(mac)[0]
+    assert mac.on
+    mac = Mac(tmp_path)
+    mac.attest["at"] = "2026-12-24T02:30:00+00:00"  # last night's
+    assert "no result" in go(mac)[0]
+    assert mac.on
+
+
+def test_a_lock_that_gives_way_turns_the_switch_back_on(go, tmp_path):
+    mac = Mac(tmp_path, chaos="FAILED  53 tried, 52 held. Got through: x")  # with exit code 0, as the real one has
+    result, _ = go(mac)
+    assert "52 held" in result
+    assert mac.on
+    assert mac.recorded is None
+
+
+def test_the_switch_stays_on_if_it_was_on_before(go, tmp_path):
+    mac = Mac(tmp_path, on=True)
+    result, said = go(mac)
+    assert (result, mac.on, mac.recorded) == (0, True, NEW)
+    assert "it stays on" in said
+    assert not mac.order("chaos-test", "killswitch off")
+
+
+def test_the_switch_stays_on_if_anything_else_turned_it_on_during_the_install(go, tmp_path):
+    mac = Mac(tmp_path, during={"gateway-test": lambda m: m.flip(True)})
+    result, said = go(mac)
+    assert (result, mac.on) == (0, True)
+    assert "something else turned the kill switch on" in said
+    assert not mac.order("chaos-test", "killswitch off")
+
+
+def test_control_c_leaves_the_switch_on(go, tmp_path):
+    def interrupt(_):
+        raise KeyboardInterrupt
+
+    mac = Mac(tmp_path, during={"ansible-playbook": interrupt})
+    result, said = go(mac)
+    assert result == "KeyboardInterrupt"
+    assert mac.on
+    assert "The kill switch is ON" in said
+
+
+def test_a_switch_that_does_not_answer_is_said_plainly(go, tmp_path):
+    mac = Mac(tmp_path, during={"ansible-playbook": lambda m: setattr(m, "breaks", "python3.12")})
+    result, said = go(mac)
+    assert result != 0
+    assert "CHECK THE KILL SWITCH" in said
+
+
+@pytest.mark.parametrize("answer", ["", "wrong"])
+def test_no_yes_means_nothing_changes(go, tmp_path, answer):
+    mac = Mac(tmp_path)
+    go(mac, answer=answer)
+    assert not mac.order(*STEPS)
+    assert mac.head == OLD
+
+
+def test_the_yes_is_a_fresh_password_that_reaches_only_sudo_and_the_playbook(go, tmp_path):
+    mac = Mac(tmp_path)
+    _, said = go(mac)
+    assert mac.order("sudo -k", "sudo -S")[:2] == ["sudo -k", "sudo -S"]
+    assert mac.calls[-1][0] == "sudo -k"
+    assert mac.password == ""
+    assert PASSWORD not in said + mac.log.read_text() + "".join(line for line, _ in mac.calls)
+    given = [line for line, stdin in mac.calls if PASSWORD in stdin]
+    assert all(line.startswith("sudo -S") or "--become-password-file -" in line for line in given)
+
+
+@pytest.mark.parametrize(("change", "why"), [
+    ({"conclusion": "failure"}, "failed on GitHub"),
+    ({"status": "in_progress", "conclusion": None}, "still running"),
+    ({"name": "something else"}, "still running"),  # the check never started
+    ({"app": {"slug": "an-impostor"}}, "still running"),
+])
+def test_only_a_commit_whose_tests_passed_is_offered(go, tmp_path, change, why):
+    mac = Mac(tmp_path)
+    mac.checks = [GREEN[0] | change, *GREEN[1:]]
+    assert why in go(mac)[0]
+    assert not mac.order(*STEPS)
+
+
+def test_other_failed_checks_are_mentioned(go, tmp_path):
+    mac = Mac(tmp_path)
+    mac.checks = [*GREEN, GREEN[0] | {"name": "osv-scanner", "conclusion": "failure"}]
+    result, said = go(mac, list_only=True)
+    assert result == 0
+    assert "osv-scanner" in said
+    assert not mac.order(*STEPS)
+
+
+def test_nothing_new_installs_nothing_unless_asked(go, tmp_path):
+    (tmp_path / "installed").write_text(NEW + "\n")
+    mac = Mac(tmp_path)
+    result, said = go(mac)
+    assert (result, mac.order(*STEPS)) == (0, [])
+    assert "Nothing new" in said
+    assert go(mac, again=True)[0] == 0
+    assert mac.recorded == NEW
+
+
+# --- the list, against a real repository ------------------------------------------------------
+
+def commit(repo, title, *paths):
+    for path in paths:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(title)
+    done = lambda *a: subprocess.run(  # noqa: E731
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *a],
+        cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    done("add", "-A")
+    done("commit", "-q", "-m", title)
+    return done("rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    here = tmp_path / "repo"
+    here.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=here, check=True)
+    shell = u.Shell(tmp_path / "log")
+    run = shell.run
+    monkeypatch.setattr(shell, "run", lambda argv, **k: run(argv, **{**k, "cwd": here}))
+    return here, shell
+
+
+def test_the_list_points_out_changes_to_the_locks_and_what_it_will_not_do(repo):
+    here, shell = repo
+    first = commit(here, "Start", "README.md")
+    second = commit(here, "Say more", "docs/a.md")
+    assert "locks" not in u.describe(shell, first, second)
+    third = commit(here, "Open a door", "config/agents.yaml", "apex/page.sql", "infra/oci/network.tf")
+    said = u.describe(shell, first, third)
+    assert "Say more" in said and "Open a door" in said and "Start" not in said
+    assert "  - config/agents.yaml" in said
+    assert "scripts/reporting-db.sh" in said and "OpenTofu plan" in said
+
+
+def test_moving_a_lock_out_of_its_folder_is_still_pointed_out(repo):
+    here, shell = repo
+    first = commit(here, "Start", "mac/appliance/policy.rego")
+    (here / "mac/appliance/policy.rego").rename(here / "elsewhere.rego")
+    assert "  - mac/appliance/" in u.describe(shell, first, commit(here, "Move it"))
+
+
+def test_without_a_record_the_list_says_so(repo):
+    here, shell = repo
+    assert "no record of the last install" in u.describe(shell, None, commit(here, "Start", "a"))
+
+
+def test_hand_made_changes_or_another_branch_stop_it(repo):
+    here, shell = repo
+    commit(here, "Start", "a")
+    (here / "a").write_text("edited")
+    with pytest.raises(u.Stop, match="changed by hand"):
+        u.find_target(shell)
+    subprocess.run(["git", "checkout", "-q", "-b", "other"], cwd=here, check=True)
+    with pytest.raises(u.Stop, match="main branch"):
+        u.find_target(shell)
+
+
+def test_the_paths_and_checks_it_names_are_real():
+    for path in [*u.LOCKS, *(p for starts, _ in u.EXTRA for p in starts)]:
+        assert (ROOT / path).exists(), path
+    rules = "".join(p.read_text() for p in (ROOT / "infra/github").glob("*.tf"))
+    jobs = {job.get("name", key) for path in (ROOT / ".github/workflows").glob("*.yml")
+            for key, job in yaml.safe_load(path.read_text())["jobs"].items()}
+    assert jobs >= u.REQUIRED
+    assert all(f'"{name}"' in rules for name in u.REQUIRED - {"opentofu (fmt, validate)"})
+
+
+# --- waiting for a gap ------------------------------------------------------------------------
+
+@pytest.mark.parametrize(("hour", "minute", "found"), [
+    (5, 44, None), (5, 45, "06:30"), (6, 30, "06:30"), (6, 31, None)])
+def test_a_timed_job_is_due_for_45_minutes_before_it_runs(hour, minute, found):
+    at = u.due({"Hour": 6, "Minute": 30}, NOW.replace(hour=hour, minute=minute))
+    assert (f"{at:%H:%M}" if at else None) == found
+
+
+def test_weekdays_and_midnight():
+    saturday = datetime(2026, 12, 26, 7, 30, tzinfo=UTC)
+    job = {"Weekday": 6, "Hour": 8, "Minute": 0}
+    assert u.due(job, saturday)
+    assert not u.due(job, saturday.replace(day=27))
+    assert u.due([{"Weekday": 7, "Hour": 0, "Minute": 10}], saturday.replace(hour=23, minute=40))  # 7 is Sunday too
+
+
+def test_it_waits_for_a_job_that_is_due_or_running(tmp_path, monkeypatch):
+    monkeypatch.setattr(u, "DAEMONS", tmp_path)
+
+    def job(name, **keys):
+        (tmp_path / f"{u.PREFIX}{name}.plist").write_bytes(plistlib.dumps({"Label": u.PREFIX + name, **keys}))
+
+    running = {"prices", "heartbeat", "colima"}
+
+    class Launchd(u.Shell):
+        def run(self, argv, **_):
+            return u.Done(0, "\tstate = running\n" if argv[-1].rsplit(".", 1)[-1] in running else "\tstate = waiting\n")
+
+    shell = Launchd(tmp_path / "log")
+    job("heartbeat", StartInterval=60)  # a service or a frequent check is never a reason to wait
+    job("colima", KeepAlive=True)
+    assert u.busy(shell, NOW) is None
+    job("prices", StartInterval=3600)
+    assert u.busy(shell, NOW) == "prices is running"
+    running.clear()
+    assert u.busy(shell, NOW) is None
+    job("chaos", StartCalendarInterval={"Hour": 10, "Minute": 30})
+    clock = iter([NOW, NOW, NOW.replace(minute=31)])
+    said, slept = [], []
+    u.wait_until_quiet(shell, said.append, slept.append, lambda: next(clock))
+    assert slept == [60, 60]
+    assert len(said) == 1 and "chaos runs at 10:30" in said[0]
+
+
+# --- settings (B222) --------------------------------------------------------------------------
+
+# Put together here, because test_repo_hygiene.py refuses anything that looks like a real one.
+VAULT = "ocid1" + ".vault.oc1.uk-london-1.abc.def"
+TAILNET = "100." + "1.1.1", "100." + "2.2.2"
+
+
+def test_settings_are_filled_in_and_everything_else_is_kept():
+    old, new = TAILNET
+    before = f"# mine\noci_vault_id: '{VAULT}'\nwatchman_tailnet_ip: {old}\nlocal_model_variant: 4bit\n"
+    after, changed, missing = u.merge_settings(
+        before, {"oci_vault_id": VAULT, "watchman_tailnet_ip": new, "report_host": HOST})
+    assert changed == ["watchman_tailnet_ip", "report_host"]
+    assert missing == ["oci_user_ocid", "oci_tenancy_ocid"]
+    assert after.startswith(f"# mine\noci_vault_id: '{VAULT}'\n")
+    assert yaml.safe_load(after) == {"oci_vault_id": VAULT, "watchman_tailnet_ip": new,
+                                     "local_model_variant": "4bit", "report_host": HOST}
+    assert u.merge_settings(after, {"report_host": HOST})[:2] == (after, [])
+
+
+def test_a_setting_written_twice_ends_up_once():
+    after, changed, _ = u.merge_settings("report_host: x\nreport_host: y\n", {"report_host": HOST})
+    assert (after, changed) == (f"report_host: {HOST}\n", ["report_host"])
+
+
+def test_a_value_of_the_wrong_shape_is_never_written(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    class Odd(u.Shell):
+        def run(self, argv, **_):
+            return u.Done(0, json.dumps({"reporting_apex_url": {"value": "https://evil.example/x"}, "vault_id": {
+                "value": f"{VAULT}\nroot: true"}}) if argv[0] == "tofu" else "no such device")
+
+    assert u.look_up(Odd(tmp_path / "log")) == {}
+
+
+def test_the_address_is_saved_but_never_shown_or_logged(go, tmp_path):
+    mac = Mac(tmp_path)
+    _, said = go(mac)
+    saved = tmp_path / u.SETTINGS
+    assert yaml.safe_load(saved.read_text()) == {"report_host": HOST}
+    assert saved.stat().st_mode & 0o077 == 0
+    assert "report_host" in said
+    assert HOST not in said + mac.log.read_text()
+
+
+def test_a_failed_look_up_keeps_what_is_saved(go, tmp_path):
+    saved = tmp_path / u.SETTINGS
+    saved.parent.mkdir(parents=True)
+    saved.write_text(f"report_host: {HOST}\n")
+    result, said = go(Mac(tmp_path, breaks="tofu"))
+    assert result == 0
+    assert saved.read_text() == f"report_host: {HOST}\n"
+    assert "couldn't look up report_host" in said
+
+
+# --- the real commands ------------------------------------------------------------------------
+
+def test_the_wrapper_starts_this_module_and_leaves_no_compiled_files():
+    text = (ROOT / "scripts/update-mac.sh").read_text()
+    assert subprocess.run(["bash", "-n", str(ROOT / "scripts/update-mac.sh")], check=False).returncode == 0
+    assert re.search(r"^exec /opt/homebrew/bin/python3\.12 -B -s -m agent_platform\.host\.update ", text, re.M)
+
+
+def test_the_playbook_gets_the_password_through_standard_input(tmp_path):
+    """With the real ansible-playbook and a stand-in for sudo, which asks as the real one does."""
+    sudo = tmp_path / "sudo"
+    sudo.write_text(f"""#!/bin/bash
+for a in "$@"; do case "$a" in "[sudo via ansible"*) printf '%s' "$a" >&2 ;; esac; done
+read -r given; printf '%s' "$given" > {tmp_path}/given
+while [[ $1 != /bin/sh ]]; do shift; done
+exec "$@"
+""")
+    sudo.chmod(0o755)
+    book = tmp_path / "book.yml"
+    book.write_text("[{hosts: localhost, connection: local, gather_facts: false, tasks: [{command: 'true', become: true, become_user: nobody}]}]")
+    beside = Path(sys.executable).parent / "ansible-playbook"
+    playbook = str(beside) if beside.exists() else shutil.which("ansible-playbook")
+    assert playbook, "ansible-playbook not found: install requirements/dev.txt"
+    done = u.Shell(tmp_path / "log").run(
+        [playbook, "-i", "localhost,", str(book), "--become-password-file", "-", "-e", f"ansible_become_exe={sudo}"],
+        stdin=PASSWORD)
+    assert done.code == 0, done.out
+    assert (tmp_path / "given").read_text() == PASSWORD
+    assert PASSWORD not in (tmp_path / "log").read_text()
