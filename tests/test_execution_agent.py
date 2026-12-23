@@ -106,6 +106,7 @@ def world(tmp_path, monkeypatch):
         "/api/v0/equity/positions": [], "/api/v0/equity/orders": []}}))
     pair = _self_signed(tmp_path, DEMO)
     server_tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_tls.minimum_version = ssl.TLSVersion.TLSv1_2
     server_tls.load_cert_chain(pair)
     broker.socket = server_tls.wrap_socket(broker.socket, server_side=True, do_handshake_on_connect=False)
     threading.Thread(target=broker.serve_forever, daemon=True).start()
