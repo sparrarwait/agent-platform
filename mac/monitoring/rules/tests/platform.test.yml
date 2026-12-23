@@ -49,7 +49,7 @@ tests:
         exp_alerts: []
 
   # --- B99/B101: targets, disk, memory ---------------------------------------------------
-  - name: an appliance target down for 5 minutes is urgent; other jobs are not covered
+  - name: an appliance target down for 5 minutes is urgent; Loki is not covered
     interval: 1m
     input_series:
       - series: 'up{job="litellm", instance="envoy:9902"}'
@@ -67,6 +67,20 @@ tests:
             exp_annotations:
               summary: litellm is down
               description: Prometheus has not been able to scrape litellm for 5 minutes.
+
+  - name: a dead log shipper is urgent
+    interval: 1m
+    input_series:
+      - series: 'up{job="alloy", instance="alloy:12345"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ScrapeTargetDown
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B99, job: alloy, instance: "alloy:12345"}
+            exp_annotations:
+              summary: alloy is down
+              description: Prometheus has not been able to scrape alloy for 5 minutes.
 
   - name: disk over 90% is urgent (and also a digest item, which Alertmanager holds back)
     interval: 1m
@@ -359,3 +373,21 @@ tests:
             exp_annotations:
               summary: Check the Claude credit
               description: "The prepaid Claude credit could run out within about a month, and Claude calls stop when it does. Look at the balance on the Console's Billing page, top it up if needed, then update the date in mac/monitoring/rules/platform.yml."
+
+  # --- B172: the agents' own tests --------------------------------------------------------
+  - name: a slip in the agent's tests waits for the digest
+    interval: 1m
+    input_series:
+      - series: 'platform_agent_eval_slipped{job="mac", agent="ops", model="local"}'
+        values: '0 2 2'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AgentEvalSlipped
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AgentEvalSlipped
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B172, job: mac, agent: ops, model: local}
+            exp_annotations:
+              summary: The ops agent gets answers wrong that it used to get right
+              description: 2 test cases that the local model usually passes went wrong on the last two nights. The reasons are in the journal's newest agent.eval event.
