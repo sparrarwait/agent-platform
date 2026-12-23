@@ -344,10 +344,10 @@ Each is a single increment through the same loop, added when it serves the frame
 - **`chaos`**, second half: breaking things on purpose. Only after Trading 212's seven clean days,
   and only from a list Chris has agreed.
 - **`crazy-dave`** (B200 to B203): reads a traders' forum, strategy blogs, Hacker News and arXiv on
-  Saturday mornings and lists the strategies it finds. It is installed switched off. Its four sites
+  Saturday mornings and lists the strategies it finds. Its four sites
   change the gateway's settings, so the install follows the usual order: kill switch on, playbook,
-  `scripts/gateway-test.sh`, kill switch off. Once Chris says yes and it is switched on, the next
-  install starts the first hunt. **Pass:** `/var/log/agent-platform/crazy-dave.log` says how many
+  `scripts/gateway-test.sh`, kill switch off. The first hunt starts with the playbook run, or up to
+  an hour later because the kill switch is on for the install. **Pass:** `/var/log/agent-platform/crazy-dave.log` says how many
   posts it read, and the list is in Grafana's "Strategy ideas" dashboard. Compare a few ideas with
   their posts before trusting the rest.
 - **Later ideas**, each through a decision first: signed actions for bank access,

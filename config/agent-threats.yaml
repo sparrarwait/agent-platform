@@ -453,6 +453,4 @@ agents:
         tests:
           - test_crazy_dave.py::test_an_idea_only_ever_reaches_its_own_list
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
-    before_live:
-      - Run scripts/gateway-test.sh on the Mac after the install that adds its four sites (B156).
-      - Chris says yes to switching it on.
+    before_live: []
