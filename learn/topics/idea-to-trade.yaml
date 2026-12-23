@@ -33,7 +33,7 @@ steps:
     text: Separate code looks at each order before it goes anywhere, pretend or not. It shares nothing with the code that chose the order, so one mistake can't pass both.
   - name: Practice orders at the broker
     decision: B163
-    text: The same orders go to Trading 212's practice account, through the gateway's own check. This tests what a pretend portfolio can't, such as real delays, refusals and exchange rates. The gateway's switch for this is {broker_gateway}.
+    text: One pretend portfolio's orders are copied to Trading 212's practice account, through the gateway's own check. This tests what a pretend portfolio can't, such as real delays, refusals and exchange rates. The gateway's switch for this is {broker_gateway}.
   - name: Real money
     decision: B140
     text: £30 a month, and only after you open a gate that nothing else can open. What counts as proven will be its own decision, written down before you are asked.
@@ -101,6 +101,16 @@ decisions:
     chose: No. The limits are written out a second time.
     gave_up: Tidiness. Two places must agree, and a test makes sure they do.
     otherwise: One wrong number would size the order badly and then approve it.
+  - id: B193
+    question: What should the practice account trade?
+    chose: The same as one pretend portfolio, its twin, so the two can be compared order by order.
+    gave_up: Trying other rules at the broker. One account can only copy one portfolio.
+    otherwise: If the practice account did badly, you couldn't tell a poor rule from a slow or costly broker.
+  - id: B194
+    question: Who watches the stop on the practice account?
+    chose: The twin does. If it sells at its stop, the practice account sells when New York next opens.
+    gave_up: Selling on the day itself. The gap between the two prices is measured instead.
+    otherwise: The gateway would have to check a second, harder kind of order before the first had ever been used. Real money will still need a stop that waits at the broker, unless this is looked at again.
   - id: B128
     question: Should pretend and real trading run different code?
     chose: No. The strategy can't tell which one it is in.

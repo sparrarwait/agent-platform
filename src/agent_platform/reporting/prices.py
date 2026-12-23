@@ -46,6 +46,7 @@ import duckdb
 
 from agent_platform.backup.nightly import BackupError, Bucket
 from agent_platform.host import textfile
+from agent_platform.identity import registry
 from agent_platform.reporting import questions
 from agent_platform.reporting.export import BUCKET
 from agent_platform.secrets import fetch
@@ -256,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--questions", type=Path, required=True)
     parser.add_argument("--digest-file", type=Path, required=True)
     parser.add_argument("--paper", type=Path, required=True)
+    parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument("--textfile-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     from agent_platform.investment import paper  # noqa: PLC0415 - both import this module
@@ -286,6 +288,11 @@ def main(argv: list[str] | None = None) -> int:
         except PriceError as exc:  # the sweeps' prices matter more, so carry on
             print(f"{at} FAIL  prices for the weekly digest: {exc}", file=sys.stderr)
         left, revised, bad, name = run(args.folder, bucket, key, now, counted)
+        if registry.load(args.registry).broker_gateway.orders_on:
+            try:
+                daily_prices.fetch_pound(args.folder, key, now, counted)
+            except PriceError as exc:  # no rate means no practice plan, and nothing else
+                print(f"{at} FAIL  the pound's rate: {exc}", file=sys.stderr)
         # The allowance is shared, and a history that is due comes first.
         waiting = daily_prices.fetch(args.folder, key, now, PER_RUN - asked, get) if paper.live(args.paper) else 0
         textfile.write(args.textfile_dir, "prices.prom", [

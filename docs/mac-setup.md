@@ -475,6 +475,29 @@ Increment 4.5. Do this only once the watchman reports that the Mac's own alertin
 6. If it passed, turn the kill switch off again with the command in item 4. In Grafana, the
    "Appliance and spend" dashboard should now show Claude spend, model requests and the digest.
 
+## Installing updates
+
+From here on, one command installs whatever has been merged (B220):
+
+```sh
+~/agent-platform/scripts/update-mac.sh
+```
+
+It lists what is new and asks for your Mac password, which is your yes. Press Return instead to
+stop. It then looks up this Mac's own settings, turns the kill switch on, installs, runs every check
+and turns the switch off again, if it was off before (B221). It ends with `INSTALLED. Every check
+passed.`
+
+- Add `--list` to see what is new without installing, or `--again` to repeat an install when
+  nothing is new.
+- It may wait first, because a timed job is running or due within 45 minutes. Between 01:00 and
+  06:30 that can be a long wait.
+- If it says `STOPPED`, the agents stay stopped. Paste what it shows to Claude. Once the fault is
+  fixed and an install has passed, turn the switch off yourself with the command in step 18, item 4.
+- It doesn't apply OpenTofu plans or change the reporting database. The list says when either is
+  needed.
+- A change to the installer itself counts from the install after the one that brings it.
+
 ## If a step goes wrong
 
 - **The playbook stops part way:** fix what it names and run it again. Every step from 5

@@ -928,7 +928,7 @@ B188:
     - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
     - test_appliance.py::test_platformd_is_told_who_is_calling_and_uses_it_only_for_its_log
 B195:
-  state: built
+  state: deployed
   tests:
     - test_home.py::test_every_dashboard_report_page_and_guide_has_a_link
     - test_home.py::test_every_agent_that_is_on_has_a_link_to_its_work
@@ -966,6 +966,26 @@ B192:
     - test_paper.py::test_new_days_join_the_old_across_a_dividend_or_split
     - test_paper.py::test_nothing_is_decided_on_half_a_day
   review: The first night on the Mac shows whether every share is in before New York opens.
+B193:
+  state: built
+  tests:
+    - test_practice.py::test_practice_orders_are_switched_off
+    - test_practice.py::test_execution_may_record_orders_only_while_they_are_on
+    - test_practice.py::test_a_sound_plan_is_handed_over_once
+    - test_practice.py::test_two_runs_that_saw_the_same_plan_place_it_once
+    - test_practice.py::test_the_pre_trade_check_looks_again
+    - test_execution_agent.py::test_only_the_order_jobs_run_looks_for_a_plan
+    - test_execution_agent.py::test_runs_of_the_agent_wait_for_each_other
+    - test_practice.py::test_a_changed_account_or_an_old_plan_stops_the_run
+    - test_practice.py::test_no_plan_without_this_mornings_clean_check
+    - test_practice.py::test_names_are_matched_only_when_there_is_exactly_one
+    - test_practice.py::test_a_bad_answer_about_the_pound_leaves_no_rate
+  review: Before practice orders are switched on, a person reads the list of names beside Trading 212's, and checks that the free Tiingo plan answers for the pound.
+B194:
+  state: built
+  tests:
+    - test_practice.py::test_a_share_the_twin_no_longer_holds_is_sold_whole
+  review: Before real money, a person compares the practice account's selling prices with the twin's.
 B200:
   state: built
   tests:
@@ -1030,6 +1050,30 @@ B214:
   tests:
     - test_architecture_scout.py::test_each_run_records_what_a_review_of_the_sources_needs
   review: Thirty days after the scout is switched on, a person reads the review and decides which sources to add or drop.
+B220:
+  state: built
+  tests:
+    - test_update.py::test_everything_happens_in_order_and_the_switch_comes_back_off
+    - test_update.py::test_a_failure_stops_there_with_the_switch_on
+    - test_update.py::test_no_yes_means_nothing_changes
+    - test_update.py::test_the_yes_is_a_fresh_password_that_reaches_only_sudo_and_the_playbook
+    - test_update.py::test_only_a_commit_whose_tests_passed_is_offered
+    - test_update.py::test_the_list_points_out_changes_to_the_locks_and_what_it_will_not_do
+    - test_update.py::test_it_waits_for_a_job_that_is_due_or_running
+B221:
+  state: built
+  tests:
+    - test_update.py::test_the_switch_stays_on_if_it_was_on_before
+    - test_update.py::test_the_switch_stays_on_if_anything_else_turned_it_on_during_the_install
+    - test_update.py::test_a_lock_that_gives_way_turns_the_switch_back_on
+    - test_update.py::test_control_c_leaves_the_switch_on
+B222:
+  state: built
+  tests:
+    - test_update.py::test_settings_are_filled_in_and_everything_else_is_kept
+    - test_update.py::test_a_value_of_the_wrong_shape_is_never_written
+    - test_update.py::test_the_address_is_saved_but_never_shown_or_logged
+    - test_update.py::test_a_failed_look_up_keeps_what_is_saved
 B215:
   state: built
   tests:

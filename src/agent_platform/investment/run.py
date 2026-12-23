@@ -83,6 +83,8 @@ def run_once(
 
         caps = venue.capabilities()
         orders = strategy.decide(rec.account, caps)
+        if refused := getattr(strategy, "refused", None):  # by the pre-trade check (B191)
+            record["refused"] = refused
         steps.append("decide")
 
         # Exits before entries (A5): a run that dies partway has already protected positions.

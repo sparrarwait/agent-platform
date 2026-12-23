@@ -16,8 +16,11 @@ Every order goes through the pre-trade check (gate.py, B191), as real ones will.
 Nothing here contacts a broker. The orders are never `order.*` events and the book is never
 `demo`, so they can't be taken for Trading 212's (B130, B160).
 
+Once practice orders are switched on (B193), one more portfolio starts, the practice account's twin,
+and this job writes the plan for the practice account from it. It still sends nothing.
+
     python -m agent_platform.investment.paper --config ... --folder ... --journal ... \\
-        --killswitch ... --settings ... --textfile-dir ...
+        --registry ... --names ... --tax ... --killswitch ... --settings ... --textfile-dir ...
 """
 
 from __future__ import annotations
@@ -33,14 +36,16 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from agent_platform import tax_check
 from agent_platform.appliance import killswitch
 from agent_platform.host import textfile
+from agent_platform.identity import registry
 from agent_platform.journal import Journal
 from agent_platform.reporting import check as database
 from agent_platform.reporting import daily_prices, prices
 from agent_platform.secrets import fetch
 
-from . import gate
+from . import gate, practice
 from .backtest import COST, MAX_INVESTED, MAX_NEW, MAX_POSITION, YEAR, Day, History, Prices, Settings
 from .venue import Side
 
@@ -247,21 +252,22 @@ def passed(answer: bytes) -> dict[str, Settings]:
     return found
 
 
+def newest_closes(folder: Path, day: str, wanted: set[str]) -> dict[str, tuple[str, float]]:
+    """Each share's last price as traded, up to `day`."""
+    out = {}
+    for ticker in wanted:
+        if rows := [r for r in daily_prices.joined(folder, ticker) if r["day"] <= day]:
+            out[ticker] = (rows[-1]["day"], rows[-1]["close"])
+    return out
+
+
 def ask_database(settings: Path) -> bytes:
     secret = fetch.fetch_secret(fetch.REPORTING_READER, fetch.load_settings(settings))
     return database.ask(*database.login(secret), PASSED)
 
 
-def before_the_next_open(day: str, now: datetime) -> bool:
-    """Whether what is decided on `day`'s prices can still be traded at the next open. After a
-    holiday the market opens later than this says, which only makes a new portfolio wait a day."""
-    after = date.fromisoformat(day) + timedelta(days=1)
-    while after.weekday() >= 5:
-        after += timedelta(days=1)
-    return now < datetime(after.year, after.month, after.day, 9, 30, tzinfo=daily_prices.NEW_YORK)
-
-
-def advance(journal: Journal, folder: Path, ask: Callable[[], bytes], now: datetime) -> tuple[str, dict[str, dict[str, Any]]]:
+def advance(journal: Journal, folder: Path, ask: Callable[[], bytes], now: datetime,
+            twin: bool = False) -> tuple[str, dict[str, dict[str, Any]]]:
     """Work through every day that has arrived. Returns a line for the log and the portfolios."""
     current = books(journal)
     done = min((b["day"] for b in current.values()), default=None)  # they differ if the last run was cut short
@@ -285,11 +291,13 @@ def advance(journal: Journal, folder: Path, ask: Callable[[], bytes], now: datet
             note = f"; {m.days[day]} isn't complete yet"
             break
         # A new portfolio never starts in the past: its first purchases must still be to come.
-        if day == len(m.days) - 1 and not before_the_next_open(m.days[day], now):
+        if day == len(m.days) - 1 and now >= practice.next_open(m.days[day]):
             note = "; too late in the day for a new portfolio, so any new one starts with the next day's prices"
         elif day == len(m.days) - 1:
             if FIRST_BOOK not in current:
                 current[FIRST_BOOK] = opening(Settings())
+            if twin and practice.TWIN not in current:  # the same rules, from today, so the two can be compared
+                current[practice.TWIN] = opening(Settings())
             try:
                 known = {tuple(b["settings"]) for b in current.values()}
                 for name, settings in passed(ask()).items():
@@ -337,7 +345,7 @@ def live(config: Path) -> bool:
 
 def main(argv: list[str] | None = None, ask: Callable[[Path], bytes] = ask_database) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.investment.paper", description=__doc__.splitlines()[0])
-    for name in ("config", "folder", "journal", "killswitch", "settings", "textfile-dir"):
+    for name in ("config", "registry", "names", "tax", "folder", "journal", "killswitch", "settings", "textfile-dir"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args(argv)
     at = datetime.now(UTC).isoformat(timespec="seconds")
@@ -348,8 +356,20 @@ def main(argv: list[str] | None = None, ask: Callable[[Path], bytes] = ask_datab
         if killswitch.is_engaged(args.killswitch):
             print(f"{at} the kill switch is on; the missed days are worked through afterwards")
             return 0
+        now = datetime.now(UTC)
+        gateway = registry.load(args.registry).broker_gateway
         with Journal(args.journal) as journal:
-            line, current = advance(journal, args.folder, lambda: ask(args.settings), datetime.now(UTC))
+            line, current = advance(journal, args.folder, lambda: ask(args.settings), now, twin=gateway.orders_on)
+            if gateway.orders_on:
+                try:
+                    twin = current.get(practice.TWIN)
+                    line += "; " + practice.write_plan(
+                        journal, twin, practice.check_names(json.loads(args.names.read_text())),
+                        lambda wanted: newest_closes(args.folder, twin["day"], wanted),
+                        lambda: daily_prices.pound(args.folder), now, tax_check.load(args.tax),
+                        gateway.max_quantity)
+                except (practice.PracticeError, prices.PriceError) as exc:
+                    line += f"; NO PRACTICE PLAN: {exc}"
         record(args.textfile_dir, current)
     except (PaperError, prices.PriceError, OSError, ValueError, KeyError) as exc:
         print(f"{at} FAIL  {type(exc).__name__}: {exc}", file=sys.stderr)
