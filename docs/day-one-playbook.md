@@ -136,11 +136,12 @@ build.
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160 to B163 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
-| | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, B190 to B192, S1 to S15, X4 | partly built |
+| | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, B190 to B194, S1 to S15, X4 | partly built |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
 | 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
 | | `crazy-dave`, the strategy hunter | B200 to B203 | built |
 | | `architecture-scout`, the map of the field | B210 to B214 | built |
+| | The model registry, its tests, `model-scout` and model trials | B215 to B219 | built |
 | | `newsletter`, more SRE agents | none agreed yet | planned |
 | 8 The loop | Fitness functions, optimise, recurse | | not started |
 
@@ -285,10 +286,12 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
   prices are built, and `config/paper-portfolios.yaml` switches them on (Chris, 23 December 2026).
   They need the first full price history loaded and a playbook run. The first portfolio starts
   on the next complete trading day; `/var/log/agent-platform/paper.log` says so.
-- **Second half, practice orders,** still to build: matching our share names to Trading 212's,
-  dollars to pounds, `tax_check` before each order, how a stop works at the broker, and the
-  `order.*` events for `execution` (B161). It starts after 6a's seven clean days, the key's move
-  below, and Chris's word.
+- **Second half, practice orders (B193, B194):** built and switched off. The switch is
+  `broker_gateway` in `config/agents.yaml`. It waits for 6a's seven clean days, the list of names
+  and the key's move below, and Chris's word.
+- **Before the key moves, make the list of names.** Run `./scripts/practice-names.sh` on the Mac,
+  away from 06:30. It only reads, from inside the `execution` container. What it prints goes in
+  `config/practice-shares.yaml`, in a pull request.
 - **Account link:** the platform starts placing orders with the demo key (B162), demo only.
 - **First, move the key to the gateway (B163).** Do it while the platform still places no orders:
   1. In one pull request, set `broker_gateway.live: true` in `config/agents.yaml` with no orders
@@ -354,12 +357,20 @@ Each is a single increment through the same loop, added when it serves the frame
 - **`architecture-scout`** (B210 to B214): maps who matters in this field on the 1st of each month,
   and suggests up to three changes to the platform. Nine sites change the gateway's settings, so the
   install follows the usual order: kill switch on, playbook, `scripts/gateway-test.sh`, kill switch
-  off. It is switched off until Chris agrees. The first run after that starts with the playbook, or
-  up to an hour later, and takes up to an hour. **Pass:** `/var/log/agent-platform/architecture-scout.log`
+  off. The first run starts with the playbook, or up to an hour later because the kill switch is on
+  for the install, and takes up to an hour. **Pass:** `/var/log/agent-platform/architecture-scout.log`
   says how many people are on the map and that the page is built, and the "AI field map" link on the
   home page opens it. Check that few or no problems are counted: four of the sites could only be
   tested with made-up pages.
-  Thirty days after switching it on, review its sources (B214).
+  Thirty days after that install, review its sources (B214).
+- **The model registry** (B215 to B219): what every model scored, which job each does, and a monthly look
+  for better ones. Two new sites for `model-scout` change the gateway's settings, so the install
+  follows the usual order: kill switch on, playbook, `scripts/gateway-test.sh`, kill switch off. Then
+  `./scripts/reporting-db.sh app` for the Models page. **Pass:** `/var/log/agent-platform/model-scout.log`
+  says it is switched off and nothing was read; the morning after, `eval-readers.log` ends with a scored run,
+  and the Models page shows the models with their scores. `model-scout` stays off until its threat card's
+  `before_live` list is empty. A trial of a new model is
+  `./scripts/model-trial.sh`, one model at a time, each with Chris's yes.
 - **Later ideas**, each through a decision first: signed actions for bank access,
   the spend recommendation engine, ServiceNow.
 

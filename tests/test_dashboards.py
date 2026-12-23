@@ -99,6 +99,8 @@ def test_appliance_dashboard_counts_the_platforms_tokens():
     panels = {p["title"]: p["targets"] for p in load(GRAFANA / "dashboards" / "appliance.json")["panels"]}
     assert 'where="local"' in panels["Local model tokens, 30 days"][0]["expr"]
     assert 'where="claude"' in panels["Claude tokens, 30 days"][0]["expr"]
+    # Read at this moment: over a day's range, Grafana's last point can be five minutes old.
+    assert all(panels[t][0]["instant"] is True for t in ("Local model tokens, 30 days", "Claude tokens, 30 days"))
     local, claude = (t["expr"] for t in panels["Tokens each day"])
     assert "litellm" not in local and "vllm" not in claude
     assert claude.count("litellm_") == claude.count('{requested_model!="local"}')

@@ -1,9 +1,9 @@
-"""What the reporting app shows beside the journal (decisions B125, B127, B175 and B176).
+"""What the reporting app shows beside the journal (decisions B125, B127, B175, B176 and B216).
 
 Two halves, because they are known in different places:
 
-- `from_checkout`: the agent register, the strategy cards and the change log, read from the
-  repository when the playbook runs, so they describe the commit the Mac is running.
+- `from_checkout`: the agent register, the model registry, the strategy cards and the change log, read
+  from the repository when the playbook runs, so they describe the commit the Mac is running.
 - `daily`: how busy each host was and when each scheduled job last worked, one row a day, asked of
   Prometheus on the Mac each night. Summaries only, never raw series.
 
@@ -97,6 +97,23 @@ def agents(reg: registry.Registry) -> list[dict]:
     return out
 
 
+def models(root: Path, reg: registry.Registry) -> dict[str, list[dict]]:
+    """The model registry, and which agents keep to B215 (B216). Scores come from the journal instead."""
+    from agent_platform.models import catalogue, compare  # noqa: PLC0415 - as with PyYAML below
+
+    held = catalogue.load(root / "config" / "models.yaml")
+    catalogue.check_agents(held, reg)
+    # A score only compares with others from the same questions, so the page says which are today's.
+    questions = {t: compare.load_test(t, root / "config").sha256 for t in compare.TESTS}
+    standing = {a.name: catalogue.standing(held, a) for a in reg.agents.values() if a.live}
+    return {
+        "models": [{**m, "checked": m["checked"].isoformat()} for m in held.models],
+        "model_tests": [{**t, "questions": questions.get(t["id"])} for t in held.tests],
+        "model_jobs": held.jobs,
+        "model_agents": [{"agent": name, "standing": s, "why": why} for name, (s, why) in standing.items()],
+    }
+
+
 def decision_states(root: Path) -> dict[str, tuple[str, str]]:
     """Each decision's status in the log and its state in enforcement.yaml."""
     import yaml  # noqa: PLC0415 - only the checkout is read with PyYAML
@@ -166,9 +183,9 @@ def from_checkout(root: Path) -> dict:
     log = changes(root)
     if not log:
         raise FactsError("the checkout has no commits")
+    reg = registry.load(root / "config" / "agents.yaml")
     return {
-        "commit": log[0]["sha"], "commit_at": log[0]["at"],
-        "agents": agents(registry.load(root / "config" / "agents.yaml")),
+        "commit": log[0]["sha"], "commit_at": log[0]["at"], "agents": agents(reg), **models(root, reg),
         "strategies": strategies(root), "changes": log,
     }
 

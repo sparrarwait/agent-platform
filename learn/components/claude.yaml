@@ -24,6 +24,11 @@ fails:
     then: The answer is refused. It isn't tidied up and used.
 fails_note: Nothing essential depends on Claude. The platform gets less clever without it, and no less safe.
 decisions:
+  - id: B215
+    question: When should Claude be asked at all?
+    chose: Only for judgement. Local models read and summarise, and code does the scoring. Each agent that pays for Claude must name the judgement it is buying.
+    gave_up: Better writing and fewer slips in the routine work.
+    otherwise: Work would drift to Claude because it is easier, and you couldn't say what you were paying for. As local models improve on the same tests, more jobs move to the Mac.
   - id: B107
     question: Which work should go where?
     chose: The cheapest place that can do it well. That means free capacity first, then the Mac, then Claude.

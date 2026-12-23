@@ -60,9 +60,10 @@ MAX_REASON = 500
 NOTE_LIFE = timedelta(minutes=10)
 # Per agent, so a looping agent can't fill the journal or flood the phone (B120).
 LIMITS = {"requests": (300, 60.0), "events": (60, 60.0), "notes": (10, 3600.0)}
-# What an agent may write besides its own kinds (B161). No order.* kinds: no order
-# is placed until M2 (B162), so one in the journal before then could only be a mistake or a lie.
+# What an agent may write besides its own kinds (B161). The order.* kinds are added only while
+# practice orders are switched on (B193): before that, one could only be a mistake or a lie.
 EXTRA_KINDS = {"execution": frozenset({"investment.run", "reconcile.clean", "reconcile.halted"})}
+ORDER_KINDS = {"execution": frozenset({"order.intended", "order.submitted", "order.rejected", "order.resolved"})}
 CALLER = re.compile(r"spiffe://platform/agent/([a-z][a-z0-9-]{0,30})")
 ALERT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 
@@ -239,10 +240,12 @@ class Service:
     def add_event(self, agent: registry_mod.Agent, data: dict[str, Any], now: datetime) -> dict[str, Any]:
         self.limiter.check(agent.name, "events")
         kind, payload = data.get("kind"), data.get("payload")
-        # Its own kinds, and for execution its runs and reconciliations (B161). No agent can
-        # write an order or a kill switch event.
-        if not isinstance(kind, str) or not (kind.startswith(_own_kinds(agent))
-                                             or kind in EXTRA_KINDS.get(agent.name, ())):
+        # Its own kinds, and for execution its runs, reconciliations (B161) and, once they are
+        # switched on, its orders (B193). No agent can write a kill switch event.
+        allowed = EXTRA_KINDS.get(agent.name, frozenset())
+        if self._verifier and self._verifier.registry.broker_gateway.orders_on:
+            allowed |= ORDER_KINDS.get(agent.name, frozenset())
+        if not isinstance(kind, str) or not (kind.startswith(_own_kinds(agent)) or kind in allowed):
             raise Refused(403, f"{agent.name} may not add this kind of event")
         if not isinstance(payload, dict) or {"at", "agent", "kind", "seq"} & set(payload):
             raise Refused(400, "payload must be an object without at, agent, kind or seq")

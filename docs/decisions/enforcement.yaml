@@ -512,7 +512,7 @@ B118:
   state: planned
   tests:
     - test_ops_agent.py::test_a_call_is_recorded_with_its_tokens_cost_and_hash
-  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. Still to build are the long-context cases in config/model-eval.yaml and the budget-fill digest alert.
+  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. The long documents are built (B217). Still to build is the budget-fill digest alert.
 B119:
   state: deployed
   tests:
@@ -614,7 +614,7 @@ B134:
   tests:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_sweeps.py::test_every_variant_is_recorded_or_the_piece_fails
-  review: The dashboard shows a full day at 80% or more on the real database. The question list has to grow to keep it there.
+  review: The dashboard shows a full day at 80% or more on the real database while questions are waiting (B230).
 B135:
   state: built
   tests:
@@ -966,6 +966,26 @@ B192:
     - test_paper.py::test_new_days_join_the_old_across_a_dividend_or_split
     - test_paper.py::test_nothing_is_decided_on_half_a_day
   review: The first night on the Mac shows whether every share is in before New York opens.
+B193:
+  state: built
+  tests:
+    - test_practice.py::test_practice_orders_are_switched_off
+    - test_practice.py::test_execution_may_record_orders_only_while_they_are_on
+    - test_practice.py::test_a_sound_plan_is_handed_over_once
+    - test_practice.py::test_two_runs_that_saw_the_same_plan_place_it_once
+    - test_practice.py::test_the_pre_trade_check_looks_again
+    - test_execution_agent.py::test_only_the_order_jobs_run_looks_for_a_plan
+    - test_execution_agent.py::test_runs_of_the_agent_wait_for_each_other
+    - test_practice.py::test_a_changed_account_or_an_old_plan_stops_the_run
+    - test_practice.py::test_no_plan_without_this_mornings_clean_check
+    - test_practice.py::test_names_are_matched_only_when_there_is_exactly_one
+    - test_practice.py::test_a_bad_answer_about_the_pound_leaves_no_rate
+  review: Before practice orders are switched on, a person reads the list of names beside Trading 212's, and checks that the free Tiingo plan answers for the pound.
+B194:
+  state: built
+  tests:
+    - test_practice.py::test_a_share_the_twin_no_longer_holds_is_sold_whole
+  review: Before real money, a person compares the practice account's selling prices with the twin's.
 B200:
   state: built
   tests:
@@ -992,7 +1012,7 @@ B203:
   tests:
     - test_crazy_dave.py::test_an_idea_only_ever_reaches_its_own_list
 B205:
-  state: built
+  state: deployed
   tests:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_dashboards.py::test_appliance_dashboard_counts_the_platforms_tokens
@@ -1054,3 +1074,57 @@ B222:
     - test_update.py::test_a_value_of_the_wrong_shape_is_never_written
     - test_update.py::test_the_address_is_saved_but_never_shown_or_logged
     - test_update.py::test_a_failed_look_up_keeps_what_is_saved
+B215:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_every_agent_with_claude_money_names_the_judgement_it_pays_for
+    - test_models_catalogue.py::test_whether_an_agent_keeps_to_the_principle_is_worked_out
+    - test_models_catalogue.py::test_the_live_agents_as_they_stand
+  review: At each monthly model check, a person looks at whether a job Claude does could move to the Mac.
+B216:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_the_registry_names_the_models_that_are_really_running
+    - test_models_catalogue.py::test_a_mistake_in_the_registry_is_refused
+    - test_reporting_app.py::test_the_model_registry_reaches_the_app_without_typed_scores
+B217:
+  state: built
+  tests:
+    - test_models_compare.py::test_exact_instructions_are_a_sample_of_ifeval_with_every_rule_in_use
+    - test_models_compare.py::test_each_rule_is_marked_by_code
+    - test_models_compare.py::test_long_documents_hide_one_fact_at_three_depths_with_and_without_similar_ones
+    - test_readers_eval.py::test_every_bad_answer_is_caught
+    - test_readers_eval.py::test_a_nightly_run_scores_each_agent_apart
+    - test_models_catalogue.py::test_the_agents_that_read_the_web_have_a_test_for_each_of_their_jobs
+B218:
+  state: built
+  tests:
+    - test_model_scout.py::test_code_drops_what_cannot_be_used
+    - test_model_scout.py::test_each_page_is_read_alone_by_the_macs_own_model
+    - test_model_scout.py::test_the_report_holds_the_whole_list_and_the_suggestions
+    - test_model_scout.py::test_it_is_switched_off_until_chris_agrees
+  review: Its reader for Hugging Face is tested on made-up answers only. Check it against the real site before switching it on.
+B219:
+  state: built
+  tests:
+    - test_model_trial.py::test_the_candidate_is_tested_alone_and_the_usual_model_comes_back
+    - test_model_trial.py::test_the_usual_model_comes_back_whatever_goes_wrong
+    - test_model_trial.py::test_the_candidate_gets_the_usual_settings_on_a_port_no_agent_is_sent_to
+    - test_model_trial.py::test_a_trial_is_not_mistaken_for_a_bad_night
+  review: The first trial on the Mac shows whether launchd, the download and the way back work as the tests assume.
+B230:
+  state: built
+  tests: [test_alerting.py::test_rule_unit_tests_pass]
+  review: No alert fires on a day when the database is under 80% and the watchman dashboard shows no pieces left. The Mac's own target band, and useful results per hour, are not charted yet.
+B231:
+  state: planned
+  review: Not built yet. When built, add tests that all five parts are checked, that a critical or high flaw in something live reaches Telegram and others don't, that a late fix raises an alert, and that nothing is installed without Chris's yes.
+B232:
+  state: planned
+  review: Not built yet. When built, add tests that the app listens only on 127.0.0.1, refuses a request without a sign-in or from another page, can write only its own files, and shows an item's text as plain words.
+B233:
+  state: planned
+  review: Not built yet. When built, add tests that no request can start a build or reach an agent, that an analysis asks Claude at most once, and that the app holds no key that can start Claude.
+B234:
+  state: planned
+  review: Not built yet. When built, add tests that Claude's review never changes a score, that an analysis Chris hasn't agreed with is never proposed as a test, that at most three are proposed a week, and that some of Claude's answers are made without the model's.

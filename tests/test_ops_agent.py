@@ -114,10 +114,10 @@ def test_ops_has_no_way_out_and_a_small_claude_budget():
     assert set(OPS.services) == set(SERVICES) - {"journal-own"}  # it has the whole journal
     assert {n: a.services for n, a in REGISTRY.agents.items() if n != "ops" and a.services} == {
         "execution": ("journal",), "news": ("journal-own",), "chaos": ("journal-own",), "crazy-dave": ("journal-own",),
-        "architecture-scout": ("journal-own",)}
+        "architecture-scout": ("journal-own",), "model-scout": ("journal-own",)}
 
 
-@pytest.mark.parametrize("name", ["ops", "news", "crazy-dave", "architecture-scout"])
+@pytest.mark.parametrize("name", ["ops", "news", "crazy-dave", "architecture-scout", "model-scout"])
 def test_the_container_can_reach_only_envoy_and_write_only_its_public_key(name):
     service = yaml.safe_load((ROOT / "mac" / "agents" / "compose.yaml").read_text())["services"][name]
     assert service["networks"] == ["agents"] and "ports" not in service and "env_file" not in service

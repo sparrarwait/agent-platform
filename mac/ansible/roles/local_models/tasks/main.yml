@@ -18,11 +18,12 @@
 
 - name: Deploy the model comparison cases as JSON (read by agent_platform.models.compare)
   ansible.builtin.copy:
-    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../config/model-eval.yaml') | from_yaml | to_nice_json }}"
-    dest: "{{ deploy_root }}/config/model-eval.json"
+    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../config/' ~ item ~ '.yaml') | from_yaml | to_nice_json }}"
+    dest: "{{ deploy_root }}/config/{{ item }}.json"
     owner: root
     group: wheel
     mode: "0644"
+  loop: [model-eval, model-eval-instructions]
   become: true
 
 - name: vllm-metal serving the chosen model on 127.0.0.1

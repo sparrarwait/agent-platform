@@ -39,6 +39,11 @@ decisions:
     chose: When it beats the best result from as many tries on shuffled prices, at least 95 times in 100.
     gave_up: Exciting results. Most candidates fail.
     otherwise: If you try thousands of ideas, some will look brilliant by luck. Picking the top of the table would be picking the luckiest.
+  - id: B230
+    question: Is it a fault if the database isn't busy?
+    chose: No. The gap below its target is free time. It only raises an alert if strategy tests were waiting all day and it still wasn't busy.
+    gave_up: A nudge every time there is room for more work. You have to look at the chart for that.
+    otherwise: Finishing the work, or making it faster, would have looked like something going wrong.
   - id: B18
     question: May data from here go to ServiceNow?
     chose: Yes, to your own employee instance. You confirmed that this is allowed.
@@ -55,7 +60,7 @@ deeper:
   - heading: Two kinds of database work
     text: Recording events means many tiny writes that must never be lost. Analysis means a few huge questions over everything. A system tuned for one is poor at the other, so most organisations keep two and copy between them, as this one does.
   - heading: Why keep it busy?
-    text: The free database includes a fixed amount of computing that is lost if it isn't used, so it has a target of 80% through the day. Only work with a saved, useful result counts towards it.
+    text: The free database includes a fixed amount of computing that is lost if it isn't used, so it has a target of 80% through the day. The gap below it is free time to fill, and only work with a saved, useful result counts.
 reading:
   - title: The difference between OLAP and OLTP
     by: Amazon Web Services

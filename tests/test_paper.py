@@ -14,7 +14,7 @@ import pytest
 import yaml
 from test_mac_ansible import _plist
 
-from agent_platform.investment import backtest, gate, paper
+from agent_platform.investment import backtest, gate, paper, practice
 from agent_platform.investment.backtest import RANGES, SAMPLE_SETTINGS, History, Prices, Settings
 from agent_platform.investment.gate import Proposal
 from agent_platform.investment.reconcile import clean_streak
@@ -167,10 +167,10 @@ def test_a_new_portfolio_waits_if_the_next_open_has_passed(tmp_path, journal, se
 
 
 def test_the_next_open_skips_the_weekend_and_follows_new_yorks_clock():
-    assert paper.before_the_next_open("2026-12-22", datetime(2026, 12, 23, 14, 29, tzinfo=UTC))
-    assert not paper.before_the_next_open("2026-12-22", datetime(2026, 12, 23, 14, 30, tzinfo=UTC))
-    assert paper.before_the_next_open("2026-12-25", datetime(2026, 12, 28, 14, 29, tzinfo=UTC))
-    assert not paper.before_the_next_open("2026-07-01", datetime(2026, 7, 2, 13, 30, tzinfo=UTC))
+    assert datetime(2026, 12, 23, 14, 29, tzinfo=UTC) < practice.next_open("2026-12-22")
+    assert datetime(2026, 12, 23, 14, 30, tzinfo=UTC) >= practice.next_open("2026-12-22")
+    assert datetime(2026, 12, 28, 14, 29, tzinfo=UTC) < practice.next_open("2026-12-25")
+    assert datetime(2026, 7, 2, 13, 30, tzinfo=UTC) >= practice.next_open("2026-07-01")
 
 
 def test_a_run_cut_short_is_finished_by_the_next(tmp_path, journal, series, monkeypatch):
@@ -244,7 +244,7 @@ def test_switched_off_means_nothing_happens(tmp_path, capsys):
     config = tmp_path / "c.json"
     config.write_text('{"live": false}')
     args = ["--config", str(config)]
-    for name in ("folder", "journal", "killswitch", "settings", "textfile-dir"):
+    for name in ("registry", "names", "tax", "folder", "journal", "killswitch", "settings", "textfile-dir"):
         args += [f"--{name}", str(tmp_path / name)]
     assert paper.main(args) == 0 and "switched off" in capsys.readouterr().out
     assert not (tmp_path / "journal").exists() and not (tmp_path / "textfile-dir").exists()
@@ -256,7 +256,7 @@ def test_the_kill_switch_stops_the_portfolios(tmp_path, capsys):
     config = tmp_path / "c.json"
     config.write_text('{"live": true}')
     args = ["--config", str(config)]
-    for name in ("folder", "journal", "killswitch", "settings", "textfile-dir"):
+    for name in ("registry", "names", "tax", "folder", "journal", "killswitch", "settings", "textfile-dir"):
         args += [f"--{name}", str(tmp_path / name)]
     assert paper.main(args) == 0, "no switch file reads as on"
     assert "kill switch is on" in capsys.readouterr().out and not (tmp_path / "journal").exists()

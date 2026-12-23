@@ -35,7 +35,7 @@ parts:
     what: Small programs that each do one job, using a model when judgement is needed. Each runs in its own sealed box (a container) with no way out except the gateway.
     without: There would be nothing to do the work. Everything else here exists to help the agents or to limit them.
     decisions: [B42, B47, B114]
-    covers: {containers: [ops, news, crazy-dave, architecture-scout, execution, chaos], roles: [agents, colima]}
+    covers: {containers: [ops, news, crazy-dave, architecture-scout, model-scout, execution, chaos], roles: [agents, colima]}
 
   - id: gateway
     name: Gateway

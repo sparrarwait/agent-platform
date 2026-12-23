@@ -48,7 +48,7 @@ decisions:
     otherwise: Sending it again could buy the same shares twice.
   - id: B161
     question: What may it write in the journal?
-    chose: That it ran, and whether the records matched. It can't record an order yet.
+    chose: That it ran, and whether the records matched. It can't record an order until practice orders are switched on.
     gave_up: Nothing today.
     otherwise: It could invent a trade, or an entry about the kill switch, and the record would no longer be evidence.
   - id: B162
