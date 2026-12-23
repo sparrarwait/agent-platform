@@ -1,0 +1,246 @@
+# The learning area's map (decision B180): every part of the platform, and the journeys through it.
+#
+# Written for someone who runs the platform and doesn't write code. Say what a part is for before
+# saying what it is. {cap}, {minutes} and the other names in curly brackets are filled in from the
+# real settings when the page is built, so a number here can't go out of date.
+#
+# `covers` names the containers (compose services) and playbook roles a part explains. A test fails
+# if one is missing, so nothing new can be installed without a place on the map.
+# `open` is where to see the live thing on the Mac, if there is such a place.
+# `page` names the part's full page in learn/components/, once it is written.
+
+parts:
+  - id: you
+    name: You
+    zone: you
+    at: [45, 14]
+    what: You approve what changes, read what the platform produces, and hold the only way to turn the agents back on.
+    without: Nothing that spends money or changes the live systems goes ahead without a person.
+    decisions: [B154, B104]
+
+  - id: monitoring
+    name: Monitoring
+    zone: mac
+    at: [45, 112]
+    open: http://localhost:3000
+    what: Measures everything on the Mac, keeps the logs, draws the Grafana dashboards and raises the alarm when a number looks wrong.
+    without: Things would break quietly, and you would find out when something was missing.
+    decisions: [B8, B99, B100]
+    covers: {containers: [prometheus, alertmanager, loki, alloy, grafana], roles: [monitoring]}
+
+  - id: agents
+    name: Agents
+    zone: mac
+    at: [265, 112]
+    what: Small programs that each do one job, using a model when judgement is needed. Each runs in its own sealed box (a container) with no way out except the gateway.
+    without: There would be nothing to do the work. Everything else here exists to help the agents or to limit them.
+    decisions: [B42, B47, B114]
+    covers: {containers: [ops, news, execution], roles: [agents, colima]}
+
+  - id: gateway
+    name: Gateway
+    zone: mac
+    at: [485, 112]
+    page: gateway
+    what: The only door out for the agents. It checks who is asking and whether that is allowed, then passes the request on or refuses it.
+    without: Each agent would have to police itself, and one bad answer from a model could reach the internet, your money or your secrets.
+    decisions: [B7, B49, B151]
+    covers: {containers: [envoy, opa, killswitch, litellm], roles: [appliance]}
+
+  - id: journal
+    name: Journal
+    zone: mac
+    at: [45, 222]
+    what: The permanent record of what every agent did. Entries can be added but never changed, and each one is locked to the one before it, so tampering shows.
+    without: You couldn't prove what happened or why, and the agents would have no memory between runs.
+    decisions: [B39, B132]
+
+  - id: identity
+    name: Identity
+    zone: mac
+    at: [265, 222]
+    what: Gives each agent a pass (a certificate) that lasts {minutes} minutes. The key behind every pass is sealed inside the Mac's own chip and can't be copied out.
+    without: The gateway couldn't tell one agent from another, so it couldn't give them different rights.
+    decisions: [B6, B46, B83]
+
+  - id: local-model
+    name: Local model
+    zone: mac
+    at: [485, 222]
+    what: A smaller AI model running on the Mac itself. It costs nothing per question and nothing leaves the house, so it does most of the reading and writing.
+    without: Every question would go to Claude, and the ${cap} a month would run out quickly.
+    decisions: [B11, B53, B54]
+    covers: {roles: [local_models]}
+
+  - id: jobs
+    name: Scheduled jobs
+    zone: mac
+    at: [45, 332]
+    what: Plain programs that run at set times, with no AI in them. They make backups, copy data to Oracle, fetch secrets and share prices, and check the Mac's own security.
+    without: Backups and checks would depend on someone remembering them.
+    decisions: [B30, B80, B112, B132]
+    covers: {roles: [backup, reporting, analytics, secrets, attestation]}
+
+  - id: services
+    name: Front desk
+    zone: mac
+    at: [265, 332]
+    what: The few things an agent may ask the Mac itself to do, which are to write in the journal, send you a note, or turn the kill switch on. In the code it is called platformd.
+    without: Agents would need direct access to the Mac's files, which is far more than they need.
+    decisions: [B48, B150, B166]
+    covers: {roles: [platformd]}
+
+  - id: mac-locks
+    name: The Mac's locks
+    zone: mac
+    at: [485, 332]
+    what: The Mac's own protection, which includes an encrypted disk, no remote login, and a separate account that runs the platform with no administrator rights.
+    without: Anyone who got into the Mac could walk around every other control.
+    decisions: [B27, B28, B56]
+    covers: {roles: [hardening, platform_user]}
+
+  - id: websites
+    name: Websites
+    zone: outside
+    at: [765, 112]
+    what: The few sites an agent may read. Each agent has its own short list, and anything off the list is refused.
+    without: The news agent would have nothing to read.
+    decisions: [B47, B168]
+
+  - id: claude
+    name: Claude
+    zone: outside
+    at: [765, 197]
+    what: The strongest model, kept for the decisions that matter. It is paid for by use, with a ${cap} monthly limit.
+    without: The harder judgements would fall to the local model, which made mistakes in its tests.
+    decisions: [B50, B107, B169]
+
+  - id: trading212
+    name: Trading 212
+    zone: outside
+    at: [765, 282]
+    what: The broker. Only one agent may reach it, and today only the practice account, to check that it matches our own record.
+    without: The investment side would stay on paper.
+    decisions: [B95, B160, B163]
+
+  - id: telegram
+    name: Telegram
+    zone: outside
+    at: [765, 367]
+    what: How something urgent reaches your phone. Anything that can wait stays in Grafana.
+    without: You would only learn about a problem when you next looked.
+    decisions: [B17, B99]
+
+  - id: backups
+    name: Storage
+    zone: oracle
+    at: [45, 540]
+    what: Locked storage in Oracle's London data centre. Backups there can't be deleted for 30 days, even by an administrator.
+    without: One failed disk or one theft would lose the record.
+    decisions: [B37, B112, B132]
+
+  - id: reporting
+    name: Reporting database
+    zone: oracle
+    at: [265, 540]
+    what: A nightly copy of the journal in Oracle's database. It feeds the reports you read, and tests strategy ideas on past prices.
+    without: Heavy analysis would compete with the agents for the Mac.
+    decisions: [B35, B124, B135]
+
+  - id: watchman
+    name: Watchman
+    zone: oracle
+    at: [485, 540]
+    what: A small computer in Oracle that expects to hear from the Mac every minute and messages you if it goes quiet. It also gives the platform one fixed address for the broker.
+    without: If the Mac died, the thing that should tell you would have died with it.
+    decisions: [B9, B38, B45]
+
+  - id: vault
+    name: Vault
+    zone: oracle
+    at: [765, 540]
+    what: The one master copy of the keys and passwords the platform uses. The Mac fetches working copies, and agents don't see them. The one exception is the practice trading key.
+    without: Secrets would end up scattered through files, with no single place to replace them.
+    decisions: [B5, B61, B80]
+
+  - id: repo
+    name: The code, on GitHub
+    zone: base
+    at: [45, 668]
+    wide: true
+    what: Everything on this map is built from files on GitHub. A change is proposed, tested and merged there, then installed on the Mac by a playbook, which is a script that sets the machine up the same way every time.
+    without: No one could say for certain how the platform was set up, or rebuild it.
+    decisions: [B2, B3, B22, B62]
+
+  - id: network
+    name: The private network
+    zone: base
+    at: [505, 668]
+    wide: true
+    what: An encrypted private network, Tailscale, that joins the Mac, your devices and Oracle. Nothing at home or in Oracle listens to the open internet.
+    without: Something would have to be opened to the internet, and anyone could knock on it.
+    decisions: [B4, B33, B34]
+
+# How the parts are joined. `via` lists the corners of the line, in the map's own units.
+links:
+  - {id: agents-gateway, from: agents, to: gateway, via: [[415, 142], [485, 142]]}
+  - {id: gateway-websites, from: gateway, to: websites, via: [[635, 130], [765, 130]]}
+  - {id: gateway-claude, from: gateway, to: claude, via: [[635, 148], [735, 148], [735, 227], [765, 227]]}
+  - {id: gateway-local, from: gateway, to: local-model, via: [[560, 172], [560, 222]]}
+  - {id: gateway-services, from: gateway, to: services, via: [[485, 160], [450, 160], [450, 362], [415, 362]]}
+  - {id: gateway-watchman, from: gateway, to: watchman, via: [[635, 163], [656, 163], [656, 515], [585, 515], [585, 540]]}
+  - {id: watchman-trading212, from: watchman, to: trading212, via: [[635, 570], [712, 570], [712, 312], [765, 312]]}
+  - {id: identity-agents, from: identity, to: agents, via: [[340, 222], [340, 172]]}
+  - {id: services-journal, from: services, to: journal, via: [[265, 362], [230, 362], [230, 252], [195, 252]]}
+  - {id: jobs-journal, from: jobs, to: journal, via: [[120, 332], [120, 282]]}
+  - {id: jobs-backups, from: jobs, to: backups, via: [[120, 392], [120, 540]]}
+  - {id: backups-reporting, from: backups, to: reporting, via: [[195, 570], [265, 570]]}
+  - {id: monitoring-you, from: monitoring, to: you, via: [[90, 112], [90, 66]]}
+  - {id: monitoring-telegram, from: monitoring, to: telegram, via: [[160, 112], [160, 92], [692, 92], [692, 397], [765, 397]]}
+  - {id: telegram-you, from: telegram, to: you, via: [[915, 397], [962, 397], [962, 40], [195, 40]]}
+
+journeys:
+  - id: alarm
+    name: An alarm goes off
+    colour: red
+    intro: This happened on 23 December 2026, in a drill with a pretend alert.
+    steps:
+      - {at: monitoring, links: [monitoring-telegram, telegram-you], text: "A number crosses a line and Monitoring raises an alert. Your phone gets it straight away. No AI is involved, so the alarm still works when the AI doesn't."}
+      - {at: agents, links: [identity-agents, agents-gateway], text: "Once a minute the `ops` agent asks what is ringing. To ask anything it must show its pass at the gateway."}
+      - {at: gateway, links: [agents-gateway], text: "The gateway checks the pass, the kill switch and the list of what `ops` may do. Reading alerts and logs is on the list, so `ops` collects its evidence."}
+      - {at: claude, links: [gateway-claude], text: "`ops` asks Claude what probably happened. The gateway adds the paid key on the way out, so `ops` never holds it. In the drill, Claude answered that the agents should be stopped."}
+      - {at: services, links: [gateway-services, services-journal], text: "Plain code checks that this alert is one that may stop the agents. Then `ops` records why, sends you a note and asks the front desk to turn the kill switch on."}
+      - {at: gateway, links: [agents-gateway], text: "From then on the gateway refuses every agent, `ops` included. No agent can turn the switch off again. Only a person at the Mac can."}
+
+  - id: digest
+    name: Your weekly digest is written
+    colour: blue
+    intro: This is how the `news` agent is built to work on a Sunday morning.
+    steps:
+      - {at: agents, links: [identity-agents, agents-gateway], text: "The `news` agent wakes up. It starts from nothing each week, with only its settings and its own past entries."}
+      - {at: websites, links: [gateway-websites], text: "It reads {news_sites} sites through the gateway. A link to anywhere else would be refused, even if an article told the agent to follow it."}
+      - {at: local-model, links: [gateway-local], text: "The local model sums up each article separately. This is the bulk of the work, and it is free and stays on the Mac."}
+      - {at: claude, links: [gateway-claude], text: "Claude sees only the summaries and the list of events. It is asked one thing, which is what deserves your one to two hours."}
+      - {at: journal, links: [gateway-services, services-journal], text: "The local model writes a line on each choice, code checks it, and the digest goes into the journal."}
+      - {at: you, links: [monitoring-you], text: "You read it in Grafana."}
+
+  - id: broker
+    name: The practice account is checked
+    colour: green
+    intro: Every morning at 06:30. It only reads. No order can be placed today.
+    steps:
+      - {at: jobs, links: [], text: "A scheduled job starts the `execution` agent for one run. The agent doesn't exist for the rest of the day."}
+      - {at: gateway, links: [agents-gateway], text: "The gateway lets `execution`, and no other agent, open a sealed connection to Trading 212's practice address."}
+      - {at: watchman, links: [gateway-watchman], text: "The connection leaves through the watchman, so Trading 212 always sees the same fixed address. The watchman passes it on and can't read inside."}
+      - {at: trading212, links: [watchman-trading212], text: "Trading 212 answers with the account's cash, holdings and orders."}
+      - {at: journal, links: [gateway-services, services-journal], text: "The agent compares that with our own record and writes down the result. If they disagree it stops until a person has looked."}
+
+  - id: night
+    name: The record is copied overnight
+    colour: amber
+    intro: No agent and no AI takes part in this.
+    steps:
+      - {at: jobs, links: [jobs-journal], text: "At 03:30 a job copies the journal. It restores the copy first, to prove that it works, before sending it anywhere."}
+      - {at: backups, links: [jobs-backups], text: "The backup goes to locked storage in Oracle, under a new name each night. The Mac can add files there but can't delete them."}
+      - {at: reporting, links: [backups-reporting], text: "At 04:15 a second copy is sent for reporting, and the database loads it. The copy only travels one way, so a fault in the reports can't damage the record."}
+      - {at: you, links: [], text: "Next morning the reporting app shows you the position as of last night."}

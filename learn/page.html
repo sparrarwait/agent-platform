@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>How the platform works</title>
+<meta name="claude:search" content="A learning area that explains a personal multi-agent platform to someone who doesn't code. It opens on a transit-style map of every part, with journeys to follow step by step, and a page for the gateway with a try-it panel, today's rules, decisions and what-if questions.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#f3f4f6);--soft:light-dark(#50545c,#b3b9c4);--rule:light-dark(#111,#6b7280);--hair:light-dark(#d5d8de,#2c323c);
+--mac:light-dark(#dfe9ff,#16233f);--out:light-dark(#fff0c2,#352a0c);--ora:light-dark(#ffe0dd,#3a1a19);--node:light-dark(#fff,#0e1116);
+--red:light-dark(#d81e18,#ff6058);--blue:light-dark(#0a5cff,#7aa5ff);--amber:light-dark(#a86400,#ffc02e);--green:light-dark(#007a44,#35cf86);--on:light-dark(#fff,#0e1116)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Avenir Next",Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+header{border-bottom:3px solid var(--rule)}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px}
+nav a{padding:14px 0 11px;color:var(--ink);text-decoration:none;font-weight:600;border-bottom:4px solid transparent}
+nav a[aria-current]{border-color:var(--red)}
+main{padding-bottom:72px}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:28px 0 10px}
+h2{font-size:27px;line-height:1.15;font-weight:800;margin:52px 0 8px;letter-spacing:-.01em}
+h3{font-size:18px;font-weight:700;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:19px;color:var(--soft)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:.9em;overflow-wrap:anywhere}
+a{color:var(--blue)}
+button,select{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:2px solid var(--rule);border-radius:22px;background:var(--bg);cursor:pointer;font-weight:600;text-align:left}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.lines{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.lines button{border-color:var(--c)}
+.lines button[aria-pressed=true]{background:var(--c);color:var(--on)}
+.board{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px;align-items:start}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:680px;height:auto}
+svg text{fill:var(--ink);font-weight:700;font-size:16.5px;text-anchor:middle}
+svg .z{font-size:15px;text-anchor:start;font-weight:600;fill:var(--soft)}
+.node{cursor:pointer;outline:none}
+.node rect{fill:var(--node);stroke:var(--rule);stroke-width:2}
+.node:hover rect{stroke-width:4}
+.node:focus-visible rect{stroke:var(--blue);stroke-width:5}
+.node.seen rect{stroke:var(--c);stroke-width:4}
+.node.now rect{fill:var(--c);stroke:var(--c)}.node.now text{fill:var(--on)}
+.link{fill:none;stroke:var(--soft);stroke-width:2.5;stroke-linejoin:round;opacity:.55}
+.link.seen{stroke:var(--c);stroke-width:5;opacity:.45}.link.now{stroke:var(--c);stroke-width:8;opacity:1}
+.panel{border-top:6px solid var(--c,var(--rule));padding-top:14px;min-height:380px}
+.panel h2{margin:0 0 8px}
+.panel .go{display:inline-block;margin:2px 0 14px;font-weight:700}
+.stepper{display:flex;gap:10px;margin:16px 0 0}
+dl{margin:0}dt{font-weight:700;margin-top:12px}dd{margin:0}
+.small{font-size:15px;color:var(--soft)}
+.rows{border-top:2px solid var(--rule);margin-top:14px}
+.rows>*{border-bottom:1px solid var(--hair);padding:14px 0}
+.row{display:grid;grid-template-columns:230px minmax(0,1fr);gap:4px 28px}
+.row p{margin:0}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:24px}
+.try{background:var(--mac);padding:24px;margin-top:22px}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+label{font-weight:700;font-size:15px}
+select{display:block;width:100%;min-height:46px;margin-top:4px;padding:8px 10px;border:2px solid var(--rule);border-radius:6px;background:var(--bg)}
+.gates{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:26px 0 0;padding:0}
+.gates li{border-top:10px solid var(--hair);padding:14px 16px 0 0;position:relative;color:var(--soft)}
+.gates li::before{content:"";position:absolute;top:-19px;left:0;width:28px;height:28px;border-radius:50%;background:var(--bg);border:5px solid var(--hair)}
+.gates b{display:block}
+.gates .yes{border-color:var(--green);color:var(--ink)}.gates .yes::before{border-color:var(--green);background:var(--green)}
+.gates .no{color:var(--ink)}.gates .no::before{border-color:var(--red);background:var(--red);border-radius:4px}
+.verdict{font-size:25px;font-weight:800;margin:22px 0 0;line-height:1.2}
+.verdict.y{color:var(--green)}.verdict.n{color:var(--red)}
+table{border-collapse:collapse;width:100%;margin-top:14px}
+th,td{text-align:left;vertical-align:top;padding:12px 18px 12px 0;border-bottom:1px solid var(--hair)}
+thead th{border-bottom:2px solid var(--rule)}
+details{padding:0!important}
+summary{cursor:pointer;font-weight:700;padding:14px 0;min-height:44px}
+details p{padding-bottom:6px}
+.tag{display:inline-block;font-size:14px;color:var(--soft);font-weight:600}
+[hidden]{display:none!important}
+@media(max-width:900px){.board,.three{grid-template-columns:minmax(0,1fr)}.panel{min-height:0;order:-1}.pick{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}.gates{grid-template-columns:minmax(0,1fr)}.gates li{border-top:0;border-left:8px solid var(--hair);padding:0 0 20px 26px}.gates li::before{top:0;left:-18px}
+.rules thead{display:none}.rules tr{display:block;padding:10px 0;border-bottom:1px solid var(--hair)}.rules td,.rules th{display:block;border:0;padding:3px 0}.rules td::before{content:attr(data-l) ": ";font-weight:700}}
+</style>
+</head>
+<body>
+<header><nav class="wrap" id="nav" aria-label="Pages"></nav></header>
+<main class="wrap" id="main"></main>
+<script id="content" type="application/json">__CONTENT__</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('content').textContent),$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const md=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*([^*]+)\*/g,'<em>$1</em>');
+const parts=Object.fromEntries(D.map.parts.map(p=>[p.id,p]));
+const W=p=>p.wide?430:150,H=p=>p.wide?48:p.zone==='you'?52:60;
+const state=ids=>ids.map(i=>`${i} (${D.states[i].toLowerCase()})`).join(', ');
+let journey=null,step=0,chosen=null;
+
+function mapPage(){
+  const zones={mac:"On your Mac",outside:"Outside",oracle:"In Oracle's data centre",base:"What it all rests on"};
+  $('main').innerHTML=`<h1>How the platform works</h1>
+<p class="lead">Agents do the work on your Mac. Everything around them is there to help them or to limit them. Follow a line, or choose any part.</p>
+<div class="lines" id="lines">${D.map.journeys.map(j=>`<button data-j="${j.id}" aria-pressed="false" style="--c:var(--${j.colour})">${esc(j.name)}</button>`).join('')}</div>
+<div class="board"><div class="scroll" tabindex="0" aria-label="Map of the platform">${svg()}</div><section class="panel" id="panel" aria-live="polite"></section></div>
+<h2>Every part, in a sentence</h2>
+${Object.entries(zones).map(([z,name])=>`<h3 style="margin-top:28px">${esc(name)}</h3><div class="rows">${D.map.parts.filter(p=>p.zone===z).map(p=>`<div class="row"><h3>${p.page?`<a href="#${p.page}">${esc(p.name)}</a>`:esc(p.name)}</h3><p>${md(p.what)}</p></div>`).join('')}</div>`).join('')}`;
+  $('lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;const j=D.map.journeys.find(x=>x.id===b.dataset.j);journey=journey===j?null:j;step=0;chosen=null;paint()};
+  document.querySelectorAll('.node').forEach(n=>{const go=()=>{journey=null;chosen=n.dataset.p;paint()};n.onclick=go;n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}}});
+  $('panel').onclick=e=>{const k=e.target.dataset.k;if(!k)return;if(k==='close'){journey=chosen=null}else step+=+k;paint();const f=$('panel').querySelector(`[data-k="${k}"]:not(:disabled)`)||$('panel').querySelector('button:not(:disabled)');f?.focus()};
+  paint();
+}
+function svg(){
+  const box=(x,y,w,h,f,t,dx=14)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--${f})"/><text class="z" x="${x+dx}" y="${y+h-13}">${t}</text>`;
+  return `<svg viewBox="0 0 980 730" role="group" aria-label="The parts of the platform and how they connect">
+${box(20,80,660,358,'mac','On your Mac',114)}${box(740,80,200,392,'out','Outside')}${box(20,506,920,132,'ora',"In Oracle’s data centre, in London")}
+${D.map.links.map(l=>`<polyline class="link" data-l="${l.id}" points="${l.via.map(p=>p.join()).join(' ')}"/>`).join('')}
+${D.map.parts.map(p=>{const[x,y]=p.at,w=W(p),h=H(p),t=p.name.length>15&&!p.wide?p.name.split(' '):[p.name];
+return `<g class="node" data-p="${p.id}" role="button" tabindex="0" aria-label="${esc(p.name)}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${p.zone==='you'?26:8}"/>${t.map((s,i)=>`<text x="${x+w/2}" y="${y+h/2+6+(i-(t.length-1)/2)*19}">${esc(s)}</text>`).join('')}</g>`}).join('')}</svg>`;
+}
+function paint(){
+  const s=journey?.steps,now=s?.[step],before=s?.slice(0,step)||[],c=journey?`var(--${journey.colour})`:'var(--ink)';
+  document.querySelectorAll('#lines button').forEach(b=>b.setAttribute('aria-pressed',journey?.id===b.dataset.j));
+  document.querySelectorAll('.node').forEach(n=>{const p=n.dataset.p;n.style.setProperty('--c',c);n.classList.toggle('now',now?now.at===p:chosen===p);n.classList.toggle('seen',before.some(x=>x.at===p))});
+  document.querySelectorAll('.link').forEach(l=>{const i=l.dataset.l;l.style.setProperty('--c',c);l.classList.toggle('now',!!now?.links.includes(i));l.classList.toggle('seen',before.some(x=>x.links.includes(i)))});
+  const P=$('panel');P.style.setProperty('--c',c);
+  if(now){P.innerHTML=`<p class="small">${md(journey.intro)}</p><p class="small">Step ${step+1} of ${s.length}</p><h2>${esc(parts[now.at].name)}</h2><p>${md(now.text)}</p><div class="stepper"><button data-k="-1" ${step?'':'disabled'}>Back</button><button data-k="1" ${step<s.length-1?'':'disabled'}>Next</button><button data-k="close">Close</button></div>`}
+  else if(chosen){const p=parts[chosen];P.innerHTML=`<h2>${esc(p.name)}</h2><p>${md(p.what)}</p><h3>Without it</h3><p>${md(p.without)}</p>${p.page?`<a class="go" href="#${p.page}">Open its full page</a>`:'<p class="small">Its full page isn’t written yet.</p>'}${p.open?`<p><a href="${esc(p.open)}">Open it on your Mac</a></p>`:''}<p class="small">From your decision log: ${state(p.decisions)}</p><div class="stepper"><button data-k="close">Close</button></div>`}
+  else P.innerHTML=`<h2>Three ideas hold it together</h2><dl><dt>One door</dt><dd>Agents can’t reach anything except through the <a href="#gateway">gateway</a>.</dd><dt>One record</dt><dd>Everything an agent does is written in a journal that can’t be changed afterwards.</dd><dt>Someone watching from outside</dt><dd>The Mac and Oracle check on each other, so a silent failure gets noticed.</dd></dl>`;
+}
+
+function componentPage(g){
+  const S=D.simulator,opt=(l)=>l.map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
+  const rows=(l,h,b)=>`<div class="rows">${l.map(x=>`<div class="row"><h3>${h(x)}</h3><div>${b(x)}</div></div>`).join('')}</div>`;
+  const folds=(l,h,b)=>`<div class="rows">${l.map(x=>`<details><summary>${md(x[h])}</summary><p>${md(x[b])}</p></details>`).join('')}</div>`;
+  $('main').innerHTML=`<h1>${esc(g.title)}</h1><p class="lead">${md(g.summary)}</p>
+<section class="try" aria-label="Try the gateway"><div class="pick">
+<div><label for="who">Who is asking</label><select id="who">${opt(S.callers)}</select></div>
+<div><label for="what">What they want</label><select id="what">${opt(S.requests)}</select></div>
+<div><label for="when">What else is going on</label><select id="when">${opt(S.conditions)}</select></div></div>
+<p class="verdict" id="verdict" aria-live="polite"></p><ol class="gates" id="gates"></ol></section>
+<p class="small" style="margin-top:10px">This is an explanation, not the live gateway, so nothing you choose here does anything. Its answers are tested against the real rules.</p>
+<div class="three">${g.short.map(x=>`<div><h3>${esc(x.heading)}</h3><p>${md(x.text)}</p></div>`).join('')}</div>
+<h2>What is inside</h2>${rows(g.inside,x=>`${esc(x.name)}<br><span class="tag">${esc(x.role)}</span>`,x=>`<p>${md(x.text)}</p>`)}
+<h2>The rules in force</h2><p>${md(g.policies_intro)}</p>
+<table class="rules"><thead><tr><th>Agent</th><th>Sites it may reach</th><th>Models</th><th>What it may ask the platform</th></tr></thead><tbody>${D.policies.map(p=>`<tr><th>${esc(p.name)}</th><td data-l="Sites">${p.sites.map(esc).join('<br>')||'None'}</td><td data-l="Models">${p.claude?'Local and Claude':'Local only'}</td><td data-l="May ask to">${esc(p.services.join(', ')||'Nothing')}</td></tr>`).join('')}</tbody></table>
+<p class="small" style="margin-top:12px">Switched off, so they may do nothing: ${esc(D.off.join(', ')||'none')}.</p>
+<h2>When something breaks</h2>${rows(g.fails,x=>esc(x.part),x=>`<p>${md(x.then)}</p>`)}<p style="margin-top:14px">${md(g.fails_note)}</p>
+<h2>The decisions behind it</h2>${rows(g.decisions,x=>`${esc(x.question)}<br><span class="tag">${x.id}. ${D.states[x.id]}</span>`,x=>`<p><strong>You chose:</strong> ${md(x.chose)}</p><p><strong>You gave up:</strong> ${md(x.gave_up)}</p><p><strong>If you had chosen differently:</strong> ${md(x.otherwise)}</p>`)}
+<h2>What if?</h2><p>Think of your answer before you open each one.</p>${folds(g.what_if,'q','a')}
+<h2>Go deeper</h2>${folds(g.deeper,'heading','text')}
+<h2>Worth reading</h2>${rows(g.reading,x=>`<a href="${esc(x.url)}">${esc(x.title)}</a><br><span class="tag">${esc(x.by)}, about ${x.minutes} minutes</span>`,x=>`<p>${md(x.why)}</p>`)}
+<h2>Words used here</h2>${rows(g.words,x=>esc(x.word),x=>`<p>${md(x.means)}</p>`)}`;
+  const run=()=>{const a=S.answers[[$('who').value,$('what').value,$('when').value].join('|')],ok=a.gate===3;
+    $('verdict').textContent=ok?'Allowed':'Refused at: '+S.gates[a.gate].toLowerCase();$('verdict').className='verdict '+(ok?'y':'n');
+    $('gates').innerHTML=S.gates.map((n,i)=>`<li class="${i<a.gate||ok?'yes':i===a.gate?'no':''}"><b>${esc(n)}</b>${esc(a.why[i]||'Never reached.')}</li>`).join('')};
+  for(const i of['who','what','when'])$(i).onchange=run;
+  if(S.callers.some(c=>c.id==='news'))$('who').value='news';$('what').value='unlisted';run();
+}
+function route(){
+  const id=location.hash.slice(1),g=D.pages[id];
+  $('nav').innerHTML=[['map','The map'],...Object.values(D.pages).map(p=>[p.id,p.title])].map(([i,n])=>`<a href="#${i}" ${i===(g?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
+  journey=chosen=null;g?componentPage(g):mapPage();scrollTo(0,0);
+}
+addEventListener('hashchange',route);route();
+}
+</script>
+</body>
+</html>
