@@ -101,7 +101,7 @@ def _raw():
         (lambda d: d["agents"][3].update(permission_level=0), "go together"),
         (lambda d: d["agents"][0].update(permission_level=3), "go together"),
         (lambda d: d["agents"][0].update(permission_level=2), "approval step"),
-        (lambda d: d["agents"][0].update(permission_level=4), "limits of its own"),
+        (lambda d: d["agents"][0].update(permission_level=4), "only write the journal"),
         (lambda d: d["agents"][3].update(permission_level=4), "go together"),
         (lambda d: d["planned"][0].update(egress=["example.com"]), "only a name"),
         (lambda d: d["planned"][0].update(name="news"), "duplicate"),

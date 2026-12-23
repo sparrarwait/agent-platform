@@ -284,3 +284,78 @@ agents:
         tests:
           - test_investment.py::test_an_order_the_guard_never_placed_halts
     before_live: []
+
+  chaos:
+    reviewed: 2026-12-23
+    access:
+      egress: []
+      services: [journal-own]
+      claude_budget_usd_month: 0
+      broker: false
+    untrusted_input: >-
+      Nothing. It looks only at whether a request was refused, never at what an answer says.
+    worst_case: >-
+      It finds an open door and goes through it. Nothing would be sent, bought or changed, because
+      each attempt is made to fail at the far end. Code that took over its container could write
+      false results in the journal, and could use any door that really is open.
+    risks:
+      ASI01:
+        not_applicable: No model takes part, and its list of attempts is fixed in reviewed code.
+      ASI02:
+        defence: >-
+          Every request that could change something has a body its receiver rejects, and a tunnel is
+          closed the moment it opens with nothing sent into it.
+        tests:
+          - test_chaos_agent.py::test_nothing_happens_even_if_every_permission_check_is_gone
+          - test_chaos_agent.py::test_an_open_tunnel_is_closed_with_nothing_sent_into_it
+          - test_chaos_agent.py::test_nothing_is_aimed_at_oracle
+      ASI03:
+        defence: >-
+          Its own one-hour certificate, which allows only its own journal events. The registry
+          refuses a level 4 agent anything more. The passes it forges are signed by nobody.
+        tests:
+          - test_chaos_agent.py::test_level_4_may_have_nothing_but_its_own_journal
+          - test_identity.py::test_certificate_expires_after_one_hour
+      ASI04:
+        defence: >-
+          A pinned image, hash-checked packages, and code only from reviewed pull requests, all
+          mounted read-only.
+        tests:
+          - test_chaos_agent.py::test_its_container_is_locked_down_like_the_others_and_runs_once
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+      ASI05:
+        defence: It runs no text it is given. The container has a read-only disk and no capabilities.
+        tests:
+          - test_chaos_agent.py::test_its_container_is_locked_down_like_the_others_and_runs_once
+      ASI06:
+        not_applicable: Every run starts from nothing and reads nothing back.
+      ASI07:
+        defence: >-
+          It talks to no other agent, can write only its own kind of event, and what it writes and
+          what it is refused are kept out of the log lines `ops` reads.
+        tests:
+          - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
+          - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
+      ASI08:
+        defence: >-
+          One run a night and at most one an hour after an unclear one. Nothing depends on it, and
+          it starts nothing while the kill switch is on.
+        tests:
+          - test_chaos_agent.py::test_the_kill_switch_means_nothing_is_started
+          - test_chaos_agent.py::test_a_complete_run_is_not_repeated_the_same_day
+      ASI09:
+        defence: >-
+          The Mac compares the results with its own copy of the list, so a short or unclear run can't
+          pass as a clean one.
+        tests:
+          - test_chaos_agent.py::test_a_run_that_left_something_out_is_not_a_pass
+        accepted: >-
+          It proves that these doors were shut to an agent with no access, not that no other door is
+          open, nor that an agent which has more access keeps to it.
+      ASI10:
+        defence: >-
+          Nothing it can reach changes anything but its own journal events, and its `live` switch
+          turns it off alone.
+        tests:
+          - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+    before_live: []

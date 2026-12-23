@@ -7,11 +7,13 @@ alone, and the kill switch stops everything. The Rego policy itself is tested wi
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
 import shutil
 import subprocess
+import threading
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -20,6 +22,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from agent_platform import platformd
 from agent_platform.appliance import killswitch, render
 from agent_platform.appliance.trust import FILES, write_trust_dir
 from agent_platform.identity.ca import IdentityError, Issuer, SoftwareSigner, issue_system
@@ -210,6 +213,30 @@ def test_service_routes_are_exact_and_the_only_ones(envoy):
     for name, port in render.SERVICE_CLUSTERS.items():
         address = clusters(envoy)[name]["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]
         assert address["socket_address"] == {"address": "host.docker.internal", "port_value": port}
+
+
+def test_platformd_is_told_who_is_calling_and_uses_it_only_for_its_log(envoy, tmp_path):
+    """B188: the name comes from the certificate, over anything the agent sent, and decides nothing."""
+    *routes, _ = hcm(listeners(envoy)["services"])["route_config"]["virtual_hosts"][0]["routes"]
+    for route in routes:
+        told = route["route"]["cluster"] == "platformd"
+        assert route.get("request_headers_to_add", []) == ([render.CALLER_HEADER] if told else [])
+    assert render.CALLER_HEADER["append_action"] == "OVERWRITE_IF_EXISTS_OR_ADD"
+
+    lines = []
+    service = platformd.Service(*[tmp_path / "x"] * 5, log=lambda line: lines.append(json.loads(line)))
+    server = platformd.ThreadingHTTPServer(("127.0.0.1", 0), platformd.make_handler(service))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        for name in ("spiffe://platform/agent/chaos", 'x", "agent": "', ""):
+            conn = http.client.HTTPConnection(*server.server_address, timeout=5)
+            conn.request("GET", "/platform/journal/events", headers={"X-Agent-Id": name})
+            assert conn.getresponse().status == 401, "a name is not a signature"
+            conn.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert [line["caller"] for line in lines] == ["chaos", "", ""]
 
 
 # --- metrics (B101) ---------------------------------------------------------------------------

@@ -247,3 +247,27 @@ tests:
             exp_annotations:
               summary: The ops agent has not been tested for 3 days
               description: The nightly test has not been scored. The reason is in /var/log/agent-platform/eval-ops.log.
+
+  - name: locks that stop being fully tested wait for the digest
+    interval: 5m
+    input_series:
+      - series: 'platform_chaos_last_attempt_timestamp_seconds{job="mac"}'
+        values: '0+300x700'
+      - series: 'platform_chaos_last_complete_timestamp_seconds{job="mac"}'
+        values: '_x48 14400x652'
+    alert_rule_test:
+      # Never complete, but three hours haven't passed.
+      - {eval_time: 2h, alertname: LocksNotTested, exp_alerts: []}
+      - eval_time: 220m
+        alertname: LocksNotTested
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B188}
+            exp_annotations: &locks
+              summary: The locks have not been fully tested for 2 days
+              description: The nightly lock test hasn't had a clear answer from every lock. The reason is in /var/log/agent-platform/chaos.log.
+      - {eval_time: 48h, alertname: LocksNotTested, exp_alerts: []}
+      - eval_time: 56h
+        alertname: LocksNotTested
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B188}
+            exp_annotations: *locks

@@ -323,7 +323,18 @@ Each is a single increment through the same loop, added when it serves the frame
   reading. Its email link is its own decision.
 - **More SRE agents** (Chris's direction, 12 Dec): each needs a decision first, and each
   starts read-only like `ops`.
-- **Later ideas**, each through a decision first: the chaos agent's live refusal tests,
+- **`chaos`**, first half (B185 to B188): tries over 50 things no agent should be able to do, at
+  05:00 every night, and records whether each was refused. Chris agreed on 23 December 2026
+  to switch it on at its first install. The install changes the gateway's settings, so it follows the usual order:
+  kill switch on, playbook, `scripts/gateway-test.sh`, kill switch off. The first test starts
+  with the playbook run, or up to an hour later because the kill switch is on for the install.
+  **Pass:** `/var/log/agent-platform/chaos.log` says every attempt held, and Grafana's "Appliance and
+  spend" dashboard shows the two numbers matching. If one got through on the first run, find out
+  whether the lock is broken or the test is wrong before anything else. After mending a lock,
+  run `scripts/chaos-test.sh`, or wait for 05:00.
+- **`chaos`**, second half: breaking things on purpose. Only after Trading 212's seven clean days,
+  and only from a list Chris has agreed.
+- **Later ideas**, each through a decision first:
   signed actions for bank access, the "Crazy Dave" strategy finder (shadow mode, S16),
   the spend recommendation engine, ServiceNow.
 
@@ -342,7 +353,7 @@ turn is one increment.
 - Critical and high security patches merged within 14 days.
 - Each agent's eval on a schedule, pass rate graphed; paper portfolios against the
   baseline.
-- The chaos agent's refusal tests, once it exists.
+- The chaos agent's nightly refusal tests (B187), once it is live.
 - Utilisation against the B108 targets.
 
 **At every review:** add an "Outcome so far" line to the decisions it covers, move

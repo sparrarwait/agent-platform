@@ -63,6 +63,7 @@ LIMITS = {"requests": (300, 60.0), "events": (60, 60.0), "notes": (10, 3600.0)}
 # What an agent may write besides its own kinds (B161). No order.* kinds: no order
 # is placed until M2 (B162), so one in the journal before then could only be a mistake or a lie.
 EXTRA_KINDS = {"execution": frozenset({"investment.run", "reconcile.clean", "reconcile.halted"})}
+CALLER = re.compile(r"spiffe://platform/agent/([a-z][a-z0-9-]{0,30})")
 ALERT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 
 
@@ -289,8 +290,12 @@ def make_handler(service: Service) -> type[BaseHTTPRequestHandler]:
                 status, answer = 200, result
             except Refused as exc:
                 status, answer = exc.status, {"error": exc.reason}
+                # What the gateway says about the caller (B188). Another program on the Mac could write
+                # this header, so it is for the log and never decides anything.
+                caller = CALLER.fullmatch(self.headers.get("X-Agent-Id") or "")
                 service.log(json.dumps({"at": service.clock().isoformat(), "refused": exc.reason, "status": status,
-                                        "method": self.command, "path": self.path.split("?")[0][:100]}))
+                                        "method": self.command, "path": self.path.split("?")[0][:100],
+                                        "caller": caller[1] if caller else ""}))
             except Exception as exc:  # noqa: BLE001 - answer and carry on; never show details to the caller
                 status, answer = 500, {"error": "internal error"}
                 service.log(json.dumps({"at": service.clock().isoformat(), "error": f"{type(exc).__name__}: {exc}"}))
