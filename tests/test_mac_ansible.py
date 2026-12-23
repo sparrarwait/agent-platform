@@ -377,6 +377,18 @@ def test_journal_copy_for_duckdb_runs_hourly_as_platform_user_from_root_owned_co
     assert args[args.index("--out") + 1] == f"{home}/data/journal-snapshot/journal.db"
 
 
+def test_the_patching_check_runs_as_platform_user_from_root_owned_code():
+    plist = _plist("patching", "patching.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    assert plist["WorkingDirectory"].startswith(VARS["deploy_root"])
+    args = plist["ProgramArguments"]
+    assert args[args.index("-m") + 1] == "agent_platform.host.patching"
+    assert args[args.index("--osv") + 1].startswith(VARS["deploy_root"])
+    assert "RunAtLoad" not in plist and "KeepAlive" not in plist
+    # Every compose file whose containers the Mac runs is checked.
+    assert len([a for a in args if a.endswith("compose.yaml")]) == len(list((ROLES.parent.parent).glob("*/compose.yaml")))
+
+
 def test_colima_mounts_only_what_containers_use_and_logs_read_only():
     args = _plist("colima", "colima.plist.j2")["ProgramArguments"]
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]

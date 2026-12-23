@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/patching). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.patching</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>DOCKER_HOST</key>
+    <string>{{ platform_docker_env.DOCKER_HOST }}</string>
+    <key>PATH</key>
+    <string>{{ platform_docker_env.PATH }}</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ venv_python }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.host.patching</string>
+    <string>--osv</string>
+    <string>{{ deploy_root }}/bin/osv-scanner</string>
+    <string>--docker</string>
+    <string>{{ homebrew_prefix }}/bin/docker</string>
+    <string>--brew</string>
+    <string>{{ homebrew_prefix }}/bin/brew</string>
+    <string>--cellar</string>
+    <string>{{ homebrew_prefix }}/Cellar</string>
+    <string>--home</string>
+    <string>{{ platform_home }}</string>
+    <string>--requirements</string>
+    <string>{{ deploy_root }}/requirements-runtime.txt</string>
+    <string>--accepted</string>
+    <string>{{ deploy_root }}/config/accepted-flaws.yaml</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--textfile-dir</string>
+    <string>{{ textfile_dir }}</string>
+    <string>{{ appliance_dir }}/compose.yaml</string>
+    <string>{{ monitoring_dir }}/compose.yaml</string>
+    <string>{{ agents_dir }}/compose.yaml</string>
+  </array>
+  <!-- After the lock test (05:00) and before the morning digest (07:00). It isn't tried again after
+       a failure: a part that couldn't be checked waits for the next night, and two days raise an alert. -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>5</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/patching.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/patching.log</string>
+</dict>
+</plist>
