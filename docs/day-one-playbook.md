@@ -122,7 +122,7 @@ build.
 | | 2.5 Mac watches OCI | B9, B102 | deployed |
 | | 2.6 Watchman watches the Mac's alerting | B142 | deployed |
 | 3 OCI capabilities | 3.1 Backups and the restore drill (increment 9) | B37, B39, B132, B133 | deployed |
-| | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | built |
+| | 3.2 Broker proxy and stable outbound address | B32, B38, B51 | deployed |
 | | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | deployed |
 | | 3.4 OCI batch capacity in use | B107 to B110, B134, B135, B137 to B139 | planned |
 | 4 Platform core and SRE | 4.1 Root of trust and issuer | B6, B46, B83, B105 | deployed |
@@ -190,7 +190,7 @@ check `tailscale status` by hand each day and note it in the reality log.
 3.1 must pass before any journal entry you can't recreate (wave 6a). 3.3 starts with
 the journal; price history joins it for the sweeps in 3.4 (B135).
 
-**Gate 3:** 3.1 and 3.2 passed.
+**Gate 3:** 3.1 and 3.2 passed, on 23 December 2026.
 
 ## Wave 4: Platform core and SRE agents
 
@@ -446,3 +446,6 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-23 | 5.2 | The compliance report was wrong both ways. Six controls counted as met rested on trading rules that aren't built, four gaps described alerts and prompt records that exist, and nine decisions proven on the Mac or in CI were still marked built | Corrected from this log. Now 82 of 128 decisions are deployed, and 92 of the 97 met controls rest only on those. CI refuses a met control that rests on a planned decision, and the report names what each of the others waits for | No |
 | 2026-12-23 | 5.1 | Passed on the Mac, apart from the quiet night: with the kill switch on, `scripts/gateway-test.sh` passed, and Loki held 8 refusals from 08:49 to 08:56, one a minute, all `ops` asking for alerts. They stopped when the switch went off. The gateway counted about 62 in the same 3 hours; the rest fit the time the switch was on that morning, before this log was installed | B156 and B157 marked deployed. The gateway test's own attempts never show in the log, because they are dropped before they become requests | No |
 | 2026-12-23 | 3.3 | The reporting app's first install stopped at an empty report password. APEX had already made its workspace but not finished it, so the second run passed and every page was still a 404. The install check only counted pages | The install now finishes the workspace on every run (PR 121), and the app opened in Safari on real data at 09:27. B124, B127 and B177 marked deployed. Its Prometheus figures are still to be confirmed, so B176 stays built | No |
+| 2026-12-23 | 3.2 | The first Trading 212 check on the Mac was refused by our own gateway. The install had switched `execution` on in the agent list, but OPA hadn't restarted since, and its file watching most likely missed the change. The gateway test passed all the same | OPA restarted by hand, and nothing was refused after that. The playbook now recreates OPA when its rules or the agent list change, and the gateway test compares what OPA has loaded with the installed files (PR 128) | Yes, until OPA restarted |
+| 2026-12-23 | 3.2 | Starting the check by hand with `launchctl kickstart` just sat there: after a failed try, launchd holds the next one for an hour | Reloading the job (`bootout`, then `bootstrap`) starts it at once | No |
+| 2026-12-23 | 3.2 | Passed: the check read the real practice account at 10:11, with a key that Trading 212 accepts only from the watchman's fixed address. From the Mac, the watchman's proxy refused the live site, another website and another port | B32, B51 and B160 to B162 marked deployed. It was also the first of the seven clean days for 6a | No |
