@@ -30,6 +30,10 @@ groups:
       B178: How Safari finds the reporting app
       B192: When each day's share prices are collected
       B222: Where the installer looks up the settings that only your Mac has
+      B235: What the nightly flaw check looks at, and with which tools
+      B236: Which flaws reach your phone, and when the 14 days start
+      B237: How a flaw that doesn't matter here is set aside for a while
+      B238: How the installer updates the Mac's other software
   - why: They are agreed but not built, and will be explained when they are.
     items:
       B121: One calendar of market days for every agent
