@@ -307,8 +307,9 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
 
 - **Deploy:** the agent pass that chooses positions from the screen's shortlist, and may
   nudge size by ±25% (B90, which supersedes S7's veto-only rule); validated `AgentVerdict` output; every call journalled; local model
-  first and Claude within its budget (B50, B107). The `news` agent (wave 7) goes in
-  alongside, to supply the dated evidence each choice must cite.
+  first and Claude within its budget (B50, B107). The first part of this is
+  `evidence` (wave 7, B225), which can only stop a purchase. Choosing and sizing wait until it has
+  proved itself.
 - **Test:** a symbol not on the shortlist is dropped and logged; malformed output skips
   the agent for that run; three months forward-only compared against the 6c baseline
   (B91, S8).
@@ -327,9 +328,14 @@ Each is a single increment through the same loop, added when it serves the frame
 
 - **`news`**: writes Chris's weekly digest (B167 to B169): what to read, what to know and two
   share prices. It is installed switched off and goes live with Chris's yes.
-- **An evidence agent**, not named yet: gathers dated, checkable claims for the 6d choices
-  (B115), which `news` was first meant to do. Its eval (does each choice cite a real, dated
-  claim?) becomes an agent fitness function.
+- **`evidence`** (B225 to B229): reads US companies' official filings and trading halts, and can
+  stop a purchase but never make one. Not built yet; it starts when Chris says so. In order:
+  1. Chris makes a separate email address for the SEC. It is stored only on the Mac.
+  2. Test the reading on about 40 past filings with known answers. **Pass:** the serious facts are
+     found, and no invented quote gets past the checks.
+  3. Run it for a month with nothing acting on it.
+  4. Run two paper portfolios side by side for three months, one with it and one without.
+  5. Chris decides whether it may stop purchases in the practice account.
 - **`newsletter`**: the weekly digest by email, once there are paper results worth
   reading. Its email link is its own decision.
 - **More SRE agents** (Chris's direction, 12 Dec): each needs a decision first, and each
