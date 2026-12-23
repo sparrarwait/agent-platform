@@ -71,6 +71,23 @@ tests:
               summary: Share prices have not been fetched for 3 days
               description: The strategy sweeps carry on with the prices they have. The reason is in /var/log/agent-platform/prices.log.
 
+  - name: prices that have never been fetched are a digest item after a day
+    interval: 5m
+    input_series:
+      - series: 'up{job="mac"}'
+        values: '1x400'
+    alert_rule_test:
+      - eval_time: 23h
+        alertname: PricesNeverFetched
+        exp_alerts: []
+      - eval_time: 25h
+        alertname: PricesNeverFetched
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B146}
+            exp_annotations:
+              summary: Share prices have never been fetched
+              description: The hourly job has not worked once. Check that the Tiingo key is in Vault (scripts/new-secret.sh tiingo-api). The reason is in /var/log/agent-platform/prices.log.
+
   - name: a quiet day for the database is a digest item once the sweeps have begun
     interval: 5m
     input_series:

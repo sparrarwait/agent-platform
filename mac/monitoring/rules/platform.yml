@@ -292,6 +292,19 @@ groups:
             The strategy sweeps carry on with the prices they have. The reason is in
             /var/log/agent-platform/prices.log.
 
+      - alert: PricesNeverFetched
+        # The rule above needs one run that worked. Without one, its number doesn't exist.
+        expr: absent(platform_prices_last_run_timestamp_seconds)
+        for: 1d
+        labels:
+          tier: digest
+          decision: B146
+        annotations:
+          summary: Share prices have never been fetched
+          description: >-
+            The hourly job has not worked once. Check that the Tiingo key is in Vault
+            (scripts/new-secret.sh tiingo-api). The reason is in /var/log/agent-platform/prices.log.
+
       - alert: ReportingDatabaseUnderTarget
         # Only once the sweeps have begun: before that there is nothing to fill it with. A day
         # with no reading at all is ReportingDatabaseUnread's business.
