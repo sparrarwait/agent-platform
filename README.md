@@ -56,10 +56,58 @@ controls are running rather than only designed.
 | — | Analytics: DuckDB on the Mac, Parquet snapshots, reporting feed (B85, B110, B111) | DuckDB limits, journal copy and the nightly reporting feed built (B112); strategy sweeps in the reporting database built (B135, B147); snapshots planned |
 | 10 | ServiceNow: traces and evals to the employee instance | Not started |
 
-## Learning how it works
+## How it works
 
-[learn/](learn) holds a plain-English map of the platform, journeys through it and a page on each part
-(B180). To build it and open it on the Mac:
+Every part, in plain English. The same words make the learning area (B180), an interactive map with a
+page on each part, journeys through the platform and questions to test yourself. To change a part's
+description, edit [learn/map.yaml](learn/map.yaml) and run
+`uv run python -m agent_platform.learning.build --readme`.
+
+<!-- learn:start (made from learn/map.yaml by agent_platform.learning.build) -->
+
+**On the Mac**
+
+| Part | What it does | Without it |
+|---|---|---|
+| [Monitoring](learn/components/monitoring.yaml) | Measures everything on the Mac, keeps the logs, draws the Grafana dashboards and raises the alarm when a number looks wrong. | Things would break quietly, and you would find out when something was missing. |
+| [Agents](learn/components/agents.yaml) | Small programs that each do one job, using a model when judgement is needed. Each runs in its own sealed box (a container) with no way out except the gateway. | There would be nothing to do the work. Everything else here exists to help the agents or to limit them. |
+| [Gateway](learn/components/gateway.yaml) | The only door out for the agents. It checks who is asking and whether that is allowed, then passes the request on or refuses it. | Each agent would have to police itself, and one bad answer from a model could reach the internet, your money or your secrets. |
+| [Journal](learn/components/journal.yaml) | The permanent record of what every agent did. Entries can be added but never changed, and each one is locked to the one before it, so tampering shows. | You couldn't prove what happened or why, and the agents would have no memory between runs. |
+| [Identity](learn/components/identity.yaml) | Gives each agent a pass (a certificate) that lasts 60 minutes. The key behind every pass is sealed inside the Mac's own chip and can't be copied out. | The gateway couldn't tell one agent from another, so it couldn't give them different rights. |
+| [Local model](learn/components/local-model.yaml) | A smaller AI model running on the Mac itself. It costs nothing per question and nothing leaves the house, so it does most of the reading and writing. | Every question would go to Claude, and the $5 a month would run out quickly. |
+| [Scheduled jobs](learn/components/jobs.yaml) | Plain programs that run at set times, with no AI in them. They make backups, copy data to Oracle, fetch secrets and share prices, and check the Mac's own security. | Backups and checks would depend on someone remembering them. |
+| [Front desk](learn/components/services.yaml) | The few things an agent may ask the Mac itself to do, which are to write in the journal, send you a note, or turn the kill switch on. In the code it is called platformd. | Agents would need direct access to the Mac's files, which is far more than they need. |
+| [The Mac's locks](learn/components/mac-locks.yaml) | The Mac's own protection, which includes an encrypted disk, no remote login, and a separate account that runs the platform with no administrator rights. | Anyone who got into the Mac could walk around every other control. |
+
+**In Oracle's data centre**
+
+| Part | What it does | Without it |
+|---|---|---|
+| [Storage](learn/components/backups.yaml) | Locked storage in Oracle's London data centre. Backups there can't be deleted for 30 days, even by an administrator. | One failed disk or one theft would lose the record. |
+| [Reporting database](learn/components/reporting.yaml) | A nightly copy of the journal in Oracle's database. It feeds the reports you read, and tests strategy ideas on past prices. | Heavy analysis would compete with the agents for the Mac. |
+| [Watchman](learn/components/watchman.yaml) | A small computer in Oracle that expects to hear from the Mac every minute and messages you if it goes quiet. It also gives the platform one fixed address for the broker. | If the Mac died, the thing that should tell you would have died with it. |
+| [Vault](learn/components/vault.yaml) | The one master copy of the keys and passwords the platform uses. The Mac fetches working copies, and agents don't see them. The one exception is the practice trading key. | Secrets would end up scattered through files, with no single place to replace them. |
+
+**Outside**
+
+| Part | What it does | Without it |
+|---|---|---|
+| [Websites](learn/components/websites.yaml) | The few sites an agent may read. Each agent has its own short list, and anything off the list is refused. | The news agent would have nothing to read. |
+| [Claude](learn/components/claude.yaml) | The strongest model, kept for the decisions that matter. It is paid for by use, with a $5 monthly limit. | The harder judgements would fall to the local model, which made mistakes in its tests. |
+| [Trading 212](learn/components/trading212.yaml) | The broker. Only one agent may reach it, and today only the practice account, to check that it matches our own record. | The investment side would stay on paper. |
+| [Telegram](learn/components/telegram.yaml) | How something urgent reaches your phone. Anything that can wait stays in Grafana. | You would only learn about a problem when you next looked. |
+
+**What it all rests on**
+
+| Part | What it does | Without it |
+|---|---|---|
+| [The code, on GitHub](learn/components/repo.yaml) | Everything on this map is built from files on GitHub. A change is proposed, tested and merged there, then installed on the Mac by a playbook, which is a script that sets the machine up the same way every time. | No one could say for certain how the platform was set up, or rebuild it. |
+| [The private network](learn/components/network.yaml) | An encrypted private network, Tailscale, that joins the Mac, your devices and Oracle. Nothing at home or in Oracle listens to the open internet. | Something would have to be opened to the internet, and anyone could knock on it. |
+
+<!-- learn:end -->
+
+The playbook puts the learning area on the Mac as `/Users/Shared/How the platform works.html` (B181).
+To look at a change before it is installed:
 
 ```sh
 uv run python -m agent_platform.learning.build --out /tmp/learning.html && open /tmp/learning.html

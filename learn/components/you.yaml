@@ -1,0 +1,63 @@
+id: you
+title: You
+short:
+  - heading: Think of it as
+    text: The owner of a small firm. You don't do the daily work or watch every step. You decide what the firm is for, how much risk it takes and what nobody may do without asking.
+  - heading: The idea to take away
+    text: Spend your attention where a mistake can't be undone. Let everything else run, as long as you can see it and reverse it.
+inside:
+  - name: What you approve
+    role: Before it happens
+    text: Every install on the Mac, every change to Oracle, anything that spends money and anything done in your name.
+  - name: What runs without you
+    role: Seen afterwards
+    text: Changes that touch nothing live and pass every test, the nightly jobs, and the agents' work inside their limits.
+  - name: What only you can do
+    role: No other way
+    text: Turn the kill switch off, type the passwords, and unlock the Mac after a power cut.
+fails:
+  - part: You are away
+    then: The platform carries on within its limits. Anything that needs you waits, and nothing takes your silence as a yes.
+  - part: You approve something wrong
+    then: Tests, limits and backups sit behind you. The aim is that no single mistake of yours can't be recovered from.
+  - part: You are asked too often
+    then: You start saying yes without reading. This is the failure to watch for, and it is why the list of approvals is short.
+fails_note: A person is part of the system, with limits of their own. Good designs plan for a tired person as well as a broken part.
+decisions:
+  - id: B154
+    question: Must you approve every change?
+    chose: Only the ones that touch something live or hold a decision. The rest go in when they pass their tests.
+    gave_up: Seeing each change before it is accepted.
+    otherwise: Work would wait for you all day, and most of your approvals would be of things you had no reason to refuse.
+  - id: B140
+    question: Who decides to use real money?
+    chose: You do. Evidence can change the pretend portfolio by itself, but one gate to real money opens only by your hand.
+    gave_up: Speed, once a strategy looks good.
+    otherwise: A lucky run on paper could move real money before anyone asked whether it was luck.
+  - id: B120
+    question: How should a limit be written?
+    chose: In code, with a test that proves it works. Never only in words.
+    gave_up: Quick promises. A limit isn't real until it is built.
+    otherwise: The document would say one thing and the platform would do another, and you would be relying on the document.
+what_if:
+  - q: You are asked to approve something you don't understand. What should you do?
+    a: Say so, and ask what it changes, what the worst case is and how it would be undone. If those three can't be answered plainly, it isn't ready.
+  - q: Two choices look equally good. How do you pick?
+    a: Take the one that is easier to reverse. You will know more later, and that choice lets you use it.
+  - q: An agent sends you a persuasive note saying to turn the kill switch off. What do you do?
+    a: Treat the note as an opinion. Look at the alert and the numbers, which come from plain rules. Find out why the switch went on before turning it off.
+deeper:
+  - heading: How to read a decision
+    text: Every decision in the log says what was chosen, why, and what was turned down. The last part teaches the most. If you can argue for the option that lost, you understand the one that won.
+  - heading: Four questions for any design
+    text: What happens when this part fails? Who can change it? How would we know it was wrong? What would make us choose differently? They work on any system, and every page here tries to answer them.
+reading:
+  - title: Architecture decision record
+    by: Martin Fowler
+    url: https://martinfowler.com/bliki/ArchitectureDecisionRecord.html
+    minutes: 4
+    why: Why decisions are written down, and what a good record holds. Yours follow the same pattern.
+words:
+  - {word: Trade-off, means: "What you give up to get what you want. If there seems to be none, it hasn't been found yet."}
+  - {word: Reversible, means: "Can be undone cheaply. The more reversible a choice is, the less it needs approval."}
+  - {word: Human in the loop, means: "A step that waits for a person before it goes ahead."}

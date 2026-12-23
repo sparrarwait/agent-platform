@@ -871,11 +871,17 @@ B180:
   tests:
     - test_learning.py::test_every_container_and_role_is_on_the_map
     - test_learning.py::test_every_link_and_step_points_at_a_real_part
+    - test_learning.py::test_every_part_has_a_full_page
+    - test_learning.py::test_the_readme_says_the_same_as_the_learning_area
     - test_learning.py::test_only_live_decisions_are_explained
     - test_learning.py::test_the_rules_shown_are_the_registrys
     - test_learning.py::test_the_page_needs_no_network_and_no_text_can_break_out_of_it
     - test_learning.py::test_try_it_answers_match_the_real_policy
-  review: A person checks that the explanations are right and clear. Only the gateway has a full page so far, and the area isn't installed on the Mac yet.
+  review: A person checks that the explanations are right and clear.
+B181:
+  state: built
+  tests:
+    - test_learning.py::test_the_mac_gets_the_page_built_from_its_own_checkout
 B178:
   state: built
   tests:

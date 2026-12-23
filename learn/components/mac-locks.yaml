@@ -1,0 +1,66 @@
+id: mac-locks
+title: The Mac's locks
+short:
+  - heading: Think of it as
+    text: The walls and front door of the building. The gateway guards what goes on inside, and none of that helps if someone can walk in with a screwdriver.
+  - heading: The idea to take away
+    text: Security is built in layers, and each one rests on the layer below. If the machine isn't sound, nothing that runs on it is.
+inside:
+  - name: Disk encryption
+    role: FileVault
+    text: Everything on the disk is scrambled until someone unlocks it. A stolen Mac that is switched off is only hardware.
+  - name: A separate account
+    role: No administrator rights
+    text: The platform runs under a hidden account that nobody signs in to. It can't install software or read your own files.
+  - name: No remote login
+    role: Keyboard only
+    text: Nobody can sign in to this Mac from another computer, including you.
+  - name: The nightly check
+    role: Trust, then verify
+    text: Looks at all of this every night and fails if anything has changed.
+fails:
+  - part: The Mac is stolen
+    then: Unplugging it locks the disk. The incident plan lists which keys to cancel from your phone, in order.
+  - part: The power goes off
+    then: It starts again by itself and waits for you to unlock the disk. Until then nothing runs, and the watchman tells you.
+  - part: A setting changes
+    then: The nightly check fails and you are told.
+fails_note: The second row is a real cost. If you are away when the power goes, the platform stays off until you are back.
+decisions:
+  - id: B28
+    question: Encrypted, or able to start on its own?
+    chose: Encrypted. A person has to unlock it after a power cut.
+    gave_up: Unattended recovery.
+    otherwise: It would come back by itself, and anyone who took it could read everything on it.
+  - id: B27
+    question: Which account should run the platform?
+    chose: One of its own, with no administrator rights.
+    gave_up: Convenience. Many commands need an extra step.
+    otherwise: If it ran as you, one compromised part would have everything you have.
+  - id: B56
+    question: Should you be able to sign in remotely?
+    chose: No. You work at the Mac itself.
+    gave_up: Fixing things while you are away.
+    otherwise: There would be a door for attackers to try, for the sake of a computer you don't own yet.
+what_if:
+  - q: Someone takes over the platform's account. What do they get?
+    a: A lot. They could read the working copies of the keys, issue passes and turn the kill switch off. They couldn't become administrator or read your own files. This is listed as an accepted risk, because splitting the account would only create several that have to trust each other.
+  - q: You are going away for three weeks. What should you think about?
+    a: Whether you mind it staying off after a power cut. Today little money is at stake, so waiting is fine. That answer should be looked at again when it isn't.
+  - q: Why check every night that the disk is encrypted? It was turned on at setup.
+    a: Because a control nobody checks is an assumption. Updates and hurried fixes change settings, and you would want to know the next morning.
+deeper:
+  - heading: What encryption doesn't do
+    text: It protects a Mac that is off or locked. While the Mac is running and unlocked, programs can read the disk as normal. So it is a defence against theft, not against bad software.
+  - heading: Deciding by consequence
+    text: Each choice here trades safety for convenience. The way to choose is to ask what the worst day looks like on each side. A stolen, readable Mac can't be undone. A platform that waits for you can.
+reading:
+  - title: Volume encryption with FileVault
+    by: Apple Platform Security
+    url: https://support.apple.com/en-gb/guide/security/sec4c6dc1b6e/web
+    minutes: 5
+    why: How the disk is tied to the chip and your password. The first few paragraphs are enough.
+words:
+  - {word: Hardening, means: "Turning off everything a machine doesn't need, so there is less to attack."}
+  - {word: Attack surface, means: "All the places where someone could try to get in."}
+  - {word: Administrator, means: "An account that can change anything on the machine."}

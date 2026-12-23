@@ -1,0 +1,63 @@
+id: vault
+title: The Vault
+short:
+  - heading: Think of it as
+    text: The key safe behind reception. Every key has one hook, only named people may take one, and a book records each time.
+  - heading: The idea to take away
+    text: You will have to replace a key one day, probably in a hurry. Arrange things so that you know where every key is and who uses it.
+inside:
+  - name: The secrets
+    role: The keys on the hooks
+    text: Passwords and keys for Claude, Trading 212, Telegram and the database. The code holds only their names.
+  - name: The Mac's identity
+    role: Who may take one
+    text: The Mac has its own login to Oracle, which can read a short list of named secrets and little else.
+  - name: The working copies
+    role: Out on loan
+    text: Each key is copied to the one place on the Mac that uses it, where only the platform's account can read it.
+fails:
+  - part: Oracle can't be reached
+    then: The Mac carries on with its working copies.
+  - part: A key leaks
+    then: Cancel it with the company that issued it first, then replace it, then find out how it happened.
+  - part: The Mac's Oracle login is stolen
+    then: The thief can read the named secrets, add files to storage and read the backups. Deleting one key in Oracle stops all of it.
+fails_note: The Vault makes keys easier to manage, not impossible to steal. Once a key is in use on the Mac, it is only as safe as the Mac.
+decisions:
+  - id: B5
+    question: Where should the master copies live?
+    chose: In Oracle's Vault, where every read is recorded.
+    gave_up: Independence. It is another reason to rely on Oracle.
+    otherwise: The Mac's own keychain would be simpler, but it keeps no record of who read what, and it would be lost with the Mac.
+  - id: B61
+    question: What should the Mac be allowed to read?
+    chose: Only the secrets it uses, each one named.
+    gave_up: Convenience. Every new secret needs a reviewed change.
+    otherwise: Using your own login would work at once, and a stolen Mac could then control everything you have in Oracle.
+  - id: B96
+    question: How do you make bigger changes to Oracle?
+    chose: By signing in through the browser, for a pass that runs out within an hour.
+    gave_up: Automation. A person has to be there.
+    otherwise: A permanent key with full control would sit on the same machine that runs the agents.
+what_if:
+  - q: A key was put on GitHub by mistake, and you deleted it a minute later. Are you safe?
+    a: No. The repository is public and programs search GitHub all the time, so assume it was copied. Cancel the key. Deleting the text only tidies up.
+  - q: Why does the live Trading 212 key not exist in the Vault yet?
+    a: Because nothing should be able to use it yet. If it isn't there, no mistake in the code and no thief can fetch it. The safest secret is one you haven't created.
+  - q: Why not let each agent read the Vault for its own key?
+    a: Each agent would need a login to Oracle, which is itself a secret, and a route out to use it. One trusted job doing the collecting means that no agent needs either.
+deeper:
+  - heading: Two master copies?
+    text: Bitwarden holds your own passwords and recovery codes, and the Vault holds what programs use. Keeping people's secrets apart from machines' secrets means that a break-in to one doesn't open the other.
+  - heading: The exception
+    text: The practice trading key is still handed to the `execution` agent. It can place orders with pretend money only. The gateway's own order check is built so that this stops before orders begin.
+reading:
+  - title: Secrets management cheat sheet
+    by: OWASP
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
+    minutes: 15
+    why: Read the introduction and the part on the life of a secret. The rest is for people building this at scale.
+words:
+  - {word: Secret, means: "Anything that gives access to whoever holds it, such as a password or a key."}
+  - {word: Rotation, means: "Replacing a key with a new one, on a schedule or after a scare."}
+  - {word: Revoke, means: "To cancel a key where it was issued, so that every copy stops working."}

@@ -1,0 +1,79 @@
+id: agents
+title: The agents
+short:
+  - heading: Think of it as
+    text: Specialist temps. Each is hired for one task, starts the day with a written brief, is given only the keys for that task, and goes home when it is done.
+  - heading: The idea to take away
+    text: An agent is an ordinary program that asks a model for help at certain points. The program stays in charge. The model gives an opinion, and code decides what may be done with it.
+inside:
+  - name: The program
+    role: In charge
+    text: Decides when to start, what to look up, what to ask the model and what to do with the answer. This part behaves the same way every time.
+  - name: The prompt
+    role: The written brief
+    text: The instructions the model is given. They are kept as files and reviewed like any other change, because a changed word can change what an agent does.
+  - name: The model
+    role: The adviser
+    text: Reads what it is shown and answers. It has no memory of its own, holds no keys and can't do anything directly.
+  - name: The container
+    role: The sealed box
+    text: What the agent runs in. It can't change its own files, holds almost no privileges on the Mac, and its only connection leads to the gateway.
+register: true
+fails:
+  - part: The model gives a bad answer
+    then: Code checks the form of every answer and refuses one that doesn't fit. It is never patched up and used anyway.
+  - part: The agent gets stuck in a loop
+    then: Each run has a fixed number of turns. When they are used up the run ends without acting, and the journal says why.
+  - part: An agent is taken over by something it read
+    then: It still has only its own short list of rights. The worst each agent could do is written on its threat card before it goes live.
+  - part: One agent crashes
+    then: The others carry on, because each has its own container.
+fails_note: The design assumes that a model will sometimes be wrong or be fooled. What matters is how little it can do when that happens.
+decisions:
+  - id: B114
+    question: Should agents remember their last conversation?
+    chose: No. Every run starts from nothing, with a fresh set of facts taken from the journal and the settings.
+    gave_up: Convenience. An agent can't simply carry on where it left off.
+    otherwise: Long conversations slowly fill with old detail, and models get worse as that happens. Mistakes would be harder to trace, because nobody could say exactly what the agent knew.
+  - id: B47
+    question: Where is it written down what each agent may do?
+    chose: In one file, the register, which everything else reads. Each agent is listed with its sites, budget and rights.
+    gave_up: Speed of change. Giving an agent anything new is a reviewed change.
+    otherwise: If each part kept its own list, they would drift apart, and you could never be sure which one was true.
+  - id: B175
+    question: How do you see how much power an agent has?
+    chose: Each has a level, from 0 for analysing to 4 for breaking things on purpose. Code refuses a level that doesn't match the agent's real access.
+    gave_up: Fine detail. A single number can't say everything.
+    otherwise: A label typed in by hand would look reassuring and mean nothing.
+what_if:
+  - q: The model writes a very convincing case for giving an agent access to another website. What happens?
+    a: Nothing. A model can't change the register. It takes a reviewed change, a safety card and an install that you approve.
+  - q: You want an agent that books restaurants. What is the first question to ask?
+    a: What is the worst it could do if it did exactly what an attacker wanted? If the answer involves money or acting in your name, reduce its rights first. Level 2, acting once you approve, isn't available until an approval step has been built.
+  - q: Why not have one clever agent that does everything?
+    a: It would need every right at once, so one mistake could reach everything. Several small agents each fail in a small way, and you can switch one off without losing the rest.
+  - q: An agent has been off for a month. What does it remember when you turn it back on?
+    a: Only what is in the journal, and only if it is recent enough. Notes go out of date on purpose, so that old facts don't pass for current ones.
+deeper:
+  - heading: Context, and why less is more
+    text: A model reads everything it is shown before answering, and its attention is limited. Too much material makes answers worse long before the space runs out. So each agent has a budget for how much it may show a model, and going over it stops the call.
+  - heading: The dangerous combination
+    text: Security researchers warn about an agent that can read untrusted text, see private data and send things out. Any two are manageable, and all three together are how data gets stolen. `news` reads the web, so it can't see the other agents' records. `ops` sees the platform's private workings, so it has no websites.
+  - heading: What a container is, briefly
+    text: A way to run a program with its own private view of the computer, so it sees only the files and connections it was given. It is lighter than a separate computer and less strong a barrier than one, which is why the other limits don't rely on it alone.
+reading:
+  - title: The lethal trifecta for AI agents
+    by: Simon Willison
+    url: https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
+    minutes: 7
+    why: Start here. It is the clearest explanation of why agents are split up the way they are here.
+  - title: Effective context engineering for AI agents
+    by: Anthropic
+    url: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+    minutes: 15
+    why: Why each run starts fresh and shows the model as little as possible. Skip the paragraphs on tools such as grep.
+words:
+  - {word: Agent, means: "A program that uses a model's judgement to carry out a task."}
+  - {word: Prompt, means: "The text a model is given, which holds its instructions and the facts to work from."}
+  - {word: Context, means: "Everything a model can see while it answers one question."}
+  - {word: Prompt injection, means: "Hiding orders in something an agent reads, such as an article, in the hope that the model obeys them."}

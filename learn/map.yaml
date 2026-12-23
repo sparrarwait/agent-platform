@@ -7,7 +7,7 @@
 # `covers` names the containers (compose services) and playbook roles a part explains. A test fails
 # if one is missing, so nothing new can be installed without a place on the map.
 # `open` is where to see the live thing on the Mac, if there is such a place.
-# `page` names the part's full page in learn/components/, once it is written.
+# Each part has a full page in learn/components/, in a file named after its id.
 
 parts:
   - id: you
@@ -41,7 +41,6 @@ parts:
     name: Gateway
     zone: mac
     at: [485, 112]
-    page: gateway
     what: The only door out for the agents. It checks who is asking and whether that is allowed, then passes the request on or refuses it.
     without: Each agent would have to police itself, and one bad answer from a model could reach the internet, your money or your secrets.
     decisions: [B7, B49, B151]
@@ -171,6 +170,7 @@ parts:
     what: Everything on this map is built from files on GitHub. A change is proposed, tested and merged there, then installed on the Mac by a playbook, which is a script that sets the machine up the same way every time.
     without: No one could say for certain how the platform was set up, or rebuild it.
     decisions: [B2, B3, B22, B62]
+    covers: {roles: [learning]}
 
   - id: network
     name: The private network

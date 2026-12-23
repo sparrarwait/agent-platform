@@ -1,0 +1,58 @@
+id: telegram
+title: Telegram
+short:
+  - heading: Think of it as
+    text: A pager. It is for things that can't wait, and it only stays useful if it rarely goes off.
+  - heading: The idea to take away
+    text: Choose what may interrupt a person as carefully as what may spend money. Attention runs out too.
+inside:
+  - name: The Mac's messenger
+    role: One sender
+    text: Carries urgent alerts from Monitoring, and short notes from `ops`.
+  - name: The watchman's messenger
+    role: A second sender
+    text: Is separate on purpose. It speaks when the Mac can't.
+  - name: What doesn't come here
+    role: Everything else
+    text: The daily and weekly digests stay in Grafana, for you to read when it suits you.
+fails:
+  - part: Telegram is down
+    then: Alerts still show in Grafana, but nothing reaches your phone. There is no second route today.
+  - part: The Mac's messenger stops
+    then: The watchman notices that the alarm path is broken and uses its own.
+  - part: Someone gets a messenger's key
+    then: They could send you false messages. They couldn't give orders, because nothing here listens to Telegram.
+fails_note: Messages travel one way. You can't control the platform from Telegram, so stealing your Telegram account wouldn't control it either.
+decisions:
+  - id: B17
+    question: How should urgent news reach you?
+    chose: Telegram, behind a small part that could be swapped for something else.
+    gave_up: Running it ourselves. It depends on an outside company.
+    otherwise: A service of our own would be more private, and one more thing that could be broken at the moment you needed it.
+  - id: B99
+    question: Should both hosts share one messenger?
+    chose: No. The Mac and the watchman each have their own.
+    gave_up: A little tidiness.
+    otherwise: One fault, or one stolen key, could silence both of them at once.
+what_if:
+  - q: You could approve trades by replying in Telegram. Is it a good idea?
+    a: It is convenient, and it would turn your phone into a way to move money. Anyone with your Telegram account could approve. It would need its own proof that the reply was from you.
+  - q: You haven't had a message for a month. Is everything fine?
+    a: Probably, but silence isn't proof. The watchman checks for it with an alert that always rings, so a broken alarm should tell you itself.
+  - q: Telegram closes tomorrow. How much has to change?
+    a: Very little. The rules decide what is urgent, and only the last step knows about Telegram. Keeping that step separate is what makes it cheap to replace.
+deeper:
+  - heading: Push and pull
+    text: Telegram pushes, which means it decides when you look. Grafana waits for you to come. A useful test for any new message is whether you would act on it within the hour. If you wouldn't, it should wait.
+  - heading: Shared failure
+    text: Two safeguards that depend on the same thing are really one. That is why there are two messengers, in two places, with two keys. They still share Telegram itself, which is a known gap.
+reading:
+  - title: Being on-call
+    by: Google, The Site Reliability Workbook
+    url: https://sre.google/workbook/on-call/
+    minutes: 20
+    why: Optional. How a large company keeps the number of interruptions low enough for people to respond well.
+words:
+  - {word: Notification, means: "A message that comes to you without being asked for."}
+  - {word: Common-mode failure, means: "One cause that breaks two safeguards at the same time."}
+  - {word: Bot, means: "An account that a program uses to send messages."}
