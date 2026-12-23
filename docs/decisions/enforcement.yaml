@@ -1112,6 +1112,21 @@ B219:
     - test_model_trial.py::test_the_candidate_gets_the_usual_settings_on_a_port_no_agent_is_sent_to
     - test_model_trial.py::test_a_trial_is_not_mistaken_for_a_bad_night
   review: The first trial on the Mac shows whether launchd, the download and the way back work as the tests assume.
+B225:
+  state: planned
+  review: Not built yet. When built, add tests that the agent's records can't hold a purchase, a size or a sale, that it has no broker access, and that ServiceNow is never covered.
+B226:
+  state: planned
+  review: Not built yet. When built, add tests that it can reach only the two sources, that no contact address is in this repository, and that it reads no filings without one.
+B227:
+  state: planned
+  review: Not built yet. When built, add tests that a quote not in the filing or a number not in the quote is dropped, that the gravest labels need no model, and that Claude is never sent a filing.
+B228:
+  state: planned
+  review: Not built yet. When built, add tests that a stop leaves cash and no replacement, that it ends after 14 days, that a failed check makes purchases wait, and that a sale never waits.
+B229:
+  state: planned
+  review: Not built yet. When built, add tests that the set of past filings runs in the nightly test, and that no portfolio but its own twin reads the agent's records before Chris's decision.
 B230:
   state: built
   tests: [test_alerting.py::test_rule_unit_tests_pass]

@@ -147,6 +147,11 @@ broker_gateway:
 # Ideas, so the register shows what may be coming (B175). Nothing here has an identity, access or
 # a budget: the code that grants those never reads this list. An idea that is agreed moves up.
 planned:
+  - name: evidence
+    area: investment
+    permission_level: 0
+    description: Reads US companies' official filings, and can stop a purchase but never make one.
+
   - name: spend-recommender
     area: investment
     permission_level: 1
