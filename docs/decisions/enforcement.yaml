@@ -129,7 +129,7 @@ B31:
     - test_mac_ansible.py::test_memory_budget_fits
     - test_mac_monitoring.py::test_stack_fits_inside_the_colima_budget
 B32:
-  state: built
+  state: deployed
   tests:
     - test_tailscale_policy.py::test_broker_and_reporting_routes_are_separate_ports
     - test_tailscale_policy.py::test_only_the_mac_can_use_the_broker_proxy
@@ -233,7 +233,7 @@ B50:
     - test_appliance.py::test_litellm_has_a_global_spend_cap_and_no_inline_keys
     - test_appliance.py::test_agent_budgets_cannot_exceed_the_cap
 B51:
-  state: built
+  state: deployed
   tests:
     - test_appliance.py::test_broker_host_goes_through_the_watchman_tunnel_only
     - test_appliance.py::test_live_broker_has_no_route_until_the_registry_grants_it
@@ -780,7 +780,7 @@ B165:
     - test_appliance.py::test_an_agent_that_is_switched_off_is_unknown_to_opa
     - test_identity.py::test_registry_mistakes_are_refused
 B160:
-  state: built
+  state: deployed
   tests:
     - test_execution_agent.py::test_a_run_reads_the_account_through_the_tunnel_and_journals_it
     - test_execution_agent.py::test_the_host_itself_must_prove_who_it_is
@@ -790,15 +790,15 @@ B160:
     - test_execution_agent.py::test_a_mismatch_waits_for_a_person_and_a_failure_is_tried_again
     - test_execution_agent.py::test_a_container_that_says_nothing_is_recorded_as_halted
     - test_mac_ansible.py::test_the_demo_check_runs_before_the_london_open_and_retries_hourly
-  review: The first run on the Mac proves the route to the real practice account. When the B121 scheduler is built, it takes over starting the container.
+  review: When the B121 scheduler is built, it takes over starting the container.
 B161:
-  state: built
+  state: deployed
   tests:
     - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
     - test_platformd.py::test_paging_from_the_oldest_event_misses_none
     - test_execution_agent.py::test_the_remote_journal_reads_everything_and_writes_as_itself_only
 B162:
-  state: built
+  state: deployed
   tests:
     - test_investment.py::test_no_order_is_placed_on_trading212_until_m2
     - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
