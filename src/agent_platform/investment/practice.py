@@ -42,7 +42,7 @@ from . import gate
 from .gate import Proposal
 from .orderguard import INTENDED, HaltError
 from .reconcile import CLEAN, HALTED
-from .venue import AccountState, Capabilities, OrderRequest, Side
+from .venue import AccountState, Capabilities, OrderRequest, Side, Venue
 
 PLAN = "practice.plan"
 PLANNER = "spiffe://platform/system/paper"
@@ -106,9 +106,10 @@ def morning_check(journal: Journal, now: datetime) -> Event | None:
 
 
 def plan(twin: Mapping[str, Any], check: Event, names: Mapping[str, str], closes: Mapping[str, tuple[str, float]],
-         rate: Decimal, rate_day: str, now: datetime, rules: dict) -> dict[str, Any]:
+         rate: Decimal, rate_day: str, now: datetime, rules: dict, most: Mapping[str, Decimal]) -> dict[str, Any]:
     """The practice account's orders for the next open. `closes` holds each share's newest day and
-    price in dollars, and `rate` is how many dollars a pound buys."""
+    price in dollars, `rate` is how many dollars a pound buys, and `most` is the gateway's limit on
+    each share (B163). What the gateway would refuse is left out here, with the reason."""
     day, today = twin["day"], now.astimezone(NEW_YORK).date()
     if not POUND[0] <= rate <= POUND[1] or not 0 <= (today - date.fromisoformat(rate_day)).days <= RATE_AGE:
         raise PracticeError(f"the pound's rate looks wrong or old: {rate} on {rate_day}")
@@ -134,6 +135,11 @@ def plan(twin: Mapping[str, Any], check: Event, names: Mapping[str, str], closes
     orders, left_out = [], []
 
     def add(symbol: str, side: Side, quantity: Decimal, at: tuple[Decimal, str], stop: Decimal | None = None) -> None:
+        if quantity > most.get(symbol, 0):
+            limit = f"at most {most[symbol]}" if symbol in most else "none"
+            left_out.append({"share": back.get(symbol, symbol), "side": side.value,
+                             "why": f"the order is for {quantity}, and the gateway passes {limit}"})
+            return
         kind = "buy" if side is Side.BUY else "sell"
         action = tax_check.Action(kind, "isa", quantity * at[0], now.astimezone(UK).date(), symbol)
         for alert in tax_check.check(action, tax_check.YearToDate(), rules, now.astimezone(UK).date()):
@@ -150,12 +156,12 @@ def plan(twin: Mapping[str, Any], check: Event, names: Mapping[str, str], closes
     below = Decimal(twin["settings"][6]) / 100  # Settings.stop
     for ours in twin["buys"]:
         if ours not in names:
-            left_out.append({"share": ours, "why": "Trading 212 doesn't offer it, or its name isn't clear"})
+            left_out.append({"share": ours, "side": "BUY", "why": "Trading 212 doesn't offer it, or its name isn't clear"})
             continue
         at = price(ours)
         quantity = (share * equity / at[0]).quantize(SMALLEST, ROUND_DOWN)
         if quantity <= 0:
-            left_out.append({"share": ours, "why": "the account is too small to buy any"})
+            left_out.append({"share": ours, "side": "BUY", "why": "the account is too small to buy any"})
         elif names[ours] not in held:
             add(names[ours], Side.BUY, quantity, at, at[0] * (1 - below))
     return {"day": day, "until": next_open(day).isoformat(), "check_seq": check.seq, "rate": format(rate, "f"),
@@ -166,7 +172,7 @@ def plan(twin: Mapping[str, Any], check: Event, names: Mapping[str, str], closes
 
 def write_plan(journal: Journal, twin: Mapping[str, Any] | None, names: Mapping[str, str],
                closes: Callable[[set[str]], Mapping[str, tuple[str, float]]], rate: Callable[[], tuple[Decimal, str]],
-               now: datetime, rules: dict) -> str:
+               now: datetime, rules: dict, most: Mapping[str, Decimal]) -> str:
     """Write today's plan once. Returns a line for the log."""
     if twin is None:
         return "the practice twin hasn't started"
@@ -179,9 +185,10 @@ def write_plan(journal: Journal, twin: Mapping[str, Any] | None, names: Mapping[
         return "no practice plan until today's check of the account is clean"
     back = {v: k for k, v in names.items()}
     wanted = {back[s] for s in check.payload["positions"] if s in back} | set(twin["buys"])
-    made = plan(twin, check, names, closes(wanted), *rate(), now, rules)
+    made = plan(twin, check, names, closes(wanted), *rate(), now, rules, most)
     journal.append(PLANNER, PLAN, made)
-    return f"practice plan for {twin['day']}: {len(made['orders'])} order(s), {len(made['left_out'])} left out"
+    stuck = "".join(f"; CAN'T SELL {x['share']}: {x['why']}" for x in made["left_out"] if x["side"] == "SELL")
+    return f"practice plan for {twin['day']}: {len(made['orders'])} order(s), {len(made['left_out'])} left out{stuck}"
 
 
 # --- the plan, in the execution agent -----------------------------------------------------------
@@ -208,15 +215,24 @@ def waiting(journal: Journal, now: datetime) -> Event | None:
 class FollowPlan:
     """A strategy that only does what a written plan says, and only after checking it again."""
 
-    def __init__(self, event: Event, allowed: Iterable[str], now: Callable[[], datetime]) -> None:
+    def __init__(self, event: Event, allowed: Iterable[str], journal: Journal, venue: Venue,
+                 now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self.name = f"practice-plan-{event.seq}"
-        self.plan, self.allowed, self.now = event.payload, frozenset(allowed), now
+        self.seq, self.plan, self.allowed = event.seq, event.payload, frozenset(allowed)
+        self.journal, self.venue, self.now = journal, venue, now
         self.refused: list[dict[str, str]] = []
 
     def decide(self, account: AccountState, capabilities: Capabilities) -> list[OrderRequest]:
         p = self.plan
         if self.now() >= datetime.fromisoformat(p["until"]) - LAST_MINUTES:
             raise HaltError("the practice plan is out of date")
+        # Again, now that the account has been read: another run may have used the plan since. Orders
+        # that wait for the open don't change the positions, so they are looked for by themselves.
+        still = waiting(self.journal, self.now())
+        if still is None or still.seq != self.seq:
+            raise HaltError("the practice plan has been used already")
+        if self.venue.open_orders():
+            raise HaltError("the practice account already has orders waiting")
         if account.currency != "GBP" or dict(account.positions) != {s: Decimal(q) for s, q in p["positions"].items()}:
             raise HaltError("the practice account isn't the one the plan was made for")
         try:

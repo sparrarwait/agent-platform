@@ -357,16 +357,17 @@ def main(argv: list[str] | None = None, ask: Callable[[Path], bytes] = ask_datab
             print(f"{at} the kill switch is on; the missed days are worked through afterwards")
             return 0
         now = datetime.now(UTC)
-        orders = registry.load(args.registry).broker_gateway.orders_on
+        gateway = registry.load(args.registry).broker_gateway
         with Journal(args.journal) as journal:
-            line, current = advance(journal, args.folder, lambda: ask(args.settings), now, twin=orders)
-            if orders:
+            line, current = advance(journal, args.folder, lambda: ask(args.settings), now, twin=gateway.orders_on)
+            if gateway.orders_on:
                 try:
                     twin = current.get(practice.TWIN)
                     line += "; " + practice.write_plan(
                         journal, twin, practice.check_names(json.loads(args.names.read_text())),
                         lambda wanted: newest_closes(args.folder, twin["day"], wanted),
-                        lambda: daily_prices.pound(args.folder), now, tax_check.load(args.tax))
+                        lambda: daily_prices.pound(args.folder), now, tax_check.load(args.tax),
+                        gateway.max_quantity)
                 except (practice.PracticeError, prices.PriceError) as exc:
                     line += f"; NO PRACTICE PLAN: {exc}"
         record(args.textfile_dir, current)

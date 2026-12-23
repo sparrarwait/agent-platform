@@ -1,6 +1,7 @@
 """`python -m agent_platform.agents.execution`: one investment run against Trading 212 demo, then stop (B131, B160).
 
-Started once a day by agent_platform.investment.daily. Exit codes: 0 ok, 2 halted and
+Started once a day by agent_platform.investment.daily. It places orders only with `--orders`, which
+the hourly practice order job alone passes (B193). Exit codes: 0 ok, 2 halted and
 journalled, 3 the gateway refused it (the kill switch is probably on), 1 anything else.
 
 With `--names` it reads our tickers from standard input and prints which Trading 212 share each one
@@ -60,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--identity", type=Path, default=Path("/identity"))
     parser.add_argument("--secret", type=Path, default=Path("/secrets/t212.json"))
     parser.add_argument("--registry", type=Path, default=Path("/agent/config/agents.json"))
+    parser.add_argument("--orders", action="store_true", help="place the practice plan that is waiting")
     parser.add_argument("--names", action="store_true", help="match our tickers to Trading 212's and stop")
     args = parser.parse_args(argv)
     listed = registry.load(args.registry)
@@ -83,14 +85,12 @@ def main(argv: list[str] | None = None) -> int:
             venue = Trading212Demo.from_secret_file(args.secret, transport=demo_transport(appliance.identity))
             print(practice.names_file(venue.instruments(), sys.stdin.read().split()))
             return 0
-        # Orders only for a written plan, only through the gateway, and only once switched on (B193).
-        waiting = practice.waiting(journal, datetime.now(UTC)) if listed.broker_gateway.orders_on else None
-        strategy = practice.FollowPlan(waiting, listed.broker_gateway.max_quantity, lambda: datetime.now(UTC)) \
-            if waiting else None
+        # Orders only when asked, for a written plan, through the gateway, and once switched on (B193).
+        waiting = practice.waiting(journal, datetime.now(UTC)) if args.orders and listed.broker_gateway.orders_on else None
         try:
             if gateway:
                 venue = Trading212Demo.through_gateway(gateway_transport(appliance.identity),
-                                                       orders_enabled=strategy is not None)
+                                                       orders_enabled=waiting is not None)
             else:
                 venue = Trading212Demo.from_secret_file(args.secret, transport=demo_transport(appliance.identity))
         except VenueError as exc:
@@ -98,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
                                             "steps": [], "orders": []})
             print(f"HALTED  {exc}", file=sys.stderr)
             return 2
+        strategy = practice.FollowPlan(waiting, listed.broker_gateway.max_quantity, journal, venue) if waiting else None
         record = run_once(journal, venue, strategy=strategy, killswitch_engaged=engaged)
     except VenueError as exc:  # only from --names: run_once journals its own
         print(f"FAILED  {exc}", file=sys.stderr)

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import io
 import json
+import plistlib
+import re
 import socket
 import ssl
 import threading
@@ -451,9 +453,57 @@ def test_the_kill_switch_stops_the_list_too(world, monkeypatch):
     assert world.broker.seen == []
 
 
-def test_the_script_asks_from_inside_the_container():
+def test_the_script_uses_the_daily_checks_own_way_in():
+    """scripts/practice-names.sh spells out the paths that Ansible fills in, so the two could drift apart."""
+    known = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
+
+    def fill(text):
+        while "{{" in text:
+            text = re.sub(r"\{\{ ([a-z_]+)(?:\.([A-Z_]+))? \}\}",
+                          lambda m: str(known[m[1]][m[2]] if m[2] else known[m[1]]), text)
+        return text
+
+    template = ROOT / "mac/ansible/roles/agents/templates/investment-check.plist.j2"
+    want = plistlib.loads(fill(template.read_text()).encode())["ProgramArguments"]
     script = (ROOT / "scripts" / "practice-names.sh").read_text()
-    assert "t212.json" not in script
-    assert f"identity/request/{daily.REQUEST}" in script
-    compose = yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())
-    assert " ".join(compose["services"]["execution"]["command"]) + " --names" in script
+    words = script.replace("$P", fill(known["platform_home"])).replace("\\\n", " ").split()
+    words = words[words.index(want[0]):]
+    at = words.index("--names")
+    assert words[at + 1].endswith("/data/marketdata/tiingo/shares.txt")
+    assert words[:at] + words[at + 2:] == want
+
+
+def test_runs_of_the_agent_wait_for_each_other(tmp_path):
+    """Two at once could both act on one plan, and they share one certificate request."""
+    (tmp_path / "execution" / "identity" / "request").mkdir(parents=True)
+    fake = tmp_path / "docker-compose"
+    fake.write_text(f'#!/bin/sh\necho start >> {tmp_path}/log\ncat >> {tmp_path}/log\nsleep 0.3\necho "end $*" >> {tmp_path}/log\n')
+    fake.chmod(0o755)
+    (tmp_path / "shares.txt").write_text("META\n")
+    args = [f"--{n}={tmp_path / n}" for n in ("journal", "killswitch", "textfile-dir")]
+    args += ["--registry", str(ROOT / "config" / "agents.yaml"), "--agents-dir", str(tmp_path), "--docker-compose", str(fake),
+             "--names", str(tmp_path / "shares.txt")]
+    runs = [threading.Thread(target=daily.main, args=(args,)) for _ in range(2)]
+    for r in runs:
+        r.start()
+    for r in runs:
+        r.join()
+    log = (tmp_path / "log").read_text().splitlines()
+    assert [w.split()[0] for w in log] == ["start", "META", "end"] * 2
+    assert log[2].endswith("-T execution python -s -m agent_platform.agents.execution --names")
+    command = yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())["services"]["execution"]["command"]
+    assert log[2].endswith(" ".join(command) + " --names")
+
+
+@pytest.mark.parametrize("option", [[], ["--orders"]])
+def test_only_the_order_jobs_run_looks_for_a_plan(world, monkeypatch, option):
+    """The 06:30 check must never place orders, even with a plan waiting."""
+    raw = yaml.safe_load((ROOT / "config" / "agents.yaml").read_text())
+    raw["broker_gateway"] = {"live": True, "max_orders_per_day": 5, "max_quantity": {"AAA_US_EQ": 100}}
+    (world.tmp / "on.json").write_text(json.dumps(raw))
+    monkeypatch.setattr(agent, "broker_request",
+                        lambda i, m, path, h, b: (200, json.dumps(world.broker.answers[path]).encode()))
+    looked = []
+    monkeypatch.setattr(agent.practice, "waiting", lambda *a: looked.append(a))
+    assert agent.main([*world.args, "--registry", str(world.tmp / "on.json"), *option]) == 0
+    assert bool(looked) == bool(option)

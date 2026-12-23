@@ -6,10 +6,9 @@
 # the key stays with the one agent that holds it, and the gateway and kill switch apply as always.
 set -eu
 P=/Users/platform
-cd /
-AS() { sudo -u platform env HOME=$P DOCKER_HOST=unix://$P/.colima/default/docker.sock PATH=/opt/homebrew/bin:/usr/bin:/bin PLATFORM_UID="$(id -u platform)" "$@"; }
-# As agent_platform.investment.daily does: the certificate request goes when the container has.
-trap 'AS rm -f $P/agents/execution/identity/request/key.pub.pem' EXIT
-AS cat $P/data/marketdata/tiingo/shares.txt |
-  AS /opt/homebrew/bin/docker-compose --project-directory $P/agents run --rm --no-deps -T execution \
-    python -s -m agent_platform.agents.execution --names
+cd /opt/agent-platform/lib
+exec sudo -u platform env HOME=$P DOCKER_HOST=unix://$P/.colima/default/docker.sock PATH=/opt/homebrew/bin:/usr/bin:/bin \
+  /opt/agent-platform/venv/bin/python -E -s -m agent_platform.investment.daily --names $P/data/marketdata/tiingo/shares.txt \
+  --registry /opt/agent-platform/config/agents.json --journal $P/data/journal/journal.db \
+  --killswitch $P/appliance/state/killswitch/data.json --agents-dir $P/agents \
+  --docker-compose /opt/homebrew/bin/docker-compose --textfile-dir $P/metrics

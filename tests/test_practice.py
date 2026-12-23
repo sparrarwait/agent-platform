@@ -31,6 +31,7 @@ NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
 NAMES = {"AAA": "AAA_US_EQ", "BBB": "BBBOLD_US_EQ", "CCC": "CCC_US_EQ"}
 CLOSES = {"AAA": (DAY, 100.0), "BBB": (DAY, 50.0), "CCC": (DAY, 20.0)}
 RATE = D("1.25")
+MOST = dict.fromkeys(NAMES.values(), D("1000"))
 
 
 @pytest.fixture
@@ -50,8 +51,8 @@ def clean(journal, at=NOW, kind="reconcile.clean", **change):
     journal.append(EXECUTION, kind, account, at=at.isoformat())
 
 
-def write(journal, state=None, now=NOW, names=NAMES, rate=(RATE, DAY)):
-    return practice.write_plan(journal, state or twin(), names, lambda wanted: CLOSES, lambda: rate, now, RULES)
+def write(journal, state=None, now=NOW, names=NAMES, rate=(RATE, DAY), most=MOST):
+    return practice.write_plan(journal, state or twin(), names, lambda wanted: CLOSES, lambda: rate, now, RULES, most)
 
 
 def newest(journal):
@@ -65,7 +66,7 @@ def follow(journal, account=None, now=NOW, allowed=tuple(NAMES.values()), cash="
     venue = FakeVenue(cash=D(cash), prices=lambda s: D("80"))
     for symbol, quantity in (account or {}).items():
         venue._positions[symbol] = D(quantity)
-    strategy = practice.FollowPlan(event, allowed, lambda: now)
+    strategy = practice.FollowPlan(event, allowed, journal, venue, lambda: now)
     return strategy, strategy.decide(venue.account(), venue.capabilities())
 
 
@@ -107,6 +108,16 @@ def test_a_share_without_a_clear_name_is_left_out_and_said(journal):
     write(journal, names={"AAA": "AAA_US_EQ"})
     p = newest(journal).payload
     assert len(p["orders"]) == 1 and p["left_out"][0]["share"] == "BBB"
+
+
+def test_what_the_gateway_would_refuse_is_left_out_with_the_reason(journal):
+    clean(journal, positions={"CCC_US_EQ": "30"})
+    line = write(journal, twin(positions={}), most={"AAA_US_EQ": D("10"), "CCC_US_EQ": D("20")})
+    p = newest(journal).payload
+    assert p["orders"] == []
+    why = {x["share"]: x["why"] for x in p["left_out"]}
+    assert "at most 10" in why["AAA"] and "none" in why["BBB"] and "at most 20" in why["CCC"]
+    assert "CAN'T SELL CCC" in line and "SELL AAA" not in line, "a holding that is stuck stands out in the log"
 
 
 @pytest.mark.parametrize(("account", "rate", "why"), [
@@ -172,7 +183,7 @@ def test_a_sound_plan_is_handed_over_once(journal):
     write(journal)
     event = practice.waiting(journal, NOW)
     venue = FakeVenue(cash=D("50000"), prices=lambda s: D("40"))
-    strategy = practice.FollowPlan(event, NAMES.values(), lambda: NOW)
+    strategy = practice.FollowPlan(event, NAMES.values(), journal, venue, lambda: NOW)
     record = run_once(journal, venue, strategy=strategy, book="demo")
     assert record["outcome"] == "ok" and len(record["orders"]) == 2 and strategy.refused == []
     assert practice.waiting(journal, NOW) is None, "never twice"
@@ -182,10 +193,33 @@ def test_a_plan_is_used_up_even_by_a_run_that_stopped(journal):
     clean(journal)
     write(journal)
     event = practice.waiting(journal, NOW)
-    strategy = practice.FollowPlan(event, NAMES.values(), lambda: NOW)
-    record = run_once(journal, FakeVenue(cash=D("50000")), strategy=strategy, book="demo", killswitch_engaged=lambda: True)
+    venue = FakeVenue(cash=D("50000"))
+    strategy = practice.FollowPlan(event, NAMES.values(), journal, venue, lambda: NOW)
+    record = run_once(journal, venue, strategy=strategy, book="demo", killswitch_engaged=lambda: True)
     assert record["outcome"] == "halted" and record["orders"] == []
     assert practice.waiting(journal, NOW) is None
+
+
+def test_two_runs_that_saw_the_same_plan_place_it_once(journal):
+    """Found in review: orders waiting for the open don't change the positions, so a second run saw nothing new."""
+    clean(journal)
+    write(journal)
+    event = practice.waiting(journal, NOW)
+    venue = FakeVenue(cash=D("50000"), prices=lambda s: D("40"))
+    one, two = (practice.FollowPlan(event, NAMES.values(), journal, venue, lambda: NOW) for _ in range(2))
+    venue.on_place = lambda request: setattr(venue, "account", lambda: before)  # nothing fills before the open
+    before = venue.account()
+    assert run_once(journal, venue, strategy=one, book="demo")["outcome"] == "ok"
+    with pytest.raises(practice.HaltError, match="used already"):
+        two.decide(before, venue.capabilities())
+
+
+def test_an_order_already_waiting_stops_the_plan(journal, monkeypatch):
+    clean(journal)
+    write(journal)
+    monkeypatch.setattr(FakeVenue, "open_orders", lambda self: ["one"])
+    with pytest.raises(practice.HaltError, match="orders waiting"):
+        follow(journal)
 
 
 def test_the_pre_trade_check_looks_again(journal):
@@ -207,7 +241,7 @@ def test_a_changed_account_or_an_old_plan_stops_the_run(journal):
     late = datetime(2026, 12, 23, 14, 25, tzinfo=UTC)
     assert practice.waiting(journal, late) is None
     with pytest.raises(practice.HaltError, match="out of date"):
-        practice.FollowPlan(event, NAMES.values(), lambda: late).decide(None, None)
+        practice.FollowPlan(event, NAMES.values(), journal, FakeVenue(), lambda: late).decide(None, None)
 
 
 def test_only_the_macs_own_job_can_write_a_plan(journal):

@@ -959,7 +959,10 @@ B193:
     - test_practice.py::test_practice_orders_are_switched_off
     - test_practice.py::test_execution_may_record_orders_only_while_they_are_on
     - test_practice.py::test_a_sound_plan_is_handed_over_once
+    - test_practice.py::test_two_runs_that_saw_the_same_plan_place_it_once
     - test_practice.py::test_the_pre_trade_check_looks_again
+    - test_execution_agent.py::test_only_the_order_jobs_run_looks_for_a_plan
+    - test_execution_agent.py::test_runs_of_the_agent_wait_for_each_other
     - test_practice.py::test_a_changed_account_or_an_old_plan_stops_the_run
     - test_practice.py::test_no_plan_without_this_mornings_clean_check
     - test_practice.py::test_names_are_matched_only_when_there_is_exactly_one
