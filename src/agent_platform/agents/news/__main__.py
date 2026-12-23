@@ -10,7 +10,7 @@ from pathlib import Path
 from agent_platform import context
 from agent_platform.agents.appliance import Appliance, ApplianceError, Identity
 from agent_platform.agents.news.jobs import News, load_config
-from agent_platform.agents.news.sources import Site
+from agent_platform.agents.web import Site
 from agent_platform.identity import registry
 
 EVERY = 60.0

@@ -65,9 +65,14 @@ class Models:
     turn: int = 0
     record_as: str = "model_call"  # `spent` adds up `model_call` events only
 
+    @property
+    def kind(self) -> str:
+        """How the journal spells this agent's name: `platformd` accepts no other (B161)."""
+        return self.agent.replace("-", "_")
+
     def spent(self, now: datetime) -> float:
         """This agent's own Claude spend. LiteLLM's cap covers all agents together (B50)."""
-        calls, left_out = self.appliance.events(f"{self.agent}.model_call", now - SPEND_WINDOW, MAX_CALL_EVENTS)
+        calls, left_out = self.appliance.events(f"{self.kind}.model_call", now - SPEND_WINDOW, MAX_CALL_EVENTS)
         if left_out:
             # Too many calls to add up here is far more than this agent should ever make.
             raise ModelRefused(f"{left_out + len(calls)} model calls in 30 days: spend can't be checked")
@@ -137,7 +142,7 @@ class Models:
                     + tokens_out * PRICES[model]["output_cost_per_token"])
         budget = self.limits.agents[self.agent].input_tokens[route]
         try:
-            self.appliance.record(f"{self.agent}.{self.record_as}", {
+            self.appliance.record(f"{self.kind}.{self.record_as}", {
                 "model": model, "task": task, "turn": self.turn, "tokens_counted": tokens, "tokens_in": tokens_in,
                 "tokens_out": tokens_out, "tokens_cached": cached, "budget_fill": round(tokens / budget, 3),
                 "cost_usd": round(cost, 6), "finish": str(choice.get("finish_reason")),

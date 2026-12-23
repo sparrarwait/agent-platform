@@ -359,3 +359,100 @@ agents:
         tests:
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
     before_live: []
+
+  crazy-dave:
+    reviewed: 2026-12-23
+    access:
+      egress: [export.arxiv.org, feeds.feedburner.com, hn.algolia.com, www.elitetrader.com]
+      services: [journal-own]
+      claude_budget_usd_month: 0
+      broker: false
+    untrusted_input: >-
+      Everything it reads, and more openly than `news`: anyone can post on the forum and on Hacker
+      News, and people who trade have a reason to mislead others who do.
+    worst_case: >-
+      Chris reads a bad or planted idea, or follows a link to a poor or hostile page that a stranger
+      chose. It can't test an idea, trade, spend money, send a message or read anything private.
+    risks:
+      ASI01:
+        defence: >-
+          Each post is read alone, so one can't steer how another is read. The answer must fit a fixed
+          form, and code supplies every link and date.
+        tests:
+          - test_crazy_dave.py::test_each_post_is_read_alone_by_the_macs_own_model
+          - test_crazy_dave.py::test_a_malformed_answer_is_refused
+          - test_crazy_dave.py::test_an_idea_keeps_its_link_and_date_from_code
+        accepted: A post can still talk its own idea into the list.
+      ASI02:
+        defence: >-
+          The model has no tools. Code asks four fixed sites, about ten pages a week, and follows no
+          redirect; Envoy and OPA allow only those hosts.
+        tests:
+          - test_crazy_dave.py::test_it_can_read_four_sites_and_write_its_own_journal_and_nothing_more
+          - test_news_agent.py::test_any_other_address_is_refused_before_a_connection
+          - test_news_agent.py::test_a_redirect_or_an_error_is_never_followed
+      ASI03:
+        defence: >-
+          Its own one-hour certificate, only while it runs, and no secret. It can read back only its
+          own journal events.
+        tests:
+          - test_platformd.py::test_an_agent_with_its_own_journal_only_sees_nothing_else
+          - test_identity.py::test_certificate_expires_after_one_hour
+          - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+      ASI04:
+        defence: >-
+          A pinned image, hash-checked packages, and prompts and code from reviewed pull requests,
+          all mounted read-only.
+        tests:
+          - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+        accepted: The local model's weights aren't pinned to a revision or hash.
+      ASI05:
+        defence: >-
+          Pages and answers are parsed, never run. An idea is a sentence, and a person has to write
+          the code before it can be tested.
+        tests:
+          - test_crazy_dave.py::test_a_page_that_makes_no_sense_is_the_sites_trouble
+          - test_crazy_dave.py::test_an_answer_that_fails_a_check_is_never_repaired
+      ASI06:
+        defence: >-
+          Every run starts from nothing. All it takes from earlier weeks is the links of ideas
+          already listed, so as not to repeat them.
+        tests:
+          - test_crazy_dave.py::test_an_idea_is_not_offered_twice
+      ASI07:
+        defence: >-
+          It talks to no other agent, no other code reads its ideas, and its words are kept out of the
+          log lines `ops` reads.
+        tests:
+          - test_crazy_dave.py::test_an_idea_only_ever_reaches_its_own_list
+          - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
+          - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
+      ASI08:
+        defence: >-
+          One run a week, at most 40 posts from a site, and it stops when the model is down or the
+          kill switch is on. Nothing depends on it.
+        tests:
+          - test_crazy_dave.py::test_a_busy_site_or_week_is_held_to_its_limit
+          - test_crazy_dave.py::test_the_kill_switch_stops_a_run_at_once
+          - test_crazy_dave.py::test_a_model_that_is_down_stops_the_run_but_one_bad_post_does_not
+      ASI09:
+        defence: >-
+          The list says that nothing in it is tested or advice. An idea that pushes one company is
+          thrown out, and so is a number that isn't in the post.
+        tests:
+          - test_crazy_dave.py::test_the_list_says_what_was_found_and_that_nothing_is_tested
+          - test_crazy_dave.py::test_an_idea_about_one_company_is_thrown_out
+        accepted: >-
+          A company's ordinary name, rather than its symbol, has to be caught by the model. Never
+          trade on an idea from this list by hand.
+      ASI10:
+        defence: >-
+          Nothing it can reach changes anything but its own journal events, and its `live` switch
+          turns it off alone.
+        tests:
+          - test_crazy_dave.py::test_an_idea_only_ever_reaches_its_own_list
+          - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+    before_live:
+      - Run scripts/gateway-test.sh on the Mac after the install that adds its four sites (B156).
+      - Chris says yes to switching it on.

@@ -23,7 +23,8 @@ from agent_platform import context
 from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block, ModelRefused, Models
 from agent_platform.agents.news import digest, sources
-from agent_platform.agents.news.sources import Event, Item, SiteError
+from agent_platform.agents.news.sources import Event, Item
+from agent_platform.agents.web import SiteError
 
 UK = ZoneInfo("Europe/London")
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
