@@ -1,0 +1,28 @@
+# The home page (decision B195): links to everything there is to see. Made from the checkout being
+# installed, so it changes with every install. It has no service behind it.
+
+- name: Build the home page from this checkout
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -m
+      - agent_platform.home.build
+      - --report-host
+      - "{{ report_host | default('') }}"
+      - --out
+      - "-"
+  environment:
+    PYTHONPATH: "{{ playbook_dir }}/../../src"
+  register: home_page
+  changed_when: false
+  check_mode: false
+
+# Owned by root, so no other account can send its links somewhere else.
+- name: Put it where any account on this Mac can open it
+  ansible.builtin.copy:
+    content: "{{ home_page.stdout }}\n"
+    dest: "{{ home_page_path }}"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true

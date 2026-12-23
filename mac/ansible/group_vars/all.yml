@@ -19,6 +19,11 @@ deploy_root: /opt/agent-platform
 log_dir: /var/log/agent-platform
 # The learning area (B181): one page, opened in a browser.
 learning_page_path: /Users/Shared/How the platform works.html
+# The home page (B195), in the same folder, because it links to the learning area by name.
+home_page_path: /Users/Shared/Platform home.html
+# The reporting app's address names our database, so it goes in mac/ansible/host_vars/localhost.yml
+# (git-ignored). Without it the home page leaves out the reporting links and says why:
+#   report_host: ...    (the host in `tofu output -raw reporting_apex_url`, from infra/oci)
 homebrew_prefix: /opt/homebrew
 python_bin: "{{ homebrew_prefix }}/bin/python3.12"
 # Root-owned virtual environment for code with third-party dependencies (decision B81).

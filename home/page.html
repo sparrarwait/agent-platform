@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Platform home</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#f3f4f6);--soft:light-dark(#50545c,#b3b9c4);--rule:light-dark(#111,#6b7280);
+--hair:light-dark(#d5d8de,#2c323c);--blue:light-dark(#0a5cff,#7aa5ff);--red:light-dark(#d81e18,#ff6058);--first:light-dark(#dfe9ff,#16233f)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Avenir Next",Figtree,"Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw) 48px}
+header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:baseline;justify-content:space-between;border-bottom:3px solid var(--rule);padding:26px 0 14px}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:0}
+h2{font-size:23px;line-height:1.2;font-weight:800;margin:0 0 6px}
+p{margin:0}
+.note,footer{font-size:15px;color:var(--soft)}
+section{padding:30px 0 0}
+ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 32px}
+li a{display:block;height:100%;padding:12px 0 14px;border-top:1px solid var(--hair);color:inherit;text-decoration:none}
+li b{display:block;color:var(--blue);font-weight:700}
+li span{display:block;font-size:15px;color:var(--soft)}
+a:hover b{text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+header .urgent{color:var(--red);font-weight:700}
+li .urgent b{color:var(--red)}
+section:first-of-type ul{gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+section:first-of-type li a{background:var(--first);border:0;border-radius:8px;padding:16px 18px 18px}
+section:first-of-type b{font-size:20px}
+section:first-of-type span{color:var(--ink)}
+footer{margin-top:40px;padding-top:14px;border-top:3px solid var(--rule)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Platform home</h1>__URGENT__</header>
+__SECTIONS__
+<footer>__FOOTER__</footer>
+</main>
+</body>
+</html>
