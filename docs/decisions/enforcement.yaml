@@ -867,7 +867,7 @@ B177:
     - test_reporting_app.py::test_the_committed_sql_is_made_in_ci
     - test_reporting_app.py::test_every_page_is_on_the_menu
 B180:
-  state: built
+  state: deployed
   tests:
     - test_learning.py::test_every_container_and_role_is_on_the_map
     - test_learning.py::test_every_link_and_step_points_at_a_real_part
@@ -879,7 +879,7 @@ B180:
     - test_learning.py::test_try_it_answers_match_the_real_policy
   review: A person checks that the explanations are right and clear.
 B181:
-  state: built
+  state: deployed
   tests:
     - test_learning.py::test_the_mac_gets_the_page_built_from_its_own_checkout
 B178:
