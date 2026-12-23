@@ -399,6 +399,48 @@ def test_a_spent_budget_ends_in_a_digest_without_claude(world):
     assert "Claude couldn't be used" in world.kinds("news.digest")[0]["text"]
 
 
+def test_a_busy_week_of_world_news_still_reaches_claude(world):
+    """The first real digest lost Claude because a block of events was 9 tokens over what one may hold."""
+    line = "*[[2026 election|An election]]\n**" + "Freedonians vote. " * 20 + "Number {}. [https://example.org/a (''The Paper'')]"
+    world.web.pages["Current_events"] = day_page(*(line.format(i) for i in range(15)))
+    world.count_tokens = lambda model, system, user: len(user) // 2
+    news(world).tick()
+    [claude] = [b for b in world.bodies if b["model"] == "claude-sonnet"]
+    shown = claude["messages"][1]["content"]
+    ids = [int(line.split()[0][1:]) for line in shown.splitlines() if line.startswith("E")]
+    assert ids == list(range(1, len(ids) + 1)) and len(ids) >= 90, "every event, once, in order"
+    assert "ABOUT THIS DIGEST" not in world.kinds("news.digest")[0]["text"]
+
+
+def test_one_enormous_event_is_left_out_and_the_rest_are_kept(world):
+    world.count_tokens = lambda model, system, user: len(user) // 2
+    blocks = news(world)._event_blocks(["E1 short", "E2 " + "x" * 9000, "E3 short"], NOW)
+    assert [b.text for b in blocks] == ["E1 short", "E3 short"]
+
+
+def test_a_digest_without_claude_is_written_again_after_a_restart(world):
+    real, world.count_tokens = world.count_tokens, lambda model, system, user: 100 if model == "local" else 99_999
+    agent = news(world)
+    agent.tick()
+    agent.tick()
+    [first] = world.kinds("news.digest")
+    assert "Claude couldn't be used" in first["text"] and "couldn't be read" not in first["text"]
+    assert not any("biggest world story" in json.dumps(b["messages"][1]) for b in world.bodies)
+    world.count_tokens = real
+    news(world).tick()
+    news(world).tick()
+    _, second = world.kinds("news.digest")
+    assert second["read"] == ["https://latent.space/p/one/"], "what the first one listed may be chosen"
+    assert second["problems"] == []
+
+
+def test_restarts_cannot_write_digests_without_end(world):
+    world.count_tokens = lambda model, system, user: 100 if model == "local" else 99_999
+    for _ in range(6):
+        news(world).tick()
+    assert len(world.kinds("news.digest")) == jobs.TRIES
+
+
 def test_a_long_article_is_cut_to_one_block_and_says_so(world):
     """B116: an oversized page. Tokens are counted, not guessed."""
     world.count_tokens = lambda model, system, user: len(user) // 2
@@ -431,6 +473,10 @@ def test_unknown_repeated_and_misplaced_choices_are_dropped():
     picks = choose(read=["A1", "A1", "A9", "A4", "E1"], listen=["A2"], aware=["A1"], world=[["A2", "E9"]])
     assert picks.read == ["A1"] and not (picks.listen or picks.aware or picks.world)
     assert len(picks.dropped) == 7
+
+
+def test_a_sentence_speaks_to_the_reader():
+    assert digest.checked("They would learn how to test agents.", "") == "Learn how to test agents."
 
 
 def test_a_number_that_was_not_shown_is_never_printed(world):
