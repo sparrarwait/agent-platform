@@ -89,6 +89,7 @@ class News:
     sleep: Callable[[float], None] = time.sleep
     done: datetime | None = None
     not_before: datetime = field(default=datetime.min.replace(tzinfo=UTC))
+    chooser: str = CLAUDE  # the model that chooses. The local one only sits the test for it (B217)
     tries: int = 0  # with Claude, for the digest that is due
     summaries: dict[str, str] = field(default_factory=dict)  # kept between tries, so nothing is read twice
     unrecorded_usd: list[float] = field(default_factory=list)
@@ -117,7 +118,7 @@ class News:
     def run(self, now: datetime, due: datetime) -> None:
         items, events, problems = self.gather(now)
         shown = {key: self.describe(item, now) for key, item in items.items()}
-        shown |= {key: _event_line(key, event) for key, event in events.items()}
+        shown |= {key: event_line(key, event) for key, event in events.items()}
         tried, _ = self.appliance.events("news.model_call", due, 200)
         # Answers it gave are in the journal, also from before a restart; refused calls are not.
         self.tries = max(self.tries, sum(e["payload"].get("task") == "pick" for e in tried))
@@ -125,7 +126,7 @@ class News:
         if self.tries < TRIES:
             self.tries += 1
             try:
-                picks = self.ask_claude(items, events, shown, now)
+                picks = self.ask_chooser(items, events, shown, now)
             except ModelRefused as exc:
                 self._stop_if_refused(exc)
                 if self.tries < TRIES and not isinstance(exc.__cause__, context.ContextBudgetError):
@@ -213,14 +214,12 @@ class News:
         page = digest.Page()
         for keys, kept in ((picks.read, page.read), (picks.listen, page.listen)):
             for key in keys:
-                blocks = [Block("The reader", now, self.config.reader), Block("The choice", items[key].published, shown[key])]
-                why = self.write_locally("why", lambda b=blocks: b, "Say what this reader would get from it.",
-                                         shown[key], now)
+                why = self.say_why(Block("The choice", items[key].published, shown[key]), now)
                 kept.append((items[key], why or self._about(items[key])))
         page.aware = [(items[key], self._about(items[key])) for key in picks.aware]
         for keys in picks.world:
             lines = "\n".join(shown[k] for k in keys)
-            what = self.write_locally("what", lambda t=lines: [Block("World events", now, t)], "Tell this story.", lines, now)
+            what = self.tell(lines, now)
             page.world.append(([events[k] for k in keys], what or " ".join(events[k].text for k in keys[:2])))
         chosen = "\n".join([*(f"To read: {i.title}. {w}" for i, w in page.read), *(f"World news: {w}" for _, w in page.world)])
         page.week = self.write_locally("week", lambda: [Block("In this week's digest", now, chosen[:4_000])],
@@ -228,6 +227,13 @@ class News:
                                        if page.world else "Introduce the week's reading. Say nothing about world news.",
                                        chosen, now)
         return page
+
+    def say_why(self, choice: Block, now: datetime) -> str:
+        return self.write_locally("why", lambda: [Block("The reader", now, self.config.reader), choice],
+                                  "Say what this reader would get from it.", choice.text, now)
+
+    def tell(self, lines: str, now: datetime) -> str:
+        return self.write_locally("what", lambda: [Block("World events", now, lines)], "Tell this story.", lines, now)
 
     def _fit(self, item: Item) -> Block:
         """The start of the article, as much as one block may hold, saying what was left out (B116)."""
@@ -248,13 +254,13 @@ class News:
             if size < 500:
                 raise ModelRefused("the token counts make no sense")
 
-    def ask_claude(self, items: dict[str, Item], events: dict[str, Event], shown: dict[str, str],
+    def ask_chooser(self, items: dict[str, Item], events: dict[str, Event], shown: dict[str, str],
                    now: datetime) -> digest.Picks:
         blocks = [Block("The reader", now, self.config.reader)]
         blocks += [Block(key, item.published, shown[key]) for key, item in items.items()]
         blocks += self._event_blocks([shown[key] for key in events], now)
         answer = Models("news", self.appliance, self.limits, self.claude_budget_usd, self.prompts, self.unrecorded_usd).ask(
-            CLAUDE, "pick", blocks, "Choose, and answer with the JSON object only.", now)
+            self.chooser, "pick", blocks, "Choose, and answer with the JSON object only.", now)
         return digest.choose(answer, items, events, self.config.most_minutes)
 
     def _event_blocks(self, lines: list[str], now: datetime) -> list[Block]:
@@ -269,9 +275,9 @@ class News:
             group = waiting.pop()
             block = Block("World events", now, "\n".join(group))
             try:
-                tokens = self.appliance.count_tokens(CLAUDE, "-", block.render())
+                tokens = self.appliance.count_tokens(self.chooser, "-", block.render())
             except ApplianceError as exc:
-                raise ModelRefused(f"{CLAUDE}: {exc}") from exc
+                raise ModelRefused(f"{self.chooser}: {exc}") from exc
             if tokens <= most:
                 blocks.append(block)
             elif len(group) > 1:
@@ -293,6 +299,6 @@ def _without_claude(event: dict[str, Any]) -> bool:
     return any(p.startswith(NO_CLAUDE) for p in event["payload"].get("problems", []))
 
 
-def _event_line(key: str, event: Event) -> str:
+def event_line(key: str, event: Event) -> str:
     outlets = ", ".join(outlet for _, outlet in event.links)
     return f"{key} ({event.day.day} {event.day:%B}; {event.topic}) {event.text} ({outlets})"

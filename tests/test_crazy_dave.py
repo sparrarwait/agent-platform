@@ -279,6 +279,9 @@ def test_an_idea_only_ever_reaches_its_own_list(world):
     dave(world).run()
     assert {e["kind"] for e in world.journal} == {"crazy_dave.local_call", jobs.IDEA, jobs.LIST}
     own = {ROOT / "src/agent_platform/host/crazy_dave.py", *(ROOT / "src/agent_platform/agents/crazy_dave").glob("*.py")}
+    tester = ROOT / "src/agent_platform/evals/readers.py"  # runs its code on made-up posts (B217), and reads no events
+    assert not re.search(r"dave\.(IDEA|LIST)|crazy_dave\.(idea|list)", tester.read_text())
+    own.add(tester)
     others = [p for p in [*(ROOT / "src").rglob("*.py"), *(ROOT / "infra").rglob("*.sql")] if p not in own]
     assert len(others) > 50 and not [p for p in others if "crazy_dave" in p.read_text()]
 

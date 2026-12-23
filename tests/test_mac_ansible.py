@@ -20,6 +20,8 @@ import jinja2
 import pytest
 import yaml
 
+from agent_platform.models import compare
+
 ROOT = Path(__file__).resolve().parent.parent
 MAC = ROOT / "mac"
 ANSIBLE = MAC / "ansible"
@@ -597,6 +599,21 @@ def test_the_ops_test_runs_beside_the_agent_before_the_backup():
     assert "{{ log_dir }}/eval-ops.log" in text  # named in the AgentEvalMissed alert
     cases = _role_tasks("agents")["The ops agent's test cases"]["ansible.builtin.copy"]
     assert cases["dest"] == "{{ deploy_root }}/config/ops-eval.yaml" and cases["dest"] in text
+
+
+def test_the_web_readers_test_runs_after_the_ops_one_and_before_the_backup():
+    """B217"""
+    text = (ROLES / "agents" / "templates" / "eval-readers.plist.j2").read_text()
+    assert "<string>agent_platform.evals.readers</string>" in text and "identity" not in text
+    assert [int(n) for n in re.findall(r"<integer>(\d+)</integer>", text)] == [2, 0]
+    assert "{{ log_dir }}/eval-readers.log" in text  # named in the AgentEvalMissed alert
+    cases = _role_tasks("agents")["The web-reading agents' test cases"]["ansible.builtin.copy"]
+    assert cases["dest"] == "{{ deploy_root }}/config/readers-eval.yaml" and cases["dest"] in text
+
+
+def test_every_case_file_for_comparing_models_reaches_the_mac():
+    task = _role_tasks("local_models")["Deploy the model comparison cases as JSON (read by agent_platform.models.compare)"]
+    assert set(task["loop"]) == set(compare.FILES.values())
 
 
 def test_the_gateway_waits_for_its_trading_212_key_only_when_it_needs_one():

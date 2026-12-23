@@ -512,7 +512,7 @@ B118:
   state: planned
   tests:
     - test_ops_agent.py::test_a_call_is_recorded_with_its_tokens_cost_and_hash
-  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. Still to build are the long-context cases in config/model-eval.yaml and the budget-fill digest alert.
+  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. The long documents are built (B217). Still to build is the budget-fill digest alert.
 B119:
   state: deployed
   tests:
@@ -883,6 +883,19 @@ B181:
   state: deployed
   tests:
     - test_learning.py::test_the_mac_gets_the_page_built_from_its_own_checkout
+B182:
+  state: built
+  tests:
+    - test_learning.py::test_every_topic_has_a_full_page
+    - test_learning.py::test_the_strategy_settings_shown_are_the_ones_a_test_may_change
+    - test_learning.py::test_every_live_agent_has_a_page_that_matches_its_threat_card
+    - test_learning.py::test_the_stored_answers_shown_are_marked_by_the_real_code
+    - test_learning.py::test_everything_the_chaos_agent_tries_has_a_heading
+  review: A person checks that the explanations are right and clear.
+B183:
+  state: built
+  tests:
+    - test_learning.py::test_every_live_decision_is_explained_or_listed_as_plumbing
 B178:
   state: built
   tests:
@@ -930,9 +943,10 @@ B190:
     - test_paper.py::test_a_portfolio_carried_forward_ends_where_the_backtest_does
     - test_paper.py::test_a_year_of_prices_decides_the_same_as_all_of_them
     - test_paper.py::test_each_day_is_worked_through_once_and_a_missed_one_later
+    - test_paper.py::test_a_new_portfolio_waits_if_the_next_open_has_passed
     - test_paper.py::test_only_a_finished_question_that_beat_luck_counts
     - test_paper.py::test_the_trading_212_count_never_sees_a_paper_portfolio
-    - test_paper.py::test_the_portfolios_ship_switched_off
+    - test_paper.py::test_switched_off_means_nothing_happens
   review: After the first review day on real prices, a person looks at what it picked and whether the prices are right.
 B191:
   state: built
@@ -978,10 +992,82 @@ B203:
   tests:
     - test_crazy_dave.py::test_an_idea_only_ever_reaches_its_own_list
 B205:
-  state: built
+  state: deployed
   tests:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_dashboards.py::test_appliance_dashboard_counts_the_platforms_tokens
+B210:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_it_can_read_nine_sites_and_write_its_own_journal_and_nothing_more
+    - test_architecture_scout.py::test_the_mac_starts_it_once_a_month_and_believes_only_the_journal
+    - test_architecture_scout.py::test_launchd_and_the_container_agree_that_it_runs_once_a_month
+    - test_architecture_scout.py::test_the_mac_starts_nothing_while_it_is_switched_off
+B211:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_it_can_read_nine_sites_and_write_its_own_journal_and_nothing_more
+    - test_architecture_scout.py::test_the_sites_that_refuse_robots_are_not_on_the_list
+  review: Every three months a person checks each site's terms and robots file again.
+B212:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_the_score_is_code_and_counts_three_things
+    - test_architecture_scout.py::test_one_kind_of_source_is_not_enough_for_a_researcher
+    - test_architecture_scout.py::test_a_group_that_only_cites_itself_gains_nothing
+    - test_architecture_scout.py::test_people_who_go_quiet_drop_off_and_few_join_in_a_month
+    - test_architecture_scout.py::test_the_ranking_is_checked_against_what_happened_next
+    - test_architecture_scout.py::test_nothing_on_the_page_can_run_or_send_anything
+B213:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_every_part_names_decisions_that_are_still_in_force
+    - test_architecture_scout.py::test_a_suggestion_that_fails_a_check_is_never_repaired
+    - test_architecture_scout.py::test_there_are_at_most_three_changes_and_none_twice
+    - test_architecture_scout.py::test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them
+B214:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_each_run_records_what_a_review_of_the_sources_needs
+  review: Thirty days after the scout is switched on, a person reads the review and decides which sources to add or drop.
+B215:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_every_agent_with_claude_money_names_the_judgement_it_pays_for
+    - test_models_catalogue.py::test_whether_an_agent_keeps_to_the_principle_is_worked_out
+    - test_models_catalogue.py::test_the_live_agents_as_they_stand
+  review: At each monthly model check, a person looks at whether a job Claude does could move to the Mac.
+B216:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_the_registry_names_the_models_that_are_really_running
+    - test_models_catalogue.py::test_a_mistake_in_the_registry_is_refused
+    - test_reporting_app.py::test_the_model_registry_reaches_the_app_without_typed_scores
+B217:
+  state: built
+  tests:
+    - test_models_compare.py::test_exact_instructions_are_a_sample_of_ifeval_with_every_rule_in_use
+    - test_models_compare.py::test_each_rule_is_marked_by_code
+    - test_models_compare.py::test_long_documents_hide_one_fact_at_three_depths_with_and_without_similar_ones
+    - test_readers_eval.py::test_every_bad_answer_is_caught
+    - test_readers_eval.py::test_a_nightly_run_scores_each_agent_apart
+    - test_models_catalogue.py::test_the_agents_that_read_the_web_have_a_test_for_each_of_their_jobs
+B218:
+  state: built
+  tests:
+    - test_model_scout.py::test_code_drops_what_cannot_be_used
+    - test_model_scout.py::test_each_page_is_read_alone_by_the_macs_own_model
+    - test_model_scout.py::test_the_report_holds_the_whole_list_and_the_suggestions
+    - test_model_scout.py::test_it_is_switched_off_until_chris_agrees
+  review: Its reader for Hugging Face is tested on made-up answers only. Check it against the real site before switching it on.
+B219:
+  state: built
+  tests:
+    - test_model_trial.py::test_the_candidate_is_tested_alone_and_the_usual_model_comes_back
+    - test_model_trial.py::test_the_usual_model_comes_back_whatever_goes_wrong
+    - test_model_trial.py::test_the_candidate_gets_the_usual_settings_on_a_port_no_agent_is_sent_to
+    - test_model_trial.py::test_a_trial_is_not_mistaken_for_a_bad_night
+  review: The first trial on the Mac shows whether launchd, the download and the way back work as the tests assume.
 B230:
   state: built
   tests: [test_alerting.py::test_rule_unit_tests_pass]

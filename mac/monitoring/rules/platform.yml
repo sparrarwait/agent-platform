@@ -491,4 +491,4 @@ groups:
           summary: "The {{ $labels.agent }} agent has not been tested for 3 days"
           description: >-
             The nightly test has not been scored. The reason is in
-            /var/log/agent-platform/eval-ops.log.
+            /var/log/agent-platform/eval-ops.log, or in eval-readers.log for an agent that reads the web.

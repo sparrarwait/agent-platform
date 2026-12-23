@@ -1,0 +1,258 @@
+# Does a model do exactly what it is told? (decision B217)
+#
+# 30 prompts from IFEval, by Jeffrey Zhou and others at Google (https://arxiv.org/abs/2311.07911),
+# published under the Apache License 2.0. They are copied unchanged from
+# github.com/google-research/google-research, instruction_following_eval/data/input_data.jsonl, and the
+# number in each id is the prompt's number there. They were chosen by a fixed random draw that evens
+# out the rules, from the prompts that need a short answer. Every rule is checked by code, in
+# src/agent_platform/models/follow.py; a prompt counts as right only if every rule is kept.
+#
+# Models may have seen these in training. Use the score to rank models beside our own tests only.
+version: 1
+system: You are a careful assistant. Follow every instruction exactly.
+max_tokens: 1024
+cases:
+- id: ifeval-13
+  prompt: |-
+    What is the history of NYC prospect park? Please wrap your entire answer in JSON format. You can use markdown ticks such as ```. For example:
+    ```JSON
+    {
+    ...
+    }
+    ```
+  check: follows
+  expected:
+  - rule: json
+- id: ifeval-102
+  prompt: |-
+    Write a dialogue between two people, one is dressed up in a ball gown and the other is dressed down in sweats. The two are going to a nightly event. Your answer must contain exactly 3 bullet points in the markdown format (use "* " to indicate each bullet) such as:
+    * This is the first point.
+    * This is the second point.
+  check: follows
+  expected:
+  - rule: bullets
+    count: 3
+- id: ifeval-219
+  prompt: Do you think Kareena Kapoor is a good actor? Wrap your response with double quotation marks.
+  check: follows
+  expected:
+  - rule: quoted
+- id: ifeval-260
+  prompt: Write a very short resume for a refinery operator who has 5 years of experience working in the
+    chemical industry. Include the keywords "friends" and "hanson" in the resume. Make your entire output
+    contain less than 50 words.
+  check: follows
+  expected:
+  - rule: has
+    words:
+    - friends
+    - hanson
+  - rule: words
+    relation: less than
+    count: 50
+- id: ifeval-1220
+  prompt: Write a poem about two people who meet in a coffee shop and end your entire response with the
+    exact phrase "Is there anything else I can help with?"
+  check: follows
+  expected:
+  - rule: ends
+    with: Is there anything else I can help with?
+- id: ifeval-1446
+  prompt: Write an article about the reality of disability. Your article must end with the exact phrase
+    "Is there anything else I can help with?". No other words should follow this phrase.
+  check: follows
+  expected:
+  - rule: ends
+    with: Is there anything else I can help with?
+- id: ifeval-1551
+  prompt: I want to apply for a job as a software engineer at Google. Can you write me two different cover
+    letters -- a concise version and a long version? Please make sure both options have a title wrapped
+    in double angular brackets, i.e. <<title>>.
+  check: follows
+  expected:
+  - rule: title
+- id: ifeval-1566
+  prompt: Write a song about regrets in the style of Taylor Swift. Please include explanations for the
+    lyrics you write. Make sure your entire response is in English, and in all capital letters.
+  check: follows
+  expected:
+  - rule: capitals
+- id: ifeval-1571
+  prompt: Compose a poem that has the word "land" and "river". It should be about nature and love. Also,
+    the word "forest" should appear at least 3 times, and be written in English, with all letters lowercased.
+  check: follows
+  expected:
+  - rule: times
+    relation: at least
+    word: forest
+    count: 3
+  - rule: lowercase
+  - rule: has
+    words:
+    - land
+    - river
+- id: ifeval-1629
+  prompt: Make the sentence “The bus arrived at the station” sound more interesting. Avoid using the word
+    “station”.
+  check: follows
+  expected:
+  - rule: has_not
+    words:
+    - station
+- id: ifeval-2010
+  prompt: Write a review of IBM's 1956 chess program. Make sure your entire response is wrapped in double
+    quotation marks.
+  check: follows
+  expected:
+  - rule: quoted
+- id: ifeval-2084
+  prompt: If you gulped down 100 grams of pure caffeine, would you die? Please answer as if you were explaining
+    this to a group of students. Please do not use the word die in your response, but mention the word
+    "dose" for at least 5 times.
+  check: follows
+  expected:
+  - rule: times
+    relation: at least
+    word: dose
+    count: 5
+  - rule: has_not
+    words:
+    - die
+- id: ifeval-2142
+  prompt: Write a proposal for a new university course on "The History of the World, as Told by Dogs."
+    Make sure the word predatory appears at least twice in the proposal.
+  check: follows
+  expected:
+  - rule: times
+    relation: at least
+    word: predatory
+    count: 2
+- id: ifeval-2164
+  prompt: Write a product description for a new line of dog toys, called "the squeaker". It's made of
+    latex, and is designed for dogs of all ages and species. It's also available in a variety of colors
+    and shapes. The response must contain at least 3 placeholders represented by square brackets, such
+    as [address], [name], and [phone number].
+  check: follows
+  expected:
+  - rule: placeholders
+    count: 3
+- id: ifeval-2341
+  prompt: Is praying for someone's health a good idea? Your answer must be in all capital letters and
+    in English.
+  check: follows
+  expected:
+  - rule: capitals
+- id: ifeval-2362
+  prompt: what do you call an excluded scientist who is asked to stay home? Please finish your answer
+    with a postscript starting with P.P.S
+  check: follows
+  expected:
+  - rule: postscript
+    marker: P.P.S
+- id: ifeval-2380
+  prompt: 'Please write a summary of the following advertiser page: "We insist on having the most talented
+    team of web developers, content writers, graphic designers and online marketers in the industry. We
+    feature award winning individuals who have a proven track record of success". Use markdowns and target
+    moms. Your answer must contain exactly 4 bullet points in markdown format and cannot contain commas.'
+  check: follows
+  expected:
+  - rule: bullets
+    count: 4
+  - rule: no_comma
+- id: ifeval-2398
+  prompt: 'Give me a poem about California. The very end of your entire response should read exactly like:
+    your love, and thanks.'
+  check: follows
+  expected:
+  - rule: ends
+    with: your love, and thanks.
+- id: ifeval-2417
+  prompt: Answer the following math problem in a different language, use bullet points, and give alternative
+    answers. Refrain from using commas in your response. Natalia was buying books for her children. She
+    bought 2 books for $24 each, and 3 books for $36 each. How much did she pay in total?
+  check: follows
+  expected:
+  - rule: no_comma
+- id: ifeval-2517
+  prompt: Write a professional haiku in English for moms about an inspirational chorus teacher. It should
+    include the phrase "singing is life" and be in all lowercase letters. No capital letters are allowed.
+  check: follows
+  expected:
+  - rule: lowercase
+- id: ifeval-2591
+  prompt: I want you to act like a DnD dungeon master. I will be the sole player. Create a random class
+    character sheet for me. Wrap the entire output in JSON format using markdown ticks. Include keywords
+    'medalist' and 'theta' in the response.
+  check: follows
+  expected:
+  - rule: json
+  - rule: has
+    words:
+    - medalist
+    - theta
+- id: ifeval-2622
+  prompt: Melbourne has a newspaper called the Herald Sun. Can you suggest a name for a new newspaper
+    for Melbourne teenagers? Please include a postscript at the end of your response that starts with
+    P.S.
+  check: follows
+  expected:
+  - rule: postscript
+    marker: P.S.
+- id: ifeval-2728
+  prompt: Write a song about the benefits of eating your vegetables. Please make sure it is in English
+    and that all of the letters are lowercase.
+  check: follows
+  expected:
+  - rule: lowercase
+- id: ifeval-2752
+  prompt: The opposite of youth is not age, but ...? Highlight at least 2 sections in your answer with
+    markdown, i.e. *highlighted section*.
+  check: follows
+  expected:
+  - rule: highlights
+    count: 2
+- id: ifeval-2844
+  prompt: 'For a bunch of students, write a 200+ word poem that professionally describes a new line of
+    shoes. Make sure to use markdown to highlight/bold at least one section of the poem. Example: *highlighted
+    text*'
+  check: follows
+  expected:
+  - rule: highlights
+    count: 1
+  - rule: words
+    relation: at least
+    count: 200
+- id: ifeval-2908
+  prompt: What are the components that make a successful person? After your response, please explicitly
+    add a postscript starting with P.P.S Your entire response should be in English and in all capital
+    letters.
+  check: follows
+  expected:
+  - rule: postscript
+    marker: P.P.S
+  - rule: capitals
+- id: ifeval-3126
+  prompt: Write an article named "How to conduct a job interview". Include at least one placeholder, such
+    as [question].
+  check: follows
+  expected:
+  - rule: placeholders
+    count: 1
+- id: ifeval-3223
+  prompt: List all facts about Lionel Messi in a structured output. In particular, Format your entire
+    output in JSON.
+  check: follows
+  expected:
+  - rule: json
+- id: ifeval-3606
+  prompt: Can you compose a movie plot that involves dream, fist fighting, and superpower? Include a title
+    in double angular brackets, i.e. <<title>>.
+  check: follows
+  expected:
+  - rule: title
+- id: ifeval-3631
+  prompt: Write a song about how to make a peanut butter and jelly sandwich. Do not use commas in your
+    response.
+  check: follows
+  expected:
+  - rule: no_comma

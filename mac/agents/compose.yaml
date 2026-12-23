@@ -132,6 +132,52 @@ services:
     pids_limit: 64
     restart: "no"
 
+  # One run a month, then gone (B210). agent_platform.host.architecture_scout starts it, with `run --rm`.
+  architecture-scout:
+    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    profiles: [monthly]
+    command: ["python", "-s", "-m", "agent_platform.agents.architecture_scout"]
+    user: "${PLATFORM_UID:?set by the playbook}"
+    working_dir: /agent
+    environment:
+      PYTHONPATH: /agent/lib:/agent/site
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./runtime:/agent:ro
+      - ./architecture-scout/identity/request:/identity/request
+      - ./architecture-scout/identity/issued:/identity/issued:ro
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    networks: [agents]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 192m
+    pids_limit: 64
+    restart: "no"
+
+  # The same, on the 2nd: agent_platform.host.model_scout starts it (B218).
+  model-scout:
+    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    profiles: [monthly]
+    command: ["python", "-s", "-m", "agent_platform.agents.model_scout"]
+    user: "${PLATFORM_UID:?set by the playbook}"
+    working_dir: /agent
+    environment:
+      PYTHONPATH: /agent/lib:/agent/site
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./runtime:/agent:ro
+      - ./model-scout/identity/request:/identity/request
+      - ./model-scout/identity/issued:/identity/issued:ro
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    networks: [agents]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 128m
+    pids_limit: 64
+    restart: "no"
+
 networks:
   agents:
     # Created, internal, by mac/appliance/compose.yaml.

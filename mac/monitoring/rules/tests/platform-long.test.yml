@@ -284,7 +284,7 @@ tests:
           - exp_labels: {tier: digest, decision: B172, job: mac, agent: ops, model: local}
             exp_annotations:
               summary: The ops agent has not been tested for 3 days
-              description: The nightly test has not been scored. The reason is in /var/log/agent-platform/eval-ops.log.
+              description: The nightly test has not been scored. The reason is in /var/log/agent-platform/eval-ops.log, or in eval-readers.log for an agent that reads the web.
 
   - name: locks that stop being fully tested wait for the digest
     interval: 5m
