@@ -42,6 +42,15 @@
     - chaos/identity/issued
   become: true
 
+- name: Create the folder for the architecture scout's map (B212)
+  ansible.builtin.file:
+    path: "{{ field_map_path | dirname }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff # everyone with an account on the Mac, and the map inside takes the same group
+    mode: "0750"
+  become: true
+
 - name: Copy the agents' code, prompts and context budgets
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../../{{ item.src }}"

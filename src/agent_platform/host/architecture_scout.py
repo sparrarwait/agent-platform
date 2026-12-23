@@ -87,19 +87,22 @@ def page(journal: Journal, report: Event, config: Config) -> str:
     # "<" is the only way out of a script block.
     embedded = json.dumps(data, ensure_ascii=True).replace("<", "\\u003c")
     template = TEMPLATE.read_text()
-    script = re.search(r"<script>(.*?)</script>", template, re.DOTALL)
-    digest = base64.b64encode(hashlib.sha256(script[1].encode()).digest()).decode()
+    script = template.partition("<script>")[2].partition("</script>")[0]  # our own file, with one such tag
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     csp = f"default-src 'none'; script-src 'sha256-{digest}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     return template.replace("__CSP__", csp).replace("__DATA__", embedded)
 
 
 def put(text: str, path: Path) -> None:
-    """All of the page or none of it, readable by any account on the Mac."""
+    """All of the page or none of it, readable by the people with an account on the Mac.
+
+    On macOS a new file takes its folder's group, and the playbook gave the folder to everyone's: staff.
+    """
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".field-map-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(text)
-        os.chmod(tmp, 0o644)
+        os.chmod(tmp, 0o640)
         os.replace(tmp, path)
     except OSError:
         Path(tmp).unlink(missing_ok=True)

@@ -21,9 +21,9 @@ log_dir: /var/log/agent-platform
 learning_page_path: /Users/Shared/How the platform works.html
 # The home page (B195), in the same folder, because it links to the learning area by name.
 home_page_path: /Users/Shared/Platform home.html
-# The architecture scout's map (B212), in the same folder for the same reason. The scout's monthly
+# The architecture scout's map (B212), under the same folder for the same reason. The scout's monthly
 # job writes it, not the playbook, so it isn't there until the scout has run.
-field_map_path: /Users/Shared/AI field map.html
+field_map_path: /Users/Shared/AI field map/AI field map.html
 # The reporting app's address names our database, so it goes in mac/ansible/host_vars/localhost.yml
 # (git-ignored). Without it the home page leaves out the reporting links and says why:
 #   report_host: ...    (the host in `tofu output -raw reporting_apex_url`, from infra/oci)

@@ -28,6 +28,7 @@ from agent_platform.agents.architecture_scout.advice import Match, Rejected
 from agent_platform.agents.architecture_scout.sources import Item
 from agent_platform.agents.news import sources as blogs
 from agent_platform.agents.web import SiteError
+from agent_platform.home import build
 from agent_platform.host import architecture_scout as host
 from agent_platform.identity.registry import load
 from agent_platform.journal import Journal
@@ -117,7 +118,7 @@ class FakeWeb:
                     "| AI Engineer Next | 2027-06-30 to 2027-07-02 | Here | <https://ai.engineer/next/2027> |\n")
         if "speakers.json" in url:
             return json.dumps({"speakers": self.speakers})
-        if "api.github.com" in url:
+        if url.startswith("https://api.github.com/"):
             repo = url.split("/repos/")[1].split("/releases")[0]
             return json.dumps([{"published_at": "2026-12-20T09:00:00Z", "html_url": f"https://github.com/{repo}/releases/tag/v2", "draft": False,
                                 "prerelease": False, "tag_name": "v2", "body": "Faster."}])
@@ -531,7 +532,8 @@ def made(world, tmp_path):
 
 
 def test_nothing_on_the_page_can_run_or_send_anything(made):
-    [script] = re.findall(r"<script>(.*?)</script>", made, re.DOTALL)
+    script = made.partition("<script>")[2].partition("</script>")[0]
+    assert made.lower().count("<script") == 2
     assert made.count("</script>") == 2, "the page's own script, and its data"
     digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     [csp] = re.findall(r'Content-Security-Policy" content="([^"]+)"', made)
@@ -557,7 +559,7 @@ def test_the_page_is_replaced_whole(tmp_path):
     path = tmp_path / "AI field map.html"
     host.put("one", path)
     host.put("two", path)
-    assert path.read_text() == "two" and path.stat().st_mode & 0o777 == 0o644 and list(tmp_path.iterdir()) == [path]
+    assert path.read_text() == "two" and path.stat().st_mode & 0o777 == 0o640 and list(tmp_path.iterdir()) == [path]
 
 
 def test_the_mac_starts_nothing_while_it_is_switched_off(tmp_path, monkeypatch, capsys):
@@ -577,6 +579,10 @@ def test_launchd_and_the_container_agree_that_it_runs_once_a_month():
     assert service["profiles"] == ["monthly"] and service["restart"] == "no", "only the monthly job starts it"
 
 
-def test_the_home_page_and_the_map_are_in_one_folder():
+def test_the_home_page_can_find_the_map_and_chris_can_read_it():
     settings = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
-    assert Path(settings["field_map_path"]).parent == Path(settings["home_page_path"]).parent
+    assert build.address({"to": "field-map"}, None) == "AI%20field%20map/AI%20field%20map.html"
+    assert Path(settings["field_map_path"]).parent.parent == Path(settings["home_page_path"]).parent
+    tasks = yaml.safe_load((ROOT / "mac/ansible/roles/agents/tasks/main.yml").read_text())
+    [folder] = [t["ansible.builtin.file"] for t in tasks if "field_map_path" in str(t.get("ansible.builtin.file"))]
+    assert (folder["group"], folder["mode"]) == ("staff", "0750")
