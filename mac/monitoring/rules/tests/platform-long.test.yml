@@ -230,3 +230,20 @@ tests:
         exp_alerts:
           - exp_labels: {tier: digest, decision: B160}
             exp_annotations: *demo_check
+
+  - name: three days without a scored run
+    interval: 5m
+    input_series:
+      - series: 'platform_agent_eval_last_run_timestamp_seconds{job="mac", agent="ops", model="local"}'
+        values: '0x900'
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: AgentEvalMissed
+        exp_alerts: []
+      - eval_time: 74h
+        alertname: AgentEvalMissed
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B172, job: mac, agent: ops, model: local}
+            exp_annotations:
+              summary: The ops agent has not been tested for 3 days
+              description: The nightly test has not been scored. The reason is in /var/log/agent-platform/eval-ops.log.

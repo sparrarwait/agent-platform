@@ -145,6 +145,25 @@
     daemon_name: image-pins
     daemon_template: "{{ playbook_dir }}/roles/agents/templates/image-pins.plist.j2"
 
+# The ops agent's own code on frozen days, with the Mac's local model (B170 to B172). It runs
+# beside the agent, not inside it, and can't send a note or touch the kill switch.
+- name: The ops agent's test cases
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../config/ops-eval.yaml"
+    dest: "{{ deploy_root }}/config/ops-eval.yaml"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+
+- name: Test the ops agent every night
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: eval-ops
+    daemon_template: "{{ playbook_dir }}/roles/agents/templates/eval-ops.plist.j2"
+
 - name: Daily check of the Trading 212 demo account (B160)
   ansible.builtin.include_role:
     name: common

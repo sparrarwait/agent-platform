@@ -131,8 +131,9 @@ build.
 | | 4.4 Dashboards and appliance metrics | B100, B101 | deployed |
 | | 4.5 `ops` agent | B47, B103, B104, B150, B151 | deployed |
 | | 4.6 Hourly log check and causes for smaller alerts | B152, B153 | planned |
-| 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
-| | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
+| | 4.7 Test cases for `ops` | B170 to B173 | built |
+| 5 Security check | 5.1 Threat model and incident plan | B6, B59, B155 | built |
+| | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160, B161 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
@@ -200,6 +201,7 @@ the journal; price history joins it for the sweeps in 3.4 (B135).
 | 4.4 Dashboards | Playbook re-run once the appliance and model are up | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
 | 4.5 `ops` agent | Only once 2.6 has passed. Playbook re-run, `scripts/gateway-test.sh`, `scripts/ops-test.sh check`, kill switch off, `scripts/ops-test.sh drill` ([steps](mac-setup.md#18-turn-on-the-ops-agent)) | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused; "Model requests" and the two Claude spend panels in Grafana show its calls |
 | 4.6 Hourly log check | A week after 4.5 passes: build B152 and B153, then a playbook re-run | A made-up error line shows in the next digest with a reason; a digest-tier test alert is listed with a likely cause; neither reaches Telegram |
+| 4.7 Test cases for `ops` | Playbook re-run ([how the cases work](decisions/B170-agent-evals.md)) | `eval-ops.log` ends with a scored run, "Agent test cases passed" in Grafana shows it, and the journal holds an `agent.eval` event |
 
 The non-agent half of SRE (metrics, logs, alerts, the watchman) is already running from
 wave 2, outside the appliance. `ops` is an agent, so it needs identity and the appliance
@@ -406,3 +408,6 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-23 | 4.5 | A dry run the evening before showed the local model misjudging: "nothing needs attention" on a day with two urgent alerts, and never the kill switch for runaway spend | Code writes the digest's opening, and a note from the local model says so. In practice only Claude's answer engages the switch; the $5 cap works without either | No |
 | 2026-12-23 | 4.4 | Grafana and the spend alerts read $0 after the first real Claude call. `increase()` misses what a counter already holds when it first appears, and LiteLLM's appear with their first call | The figure now adds each new series' first value, and matched LiteLLM's own counter ($0.0065) after the next playbook run | No |
 | 2026-12-23 | 4.5 | While the kill switch was on, `ops` asked for alerts once a minute and was refused, so `EnvoyRefusalsHigh` fired overnight and after the switch went off | The rule leaves out refusals from while the switch is on and the hour after | No |
+| 2026-12-23 | 2.4 | The 22 December fix for Alloy wasn't finished: Prometheus scraped it, but `ScrapeTargetDown` names its jobs and left Alloy out, so it could still have stopped without an alert. Found while turning setup day's faults into test cases | Alloy is named now, and a test lists any scraped job that has no alert (only Loki) | No |
+| 2026-12-23 | 5.1 | The threat model and incident plan are written, with a card each agent has to pass before it goes live (B155). Reading the code for them found six open items. The first: the gateway's refusals never reach Grafana and are lost when a container is replaced | Listed in [the threat model](threat-model.md#open-items) with when each starts to matter. Penetration testing (X1) and outgoing traffic (X3) are still to be decided | No |
+| 2026-12-23 | 5.2 | The compliance report was wrong both ways. Six controls counted as met rested on trading rules that aren't built, four gaps described alerts and prompt records that exist, and nine decisions proven on the Mac or in CI were still marked built | Corrected from this log. Now 82 of 128 decisions are deployed, and 92 of the 97 met controls rest only on those. CI refuses a met control that rests on a planned decision, and the report names what each of the others waits for | No |

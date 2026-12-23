@@ -6,12 +6,16 @@ difference. platformd decides who wrote an event and which kinds an agent may wr
 
 from __future__ import annotations
 
+import urllib.parse
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
-from agent_platform.agents.appliance import Appliance
+from agent_platform.agents.appliance import SERVICE_PORT, Appliance
 from agent_platform.journal import Event, JournalError
+
+
+PAGE = 200
 
 
 class RemoteJournal:
@@ -26,10 +30,16 @@ class RemoteJournal:
         # platformd sets the event's real time and hashes; nothing here needs them.
         return Event(seq, datetime.now(UTC).isoformat(timespec="microseconds"), actor, kind, payload, "", "")
 
+    def _page(self, after: int, kind: str | None) -> tuple[list[dict[str, Any]], int]:
+        """The oldest events after sequence number `after`, and how many newer ones didn't fit."""
+        query = urllib.parse.urlencode({"after": after, "limit": PAGE, **({"kind": kind} if kind else {})})
+        answer = self.appliance.call(SERVICE_PORT, "GET", f"/platform/journal/events?{query}", signed=True)
+        return answer["events"], answer["left_out"]
+
     def events(self, *, since: int = 0, kind: str | None = None) -> Iterator[Event]:
         """Every matching event, oldest first, a page at a time. Never a silently shortened list."""
         while True:
-            page, left_out = self.appliance.events_after(since, kind)
+            page, left_out = self._page(since, kind)
             for e in page:
                 if e["seq"] <= since:
                     raise JournalError("the journal answered out of order")

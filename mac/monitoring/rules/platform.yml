@@ -122,9 +122,10 @@ groups:
 
       # --- what the platform runs on (B99, B101) --------------------------------------------
       - alert: ScrapeTargetDown
-        # The Mac's own exporter, the appliance and the model. Each only has a target once
-        # Ansible has deployed it (prometheus.yml).
-        expr: up{job=~"mac|envoy|opa|litellm|vllm"} == 0
+        # The Mac's own exporter, the log shipper, the appliance and the model. The last two only
+        # have targets once Ansible has deployed them (prometheus.yml). The heartbeat covers
+        # Prometheus and Alertmanager (B142), and WatchmanSilent the watchman. Loki has no alert.
+        expr: up{job=~"mac|alloy|envoy|opa|litellm|vllm"} == 0
         for: 5m
         labels:
           tier: urgent
@@ -391,3 +392,28 @@ groups:
           description: >-
             OPA has refused over 20 requests in the last hour, more than three times its
             weekly rate. An agent may be trying routes it is not allowed.
+
+      # --- the agents' own tests (B172) -----------------------------------------------------
+      # Scored by plain code each night. Neither rule needs a model or an agent to be running.
+      - alert: AgentEvalSlipped
+        expr: platform_agent_eval_slipped > 0
+        labels:
+          tier: digest
+          decision: B172
+        annotations:
+          summary: "The {{ $labels.agent }} agent gets answers wrong that it used to get right"
+          description: >-
+            {{ $value }} test cases that the {{ $labels.model }} model usually passes went wrong on
+            the last two nights. The reasons are in the journal's newest agent.eval event.
+
+      - alert: AgentEvalMissed
+        expr: time() - platform_agent_eval_last_run_timestamp_seconds > 3 * 86400
+        for: 10m
+        labels:
+          tier: digest
+          decision: B172
+        annotations:
+          summary: "The {{ $labels.agent }} agent has not been tested for 3 days"
+          description: >-
+            The nightly test has not been scored. The reason is in
+            /var/log/agent-platform/eval-ops.log.

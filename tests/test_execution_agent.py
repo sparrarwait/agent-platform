@@ -275,7 +275,7 @@ def test_the_remote_journal_reads_everything_and_writes_as_itself_only(world, mo
     assert [e.payload["n"] for e in remote.events(since=448)] == [448, 449]
     with pytest.raises(JournalError, match="cannot write as"):
         remote.append("spiffe://platform/system/operator", "investment.run", {})
-    monkeypatch.setattr(Appliance, "events_after", lambda self, seq, kind: ([], 3))
+    monkeypatch.setattr(remote, "_page", lambda after, kind: ([], 3))
     with pytest.raises(JournalError, match="left events out"):
         list(remote.events())
 

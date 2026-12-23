@@ -186,15 +186,9 @@ class Appliance:
                            {"kind": kind, "since": since.isoformat(), "limit": limit}, signed=True)
         return answer["events"], answer["left_out"]
 
-    def events_after(self, seq: int, kind: str | None, limit: int = 200) -> tuple[list[dict[str, Any]], int]:
-        """The oldest journal events after `seq`, and how many newer ones didn't fit."""
-        answer = self._get("/platform/journal/events",
-                           {"after": seq, "limit": limit, **({"kind": kind} if kind else {})}, signed=True)
-        return answer["events"], answer["left_out"]
-
-    def record(self, kind: str, payload: dict[str, Any]) -> int:
+    def record(self, kind: str, payload: dict[str, Any], timeout: float = 30) -> int:
         return self.call(SERVICE_PORT, "POST", "/platform/journal/events",
-                         {"kind": kind, "payload": payload}, signed=True)["seq"]
+                         {"kind": kind, "payload": payload}, signed=True, timeout=timeout)["seq"]
 
     def note(self, title: str, text: str) -> None:
         self.call(SERVICE_PORT, "POST", "/platform/notes", {"title": title, "text": text}, signed=True)

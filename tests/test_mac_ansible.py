@@ -572,3 +572,15 @@ def test_the_demo_check_runs_before_the_london_open_and_retries_hourly():
     assert plist["StartCalendarInterval"] == {"Hour": 6, "Minute": 30} and plist["RunAtLoad"] is True
     assert plist["KeepAlive"] == {"SuccessfulExit": False} and plist["ThrottleInterval"] == 3600
     assert plist["EnvironmentVariables"]["DOCKER_HOST"].startswith("unix://")
+
+
+def test_the_ops_test_runs_beside_the_agent_before_the_backup():
+    """B172: it is the platform's own job, it never gets the agent's identity, and the night's
+    backup (03:30) and reporting copy (04:15) hold its scores."""
+    text = (ROLES / "agents" / "templates" / "eval-ops.plist.j2").read_text()
+    assert "<string>agent_platform.evals.ops</string>" in text and "identity" not in text
+    hour, minute = (int(n) for n in re.findall(r"<integer>(\d+)</integer>", text))
+    assert (hour, minute) == (1, 30)
+    assert "{{ log_dir }}/eval-ops.log" in text  # named in the AgentEvalMissed alert
+    cases = _role_tasks("agents")["The ops agent's test cases"]["ansible.builtin.copy"]
+    assert cases["dest"] == "{{ deploy_root }}/config/ops-eval.yaml" and cases["dest"] in text

@@ -28,6 +28,7 @@ TRIAGE_MODEL = "claude-sonnet"
 # At most this many triage runs, so a flapping alert can't spend the month's money in a day.
 TRIAGES_PER_DAY = 12
 TRIAGE_GAP = timedelta(hours=1)  # per alert name
+INPUTS_WAIT = 5  # seconds the kill switch may wait for a run's evidence to be kept
 DRILL = "OpsDrill"  # raised by scripts/ops-test.sh; may be repeated within the hour
 # The alerts that point at money or data at risk (B104). For any other alert the answer "engage"
 # is recorded and not acted on, whatever a log line talked the model into.
@@ -135,7 +136,8 @@ class Ops:
                 "reason": "looked at in the last hour" if lately else f"{TRIAGES_PER_DAY} already today"})
             return
 
-        verdict, model, problems = self._judge(alert, earlier, now)
+        looked = evidence.Looked(self.appliance)
+        verdict, model, problems = self._judge(alert, earlier, now, looked)
         engage = bool(verdict and verdict.engage_kill_switch)
         allowed = engage and name in KILL_SWITCH_ALERTS
         payload: dict[str, Any] = {"alert": name, "occurrence": key, "model": model, "problems": problems,
@@ -155,6 +157,8 @@ class Ops:
             # Neither may stop the switch: it is the step that matters.
             self._try(problems, lambda: self.appliance.record("ops.triage", payload))
             self._try(problems, lambda: self.appliance.note(f"About the {name} alert", text))
+            self._try(problems, lambda: self.appliance.record(
+                "ops.triage_inputs", looked.payload(alert, key, now, self._notes_on(name, earlier)), timeout=INPUTS_WAIT))
         finally:
             if allowed and verdict:
                 self.appliance.engage_kill_switch(name, verdict.reason)
@@ -167,22 +171,26 @@ class Ops:
             problems.append(str(exc))
             self.log(f"triage: {exc}")
 
-    def _judge(self, alert: dict[str, Any], earlier: list[dict[str, Any]],
-               now: datetime) -> tuple[Verdict | None, str | None, list[str]]:
+    @staticmethod
+    def _notes_on(name: str, earlier: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [e for e in earlier if e["payload"].get("alert") == name][-3:]
+
+    def _judge(self, alert: dict[str, Any], earlier: list[dict[str, Any]], now: datetime,
+               looked: evidence.Looked) -> tuple[Verdict | None, str | None, list[str]]:
         """Claude, then the local model once. Two turns, and no asking again for a better answer."""
         name = alert["labels"]["alertname"]
         problems: list[str] = []
         blocks = [evidence.alert_block(alert, now)]
         for gather in (
-            lambda: [evidence.table(self.appliance, "The platform now", evidence.HEALTH, now)],
-            lambda: evidence.logs_around(self.appliance, name, datetime.fromisoformat(alert["startsAt"]), now),
+            lambda: [evidence.table(looked, "The platform now", evidence.HEALTH, now)],
+            lambda: evidence.logs_around(looked, name, datetime.fromisoformat(alert["startsAt"]), now),
         ):
             try:
                 blocks += gather()
             except ApplianceError as exc:  # half the evidence is better than none, if it says so
                 problems.append(str(exc))
                 blocks.append(Block("Missing evidence", now, f"Could not be read: {exc}"))
-        for event in [e for e in earlier if e["payload"].get("alert") == name][-3:]:
+        for event in self._notes_on(name, earlier):
             blocks.append(Block("Your earlier note on this alert", datetime.fromisoformat(event["at"]),
                                 str(event["payload"].get("probably", "no conclusion"))))
         models = self.models()
