@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
+from agent_platform.appliance import render
 from agent_platform.identity import registry as reg
 from agent_platform.investment import run as run_mod
 from agent_platform.investment import trading212 as t212
@@ -662,3 +664,19 @@ def test_the_real_transport_only_speaks_tls_to_the_demo_host(monkeypatch):
     monkeypatch.setenv("HTTPS_PROXY", "socks5://proxy:1080")
     with pytest.raises(VenueError, match="http://"):
         t212.https_transport("GET", t212.HOST + "/api/v0/equity/orders", {}, None)
+
+
+def test_an_order_is_written_the_one_way_the_gateway_accepts():
+    """B163. The two are in different packages, so this is what keeps them the same."""
+    venue, fake = _demo({("POST", render.BROKER_ORDER_PATH): (200, ORDER)}, orders_enabled=True)
+    for side, quantity, sent in ((Side.BUY, "12", "12"), (Side.SELL, "0.0125", "-0.0125"), (Side.BUY, "1E+2", "100")):
+        venue.place_order(OrderRequest("VUSAl_EQ", side, D(quantity)))
+        found = re.fullmatch(render.BROKER_ORDER_BODY, fake.requests[-1][3].decode())
+        assert found and found.groups() == (sent, "VUSAl_EQ")
+
+
+def test_through_the_gateway_the_adapter_has_no_key():
+    seen = []
+    venue = t212.Trading212Demo.through_gateway(lambda *a: seen.append(a) or (200, b"[]"), sleep=lambda s: None)
+    assert venue.open_orders() == [] and "Authorization" not in seen[0][2]
+    assert not venue.capabilities().places_orders, "M2 switches orders on, not the route"

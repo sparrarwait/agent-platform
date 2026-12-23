@@ -14,6 +14,7 @@ import shutil
 import subprocess
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,8 @@ import yaml
 from agent_platform.appliance import killswitch, render
 from agent_platform.appliance.trust import FILES, write_trust_dir
 from agent_platform.identity.ca import IdentityError, Issuer, SoftwareSigner, issue_system
-from agent_platform.identity.registry import load
+from agent_platform.identity.registry import BrokerGateway, load
+from agent_platform.secrets import fetch
 
 ROOT = Path(__file__).resolve().parent.parent
 APPLIANCE = ROOT / "mac" / "appliance"
@@ -30,6 +32,7 @@ COMPOSE = yaml.safe_load((APPLIANCE / "compose.yaml").read_text())
 SERVICES = COMPOSE["services"]
 _loaded = load()
 REGISTRY = replace(_loaded, agents={n: replace(a, live=True) for n, a in _loaded.agents.items()})  # all switched on
+BROKERED = replace(REGISTRY, broker_gateway=BrokerGateway(True, 3, {"VUSAl_EQ": Decimal("2.5")}))
 WATCHMAN = "10.20.1.10"  # a private test address; the real one is passed in at deploy time
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
 IN_CI = os.environ.get("CI") == "true"
@@ -123,6 +126,67 @@ def test_broker_host_goes_through_the_watchman_tunnel_only(envoy):
 
 def test_live_broker_has_no_route_until_the_registry_grants_it(envoy):
     assert "broker_live_trading212_com" not in listeners(envoy)
+
+
+# --- Trading 212 through the gateway (B163) ----------------------------------------------------
+
+
+def test_the_gateways_broker_route_does_not_exist_until_it_is_switched_on(envoy):
+    assert load().broker_gateway == BrokerGateway(), "off, and no order listed, until M2"
+    assert "broker" not in listeners(envoy) and "broker_api" not in clusters(envoy)
+    assert "credential_injector" not in json.dumps(envoy)
+
+
+def test_the_gateway_checks_then_counts_then_adds_the_key():
+    listener = listeners(render.envoy_config(BROKERED, WATCHMAN))["broker"]
+    assert listener["address"]["socket_address"]["port_value"] == 10003
+    assert listener["filter_chains"][0]["transport_socket"]["typed_config"]["require_client_certificate"] is True
+    authz, limit, key, router = hcm(listener)["http_filters"]
+    assert authz["name"].endswith("ext_authz") and authz["typed_config"]["failure_mode_allow"] is False
+    assert authz["typed_config"]["with_request_body"]["allow_partial_message"] is False
+    assert limit["name"].endswith("local_ratelimit") and router["name"].endswith("router")
+    assert key["typed_config"]["overwrite"] is True, "whatever the agent sent is replaced"
+    assert key["typed_config"]["allow_request_without_credential"] is False
+
+
+def test_the_gateway_routes_only_trading212s_reads_and_market_orders_and_never_retries():
+    routes = hcm(listeners(render.envoy_config(BROKERED, WATCHMAN))["broker"])["route_config"]["virtual_hosts"][0]["routes"]
+    *real, last = routes
+    asked = {(r["match"]["headers"][0]["string_match"]["exact"], r["match"]["path"]) for r in real}
+    assert asked == {("GET", p) for p in render.BROKER_READS} | {("POST", render.BROKER_ORDER_PATH)}
+    assert last == {"match": {"prefix": "/"}, "direct_response": {"status": 404}}
+    assert "retry" not in json.dumps(routes) and "hedge" not in json.dumps(routes)
+    bucket = real[-1]["typed_per_filter_config"]["envoy.filters.http.local_ratelimit"]["token_bucket"]
+    assert bucket == {"max_tokens": 3, "tokens_per_fill": 3, "fill_interval": "86400s"}
+    without = render.broker_routes(0)
+    assert not any("POST" in json.dumps(r) for r in without)
+
+
+def test_the_gateways_call_is_checked_tls_through_the_watchman():
+    cfg = render.envoy_config(BROKERED, WATCHMAN)
+    api = clusters(cfg)["broker_api"]
+    endpoint = api["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]
+    assert endpoint == {"envoy_internal_address": {"server_listener_name": "broker_demo_trading212_com"}}
+    tls = api["transport_socket"]["typed_config"]
+    assert tls["sni"] == "demo.trading212.com"
+    validation = tls["common_tls_context"]["validation_context"]
+    assert validation["match_typed_subject_alt_names"] == [{"san_type": "DNS", "matcher": {"exact": "demo.trading212.com"}}]
+    assert validation["trusted_ca"]["filename"]
+
+
+def test_the_agents_own_tunnel_to_a_broker_closes_when_the_gateway_takes_over():
+    routes = hcm(listeners(render.envoy_config(BROKERED, WATCHMAN))["egress"])["route_config"]["virtual_hosts"][0]["routes"]
+    closed = {r["match"]["headers"][0]["string_match"]["prefix"]: r["direct_response"]["status"]
+              for r in routes if "direct_response" in r}
+    assert closed == {"demo.trading212.com": 403, "live.trading212.com": 403}
+    assert [r["route"]["cluster"] for r in routes if "route" in r] == ["egress_forward"], "and it comes last"
+    assert "direct_response" not in routes[-1]
+
+
+def test_a_gateway_route_nobody_may_use_is_a_mistake():
+    nobody = replace(BROKERED, agents={n: replace(a, egress=()) for n, a in BROKERED.agents.items()})
+    with pytest.raises(ValueError, match="no agent may reach"):
+        render.envoy_config(nobody, WATCHMAN)
 
 
 def test_watchman_address_must_be_an_ip():
@@ -426,7 +490,8 @@ def _docker_ok() -> bool:
     return subprocess.run(["docker", "info"], capture_output=True, check=False).returncode == 0
 
 
-def test_envoy_accepts_the_generated_config(tmp_path):
+@pytest.mark.parametrize("registry", [REGISTRY, BROKERED], ids=["today", "broker_gateway"])
+def test_envoy_accepts_the_generated_config(tmp_path, registry):
     """Envoy's own validator, on the rendered config with real (test) certificates."""
     if not _docker_ok():
         if IN_CI:
@@ -438,13 +503,17 @@ def test_envoy_accepts_the_generated_config(tmp_path):
     for p in (tmp_path / "trust").rglob("*"):
         p.chmod(0o755 if p.is_dir() else 0o644)  # readable by Envoy's container user in this throwaway check
     (tmp_path / "trust").chmod(0o755)
-    render.write(tmp_path / "generated", REGISTRY, WATCHMAN)
+    render.write(tmp_path / "generated", registry, WATCHMAN)
+    (tmp_path / "broker").mkdir()
+    (tmp_path / "broker" / "key.json").write_bytes(
+        fetch.render_t212_for_envoy(b'{"api_key": "not-a-real-key", "api_secret": "not-a-real-secret"}'))
     image = SERVICES["envoy"]["image"]
     proc = subprocess.run(
         ["docker", "run", "--rm", "--network", "none",
          "-v", f"{tmp_path}/generated/envoy.yaml:/etc/envoy/envoy.yaml:ro",
          "-v", f"{tmp_path}/generated/sds:/etc/envoy/sds:ro",
          "-v", f"{tmp_path}/trust:/etc/appliance/trust:ro",
+         "-v", f"{tmp_path}/broker:/etc/envoy/broker:ro",
          image, "--mode", "validate", "-c", "/etc/envoy/envoy.yaml"],
         capture_output=True, text=True, check=False, timeout=300,
     )

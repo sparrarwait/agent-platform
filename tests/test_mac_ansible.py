@@ -584,3 +584,15 @@ def test_the_ops_test_runs_beside_the_agent_before_the_backup():
     assert "{{ log_dir }}/eval-ops.log" in text  # named in the AgentEvalMissed alert
     cases = _role_tasks("agents")["The ops agent's test cases"]["ansible.builtin.copy"]
     assert cases["dest"] == "{{ deploy_root }}/config/ops-eval.yaml" and cases["dest"] in text
+
+
+def test_the_gateway_waits_for_its_trading_212_key_only_when_it_needs_one():
+    """B163. The secrets job runs again when the registry changes, and Envoy never starts without the key."""
+    secrets = _role_tasks("secrets")
+    assert secrets["Deploy the agent registry as JSON (read by the fetcher; standard library only)"]["register"] == "secrets_registry"
+    assert "secrets_registry.changed" in secrets["Fetch secrets at boot, daily, and again after a failure"]["vars"]["daemon_reload"]
+    tasks = _role_tasks("appliance")
+    assert tasks["Wait for the secrets job to bring the gateway its key"]["when"] == "broker_gateway_live | bool"
+    assert "key.json'] if broker_gateway_live | bool else []" in tasks["Check what the appliance needs"]["loop"]
+    folders = {d["path"]: d["mode"] for d in tasks["Create the appliance's runtime directories"]["loop"]}
+    assert folders["{{ appliance_dir }}/secrets/broker"] == "0700"

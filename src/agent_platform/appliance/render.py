@@ -5,7 +5,9 @@ One source of truth (config/agents.yaml) becomes three configurations:
 - OPA data: each agent's egress allow-list, Claude budget and broker flag.
 - Envoy: mutual TLS listeners for model calls (10001), outbound tunnels (10000) and the
   platform's own services (10002, B150), with every request checked by OPA, and one internal
-  tunnel per broker host to the watchman's broker proxy (B32).
+  tunnel per broker host to the watchman's broker proxy (B32). Once `broker_gateway` is live in
+  the registry, a fourth listener (10003, B163) reads each Trading 212 request and adds the key,
+  and the agent's own tunnel to the broker is closed.
 - LiteLLM: the local model and Claude, with a global monthly spend cap, and spend on
   Prometheus metrics (B101).
 
@@ -36,6 +38,7 @@ MODEL_PORT = 10001
 EGRESS_PORT = 10000
 BROKER_PROXY_PORT = 3128
 SERVICE_PORT = 10002
+BROKER_PORT = 10003
 # The Mac's own loopback, as a container in Colima sees it.
 MAC = "host.docker.internal"
 LOCAL_MODEL_PORT = 8000
@@ -64,6 +67,23 @@ TRUST_DIR = "/etc/appliance/trust"
 # without a restart; polling covers file events that do not cross the VM's file share.
 TRUST_CURRENT = f"{TRUST_DIR}/current"
 SDS_DIR = "/etc/envoy/sds"
+
+# The gateway's route to Trading 212 demo (B163). Exact paths: nothing else is routed or allowed.
+BROKER_HOST = "demo.trading212.com"
+BROKER_READS = (
+    "/api/v0/equity/account/summary",
+    "/api/v0/equity/positions",
+    "/api/v0/equity/orders",
+    "/api/v0/equity/history/orders",
+)
+BROKER_ORDER_PATH = "/api/v0/equity/orders/market"
+# The one way an order may be written, byte for byte as investment.trading212 writes it. JSON lets
+# a key appear twice, and two readers may then disagree about its value; this form can't.
+BROKER_ORDER_BODY = (r'^\{"extendedHours":false,"quantity":(-?[0-9]{1,7}(?:\.[0-9]{1,10})?),'
+                     r'"ticker":"([A-Za-z0-9_.]{1,40})"\}$')
+# agent_platform.secrets.fetch writes the key here, in Envoy's own format, once the route is live.
+BROKER_KEY_FILE = "/etc/envoy/broker/key.json"
+BROKER_KEY_NAME = "trading212_demo"
 SDS_POLL = "30s"
 MAX_BODY_BYTES = 65536
 
@@ -94,6 +114,14 @@ def opa_data(registry: Registry) -> dict[str, Any]:
             for a in registry.agents.values() if a.live  # to OPA, one that is off is unknown (B165)
         },
         "broker_hosts": sorted(BROKER_HOSTS),
+        "broker_gateway": {
+            "live": registry.broker_gateway.live,
+            "host": BROKER_HOST,
+            "reads": list(BROKER_READS),
+            "order_path": BROKER_ORDER_PATH,
+            "order_body": BROKER_ORDER_BODY,
+            "max_quantity": {t: float(q) for t, q in registry.broker_gateway.max_quantity.items()},
+        },
         "service_routes": [
             {"method": method, "path": path, "service": name}
             for method, path, service, _, _ in SERVICE_ROUTES
@@ -109,11 +137,11 @@ def opa_data(registry: Registry) -> dict[str, Any]:
     }
 
 
-def _sds_ref(name: str, filename: str) -> dict[str, Any]:
+def _sds_ref(name: str, path: str) -> dict[str, Any]:
     return {
         "name": name,
         "sds_config": {
-            "path_config_source": {"path": f"{SDS_DIR}/{filename}", "poll_interval": SDS_POLL},
+            "path_config_source": {"path": path, "poll_interval": SDS_POLL},
             "resource_api_version": "V3",
         },
     }
@@ -153,7 +181,7 @@ def _tls(registry: Registry) -> dict[str, Any]:
             "require_client_certificate": True,
             "common_tls_context": {
                 "tls_params": {"tls_minimum_protocol_version": "TLSv1_3"},
-                "tls_certificate_sds_secret_configs": [_sds_ref("appliance_server", "server.yaml")],
+                "tls_certificate_sds_secret_configs": [_sds_ref("appliance_server", f"{SDS_DIR}/server.yaml")],
                 "combined_validation_context": {
                     "default_validation_context": {
                         "match_typed_subject_alt_names": [{
@@ -161,7 +189,7 @@ def _tls(registry: Registry) -> dict[str, Any]:
                             "matcher": {"prefix": f"spiffe://{registry.trust_domain}/agent/"},
                         }],
                     },
-                    "validation_context_sds_secret_config": _sds_ref("agent_ca", "ca.yaml"),
+                    "validation_context_sds_secret_config": _sds_ref("agent_ca", f"{SDS_DIR}/ca.yaml"),
                 },
             },
         },
@@ -169,8 +197,8 @@ def _tls(registry: Registry) -> dict[str, Any]:
 
 
 def _ext_authz(*, read_body: bool) -> dict[str, Any]:
-    """Ask OPA about each request. Only the model listener reads the body (for the model's name):
-    a CONNECT request has no end until the tunnel closes, so waiting for its body never finishes.
+    """Ask OPA about each request. Only the model and broker listeners read the body (for the
+    model's name, and for the order): a CONNECT request has no end until the tunnel closes, so waiting for its body never finishes.
     """
     body = {"with_request_body": {"max_request_bytes": MAX_BODY_BYTES, "allow_partial_message": False}}
     return {
@@ -327,10 +355,92 @@ def broker_listener_name(host: str) -> str:
     return "broker_" + host.replace(".", "_")
 
 
+def _broker_credential() -> dict[str, Any]:
+    """Add the key after OPA has said yes, over anything the agent sent in its place."""
+    return {
+        "name": "envoy.filters.http.credential_injector",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.credential_injector.v3.CredentialInjector",
+            "overwrite": True,
+            "allow_request_without_credential": False,
+            "credential": {
+                "name": "envoy.http.injected_credentials.generic",
+                "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.http.injected_credentials.generic.v3.Generic",
+                    "credential": _sds_ref(BROKER_KEY_NAME, BROKER_KEY_FILE),
+                    "header": "Authorization",
+                },
+            },
+        },
+    }
+
+
+def _local_ratelimit(extra: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit",
+        "stat_prefix": "broker_orders", **extra,
+    }
+
+
+def broker_routes(max_orders_per_day: int) -> list[dict[str, Any]]:
+    """Trading 212's reads and, if any are allowed, its market orders. Never a retry: an order
+    has no ID of its own, so sending it twice can place it twice (C1)."""
+    def exact(method: str, path: str) -> dict[str, Any]:
+        return {"path": path, "headers": [{"name": ":method", "string_match": {"exact": method}}]}
+
+    action = {"cluster": "broker_api", "timeout": "30s", "host_rewrite_literal": BROKER_HOST}
+    routes: list[dict[str, Any]] = [{"match": exact("GET", path), "route": action} for path in BROKER_READS]
+    if max_orders_per_day:
+        everything = {"default_value": {"numerator": 100, "denominator": "HUNDRED"}}
+        routes.append({
+            "match": exact("POST", BROKER_ORDER_PATH),
+            "route": action,
+            "typed_per_filter_config": {"envoy.filters.http.local_ratelimit": _local_ratelimit({
+                # Counted in Envoy's memory, so a restart starts the day again.
+                "token_bucket": {"max_tokens": max_orders_per_day, "tokens_per_fill": max_orders_per_day,
+                                 "fill_interval": "86400s"},
+                "filter_enabled": everything, "filter_enforced": everything,
+            })},
+        })
+    return [*routes, {"match": {"prefix": "/"}, "direct_response": {"status": 404}}]
+
+
+def broker_api_cluster() -> dict[str, Any]:
+    """Our own TLS to Trading 212, checked against its public certificate, inside the tunnel
+    through the watchman (B32). So the watchman's proxy still sees only the host's name."""
+    return {
+        "name": "broker_api",
+        "connect_timeout": "10s",
+        "load_assignment": {
+            "cluster_name": "broker_api",
+            "endpoints": [{"lb_endpoints": [{"endpoint": {"address": {
+                "envoy_internal_address": {"server_listener_name": broker_listener_name(BROKER_HOST)}
+            }}}]}],
+        },
+        "transport_socket": {
+            "name": "envoy.transport_sockets.tls",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
+                "sni": BROKER_HOST,
+                "common_tls_context": {
+                    "tls_params": {"tls_minimum_protocol_version": "TLSv1_2"},
+                    "validation_context": {
+                        "trusted_ca": {"filename": "/etc/ssl/certs/ca-certificates.crt"},
+                        "match_typed_subject_alt_names": [{"san_type": "DNS", "matcher": {"exact": BROKER_HOST}}],
+                    },
+                },
+            },
+        },
+    }
+
+
 def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     ipaddress.ip_address(watchman_address)  # refuse names and typos
     egress_hosts = sorted({h for a in registry.agents.values() for h in a.egress})
     broker_hosts = [h for h in egress_hosts if h in BROKER_HOSTS]
+    gateway = registry.broker_gateway
+    if gateway.live and BROKER_HOST not in broker_hosts:
+        raise ValueError(f"broker_gateway is live, but no agent may reach {BROKER_HOST}")
 
     dns_cache = {
         "name": "egress_dns",
@@ -344,6 +454,12 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
         }
         for h in broker_hosts
     ]
+    if gateway.live:
+        # No way round it. OPA refuses these too (B163).
+        egress_routes = [{
+            "match": {"connect_matcher": {}, "headers": [{"name": ":authority", "string_match": {"prefix": h}}]},
+            "direct_response": {"status": 403},
+        } for h in sorted(BROKER_HOSTS)]
     egress_routes.append({
         "match": {"connect_matcher": {}},
         "route": {"cluster": "egress_forward", "upgrade_configs": [{"upgrade_type": "CONNECT", "connect_config": {}}]},
@@ -382,6 +498,13 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     ]
     listeners.append(_listener(
         "services", SERVICE_PORT, _hcm("services", service_routes(), [_ext_authz(read_body=False), _router()]), registry))
+    if gateway.live:
+        listeners.append(_listener("broker", BROKER_PORT, _hcm("broker", broker_routes(gateway.max_orders_per_day), [
+            _ext_authz(read_body=True),
+            {"name": "envoy.filters.http.local_ratelimit", "typed_config": _local_ratelimit({})},
+            _broker_credential(),
+            _router(),
+        ]), registry))
     listeners.append(metrics_listener())
     # One internal listener per broker host: it opens a CONNECT tunnel to that exact host
     # through the watchman's broker proxy, so the broker sees OCI's fixed address (B32).
@@ -442,6 +565,9 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
                 },
             },
         })
+
+    if gateway.live:
+        clusters.append(broker_api_cluster())
 
     return {
         # File-based SDS needs a node identity, even with no control plane.

@@ -5,6 +5,8 @@
 # data.models     {name: {"claude": bool}}, generated from LiteLLM's model list
 # data.service_routes  the platform services' exact routes (B150), generated from
 #                 agent_platform.appliance.render.SERVICE_ROUTES
+# data.broker_gateway  the gateway's own route to Trading 212 demo (B163): whether it is live,
+#                 its exact paths, how an order is written, and the most one may trade
 #
 # The kill switch isn't data: it is asked for on every request (B151), and no answer counts
 # as engaged.
@@ -114,6 +116,52 @@ broker_violation if {
 	not agent.broker
 }
 
+# Once the gateway makes the calls itself, nobody may tunnel past it.
+broker_violation if {
+	connect_host in data.broker_hosts
+	data.broker_gateway.live
+}
+
+# Trading 212 through the gateway (10003, B163), which reads each request and adds the key.
+broker_caller if {
+	not engaged
+	agent.broker
+	port == 10003
+	data.broker_gateway.live
+	data.broker_gateway.host in agent.egress
+	not asks_for_a_retry
+}
+
+# Envoy can be told to resend by the request's own headers, and an order must go once (C1).
+# Envoy already drops these headers when an agent sends them; this holds if that ever changes.
+asks_for_a_retry if {
+	some name, _ in request.headers
+	regex.match(`^x-envoy-(retry|max-retries|hedge)`, lower(name))
+}
+
+allow if {
+	broker_caller
+	request.method == "GET"
+	split(request.path, "?")[0] in data.broker_gateway.reads
+}
+
+allow if {
+	broker_caller
+	request.method == "POST"
+	request.path == data.broker_gateway.order_path
+	order_within_limits
+}
+
+# [whole body, quantity, ticker]. A sell has a negative quantity. Trading 212's market order has
+# no price, so a limit in pounds belongs to the check before the order (X4), not here.
+order := regex.find_all_string_submatch_n(data.broker_gateway.order_body, request.body, 1)[0]
+
+order_within_limits if {
+	quantity := abs(to_number(order[1]))
+	quantity > 0
+	quantity <= data.broker_gateway.max_quantity[order[2]]
+}
+
 # A reason for the decision log, so refusals are explainable in Grafana.
 reason := "kill switch engaged" if {
 	engaged
@@ -121,4 +169,7 @@ reason := "kill switch engaged" if {
 	not agent
 } else := "allowed" if {
 	allow
+} else := "not an order the gateway may pass on" if {
+	port == 10003
+	request.method == "POST"
 } else := "not on this agent's allow-list"

@@ -83,6 +83,17 @@ agents:
     services: [metrics, logs, alerts, journal, notes, killswitch-engage]
     live: true
 
+# The gateway's own route to Trading 212 demo (B163). While `live` is false it doesn't exist, and
+# `execution` reaches the demo host through an encrypted tunnel, holding the key itself. When it is
+# true the gateway holds the key, reads every request, and refuses the tunnel.
+#   max_quantity:       ticker -> the most one order may buy or sell. A ticker not listed is refused
+#   max_orders_per_day: how many orders it passes on in 24 hours, whatever they are
+# With nothing listed, no order gets through even when the route is live.
+broker_gateway:
+  live: false
+  max_orders_per_day: 0
+  max_quantity: {}
+
 # Ideas, so the register shows what may be coming (B175). Nothing here has an identity, access or
 # a budget: the code that grants those never reads this list. An idea that is agreed moves up.
 planned:

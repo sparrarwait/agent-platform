@@ -134,7 +134,7 @@ build.
 | | 4.7 Test cases for `ops` | B170 to B174 | built |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59, B155 | built |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
-| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160 to B162 | built |
+| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160 to B163 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
@@ -280,6 +280,15 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
   universe; many paper portfolios side by side (B106); `research` running the nightly
   backtests (B110).
 - **Account link:** the platform starts placing orders with the demo key (B162), demo only.
+- **First, move the key to the gateway (B163).** Do it while the platform still places no orders:
+  1. In one pull request, set `broker_gateway.live: true` in `config/agents.yaml` with no orders
+     listed, add port 10003 to `scripts/gateway-test.sh`, take the `/secrets` mount from
+     `execution` in `mac/agents/compose.yaml`, and go through its threat card again.
+  2. After the playbook run, the gateway test passes, the daily check is clean, and
+     `agents/execution/secrets/t212.json` has gone from the Mac.
+  3. List the shares and limits in a later pull request, with the rest of M2. The gateway doesn't
+     know what is held or what an order costs, so its limits back up the pre-trade gate (X4) and
+     don't replace it. Its daily count starts again if Envoy restarts.
 - **Test:** baseline backtest with costs; property tests prove the gate refuses an
   over-cap order and a lowered stop; paper trades reconcile with demo.
 

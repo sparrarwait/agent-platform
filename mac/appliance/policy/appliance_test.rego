@@ -199,3 +199,86 @@ test_tokens_are_counted_by_the_models_own_tokenizer if {
 	not ask_count("ops", "claude-sonnet", "/utils/token_counter")
 	not ask_count("news", "claude-sonnet", "/utils/token_counter?call_endpoint=true")
 }
+
+# --- Trading 212 through the gateway (B163) ------------------------------------------------
+
+gateway := {
+	"live": true,
+	"host": "demo.trading212.com",
+	"reads": ["/api/v0/equity/positions", "/api/v0/equity/history/orders"],
+	"order_path": "/api/v0/equity/orders/market",
+	"order_body": `^\{"extendedHours":false,"quantity":(-?[0-9]{1,7}(?:\.[0-9]{1,10})?),"ticker":"([A-Za-z0-9_.]{1,40})"\}$`,
+	"max_quantity": {"VUSAl_EQ": 2.5},
+}
+
+ask_broker(agent, method, path, body, headers, settings, switch) if {
+	authz.allow with input as {"attributes": {
+		"source": {"principal": sprintf("spiffe://platform/agent/%s", [agent])},
+		"destination": {"address": {"socketAddress": {"portValue": 10003}}},
+		"request": {"http": {"method": method, "host": "envoy", "path": path, "body": body, "headers": headers}},
+	}}
+		with data.agents as agents with data.broker_hosts as broker_hosts with data.broker_gateway as settings with http.send as switch
+}
+
+order(quantity, ticker) := sprintf(`{"extendedHours":false,"quantity":%s,"ticker":"%s"}`, [quantity, ticker])
+
+sends(body) if ask_broker("execution", "POST", gateway.order_path, body, {}, gateway, off)
+
+test_execution_may_read_the_listed_paths_only if {
+	ask_broker("execution", "GET", "/api/v0/equity/positions", "", {}, gateway, off)
+	ask_broker("execution", "GET", "/api/v0/equity/history/orders?limit=50", "", {}, gateway, off)
+	not ask_broker("execution", "GET", "/api/v0/equity/metadata/instruments", "", {}, gateway, off)
+	not ask_broker("execution", "GET", "/api/v0/equity/positions/", "", {}, gateway, off)
+	not ask_broker("execution", "DELETE", "/api/v0/equity/positions", "", {}, gateway, off)
+	not ask_broker("news", "GET", "/api/v0/equity/positions", "", {}, gateway, off)
+	not ask_broker("rogue", "GET", "/api/v0/equity/positions", "", {}, gateway, off)
+}
+
+test_an_order_must_be_a_listed_share_within_its_limit if {
+	sends(order("2.5", "VUSAl_EQ"))
+	sends(order("-0.5", "VUSAl_EQ"))
+	not sends(order("2.51", "VUSAl_EQ"))
+	not sends(order("-2.51", "VUSAl_EQ"))
+	not sends(order("0", "VUSAl_EQ"))
+	not sends(order("1", "TSLA_US_EQ"))
+	not ask_broker("execution", "POST", "/api/v0/equity/orders/limit", order("1", "VUSAl_EQ"), {}, gateway, off)
+}
+
+test_an_order_written_any_other_way_is_refused if {
+	every body in [
+		"",
+		`{"extendedHours":false,"quantity":1,"quantity":999,"ticker":"VUSAl_EQ"}`,
+		`{"extendedHours":true,"quantity":1,"ticker":"VUSAl_EQ"}`,
+		`{"extendedHours":false,"quantity":1e6,"ticker":"VUSAl_EQ"}`,
+		`{"extendedHours":false,"quantity":"1","ticker":"VUSAl_EQ"}`,
+		concat("", [order("1", "VUSAl_EQ"), order("999", "VUSAl_EQ")]),
+		concat("", [order("1", "VUSAl_EQ"), "\n"]),
+	] {
+		not sends(body)
+	}
+}
+
+test_no_order_passes_when_none_is_listed if {
+	none := object.union(object.remove(gateway, ["max_quantity"]), {"max_quantity": {}})
+	not ask_broker("execution", "POST", gateway.order_path, order("1", "VUSAl_EQ"), {}, none, off)
+}
+
+test_a_request_cannot_ask_envoy_to_repeat_it if {
+	not ask_broker("execution", "POST", gateway.order_path, order("1", "VUSAl_EQ"), {"x-envoy-retry-on": "5xx"}, gateway, off)
+	not ask_broker("execution", "GET", "/api/v0/equity/positions", "", {"X-Envoy-Max-Retries": "3"}, gateway, off)
+}
+
+test_the_broker_route_obeys_its_switch_and_the_kill_switch if {
+	closed := object.union(gateway, {"live": false})
+	not ask_broker("execution", "GET", "/api/v0/equity/positions", "", {}, closed, off)
+	not ask_broker("execution", "GET", "/api/v0/equity/positions", "", {}, gateway, on)
+	not ask_broker("execution", "POST", gateway.order_path, order("1", "VUSAl_EQ"), {}, gateway, on)
+}
+
+test_nobody_tunnels_past_the_gateway if {
+	tunnel := connect("execution", "demo.trading212.com:443")
+	not authz.allow with input as tunnel
+		with data.agents as agents with data.broker_hosts as broker_hosts with data.broker_gateway as gateway with http.send as off
+	authz.allow with input as tunnel
+		with data.agents as agents with data.broker_hosts as broker_hosts with data.broker_gateway as {"live": false} with http.send as off
+}

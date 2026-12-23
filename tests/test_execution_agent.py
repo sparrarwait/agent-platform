@@ -173,7 +173,8 @@ def world(tmp_path, monkeypatch):
 
     monkeypatch.setattr(Identity, "wait", wait)
     (tmp_path / "t212.json").write_text('{"api_key": "demo-key-1", "api_secret": "demo-secret-1"}')
-    state.args = ["--identity", str(tmp_path / "agents" / "execution" / "identity"), "--secret", str(tmp_path / "t212.json")]
+    state.args = ["--identity", str(tmp_path / "agents" / "execution" / "identity"), "--secret", str(tmp_path / "t212.json"),
+                  "--registry", str(ROOT / "config" / "agents.yaml")]
     state.journal, state.service, state.tmp = tmp_path / "journal.db", service, tmp_path
 
     def identity():
@@ -405,3 +406,22 @@ def test_the_command_leaves_facts_for_prometheus_only_when_switched_on(tmp_path)
     assert daily.main(args) == 0
     metrics = (tmp_path / "m" / "investment_check.prom").read_text()
     assert "platform_investment_check_clean_days 1.0" in metrics and "last_clean_timestamp_seconds" in metrics
+
+
+def test_once_the_gateway_makes_the_calls_the_agent_needs_no_key(world, monkeypatch):
+    """B163. The same run, with no secret file and no tunnel: the gateway is asked instead."""
+    raw = yaml.safe_load((ROOT / "config" / "agents.yaml").read_text())
+    raw["broker_gateway"]["live"] = True
+    (world.tmp / "live.json").write_text(json.dumps(raw))
+    (world.tmp / "t212.json").unlink()
+    asked = []
+
+    def gateway(identity, method, path, headers, body):
+        asked.append((method, path, headers, body))
+        return 200, json.dumps(world.broker.answers[path]).encode()
+
+    monkeypatch.setattr(agent, "broker_request", gateway)
+    assert agent.main([*world.args, "--registry", str(world.tmp / "live.json")]) == 0
+    assert kinds(world) == ["reconcile.clean", "investment.run"] and world.connects == []
+    assert {path for _, path, _, _ in asked} == set(world.broker.answers)
+    assert all(m == "GET" and "Authorization" not in h and b is None for m, _, h, b in asked)

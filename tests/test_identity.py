@@ -105,6 +105,15 @@ def _raw():
         (lambda d: d["agents"][3].update(permission_level=4), "go together"),
         (lambda d: d["planned"][0].update(egress=["example.com"]), "only a name"),
         (lambda d: d["planned"][0].update(name="news"), "duplicate"),
+        # The gateway's orders (B163): a limit for each share, a limit on each day, or no orders.
+        (lambda d: d.pop("broker_gateway"), "expected exactly"),
+        (lambda d: d["broker_gateway"].update(live="yes"), "live must be"),
+        (lambda d: d["broker_gateway"].update(max_orders_per_day=21), "0 to 20"),
+        (lambda d: d["broker_gateway"].update(max_quantity={"VUSAl_EQ": 1}), "or neither"),
+        (lambda d: d["broker_gateway"].update(max_orders_per_day=3), "or neither"),
+        (lambda d: d["broker_gateway"].update(max_orders_per_day=3, max_quantity={"VUSAl_EQ": 0}), "above 0"),
+        (lambda d: d["broker_gateway"].update(max_orders_per_day=3, max_quantity={"VUSAl_EQ": float("nan")}), "above 0"),
+        (lambda d: d["broker_gateway"].update(max_orders_per_day=3, max_quantity={'x","quantity":9': 1}), "bad ticker"),
     ],
 )
 def test_registry_mistakes_are_refused(mutate, message):

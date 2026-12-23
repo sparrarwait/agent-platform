@@ -6,11 +6,13 @@ import base64
 import json
 import re
 import stat
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 import yaml
 
+from agent_platform.appliance import render
 from agent_platform.identity import registry
 from agent_platform.secrets import fetch
 from agent_platform.secrets.fetch import Proc, SecretError
@@ -68,6 +70,22 @@ def test_only_the_broker_agent_gets_the_trading_212_secret(settings, reg):
     brokers = [a.name for a in reg.agents.values() if a.broker]
     assert brokers == ["execution"]
     assert [d.bundle for d in deliveries].count(fetch.ANTHROPIC) == 1
+
+
+def test_once_the_gateway_makes_the_calls_it_alone_holds_the_key(settings, reg, capsys):
+    """B163. Switching the route on moves the key from the agent to Envoy; switching it off moves it back."""
+    agent = settings.agents_dir / "execution" / "secrets" / "t212.json"
+    envoy = settings.appliance_dir / "secrets" / "broker" / "key.json"
+    on = replace(reg, broker_gateway=registry.BrokerGateway(live=True))
+    assert fetch.run(settings, reg, vault(GOOD)) == [] and agent.exists() and not envoy.exists()
+    assert fetch.run(settings, on, vault(GOOD)) == [] and envoy.exists() and not agent.exists()
+    secret = json.loads(envoy.read_text())["resources"][0]
+    basic = base64.b64encode(f"{T212['api_key']}:{T212['api_secret']}".encode()).decode()
+    assert secret["name"] == render.BROKER_KEY_NAME
+    assert secret["generic_secret"]["secret"]["inline_string"] == f"Basic {basic}"
+    assert stat.S_IMODE(envoy.stat().st_mode) == 0o600 and stat.S_IMODE(envoy.parent.stat().st_mode) == 0o700
+    assert fetch.run(settings, reg, vault(GOOD)) == [] and agent.exists() and not envoy.exists()
+    assert basic not in capsys.readouterr().err
 
 
 def test_every_planned_secret_is_one_oci_may_read():

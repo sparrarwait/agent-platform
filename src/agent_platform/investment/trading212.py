@@ -19,7 +19,8 @@ Facts this adapter is built on (Trading 212 public API v0, checked 14 Dec 2026):
 
 Traffic leaves through the appliance and the watchman's broker proxy (B38): the transport
 tunnels through `HTTPS_PROXY`, which the execution agent's container sets, and speaks TLS
-to the demo host end to end.
+to the demo host end to end. Once the gateway makes the calls itself (B163), `through_gateway`
+is used instead: no key here, and the gateway adds it.
 """
 
 from __future__ import annotations
@@ -149,18 +150,20 @@ class Trading212Demo:
 
     def __init__(
         self,
-        api_key: str,
-        api_secret: str,
+        api_key: str | None,
+        api_secret: str | None,
         *,
         orders_enabled: bool = False,
         transport: Transport = https_transport,
         sleep: Callable[[float], None] = time.sleep,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
-        if not api_key or not api_secret:
-            raise VenueError("Trading 212 demo needs an API key and secret")
-        token = base64.b64encode(f"{api_key}:{api_secret}".encode()).decode()
-        self._headers = {"Authorization": f"Basic {token}", "Accept": "application/json"}
+        self._headers = {"Accept": "application/json"}
+        if not (api_key is None and api_secret is None):  # both None: the gateway adds the key
+            if not api_key or not api_secret:
+                raise VenueError("Trading 212 demo needs an API key and secret")
+            token = base64.b64encode(f"{api_key}:{api_secret}".encode()).decode()
+            self._headers["Authorization"] = f"Basic {token}"
         self._orders_enabled = orders_enabled
         self._transport = transport
         self._sleep = sleep
@@ -175,6 +178,11 @@ class Trading212Demo:
             return cls(data["api_key"], data["api_secret"], **kwargs)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise VenueError(f"cannot read the Trading 212 demo secret: {type(exc).__name__}") from None
+
+    @classmethod
+    def through_gateway(cls, transport: Transport, **kwargs: Any) -> Trading212Demo:
+        """No key: the gateway checks each request and adds it (B163)."""
+        return cls(None, None, transport=transport, **kwargs)
 
     # --- transport ---------------------------------------------------------------------
 
@@ -276,7 +284,8 @@ class Trading212Demo:
         if request.type is not OrderType.MARKET:
             raise OrderRejected(f"{request.type} orders are not supported here")
         quantity = request.quantity if request.side is Side.BUY else -request.quantity
-        # The quantity goes out as an exact JSON number, never through float (A8).
+        # The quantity goes out as an exact JSON number, never through float (A8). The gateway
+        # accepts an order written this way only (appliance.render.BROKER_ORDER_BODY).
         body = '{"extendedHours":false,"quantity":%s,"ticker":%s}' % (format(quantity, "f"), json.dumps(request.symbol))
         raw = self._call("market", "POST", f"{API}/equity/orders/market", body.encode())
         try:

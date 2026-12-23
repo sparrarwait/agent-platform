@@ -20,6 +20,8 @@ services:
       - ./generated/envoy.yaml:/etc/envoy/envoy.yaml:ro
       - ./generated/sds:/etc/envoy/sds:ro
       - ./trust:/etc/appliance/trust:ro
+      # Empty until the gateway makes the Trading 212 calls itself (B163), then its demo key.
+      - ./secrets/broker:/etc/envoy/broker:ro
     extra_hosts:
       # The platform's own services (B150) and the local model's tokenizer, on the Mac's loopback.
       - "host.docker.internal:host-gateway"

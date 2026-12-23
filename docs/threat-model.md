@@ -116,7 +116,7 @@ Found while writing this. None blocks a read-only agent; each says when it start
 | 1 | **Refusals leave no lasting record.** Envoy and OPA log every refusal, with the agent and the reason, only inside their containers. Those logs don't reach Grafana and go when a container is replaced. Only a count is kept | Now. Fixed by B157, once that is installed on the Mac |
 | 2 | **Journal access is all or nothing.** An agent with the `journal` service can add its own events and also read everyone's, orders included | Fixed by B166: an agent that reads the web gets `journal-own`, once that is installed on the Mac |
 | 3 | **An agent's words can reach `ops`.** `platformd` logs each event's text, and `ops` reads log lines that contain words such as "error". Code still limits what `ops` can do about it | Fixed by B166, once that is installed on the Mac |
-| 4 | **The trading agent will hold its own key.** The check before each trade (X4) will run in the same container as the key, so code that took over the container could skip it. Decide where the key lives before it may place orders | Paper orders on the demo account (6c) |
+| 4 | **The trading agent will hold its own key.** The check before each trade (X4) will run in the same container as the key, so code that took over the container could skip it. Settled by B163, built but switched off: the gateway holds the key and checks each order | Paper orders on the demo account (6c). Switch it on first |
 | 5 | **Model weights aren't pinned** to a revision or hash | Now, at each new download |
 | 6 | **Per-agent Claude limits are kept by the agent's own code.** The gateway enforces only the shared $5 (B50) | A second agent with a Claude budget |
 
