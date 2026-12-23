@@ -1,0 +1,63 @@
+id: network
+title: The private network
+short:
+  - heading: Think of it as
+    text: A private corridor between three rooms in different buildings. The street outside can't see it, and there is no door on to it.
+  - heading: The idea to take away
+    text: The best way to protect a door on the internet is not to have one. Let your own machines call out, and let nothing call in.
+inside:
+  - name: The connections
+    role: The corridor
+    text: Each device makes its own encrypted connection to the others. Tailscale introduces them and can't read what they say.
+  - name: The labels
+    role: What each machine is
+    text: Servers are labelled by job, such as Mac or watchman. The rules are written about the labels, not about particular machines.
+  - name: The rules
+    role: Who may go where
+    text: A short list. Your devices may open Grafana and the report. The Mac and the watchman may reach a few exact doors on each other. Everything else is refused.
+fails:
+  - part: Tailscale's service is down
+    then: Connections already open usually carry on. New ones may fail, and both sides would alert you if they lost touch.
+  - part: Your phone is stolen
+    then: While it is unlocked it could open Grafana's sign-in page, and nothing on the Mac beyond that. Remove it from the network from any browser.
+  - part: The watchman is broken into
+    then: It could read the Mac's basic measurements. The rules give it no way to your phone or to anything else on the Mac.
+fails_note: Being on the private network doesn't earn much trust. Each service still has its own sign-in and its own rules.
+decisions:
+  - id: B4
+    question: How should the machines find each other?
+    chose: Through a private network that only makes outgoing connections.
+    gave_up: Independence. Tailscale is another company to rely on.
+    otherwise: Opening a door in the home router would put the Mac in front of everyone on the internet, all day.
+  - id: B34
+    question: Should rules name people or roles?
+    chose: Roles.
+    gave_up: Nothing much with one person.
+    otherwise: Rules tied to a person break when that person changes, and would put an email address in public code.
+  - id: B33
+    question: Where are the network's rules kept?
+    chose: In the code, and tested twice before they apply.
+    gave_up: Quick edits on Tailscale's website.
+    otherwise: A small slip on a web page could open more than you meant, with no record of who did it or why.
+what_if:
+  - q: Someone scans your home address from the internet. What do they find?
+    a: Nothing that belongs to the platform. They can only see your router, because the Mac never accepts a connection from outside.
+  - q: A friend's laptop joins your home Wi-Fi. Can it open Grafana on the Mac?
+    a: No. The platform's services aren't offered to the Wi-Fi at all. Only devices you have added to the private network can reach them.
+  - q: You want to check the platform from a computer at work. What is the risk?
+    a: That computer would become part of the corridor, and you don't control what else is on it. Your own phone is the better choice.
+deeper:
+  - heading: How it connects without a door
+    text: Both machines call out at the same moment, and their routers each take the other's message for the reply. When that doesn't work, a relay passes the traffic along, still encrypted. No setting on the router has to change.
+  - heading: Two networks, two jobs
+    text: This network joins machines. Inside the Mac there is a second, closed one that joins the agents to the gateway. The agents aren't on this one, so they can't use the corridor at all.
+reading:
+  - title: How Tailscale works
+    by: Tailscale
+    url: https://tailscale.com/blog/how-tailscale-works
+    minutes: 15
+    why: Read the introduction and the sections on security policies and audit logs. The middle explains the encryption and is optional.
+words:
+  - {word: VPN, means: "A private network that runs over the public internet, with everything encrypted."}
+  - {word: Port, means: "A numbered door on a computer. Each service listens at its own."}
+  - {word: Inbound, means: "A connection started by someone outside. Outbound is one that you start."}

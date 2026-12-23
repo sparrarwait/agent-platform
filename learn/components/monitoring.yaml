@@ -1,0 +1,69 @@
+id: monitoring
+title: Monitoring
+short:
+  - heading: Think of it as
+    text: A car's dashboard, its warning lights and its service history, in one place.
+  - heading: The idea to take away
+    text: An alarm must be simple and must work when everything clever has failed. So plain rules raise the alerts, and an AI only comments on them afterwards.
+inside:
+  - name: Prometheus
+    role: The meter reader
+    text: Collects numbers from every part at regular intervals, keeps a history, and compares them with the alert rules.
+  - name: Loki
+    role: The filing cabinet
+    text: Keeps the logs, which are the lines of text that programs write about what they are doing.
+  - name: Alloy
+    role: The post room
+    text: Collects logs and measurements and delivers them to the other two.
+  - name: Alertmanager
+    role: The dispatcher
+    text: Receives alerts from the rules and decides where they go. Urgent ones go to your phone and the rest wait.
+  - name: Grafana
+    role: The dashboard
+    text: Draws the charts you look at. It stores none of the numbers itself. It asks the others each time.
+fails:
+  - part: Prometheus or Alertmanager stops
+    then: The Mac can no longer raise its own alarm, so the watchman in Oracle does it for them after 5 minutes.
+  - part: Grafana stops
+    then: You lose the charts. Alerts still reach your phone, because they don't go through it.
+  - part: A part stops reporting
+    then: That is an alert in itself. No news is treated as bad news.
+fails_note: One pretend alert is always ringing, called Watchdog. It is sent to nobody. If it ever goes quiet, the alarm itself is broken, and the watchman notices.
+decisions:
+  - id: B99
+    question: What deserves to interrupt you?
+    chose: Only two kinds of alert exist. Urgent goes to your phone at once, and everything else waits for the daily digest.
+    gave_up: Hearing about everything straight away.
+    otherwise: With more alerts you would start to ignore them, and miss the one that mattered. This is a well-known way for good teams to fail.
+  - id: B8
+    question: Build it here or rent it?
+    chose: Run it on the Mac, using open standards.
+    gave_up: Memory and effort. There are five programs to look after.
+    otherwise: A hosted service would be less work, but details of the platform would leave the house and the free plans have limits.
+  - id: B100
+    question: Should you be able to edit the dashboards by hand?
+    chose: No. They are kept as files, reviewed, and rebuilt on every install.
+    gave_up: Quick changes with the mouse.
+    otherwise: Dashboards edited by hand drift, and nobody can say why a chart changed or rebuild it if it is lost.
+what_if:
+  - q: Everything on the dashboard is green, but nothing has updated for an hour. Is that good?
+    a: No. It may mean that the measuring has stopped. That is why silence raises an alert here, and why the backup alert looks for a recent success and not for a failure.
+  - q: The `ops` agent could decide which alerts to send. Why isn't it allowed to?
+    a: Then an alert would depend on an agent, a model, the gateway and perhaps the internet. The alert you most need may be the one saying that one of those is broken.
+  - q: An alert fires every night and it is never important. What should you do?
+    a: Fix the rule or remove it. Leaving it teaches you to ignore alerts. This happened here with refusals while the kill switch was on, and the rule was changed.
+deeper:
+  - heading: Numbers and logs answer different questions
+    text: Numbers tell you that something is wrong and when it began. Logs help you see why. You usually start with a chart and finish in the logs.
+  - heading: The third kind, which isn't here yet
+    text: A trace follows one request through every part it touches. It would let you replay a single agent's run step by step. The journeys on the map are a hand-drawn version of that idea.
+reading:
+  - title: Monitoring distributed systems
+    by: Google, Site Reliability Engineering, chapter 6
+    url: https://sre.google/sre-book/monitoring-distributed-systems/
+    minutes: 20
+    why: The classic text on what to measure and when to wake someone. The first half needs no technical background.
+words:
+  - {word: Metric, means: "A number measured again and again, such as memory in use."}
+  - {word: Log, means: "A line of text that a program writes when something happens."}
+  - {word: Alert fatigue, means: "Being told so often that you stop listening."}

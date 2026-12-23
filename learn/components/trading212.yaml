@@ -1,0 +1,66 @@
+id: trading212
+title: Trading 212
+short:
+  - heading: Think of it as
+    text: A bank branch. For now one messenger may go there, only to ask for the balance, and brings the answer back to be compared with our own books.
+  - heading: The idea to take away
+    text: Before trusting a system to act, make it prove that it can see clearly. Our record and the broker's must agree, day after day, before any order is placed.
+inside:
+  - name: The practice account
+    role: Pretend money
+    text: Trading 212 offers a copy of its service with practice money. Everything here uses it today.
+  - name: The daily check
+    role: Read and compare
+    text: Every morning `execution` reads the cash, holdings and orders, and compares them with the journal.
+  - name: The order guard
+    role: Built, not used yet
+    text: Writes down each order before sending it, so that a crash can never lead to the same order being sent twice.
+  - name: The gateway's order check
+    role: Built, switched {broker_gateway}
+    text: Will read each order and pass only small ones, for listed shares, in one exact form.
+fails:
+  - part: The two records disagree
+    then: The run stops and waits for a person. It never adjusts our record to match.
+  - part: The broker can't be reached
+    then: It tries again an hour later. Nothing is assumed.
+  - part: An order is sent and no answer comes back
+    then: It looks for the order at the broker. If it can't be certain what happened, it stops and asks. It never sends it again.
+fails_note: The last row matters most. "Try again" is the right answer to most faults, and the wrong one when it might buy the same shares twice.
+decisions:
+  - id: B95
+    question: How much money should be at stake?
+    chose: Practice money first, then £30 a month in an ISA.
+    gave_up: Any meaningful profit.
+    otherwise: Larger sums would raise the cost of every mistake while the system is still learning, and so are you.
+  - id: B130
+    question: What if our record and the broker's differ?
+    chose: Stop, and wait for a person.
+    gave_up: Trading that day.
+    otherwise: Carrying on would mean making decisions from figures known to be wrong.
+  - id: B163
+    question: Who should hold the broker's key once orders begin?
+    chose: The gateway, so that the agent never has it.
+    gave_up: Privacy inside the gateway, which would see the orders.
+    otherwise: An agent that was taken over would have the key and could skip every check.
+what_if:
+  - q: The strategy doubles its pretend money in a month. Is it ready for real money?
+    a: No. One good month can easily be luck. The rules ask for at least three months, and for a result better than the luckiest of as many random tries. Only then do you decide.
+  - q: You turn on the kill switch while an order is waiting at the broker. What happens to the order?
+    a: It stays there and may still go through. The switch stops our agents, not the broker. You would cancel it in the Trading 212 app.
+  - q: You buy a share yourself in the app. What will the next check say?
+    a: That the records disagree, and it will stop. It can't tell you from a thief, which is the right way to behave. A person has to settle it.
+deeper:
+  - heading: Why the same address matters
+    text: The broker's key works only from one internet address, which is the watchman's. A copied key is useless anywhere else. That is why this traffic goes to Oracle and back, and doesn't go straight out from home.
+  - heading: The levels ahead
+    text: First only reading, then practice orders, then a pretend portfolio judged over months, then a little real money. Each step gives the platform one more power, and each needs evidence from the step before.
+reading:
+  - title: Trading 212 public API
+    by: Trading 212
+    url: https://docs.trading212.com/
+    minutes: 8
+    why: Optional. Look at the list of what a program can ask for, and notice how few requests need strict limits.
+words:
+  - {word: Reconciliation, means: "Comparing two records of the same thing and explaining every difference."}
+  - {word: Idempotent, means: "Safe to repeat. Asking for a balance is. Placing an order isn't."}
+  - {word: Paper trading, means: "Making real decisions with pretend money."}

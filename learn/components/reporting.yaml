@@ -1,0 +1,63 @@
+id: reporting
+title: The reporting database
+short:
+  - heading: Think of it as
+    text: The accounts office. It gets a copy of the day's paperwork each night and works out what it all means. It never goes near the till.
+  - heading: The idea to take away
+    text: Keep doing the work apart from studying the work. A heavy report should never slow down or damage the thing it reports on.
+inside:
+  - name: The nightly copy
+    role: One way in
+    text: The database collects the newest copy of the journal from storage and checks that it is complete before using it.
+  - name: The reporting app
+    role: What you read
+    text: Shows infrastructure, investments, strategies, changes and the agents. It can only show things. It has no buttons that change anything.
+  - name: The strategy tests
+    role: What keeps it busy
+    text: Tries thousands of variations of the trading rules on past prices, and records every result, including the failures.
+fails:
+  - part: The database stops
+    then: Reports and tests stop. The agents don't notice, because nothing they do depends on it.
+  - part: A copy arrives incomplete
+    then: It is refused and the previous one stays. You see yesterday's figures with yesterday's date on them.
+  - part: The database is lost
+    then: It can be rebuilt from any one nightly copy of the journal. The test results would have to be run again.
+fails_note: Every page says how old its figures are. A report that is late and says so is useful. One that is late and doesn't is dangerous.
+decisions:
+  - id: B35
+    question: Why a second place for the same data?
+    chose: A free Oracle database holds a copy, just for reports and analysis.
+    gave_up: Freshness. The figures are from last night.
+    otherwise: Reports straight from the journal would be up to date, and could compete with the agents for the same file.
+  - id: B124
+    question: How should you read it?
+    chose: In an app built with Oracle's own tool, kept as code and unable to change anything.
+    gave_up: Polish.
+    otherwise: A custom website would look better, and would be one more program to secure and look after.
+  - id: B137
+    question: When is a strategy's result good enough to believe?
+    chose: When it beats the best result from as many tries on shuffled prices, at least 95 times in 100.
+    gave_up: Exciting results. Most candidates fail.
+    otherwise: If you try thousands of ideas, some will look brilliant by luck. Picking the top of the table would be picking the luckiest.
+what_if:
+  - q: You test 1,000 random strategies. Roughly how many will look good by chance?
+    a: With an ordinary test that is fooled one time in twenty, about 50. That is why the bar here rises with the number of tries.
+  - q: Someone asks for a button in the report to pause an agent. Would you add it?
+    a: Think about what it does to the design. Today a break-in at the reporting end can't affect the platform, because nothing flows back. One button would end that.
+  - q: The report and Grafana show different numbers for today. Is one broken?
+    a: Probably not. Grafana is live and the report is from last night. Check the date on the report before looking for a fault.
+deeper:
+  - heading: Two kinds of database work
+    text: Recording events means many tiny writes that must never be lost. Analysis means a few huge questions over everything. A system tuned for one is poor at the other, so most organisations keep two and copy between them, as this one does.
+  - heading: Why keep it busy?
+    text: The free database includes a fixed amount of computing that is lost if it isn't used, so it has a target of 80% through the day. Only work with a saved, useful result counts towards it.
+reading:
+  - title: The difference between OLAP and OLTP
+    by: Amazon Web Services
+    url: https://aws.amazon.com/compare/the-difference-between-olap-and-oltp/
+    minutes: 7
+    why: The names for the two kinds of database work, with a comparison table.
+words:
+  - {word: Read-only, means: "Can look and can't change."}
+  - {word: Overfitting, means: "Finding a rule that fits the past perfectly and says nothing about the future."}
+  - {word: One-way copy, means: "Data goes out and nothing comes back, so a fault can't travel back either."}
