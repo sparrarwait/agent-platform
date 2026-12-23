@@ -68,6 +68,22 @@ tests:
               summary: litellm is down
               description: Prometheus has not been able to scrape litellm for 5 minutes.
 
+  - name: a dead log shipper is urgent
+    interval: 1m
+    input_series:
+      - series: 'up{job="alloy", instance="alloy:12345"}'
+        values: '0x10'
+      - series: 'up{job="loki", instance="loki:3100"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ScrapeTargetDown
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B99, job: alloy, instance: "alloy:12345"}
+            exp_annotations:
+              summary: alloy is down
+              description: Prometheus has not been able to scrape alloy for 5 minutes.
+
   - name: disk over 90% is urgent (and also a digest item, which Alertmanager holds back)
     interval: 1m
     input_series:
