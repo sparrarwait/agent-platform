@@ -1143,3 +1143,6 @@ B233:
 B234:
   state: planned
   review: Not built yet. When built, add tests that Claude's review never changes a score, that an analysis Chris hasn't agreed with is never proposed as a test, that at most three are proposed a week, and that some of Claude's answers are made without the model's.
+B241:
+  state: planned
+  review: Not built yet. When built, add tests that the page listens only on 127.0.0.1, refuses a request without its own sign-in or from another page, shows digest text as plain words, accepts only a story in that edition and a listed answer, that a missing or broken ratings file leaves the digest working, and that ratings never change which world events are offered.
