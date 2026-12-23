@@ -178,6 +178,25 @@ def test_metrics_listener_serves_three_get_paths_and_nothing_else(envoy):
     assert [f["name"] for f in hcm_cfg["http_filters"]] == ["envoy.filters.http.router"]
 
 
+def test_every_refusal_is_sent_to_loki_without_its_query(envoy):
+    seen = set()
+    for item in envoy["static_resources"]["listeners"]:
+        hcm = item.get("filter_chains", [{}])[0]["filters"][0]["typed_config"]
+        if not any(f["name"] == "envoy.filters.http.ext_authz" for f in hcm.get("http_filters", [])):
+            continue
+        [log] = [a for a in hcm["access_log"] if a["name"] == "envoy.access_loggers.open_telemetry"]
+        assert log["filter"] == {"response_flag_filter": {"flags": ["UAEX"]}}  # refused by OPA, or OPA didn't answer
+        config = log["typed_config"]
+        fields = {v["key"]: v["value"]["string_value"] for v in config["attributes"]["values"]}
+        assert (fields["agent"], fields["listener"]) == ("%DOWNSTREAM_PEER_URI_SAN%", item["name"])
+        assert "NQ" in fields["path"]
+        assert config["grpc_service"]["envoy_grpc"]["cluster_name"] == "alloy"
+        seen.add(item["name"])
+    assert seen == {"models", "egress", "services"}
+    address = clusters(envoy)["alloy"]["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]
+    assert address["socket_address"] == {"address": render.MAC, "port_value": 4317}
+
+
 def test_metrics_clusters_reach_only_envoys_admin_and_opas_diagnostics(envoy):
     clusters = {c["name"]: c for c in envoy["static_resources"]["clusters"]}
     admin = clusters["envoy_admin"]["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]

@@ -87,3 +87,8 @@ def test_appliance_dashboard_shows_spend_and_certificate_age():
     text = (GRAFANA / "dashboards" / "appliance.json").read_text()
     assert "platform:claude_spend_usd:30d" in text
     assert "platform_certificate_newest_issued_timestamp_seconds" in text
+
+
+def test_appliance_dashboard_shows_who_was_refused():
+    [panel] = [p for p in load(GRAFANA / "dashboards" / "appliance.json")["panels"] if p["title"] == "Refused requests"]
+    assert '{job="gateway"}' in panel["targets"][0]["expr"] and "attributes_agent" in panel["targets"][0]["expr"]

@@ -40,6 +40,7 @@ SERVICE_PORT = 10002
 MAC = "host.docker.internal"
 LOCAL_MODEL_PORT = 8000
 PLATFORMD_PORT = 8100
+ALLOY_OTLP_PORT = 4317  # the monitoring stack's OpenTelemetry receiver (B101)
 
 # The platform services (B103, B104, B150): the only routes on the service listener. Envoy
 # routes nothing else there, and OPA checks the same list against the agent's `services`.
@@ -189,6 +190,36 @@ def _router() -> dict[str, Any]:
     }
 
 
+def refusal_log(listener: str) -> dict[str, Any]:
+    """Send every request OPA refused, or couldn't answer for, to Loki through Alloy (B157).
+
+    Envoy doesn't wait for it, so a refusal is still a refusal while monitoring is down. The
+    path is sent without its query, which could hold anything.
+    """
+    def text(value: str) -> dict[str, str]:
+        return {"string_value": value}
+
+    return {
+        "name": "envoy.access_loggers.open_telemetry",
+        "filter": {"response_flag_filter": {"flags": ["UAEX"]}},
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.access_loggers.open_telemetry.v3.OpenTelemetryAccessLogConfig",
+            "log_name": "refusals",
+            "grpc_service": {"envoy_grpc": {"cluster_name": "alloy"}, "timeout": "5s"},
+            "resource_attributes": {"values": [{"key": "service.name", "value": text("gateway")}]},
+            "body": text("refused"),
+            "attributes": {"values": [
+                {"key": "agent", "value": text("%DOWNSTREAM_PEER_URI_SAN%")},
+                {"key": "listener", "value": text(listener)},
+                {"key": "method", "value": text("%REQ(:METHOD)%")},
+                {"key": "host", "value": text("%REQ(:AUTHORITY):200%")},
+                {"key": "path", "value": text("%PATH(NQ:PATH):200%")},
+                {"key": "status", "value": text("%RESPONSE_CODE%")},
+            ]},
+        },
+    }
+
+
 def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_connect: bool = False) -> dict:
     config: dict[str, Any] = {
         "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
@@ -198,7 +229,7 @@ def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_conn
         "access_log": [{
             "name": "envoy.access_loggers.stdout",
             "typed_config": {"@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"},
-        }],
+        }, refusal_log(stat_prefix)],
     }
     if upgrade_connect:
         config["upgrade_configs"] = [{"upgrade_type": "CONNECT"}]
@@ -373,6 +404,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
         _cluster("opa_diagnostics", "opa", OPA_DIAGNOSTIC_PORT),
         _cluster("local_model", MAC, LOCAL_MODEL_PORT),
         *(_cluster(name, MAC, port) for name, port in SERVICE_CLUSTERS.items()),
+        _cluster("alloy", MAC, ALLOY_OTLP_PORT, http2=True),
         _cluster("watchman_broker_proxy", watchman_address, BROKER_PROXY_PORT),
         {
             "name": "egress_forward",
@@ -424,6 +456,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
 # LiteLLM's bundled price list is older than these models. Without a price it counts a call as
 # free, so the monthly cap would never trip. It normally downloads a newer list when it starts;
 # these make the cap work even when that download fails. Update them with the model names.
+CLAUDE_SONNET = "anthropic/claude-sonnet-5-5"
 CLAUDE_SONNET_PRICES = {
     "input_cost_per_token": 2e-06,
     "output_cost_per_token": 1e-05,
@@ -457,7 +490,7 @@ def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str
             {
                 "model_name": "claude-sonnet",
                 "litellm_params": {
-                    "model": "anthropic/claude-sonnet-5-5", "api_key": "os.environ/ANTHROPIC_API_KEY",
+                    "model": CLAUDE_SONNET, "api_key": "os.environ/ANTHROPIC_API_KEY",
                     **CLAUDE_SONNET_PRICES,
                 },
             },

@@ -204,6 +204,18 @@ B155:
     - test_threats.py::test_new_access_means_going_through_the_card_again
     - test_threats.py::test_an_agent_cannot_be_live_with_work_left_on_its_card
   review: A test can't judge an answer. When a card changes, a person reads whether its worst case and accepted risks are still true.
+B156:
+  state: built
+  tests:
+    - test_gateway_script.py::test_passes_only_when_everything_is_refused
+    - test_host_attest.py::test_every_check_fails_closed
+  review: A person runs scripts/gateway-test.sh after each change to the appliance or to an agent's access, and checks that nothing scheduled tests Oracle's side.
+B157:
+  state: built
+  tests:
+    - test_appliance.py::test_every_refusal_is_sent_to_loki_without_its_query
+    - test_dashboards.py::test_appliance_dashboard_shows_who_was_refused
+  review: "Run on 23 December 2026 with the pinned Envoy, OPA, Alloy and Loki: refusals arrived with the agent's name, and Envoy still refused at once with Alloy stopped. Still to see on the Mac."
 B48:
   state: deployed
   tests:
@@ -738,6 +750,16 @@ B173:
     - test_eval_propose.py::test_a_pick_is_made_once_a_week_and_never_repeats_a_run
     - test_eval_propose.py::test_a_real_run_becomes_a_case_the_test_can_load_and_replay
   review: A person checks that no private detail is in a new case before it is merged.
+B174:
+  state: built
+  tests:
+    - test_eval_claude.py::test_each_urgent_alert_case_is_asked_once_one_at_a_time
+    - test_eval_claude.py::test_a_changed_case_prompt_or_model_is_asked_again
+    - test_eval_claude.py::test_it_stops_at_25_cents_in_30_days_whatever_the_calls_cost
+    - test_eval_claude.py::test_its_spend_counts_towards_ops_own_dollar
+    - test_eval_claude.py::test_a_real_urgent_alert_comes_first
+    - test_eval_claude.py::test_the_test_can_reach_nothing_but_claude
+  review: The first run on the Mac proves it with the real Claude and shows what it really costs.
 B154:
   state: deployed
   review: A person checks, at each weekly decision review, that no merged pull request changed a live system or held a decision Chris hadn't agreed.
