@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/reporting). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.browser-rule</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ venv_python }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.reporting.browser_rule</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/browser-rule.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/browser-rule.log</string>
+</dict>
+</plist>

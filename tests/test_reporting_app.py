@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import shutil
@@ -11,12 +12,12 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
-from test_mac_ansible import VARS, _plist
+from test_mac_ansible import VARS, _plist, _role_tasks
 from test_reporting_export import READY, needs_jq, reporting_db
 
 from agent_platform.backup import nightly
 from agent_platform.identity import registry
-from agent_platform.reporting import export, facts
+from agent_platform.reporting import browser_rule, export, facts
 
 ROOT = Path(__file__).resolve().parent.parent
 SQL = (ROOT / "infra" / "oci" / "reporting" / "app.sql").read_text()
@@ -291,3 +292,34 @@ def test_the_committed_sql_is_made_in_ci():
     # A quick look, for a page changed without a rebuild; CI compares every byte.
     for title in re.findall(r"^ {4}title: (.+)$", "\n".join(_source().values()), re.MULTILINE):
         assert f"'{title}'" in built, f"run scripts/build-reporting-app.sh: {title}"
+
+
+# --- opening it on the Mac (B178) -----------------------------------------------------------
+
+
+def test_only_oracle_addresses_go_through_the_watchman():
+    server = HTTPServer((browser_rule.HOST, 0), browser_rule.Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    answers = {}
+    for path in (browser_rule.PATH, "/", "/../config/agents.json"):
+        connection = http.client.HTTPConnection(*server.server_address, timeout=5)
+        connection.request("GET", path)
+        answer = connection.getresponse()
+        answers[path] = (answer.status, answer.getheader("Content-Type"), answer.read().decode())
+        connection.close()
+    server.shutdown()
+    server.server_close()
+    status, kind, rule = answers.pop(browser_rule.PATH)
+    assert (status, kind, rule) == (200, "application/x-ns-proxy-autoconfig", browser_rule.RULE)
+    assert {a[0] for a in answers.values()} == {404}
+    assert 'dnsDomainIs(host, ".oraclecloudapps.com") ? "PROXY watchman:3129" : "DIRECT"' in rule
+
+
+def test_the_playbook_gives_the_mac_the_rule_once():
+    plist = _plist("reporting", "browser-rule.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"] and plist["KeepAlive"] is True
+    assert browser_rule.HOST == "127.0.0.1"
+    task = _role_tasks("reporting")["Point the Wi-Fi at the browser's rule"]
+    url = f"http://{browser_rule.HOST}:{browser_rule.PORT}{browser_rule.PATH}"
+    assert task["ansible.builtin.command"] == f"networksetup -setautoproxyurl Wi-Fi {url}"
+    assert url in task["when"][1] and "Enabled: Yes" in task["when"][1], "left alone when it is already set"

@@ -67,3 +67,30 @@
     daemon_name: reporting-facts
     daemon_template: "{{ playbook_dir }}/roles/reporting/templates/reporting-facts.plist.j2"
   when: oci_configured
+
+# Safari reaches the report through the watchman, and everything else as it always did (B178).
+- name: Serve the browser's rule for the reporting app to this Mac
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: browser-rule
+    daemon_template: "{{ playbook_dir }}/roles/reporting/templates/browser-rule.plist.j2"
+  when: oci_configured
+
+- name: Read which proxy rule the Wi-Fi uses
+  ansible.builtin.command: networksetup -getautoproxyurl Wi-Fi
+  register: wifi_proxy_rule
+  changed_when: false
+  check_mode: false
+  when: oci_configured
+
+- name: Point the Wi-Fi at the browser's rule
+  ansible.builtin.command: networksetup -setautoproxyurl Wi-Fi http://127.0.0.1:8765/report.pac
+  when:
+    - oci_configured
+    - >-
+      'http://127.0.0.1:8765/report.pac' not in wifi_proxy_rule.stdout
+      or 'Enabled: Yes' not in wifi_proxy_rule.stdout
+  changed_when: true
+  become: true
