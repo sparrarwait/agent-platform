@@ -795,6 +795,11 @@ B162:
     - test_investment.py::test_no_order_is_placed_on_trading212_until_m2
     - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
   review: Before M2 starts, a person checks that the pre-trade check and where the key lives (open item 4 in docs/threat-model.md) are settled.
+B166:
+  state: built
+  tests:
+    - test_platformd.py::test_an_agent_with_its_own_journal_only_sees_nothing_else
+    - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
 B175:
   state: built
   tests:

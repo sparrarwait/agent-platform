@@ -11,6 +11,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+import yaml
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
@@ -49,7 +50,12 @@ def service(tmp_path):
     switch.parent.mkdir()
     switch.write_text('{"engaged": false}')
     registry = tmp_path / "agents.yaml"  # with every agent switched on, like REGISTRY
-    registry.write_text((ROOT / "config" / "agents.yaml").read_text().replace("live: false", "live: true"))
+    listed = yaml.safe_load((ROOT / "config" / "agents.yaml").read_text())
+    for agent in listed["agents"]:
+        agent["live"] = True
+        if agent["name"] == "news":
+            agent["services"] = ["journal-own"]
+    registry.write_text(yaml.safe_dump(listed))
     s = platformd.Service(tmp_path / "trust", tmp_path / "root.pub", registry, tmp_path / "journal.db", switch,
                           clock=lambda: NOW)
     s.issuer, s.notes, s.lines = issuer, [], []
@@ -150,7 +156,18 @@ def test_a_request_needs_a_fresh_signature_from_a_real_agent(service, ops):
     assert len(service.notes) == 1
 
 
-@pytest.mark.parametrize("name", ["news", "research"])
+def test_an_agent_with_its_own_journal_only_sees_nothing_else(service, ops):
+    """B166. An agent that reads the web has no business with orders, alerts or other agents' notes."""
+    news = Caller(service.issuer, "news")
+    ask(service, ops, "POST", EVENTS, {"kind": "ops.digest", "payload": {"text": "private"}})
+    ask(service, news, "POST", EVENTS, {"kind": "news.claim", "payload": {"claim": "c"}})
+    assert [e["kind"] for e in ask(service, news, "GET", f"{EVENTS}?kind=news.claim")["events"]] == ["news.claim"]
+    for query in ("", "?kind=ops.digest", "?kind=newsletter.sent", "?kind=", "?kind=news.claim&kind=ops.digest"):
+        assert refused(service, news, "GET", EVENTS + query) == 403
+    assert refused(service, news, "POST", EVENTS, {"kind": "ops.digest", "payload": {}}) == 403
+
+
+@pytest.mark.parametrize("name", ["newsletter", "research"])
 def test_agents_without_the_service_are_refused_even_past_opa(service, name):
     caller = Caller(service.issuer, name)
     assert refused(service, caller, "GET", EVENTS) == 403
@@ -160,8 +177,7 @@ def test_agents_without_the_service_are_refused_even_past_opa(service, name):
 
 def test_an_agent_that_is_switched_off_is_refused_with_a_good_certificate(service):
     """B165. Not 403, which is what an agent without the service gets."""
-    news = Caller(service.issuer, "news")
-    assert refused(service, news, "GET", EVENTS) == 403
+    assert refused(service, Caller(service.issuer, "research"), "GET", EVENTS) == 403
     service.registry_path = ROOT / "config" / "agents.yaml"
     off = next(n for n, a in _loaded.agents.items() if not a.live)
     assert refused(service, Caller(service.issuer, off), "GET", EVENTS) == 401

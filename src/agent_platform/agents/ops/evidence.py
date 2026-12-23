@@ -23,8 +23,9 @@ MAX_KINDS = 12  # of error in the digest
 # Alloy names each stream by the file inside its container (config.alloy).
 LOGS = "/host/log"
 ERRORS = r'|~ "(?i)(error|fail|refus|denied|traceback|exception|killed)"'
-# The agent's own events are in platformd's log too. Reading them back would let a note feed on itself.
-NOT_OURS = r'!~ "\"agent\": \"ops\""'
+# What agents write to the journal is in platformd's log too. Reading it back would let a note feed
+# on itself, and would put an article's words, from an agent that reads the web, into this prompt (B166).
+NOT_OURS = r'!~ "\"agent\": \""'
 LOG_FOR_ALERT = {
     "BackupMissed": "backup.log",
     "CertificatesNotRotating": "issuer.log",

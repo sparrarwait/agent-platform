@@ -68,7 +68,7 @@ The [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owa
 | ASI04 Agentic Supply Chain Vulnerabilities | A poisoned package, image or model | Everything pinned by hash or digest and scanned (B12, B20, B42, B81). No agent installs plugins or tools while running | Model weights aren't pinned (open item 5) |
 | ASI05 Unexpected Code Execution | A model's answer gets run as code | No agent has a shell or runs model output. Containers are read-only with no capabilities (B42) | A flaw in Docker or macOS itself |
 | ASI06 Memory and Context Poisoning | A bad note shapes later runs | Fresh start every run (B114), dated items that expire (B117), a hash-chained journal (B39) | A bad note lasts until it expires |
-| ASI07 Insecure Inter-Agent Communication | A forged message between agents | Agents never talk directly; the journal records which agent wrote each event (B150) | One agent's words can reach another through the logs (open item 3) |
+| ASI07 Insecure Inter-Agent Communication | A forged message between agents | Agents never talk directly; the journal records which agent wrote each event (B150) | `ops` reads the logs, so its search must keep leaving out what agents write (B166) |
 | ASI08 Cascading Failures | One fault spreads, or a loop spends money | Rate, turn and spend limits; refuse on any doubt; one kill switch for all agents | One Mac runs everything |
 | ASI09 Human-Agent Trust Exploitation | A persuasive note leads Chris to do the wrong thing | Alerts come from plain rules, not models (B99). Agents can't ask for approvals | Read an agent's note as an opinion, and the alert as the fact |
 | ASI10 Rogue Agents | An agent drifts from its job | Narrow access, everything journalled, and an off switch for each agent (B165) | Slow drift needs evals on a schedule, which are being built |
@@ -114,8 +114,8 @@ Found while writing this. None blocks a read-only agent; each says when it start
 | # | What | Matters from |
 |---|---|---|
 | 1 | **Refusals leave no lasting record.** Envoy and OPA log every refusal, with the agent and the reason, only inside their containers. Those logs don't reach Grafana and go when a container is replaced. Only a count is kept | Now. Fixed by B157, once that is installed on the Mac |
-| 2 | **Journal access is all or nothing.** An agent with the `journal` service can add its own events and also read everyone's, orders included | The first agent that reads the web and needs to write events |
-| 3 | **An agent's words can reach `ops`.** `platformd` logs each event's text, and `ops` reads log lines that contain words such as "error". Code still limits what `ops` can do about it | The first agent that reads the web |
+| 2 | **Journal access is all or nothing.** An agent with the `journal` service can add its own events and also read everyone's, orders included | Fixed by B166: an agent that reads the web gets `journal-own`, once that is installed on the Mac |
+| 3 | **An agent's words can reach `ops`.** `platformd` logs each event's text, and `ops` reads log lines that contain words such as "error". Code still limits what `ops` can do about it | Fixed by B166, once that is installed on the Mac |
 | 4 | **The trading agent will hold its own key.** The check before each trade (X4) will run in the same container as the key, so code that took over the container could skip it. Decide where the key lives before it may place orders | Paper orders on the demo account (6c) |
 | 5 | **Model weights aren't pinned** to a revision or hash | Now, at each new download |
 | 6 | **Per-agent Claude limits are kept by the agent's own code.** The gateway enforces only the shared $5 (B50) | A second agent with a Claude budget |

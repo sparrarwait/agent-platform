@@ -3,7 +3,7 @@
 A small HTTP service on 127.0.0.1, run by the platform account, for the three things an agent
 may ask the Mac itself to do. Agents reach it only through Envoy and OPA:
 
-    GET  /platform/journal/events       read the journal
+    GET  /platform/journal/events       read the journal (an agent with `journal-own`: its own events only)
     POST /platform/journal/events       add one event, under the agent's own name and kinds
     POST /platform/notes                send Chris a short Telegram note
     POST /platform/killswitch/engage    turn the kill switch on
@@ -118,6 +118,10 @@ def _text(data: dict[str, Any], key: str, most: int) -> str:
     return value.strip()
 
 
+def _own_kinds(agent: registry_mod.Agent) -> str:
+    return f"{agent.name.replace('-', '_')}."
+
+
 @dataclass
 class Service:
     trust_dir: Path
@@ -167,10 +171,13 @@ class Service:
         }.get((method, parts.path), (None, None))
         if action is None:
             raise Refused(404, "no such service")
-        if service not in agent.services:  # OPA's rule again, for a request that didn't pass it
+        own_only = service == "journal" and service not in agent.services and "journal-own" in agent.services
+        if service not in agent.services and not own_only:  # OPA's rule again, for a request that didn't pass it
             raise Refused(403, f"{agent.name} may not use {service}")
         if method == "GET":
             data: Any = dict(urllib.parse.parse_qsl(parts.query))
+            if own_only and not data.get("kind", "").startswith(_own_kinds(agent)):
+                raise Refused(403, f"{agent.name} may only read {agent.name}.* events")
         else:
             try:
                 data = json.loads(body)
@@ -233,7 +240,7 @@ class Service:
         kind, payload = data.get("kind"), data.get("payload")
         # Its own kinds, and for execution its runs and reconciliations (B161). No agent can
         # write an order or a kill switch event.
-        if not isinstance(kind, str) or not (kind.startswith(f"{agent.name.replace('-', '_')}.")
+        if not isinstance(kind, str) or not (kind.startswith(_own_kinds(agent))
                                              or kind in EXTRA_KINDS.get(agent.name, ())):
             raise Refused(403, f"{agent.name} may not add this kind of event")
         if not isinstance(payload, dict) or {"at", "agent", "kind", "seq"} & set(payload):
