@@ -18,6 +18,7 @@ import argparse
 import inspect
 import json
 import re
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,9 @@ from agent_platform.appliance import render
 from agent_platform.compliance import DECISIONS, ENFORCEMENT, ROOT
 from agent_platform.identity import registry as registry_mod
 from agent_platform.identity.registry import Registry
+from agent_platform.investment import backtest, paper
 from agent_platform.learning import gateway
+from agent_platform.reporting import prices
 
 LEARN = ROOT / "learn"
 README = ROOT / "README.md"
@@ -52,6 +55,12 @@ def facts(registry: Registry) -> dict[str, str]:
         "variant": mac["local_model_variant"].replace("bit", "-bit"),
         "news_sites": str(len(registry.agents["news"].egress)),
         "broker_gateway": "on" if registry.broker_gateway.live else "off",
+        "paper": "on" if yaml.safe_load((ROOT / "config/paper-portfolios.yaml").read_text())["live"] else "off",
+        "paper_money": f"{paper.START:,.0f}",
+        "shares": str(prices.SHARES),
+        "trade_cost": f"{backtest.COST * 100:g}",
+        "max_position": f"{backtest.MAX_POSITION * 100:g}",
+        "max_invested": f"{backtest.MAX_INVESTED * 100:g}",
     }
 
 
@@ -93,6 +102,16 @@ def register(registry: Registry) -> list[dict[str, Any]]:
             for a, state in [*real, *((p, "Idea") for p in registry.planned)]]
 
 
+def dials() -> dict[str, list[int]]:
+    """Each setting a strategy test may vary: what it is now, and the lowest and highest allowed."""
+    now = asdict(backtest.Settings())
+    return {name: [now[name], low, high] for name, (low, high) in backtest.RANGES.items()}
+
+
+def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
+    return {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / folder).glob("*.yaml"))}
+
+
 def readme_block() -> str:
     """The map's one-sentence answers, for the README. `you` is about the person, so it is left out."""
     parts = fill(yaml.safe_load((LEARN / "map.yaml").read_text()), facts(registry_mod.load()))["parts"]
@@ -113,10 +132,11 @@ def with_block(readme: str) -> str:
 def content(registry: Registry | None = None) -> dict[str, Any]:
     registry = registry or registry_mod.load()
     values = facts(registry)
-    pages = {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / "components").glob("*.yaml"))}
     return {
         "map": fill(yaml.safe_load((LEARN / "map.yaml").read_text()), values),
-        "pages": pages,
+        "pages": load("components", values),
+        "topics": load("topics", values),
+        "dials": dials(),
         "states": decision_states(),
         "policies": policies(registry),
         "off": [a.name for a in registry.agents.values() if not a.live],

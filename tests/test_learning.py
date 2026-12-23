@@ -16,6 +16,7 @@ import yaml
 
 from agent_platform.appliance import render
 from agent_platform.identity import registry as registry_mod
+from agent_platform.investment import backtest
 from agent_platform.learning import build, gateway
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,9 +55,31 @@ def test_every_part_has_a_full_page():
         for section in ("title", "short", "inside", "fails", "fails_note", "decisions", "what_if", "deeper", "reading", "words"):
             assert page.get(section), f"{name} has no {section}"
         assert len(page["short"]) == 2 and len(page["what_if"]) >= 3
-        questions = [w["q"] for w in page["what_if"]]
-        assert len(set(questions)) == len(questions)  # marks are kept by question
-        assert all(r["url"].startswith("https://") for r in page["reading"])
+        check_questions_and_reading(page)
+
+
+def check_questions_and_reading(page):
+    questions = [w["q"] for w in page["what_if"]]
+    assert len(set(questions)) == len(questions)  # marks are kept by question
+    assert all(r["url"].startswith("https://") for r in page["reading"])
+
+
+def test_every_topic_has_a_full_page():
+    """learn/topics/<id>.yaml: an idea followed through several parts (B182)."""
+    assert not IDS & set(DATA["topics"])
+    for name, page in DATA["topics"].items():
+        assert page["id"] == name
+        for section in ("name", "title", "what", "about", "short", "steps", "fails", "fails_note", "decisions", "what_if",
+                        "deeper", "reading", "words"):
+            assert page.get(section), f"{name} has no {section}"
+        assert set(page["about"]) <= IDS
+        assert len(page["short"]) == 3 and len(page["what_if"]) >= 3
+        check_questions_and_reading(page)
+
+
+def test_the_strategy_settings_shown_are_the_ones_a_test_may_change():
+    shown = [d["id"] for d in DATA["topics"]["idea-to-trade"]["dials"]]
+    assert shown == list(backtest.RANGES) == list(DATA["dials"])
 
 
 def test_the_readme_says_the_same_as_the_learning_area():
@@ -67,13 +90,14 @@ def test_the_readme_says_the_same_as_the_learning_area():
 
 
 def test_only_live_decisions_are_explained():
-    used = {d for p in PARTS for d in p["decisions"]} | {d["id"] for g in DATA["pages"].values() for d in g["decisions"]}
+    used = {d for p in PARTS for d in p["decisions"]} | {d["id"] for g in [*DATA["pages"].values(), *DATA["topics"].values()] for d in g["decisions"]}
+    used |= {s["decision"] for t in DATA["topics"].values() for s in t["steps"]}
     assert used <= set(DATA["states"]), f"superseded or missing: {sorted(used - set(DATA['states']))}"
 
 
 def test_the_rules_shown_are_the_registrys():
     assert {p["name"] for p in DATA["policies"]} == {a.name for a in REGISTRY.agents.values() if a.live}
-    assert not re.search(r"\{[a-z_]+\}", json.dumps([DATA["map"], DATA["pages"]]))
+    assert not re.search(r"\{[a-z_]+\}", json.dumps([DATA["map"], DATA["pages"], DATA["topics"]]))
 
 
 def test_the_page_needs_no_network_and_no_text_can_break_out_of_it():

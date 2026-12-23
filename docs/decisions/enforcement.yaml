@@ -883,6 +883,12 @@ B181:
   state: deployed
   tests:
     - test_learning.py::test_the_mac_gets_the_page_built_from_its_own_checkout
+B182:
+  state: built
+  tests:
+    - test_learning.py::test_every_topic_has_a_full_page
+    - test_learning.py::test_the_strategy_settings_shown_are_the_ones_a_test_may_change
+  review: A person checks that the explanations are right and clear.
 B178:
   state: built
   tests:
