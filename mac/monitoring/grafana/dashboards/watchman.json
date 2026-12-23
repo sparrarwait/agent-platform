@@ -495,7 +495,7 @@
     {
       "type": "timeseries",
       "title": "Reporting database CPU",
-      "description": "Share of its CPU the free database used. The target is an average of 80% over a day (B134, B145).",
+      "description": "Share of its CPU the free database used. The gap below 80% is free time for useful work, not a fault (B134, B145, B230).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

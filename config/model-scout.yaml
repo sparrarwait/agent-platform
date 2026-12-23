@@ -1,0 +1,19 @@
+# The model scout (decision B218). It reads what is new, code applies the limits below, and the Mac's
+# own model suggests at most two models for a trial. Chris approves each trial.
+version: 1
+
+# Whose copies of open models to look at. Our model software runs models in the form this group makes.
+publisher: mlx-community
+newest_days: 120        # a model older than this isn't news
+most_read: 12           # models whose own page is read each month, the most talked about first
+
+# Sizes in GB, as downloaded. The model in use is 4.6. Above 7, a model and its working memory no
+# longer fit in the half of the Mac's memory that B53 allows. Below 1.5 it is too small for our work.
+smallest_gb: 1.5
+largest_gb: 7
+
+# Licences that let us use a model for anything, as Hugging Face writes them.
+licences: [apache-2.0, mit]
+
+# Words in a name that mean it was made for something else.
+not_for_us: [coder, code, math, ocr, vl, audio, tts, asr, speech, image, embed, embedding, reranker, guard, base, draft, translate, medical, d3]

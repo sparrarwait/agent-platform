@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI field map</title>
+<meta http-equiv="Content-Security-Policy" content="__CSP__">
+<meta name="referrer" content="no-referrer">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#f3f4f6);--soft:light-dark(#50545c,#b3b9c4);--rule:light-dark(#111,#6b7280);--hair:light-dark(#d5d8de,#2c323c);--blue:light-dark(#0a5cff,#7aa5ff);--red:light-dark(#d81e18,#ff6058);--first:light-dark(#dfe9ff,#16233f);--on:light-dark(#fff,#0e1116)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Avenir Next",Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1280px;margin:0 auto;padding:0 max(16px,3vw) 56px}
+header{border-bottom:3px solid var(--rule);padding:24px 0 14px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:end}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:25px;line-height:1.15;font-weight:800;margin:0 0 6px}h3{font-size:20px;line-height:1.2;font-weight:800;margin:0 0 4px}h4{font-size:16px;margin:18px 0 4px}
+p{margin:0 0 8px;max-width:68ch}.soft{color:var(--soft);font-size:15px}
+a{color:var(--blue)}button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.find{position:relative;width:min(100%,320px)}.find input{width:100%;height:44px;padding:0 12px;border:1px solid var(--soft);border-radius:6px;background:var(--bg);font-size:16px}
+#hits{position:absolute;z-index:5;left:0;right:0;top:46px;background:var(--bg);border:1px solid var(--rule);border-radius:6px;overflow:hidden}#hits:empty{display:none}
+.row{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--hair);padding:9px 10px;cursor:pointer;min-height:44px}.row:hover b{text-decoration:underline}.row b{color:var(--blue)}.row span{display:block;font-size:14px;color:var(--soft)}
+#crumb{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;min-height:48px;padding:6px 0}#crumb button,.act{min-height:44px;border:1px solid var(--blue);background:none;color:var(--blue);border-radius:6px;padding:0 14px;cursor:pointer;font-weight:600}.act.main{background:var(--blue);color:var(--on)}
+.stage{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:28px;align-items:start}
+svg{display:block;width:100%;height:620px;background:var(--first);border-radius:10px}
+svg text{paint-order:stroke;stroke:var(--first);stroke-width:4px;fill:var(--ink);font-size:13px;pointer-events:none}svg .hub text{font-weight:800;font-size:17px}
+svg g[role]{cursor:pointer}svg g[role]:hover text{text-decoration:underline}svg line{stroke:var(--soft);stroke-opacity:.45}
+.person{fill:var(--blue)}.area{fill:var(--ink)}.org{fill:var(--bg);stroke:var(--ink);stroke-width:2}.work{fill:var(--red)}.quiet{fill:var(--bg);stroke:var(--blue);stroke-width:2;stroke-dasharray:3 2}
+#side{max-height:620px;overflow:auto;padding-right:6px}
+.bar{display:grid;grid-template-columns:92px 1fr 34px;gap:8px;align-items:center;font-size:15px;margin:3px 0}.bar i{display:block;height:10px;background:var(--hair);border-radius:2px}.bar i i{background:var(--blue)}.bar b{text-align:right}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--soft);padding:8px 0}.key span::before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%;background:var(--blue)}.key .w::before{border-radius:2px;background:var(--red)}.key .o::before{border-radius:2px;background:var(--bg);border:2px solid var(--ink)}.key .q::before{background:var(--bg);border:2px dashed var(--blue)}
+.band{border-top:3px solid var(--rule);margin-top:36px;padding-top:18px}
+.recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:0 32px}
+.rec{border-top:1px solid var(--hair);padding:16px 0 18px}.rec p{font-size:16px}
+.v{display:inline-block;font-weight:800;font-size:15px;padding:2px 9px;border-radius:4px;border:2px solid var(--ink);margin-bottom:8px}.v.add{background:var(--blue);border-color:var(--blue);color:var(--on)}.v.replace{background:var(--red);border-color:var(--red);color:var(--on)}.v.not{border-color:var(--soft);color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:24px 40px}
+#ask{position:fixed;z-index:9;left:0;right:0;bottom:0;background:var(--ink);color:var(--bg);padding:14px max(16px,4vw)}#ask[hidden]{display:none}#ask textarea{width:100%;height:92px;font:16px/1.4 inherit;font-family:inherit;margin-top:8px;border-radius:6px;padding:8px;background:var(--bg);color:var(--ink)}#ask button{min-height:44px;border:2px solid var(--bg);background:none;color:inherit;border-radius:6px;padding:0 16px;font-weight:700;cursor:pointer}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}#side{max-height:none}svg{height:560px}svg .hub text{font-size:15px}}
+</style></head><body><main>
+<header><div><h1>AI field map</h1><p class="soft" id="sub">This page needs JavaScript to draw the map.</p></div>
+<div class="find"><label for="q" class="soft">Find a person, company or topic</label><input id="q" type="search" autocomplete="off"><div id="hits"></div></div></header>
+<nav id="crumb" aria-label="Where you are"></nav>
+<div class="stage"><div><svg id="g" role="group" aria-label="Map of the field"></svg>
+<div class="key"><span>Person, bigger means a higher score</span><span class="q">Gone quiet</span><span class="w">Talk, paper, podcast or post</span><span class="o">Company or university</span></div></div>
+<div id="side" aria-live="polite"></div></div>
+
+<section class="band" id="recs"><h2>What this means for our platform</h2><p id="rn"></p><div class="recs" id="rl"></div></section>
+
+<section class="band"><h2>What changed this month</h2><p id="chs"></p><div class="recs" id="chg"></div></section>
+
+<section class="band two"><div><h2>How the score works</h2><p>Code works it out from 0 to 100, so no AI decides who matters.</p>
+<div id="wt"></div><p class="soft">Follower counts and video views aren’t used.</p><p id="chk"></p>
+<h3>How someone new gets in</h3><p>A researcher needs two of these, and new work in the last six months:</p><ul><li>AI Engineer or Latent Space, counted as one because they share a founder</li><li>cited by at least 10 people on the map, not counting people they have written with</li><li>a paper at NeurIPS, ICLR, ICML or MLSys, where experts review the work first</li></ul>
+<p>Engineers rarely write papers, so each area keeps up to 10 places for people who speak or post. Most of them have one kind of source, and their page says so.</p></div>
+<div><h2>Who has gone quiet</h2><p>No new work seen for six months. After a year they drop off the map.</p><div id="quiet"></div></div></section>
+
+<section class="band"><h2>What to know about this map</h2>
+<p><b>It leans one way.</b> Citations are followed outwards from Latent Space’s list of researchers, so where it started still shapes who it finds.</p>
+<p><b>Some labs are only seen through their people.</b> OpenAI’s and Mistral’s terms don’t allow automated reading, and Anthropic and Meta have no feed.</p>
+<p><b>Some details will be wrong.</b> The citation database sometimes mixes up people who share a name, or shows an old employer. Areas are worked out from titles.</p>
+<p><b>Pin and mute are only for you.</b> They change this page in this browser, not what the scout reads.</p>
+<p><b>Sources.</b> OpenAlex citations, AI Engineer speakers, Latent Space’s podcast and researcher list, the feeds of Google DeepMind, LangChain, OWASP, Simon Willison and Thoughtworks, and the release notes of software we run or watch.</p>
+<p class="soft" id="pr"></p></section>
+</main>
+<div id="ask" hidden><b id="askm"></b><textarea id="askt" readonly aria-label="Request to paste into the project chat"></textarea><button id="askx" type="button">Close</button></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const D=JSON.parse($('data').textContent),OURS=D.ours,N={},NP={};
+const VN={add:'Add',replace:'Replace, if it wins',already:'Already doing',not:'Not now'};
+let pins={},mutes={};
+try{pins=JSON.parse(localStorage.fmPins||'{}');mutes=JSON.parse(localStorage.fmMutes||'{}')}catch{}
+const save=()=>{try{localStorage.fmPins=JSON.stringify(pins);localStorage.fmMutes=JSON.stringify(mutes)}catch{}};
+const slug=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const date=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+// A paper with only a year is given as 1 January.
+const day=d=>/-01-01$/.test(d)?d.slice(0,4):date(d);
+const quiet=p=>p.age>D.quiet&&!pins[p.id];
+const go=id=>{location.hash=id};
+function ask(t,u,a){const o=OURS[a]||['',[]];const m=`Please analyse this as a possible addition to our platform: "${t}"${u?' ('+u+')':''}. Compare it with what we already do${o[1].length?' ('+o[0]+', '+o[1].join(', ')+')':''}, and tell me whether to add it, replace something, or leave it.`;$('askt').value=m;$('ask').hidden=false;$('askm').textContent='Paste this into the project chat.';navigator.clipboard?.writeText(m).then(()=>{$('askm').textContent='Copied. Now paste it into the project chat.'}).catch(()=>{$('askt').select()})}
+const rowP=p=>`<button class="row" data-go="${p.id}"><b>${E(p.n)}</b><span>${p.new?'New. ':''}${E(p.o||'Employer not known')}, score ${p.sc}${quiet(p)?', gone quiet':''}</span></button>`;
+const rowW=w=>`<button class="row" data-go="${w.id}"><b>${E(w.t)}</b><span>${w.k}, ${day(w.d)}${w.o?', '+E(w.o):''}</span></button>`;
+const ours=a=>{const o=OURS[a];return `<h4>On our platform</h4><p>${E(o[0])}. <span class="soft">${E(o[2])}.${o[1].length?' Decisions '+o[1].join(', ')+'.':''}</span></p>`};
+const people=()=>D.people.filter(p=>!mutes[p.id]);
+function neigh(n){const L=[],add=(m,r)=>{if(m&&m!==n&&!L.some(x=>x[0]===m)&&!mutes[m.id])L.push([m,r])};
+ if(n.kind==='area'){[0,1].forEach(e=>people().filter(p=>p.a[0]===n.k&&p.eng===e).slice(0,6).forEach(p=>add(p)));D.works.filter(w=>w.a===n.k&&w.o).slice(0,3).forEach(w=>add(w))}
+ if(n.kind==='person'){n.a.forEach(a=>add(N['area-'+a]));if(n.org)add(n.org);n.w.forEach(i=>add(D.works[i]));n.w.forEach(i=>D.works[i].p.forEach(q=>add(NP[q])))}
+ if(n.kind==='org'){n.ps.forEach(p=>add(p));n.ws.forEach(w=>add(w))}
+ if(n.kind==='work'){n.p.forEach(q=>add(NP[q]));add(N['area-'+n.a]);if(n.o)add(N['org-'+slug(n.o)])}
+ return L.map(x=>x[0])}
+const nm=n=>n.n||n.t,cut=(s,m)=>s.length>m?s.slice(0,m-1).trimEnd()+'…':s;
+function shape(n,x,y,r,cls=''){const q=n.kind==='person'&&quiet(n);return n.kind==='work'?`<rect class="work" x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="2"/>`:n.kind==='org'?`<rect class="org" x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="3"/>`:`<circle class="${q?'quiet':n.kind}" cx="${x}" cy="${y}" r="${r}"/>`}
+const node=(n,x,y,r,label)=>`<g role="button" tabindex="0" data-go="${n.id}" aria-label="${E(nm(n))}"><title>${E(nm(n))}</title>${shape(n,x,y,r)}${label||''}</g>`;
+function wrap(s,m){const o=[];let l='';for(const w of s.split(' ')){if((l+' '+w).trim().length>m&&l){o.push(l);l=w}else l=(l+' '+w).trim()}o.push(l);return o.length>2?[o[0],cut(o[1]+' '+o[2],m)]:o}
+function home(){const W=$('g').clientWidth,H=$('g').clientHeight,C=W<620?2:4,R=8/C,ks=Object.keys(D.areas);let h='';
+ ks.forEach((k,i)=>{const cw=W/C,ch=H/R,cx=cw*(i%C+.5),cy=ch*(Math.floor(i/C)+.5)+(C===2?8:16),ps=people().filter(p=>p.a[0]===k),sp=Math.min(cw,ch*1.05)*(C===2?.086:.1)*Math.min(1,Math.sqrt(16/Math.max(1,ps.length)));
+  h+=`<g class="hub" role="button" tabindex="0" data-go="area-${k}" aria-label="${E(D.areas[k])}"><rect x="${cx-cw/2+3}" y="${cy-ch/2-(C===2?6:12)}" width="${cw-6}" height="${ch-4}" fill="transparent"/><text text-anchor="middle" x="${cx}" y="${cy-ch/2+(C===2?14:22)}">${E(D.areas[k])}</text></g>`;
+  ps.forEach((p,j)=>{const a=j*2.4,r=sp*Math.sqrt(j)*1.08;const rr=Math.max(4,(p.sc/100)**1.4*sp*.95);h+=node(p,cx+Math.cos(a)*r,cy+Math.sin(a)*r*.86,rr)});
+  if(C===4)h+=`<text text-anchor="middle" x="${cx}" y="${cy+ch/2-26}">${E(ps[0]?'Top: '+ps[0].n:'')}</text>`});
+ $('g').innerHTML=h}
+function ego(n){const W=$('g').clientWidth,H=$('g').clientHeight,small=W<620,L=neigh(n).slice(0,small?8:14),cx=W/2,cy=H/2;let e='',h='';
+ L.forEach((m,i)=>{const a=-Math.PI/2+(i+.5)*2*Math.PI/L.length,k=small?1:(L.length>8&&i%2?.66:1),x=cx+Math.cos(a)*(W/2-(small?62:100))*k,y=cy+Math.sin(a)*(H/2-62)*k-6;
+  e+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`;const r=m.kind==='person'?7+m.sc/11:m.kind==='area'?13:9;
+  h+=node(m,x,y,r,wrap(nm(m),small?16:23).map((l,j)=>`<text text-anchor="middle" x="${x}" y="${y+r+16+j*15}">${E(l)}</text>`).join(''))});
+ h+=shape(n,cx,cy,24)+wrap(nm(n),26).map((l,j)=>`<text text-anchor="middle" x="${cx}" y="${cy+42+j*17}" style="font-weight:800;font-size:16px">${E(l)}</text>`).join('');$('g').innerHTML=e+h}
+function side(n){let h='';
+ if(!n){h=`<h3>Start with an area</h3><p>Each circle is a person. Pick an area to see who leads it, then follow any name.</p>`+Object.entries(D.areas).map(([k,v])=>`<button class="row" data-go="area-${k}"><b>${E(v)}</b><span>${E(OURS[k][0])}</span></button>`).join('')}
+ else if(n.kind==='area'){h=`<h3>${E(n.n)}</h3>${ours(n.k)}`+[['Most cited researchers',0],['Engineers and builders',1]].map(([t,e])=>[t,people().filter(p=>p.a[0]===n.k&&p.eng===e).slice(0,6)]).filter(x=>x[1].length).map(([t,l])=>`<h4>${t}</h4>`+l.map(rowP).join('')).join('')+'<h4>Latest work</h4>'+D.works.filter(w=>w.a===n.k).sort((a,b)=>a.d<b.d?1:-1).slice(0,6).map(rowW).join('')}
+ else if(n.kind==='person'){h=`<h3>${E(n.n)}</h3><p>${E(n.o||'Employer not known')}</p><h4>Score ${n.sc}${quiet(n)?', gone quiet':''}</h4>`+Object.entries(n.pt).map(([k,v])=>`<div class="bar"><span>${k}</span><i><i style="width:${v}%"></i></i><b>${v}</b></div>`).join('')+`<p class="soft">Found in: ${E(n.s.map(k=>D.kinds[k]||k).join(', '))}. Last seen ${day(n.d)}.${n.cb?' Cited by '+n.cb+' '+(n.cb===1?'person':'people')+' on the map.':''}${n.s.length<2?' <b>Only one kind of source so far.</b>':''}</p><div class="acts"><button class="act" data-pin="${n.id}">${pins[n.id]?'Unpin':'Pin'}</button><button class="act" data-mute="${n.id}">${mutes[n.id]?'Unmute':'Mute'}</button></div><h4>Their work</h4>`+n.w.map(i=>rowW(D.works[i])).join('')+ours(n.a[0])}
+ else if(n.kind==='org'){h=`<h3>${E(n.n)}</h3>`+(n.ps.length?'<h4>People on the map</h4>'+n.ps.map(rowP).join(''):'')+(n.ws.length?'<h4>From its own feed</h4>'+n.ws.map(rowW).join(''):'')}
+ else{h=`<h3>${E(n.t)}</h3><p class="soft">${n.k}, ${day(n.d)}${n.o?', '+E(n.o):''}</p>${n.x?'<p>'+E(n.x)+(n.x.length>199?'…':'')+'</p>':''}<div class="acts"><button class="act main" data-ask="${n.id}">Analyse this</button><a class="act" style="display:inline-grid;place-items:center;text-decoration:none" href="${E(n.u)}" target="_blank" rel="noopener noreferrer">Open the source</a></div>`+(n.p.length?'<h4>By</h4>'+n.p.map(q=>NP[q]).filter(Boolean).map(rowP).join(''):'')+(n.a?ours(n.a):'')}
+ $('side').innerHTML=h;$('side').scrollTop=0}
+function draw(){const n=N[location.hash.slice(1)];n?ego(n):home();$('crumb').innerHTML=n?`<button data-go="">Whole map</button>${n.kind!=='area'&&n.a&&n.a.length?`<button data-go="area-${n.kind==='work'?n.a:n.a[0]}">${E(D.areas[n.kind==='work'?n.a:n.a[0]])}</button>`:''}<span>${E(cut(nm(n),70))}</span>`:'<b>Whole map</b>';return n}
+function show(){side(draw())}
+{const d=D;
+ Object.entries(d.areas).forEach(([k,n])=>N['area-'+k]={kind:'area',id:'area-'+k,k,n});
+ d.works.forEach((w,i)=>{w.kind='work';w.id='w-'+i;N[w.id]=w});
+ const org=o=>{const i='org-'+slug(o);return N[i]??={kind:'org',id:i,n:o,ps:[],ws:[]}};
+ d.people.forEach((p,i)=>{p.kind='person';p.id=slug(p.n)||'p-'+i;if(N[p.id])p.id+='-'+i;N[p.id]=p;NP[p.n]=p;if(p.o&&p.o!=='Independent'){p.org=org(p.o);p.org.ps.push(p)}});
+ d.works.forEach(w=>{if(w.o)org(w.o).ws.push(w)});
+ $('sub').textContent=`${d.people.length} people, and ${d.works.length} of their talks, papers, podcasts and posts. Made on ${date(d.made)}.`;
+ $('wt').innerHTML=[['Sources','sources','how many separate kinds of source point to them'],['Citations','citations','how many people on the map cite their work'],['Recent','recent','how lately they published or spoke']].map(([a,k,t])=>`<div class="bar"><span>${a}</span><i><i style="width:${d.weights[k]*2.2}%"></i></i><b>${d.weights[k]}</b></div><p class="soft" style="margin:0 0 8px">${t}</p>`).join('');
+ $('rn').textContent=[d.recs.length?`The scout read ${d.read} new things, and Claude compared the closest with our decisions. Nothing happens unless you pick one.`:`The scout read ${d.read} new things.`,...d.notes].join(' ');
+ $('rl').innerHTML=d.recs.map(r=>`<article class="rec"><span class="v ${E(r.verdict)}">${VN[r.verdict]}</span><h3>${E(r.title)}</h3><p>${E(r.why)}</p><p class="soft"><b>Decision:</b> ${E(r.decision)}, ${E(OURS[r.area][0].replace(/^./,c=>c.toLowerCase()))}<br><b>Cost:</b> ${E(r.cost)}<br><b>Risk:</b> ${E(r.risk)}<br><b>Strength:</b> ${E(r.strength)}</p><p><a href="${E(r.url)}" target="_blank" rel="noopener noreferrer">${E(r.source)}</a><br><span class="soft">${E(r.kind)}, ${day(r.date)}</span></p>${r.verdict==='add'||r.verdict==='replace'?`<div class="acts"><button class="act main" data-rec="${E(r.url)}">Analyse this</button></div>`:''}</article>`).join('');
+ $('chs').textContent=d.first?'This is the first map, so everyone on it is new. From next month at most '+d.most_new+' people can join at a time.':`${d.joined} people joined and ${d.left.length} left.${d.left.length?' Gone: '+d.left.join(', ')+'.':''}`;
+ $('chg').innerHTML=d.first?'':d.people.filter(p=>p.new).map(rowP).join('');
+ $('chk').textContent=d.check.people?`Does it work? Of the ${d.check.people} researchers on the map three months ago, the half ranked higher gained ${d.check.top}% more citations since then, and the rest gained ${d.check.rest}%.`:'Every month it checks whether the people ranked highly three months before went on to be cited more. There isn’t enough history for that yet.';
+ $('pr').textContent=d.problems?`${d.problems} thing${d.problems===1?'':'s'} couldn’t be read this month, so something may be missing.`:'';
+ const low=()=>{$('quiet').innerHTML=people().filter(quiet).map(rowP).join('')||'<p>Nobody at the moment.</p>'};window.low=low;
+ low();show();addEventListener('hashchange',show);let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==lw){lw=innerWidth;draw()}})}
+const act=t=>{const b=t.closest('[data-go],[data-ask],[data-rec],[data-pin],[data-mute]');if(!b)return;const s=b.dataset;
+ if('go'in s){go(s.go);$('hits').innerHTML='';$('q').value='';if(!b.closest('.stage,#crumb,header'))$('crumb').scrollIntoView()}
+ else if(s.rec){const r=D.recs.find(r=>r.url===s.rec);ask(r.source,r.url,r.area)}
+ else if(s.ask){const w=N[s.ask];ask(w.t,w.u,w.a)}
+ else{const m=s.pin?pins:mutes,i=s.pin||s.mute;m[i]?delete m[i]:m[i]=1;save();show();low()}};
+document.addEventListener('click',e=>act(e.target));
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest?.('svg g')){e.preventDefault();act(e.target)}});
+$('askx').onclick=()=>$('ask').hidden=true;
+$('q').oninput=()=>{const q=$('q').value.trim().toLowerCase();$('hits').innerHTML=q.length<2?'':Object.values(N).filter(n=>nm(n).toLowerCase().includes(q)).slice(0,7).map(n=>`<button class="row" data-go="${n.id}"><b>${E(nm(n))}</b><span>${{person:'Person',area:'Area',org:'Company or university',work:n.k}[n.kind]}</span></button>`).join('')||'<p style="padding:10px;margin:0">Nothing found.</p>'};
+}
+</script></body></html>

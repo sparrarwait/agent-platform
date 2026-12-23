@@ -1,0 +1,177 @@
+id: idea-to-trade
+order: 1
+name: From idea to trade
+title: From idea to trade
+what: How an idea for making money becomes a rule, is tested until it nearly always fails, and only then gets near any money.
+about: [agents, reporting, jobs, journal, gateway, trading212]
+demo: luck
+short:
+  - heading: Think of it as
+    text: Testing a new medicine. A promising idea is tried in the laboratory, then watched on volunteers for months, and most never reach a patient. The laboratory here is past prices, and the volunteers are pretend portfolios.
+  - heading: What goes wrong without it
+    text: You would trade on whatever looked best on paper. Try enough rules and one always looks brilliant, even when every one of them is worthless.
+  - heading: The idea to take away
+    text: Good results are easy to find and hard to trust. Most of the work is trying to prove a result wrong, and each step makes it cheaper to be wrong than the next one.
+steps:
+  - name: An idea turns up
+    decision: B203
+    text: It might come from you, or from Crazy Dave, the agent that reads forums and research for unusual strategies. An idea is only a sentence on a list. Nothing reads that list and acts on it.
+  - name: It becomes a rule in code
+    decision: B138
+    text: Someone picks the idea and it is written as an exact rule, reviewed like any other change. Every test must also say, before it runs, which question it answers and what result would change the rules.
+  - name: It is tried on past prices
+    decision: B147
+    text: Oracle's database replays the rule over {shares} US shares, with trading from 2015 onwards. Companies that later failed are included. Every pretend trade pays {trade_cost}% to buy and again to sell, because costs ruin many rules that look good without them.
+  - name: It has to beat luck
+    decision: B137
+    text: The same prices are shuffled 100 times, so that nothing in them can predict anything. The rule must beat the luckiest result found on the shuffled prices in at least 95 of the 100. This is the panel at the top of the page.
+  - name: It runs on days nobody has seen
+    decision: B190
+    text: A rule that passes gets a pretend portfolio of ${paper_money}, carried forward one real trading day at a time. This is the first test that it can't have been fitted to. The switch for these portfolios is {paper}.
+  - name: Every order is checked again
+    decision: B191
+    text: Separate code looks at each order before it goes anywhere, pretend or not. It shares nothing with the code that chose the order, so one mistake can't pass both.
+  - name: Practice orders at the broker
+    decision: B163
+    text: One pretend portfolio's orders are copied to Trading 212's practice account, through the gateway's own check. This tests what a pretend portfolio can't, such as real delays, refusals and exchange rates. The gateway's switch for this is {broker_gateway}.
+  - name: Real money
+    decision: B140
+    text: £30 a month, and only after you open a gate that nothing else can open. What counts as proven will be its own decision, written down before you are asked.
+dials_intro: The strategy being tested buys shares that have been rising steadily. These are all the settings a test may change, and how far. The best combination is what the tests are looking for.
+dials:
+  - {id: gate_days, name: How long a trend must be, unit: days, text: "A share must be above its own average price over this many trading days. 200 is a little under ten months."}
+  - {id: regime, name: Watch the whole market, unit: switch, text: "When this is on, nothing is bought while the market as a whole is below its own average."}
+  - {id: lookback, name: How far back to look, unit: days, text: "The period over which a share's rise is measured. 252 trading days is a year."}
+  - {id: skip, name: Ignore the latest days, unit: days, text: "The most recent days are left out, because a very recent jump often reverses."}
+  - {id: momentum_weight, name: Rise against steadiness, unit: "%", text: "How much the size of the rise counts. The rest of the score is how steady it was."}
+  - {id: max_correlation, name: How alike shares may be, unit: "%", text: "A share that moves too much like one already held is passed over. Ten shares that move together are really one bet."}
+  - {id: stop, name: Where to give up, unit: "%", text: "A share is sold when it falls this far below what was paid."}
+  - {id: trailing, name: Move that point up, unit: switch, text: "When this is on, the selling price follows a rising share up. It never moves down."}
+  - {id: risk, name: How much one mistake may cost, unit: hundredths, text: "The share of the account lost if a holding is sold at its stop. This is what sets the size of each purchase."}
+  - {id: review_days, name: How often to buy, unit: days, text: "The number of trading days between reviews. 21 is about a month."}
+fixed: No test can change the limits of {max_position}% in one share and {max_invested}% invested, the order check, the tax checks or the kill switch. Evidence may tune the rules, and it may never loosen the brakes.
+fails:
+  - part: The two copies of the rules disagree
+    then: The rules exist once in Python and once in the database. They must give the same answers on made-up prices before each batch of tests, or no tests run.
+  - part: A price is missing or old
+    then: The day waits until nearly all the prices are in. An order based on a price more than five days old is refused.
+  - part: The sizing has a mistake in it
+    then: The order check refuses the order, and every other purchase in that run. One bad order means the sum is wrong, so the others can't be trusted either. Sales still go ahead, because they lower the risk.
+  - part: A share drops sharply overnight
+    then: It is sold at the next price available, which may be well below the stop. No setting can prevent this, so the size of each holding is limited too.
+fails_note: The failure that nothing here catches is a market that stops behaving as it did. That is why passing on past prices is never enough, and a rule also has to prove itself on new days.
+decisions:
+  - id: B90
+    question: Who picks the shares, rules or AI?
+    chose: Rules make a shortlist, and agents may only choose from it.
+    gave_up: Any brilliant idea that isn't on the list.
+    otherwise: An AI choosing from the whole market could invent a company, or buy into a falling market with great confidence.
+  - id: B91
+    question: Can an AI's choices be tested on the past?
+    chose: No. They are judged only on days after the model was made.
+    gave_up: Years of quick results.
+    otherwise: The model has read about the past. Asking it to "predict" 2020 tests its memory, so the results would look wonderful and mean nothing.
+  - id: B137
+    question: How do you tell skill from luck?
+    chose: Count everything that was tried, and beat the best of as many lucky tries.
+    gave_up: Speed. Some good rules will be turned away.
+    otherwise: Taking the top of the league table would pick the luckiest rule almost every time.
+  - id: B146
+    question: Which shares should it be tested on?
+    chose: A fixed set picked by formula, with companies that later failed left in.
+    gave_up: London shares and paid-for data, for now.
+    otherwise: Testing on today's big names would mean choosing the winners first and then finding that they won.
+  - id: B139
+    question: Who approves a better rule in pretend trading?
+    chose: Nobody. After three months, the evidence decides.
+    gave_up: Your say over each change, while no money is at risk.
+    otherwise: Approving each one would be slow, and a person looking at a good chart is easily persuaded.
+  - id: B140
+    question: And for real money?
+    chose: The same evidence, behind one gate that only you can open.
+    gave_up: A fully automatic path.
+    otherwise: A lucky run could reach your savings without anyone deciding that it should.
+  - id: B92
+    question: When should a losing share be sold?
+    chose: At a fixed distance below the price paid, which can only move up.
+    gave_up: Some shares that dip and then recover.
+    otherwise: A stop that can be loosened gets loosened, usually just before the biggest loss.
+  - id: B191
+    question: Should the final check reuse the sizing code?
+    chose: No. The limits are written out a second time.
+    gave_up: Tidiness. Two places must agree, and a test makes sure they do.
+    otherwise: One wrong number would size the order badly and then approve it.
+  - id: B193
+    question: What should the practice account trade?
+    chose: The same as one pretend portfolio, its twin, so the two can be compared order by order.
+    gave_up: Trying other rules at the broker. One account can only copy one portfolio.
+    otherwise: If the practice account did badly, you couldn't tell a poor rule from a slow or costly broker.
+  - id: B194
+    question: Who watches the stop on the practice account?
+    chose: The twin does. If it sells at its stop, the practice account sells when New York next opens.
+    gave_up: Selling on the day itself. The gap between the two prices is measured instead.
+    otherwise: The gateway would have to check a second, harder kind of order before the first had ever been used. Real money will still need a stop that waits at the broker, unless this is looked at again.
+  - id: B128
+    question: Should pretend and real trading run different code?
+    chose: No. The strategy can't tell which one it is in.
+    gave_up: Shortcuts that would make testing simpler.
+    otherwise: You would prove one program and then trade with another.
+  - id: B106
+    question: How do you learn faster without risking more money?
+    chose: By running many pretend portfolios side by side.
+    gave_up: Simplicity. There is more to compare.
+    otherwise: Trading more often would also give more results, but each one would cost money and the habit would be a bad one.
+  - id: B110
+    question: Where should thousands of tests run?
+    chose: The big searches run on Oracle's free machines. The nightly check runs on the Mac.
+    gave_up: One place for everything. The two have to be shown to agree.
+    otherwise: The big searches would compete with the agents for the Mac, or the nightly check would fail whenever Oracle did.
+what_if:
+  - q: A thousand rules were tried, and the best one beat the market by 5% a year. Are you impressed?
+    a: Not yet. Set the panel above to 1,000 rules and 5%. The best of a thousand pure guesses beats that every time. The number tried matters as much as the result, and a salesman will rarely mention it.
+  - q: You own a share bought at $100, with a stop at $88. Bad news comes out overnight and it opens at $70. What do you get?
+    a: About $70. The stop is an instruction to sell, not a promise of a price. This is why the size of the holding matters more than the stop does.
+  - q: Crazy Dave finds a brilliant strategy on a forum on Saturday. When could it first use real money?
+    a: Many months later, if ever. Someone has to pick it, it has to be written as code, beat luck on past prices, and then prove itself on pretend money. After that, you still have to open the gate.
+  - q: A new rule earns more than the current one over three months, but its worst fall was deeper. Does it take over?
+    a: No. It must earn more without falling further. Otherwise the easiest way to win would be to take more risk and hope.
+  - q: You could test far more rules by renting a bigger computer. Would that find a better strategy?
+    a: Perhaps, but the bar rises with every try, so a real but modest rule becomes harder to recognise. Fewer, better questions beat more computing.
+deeper:
+  - heading: How the size of a purchase is worked out
+    text: It starts from the loss, not the share. Take a £1,000 account that may lose 1% on one mistake, which is £10. If the share is sold after a 12% fall, £10 is 12% of about £83, so it buys £83 worth. A closer stop would allow a bigger holding, up to the fixed limit of {max_position}% of the account.
+  - heading: What shuffling keeps, and what it destroys
+    text: Whole months are moved about, and shares swap months with each other. The market still has its good and bad months, and shares still move together within them. What disappears is any link between a share's past and its future, and that link is exactly what the strategy claims to use. If the rule does as well without it, the rule was never using it.
+  - heading: Why the score isn't simply the profit
+    text: Results are scored by the average gain divided by how much it jumps about, which is called the Sharpe ratio. Two rules can earn the same while one of them gives you far worse weeks. Scoring on profit alone rewards whichever took the most risk.
+  - heading: Where the AI is in all this
+    text: Almost nowhere, on purpose. Rules, sizing, luck checks and order checks are plain code that gives the same answer every time. An AI reads for ideas at the start, and may later choose from a shortlist. It never does the sums or approves itself.
+reading:
+  - title: Significant
+    by: xkcd
+    url: https://www.xkcd.com/882
+    minutes: 1
+    why: The luck check as a comic about jelly beans. Start here.
+  - title: Smoke and mirrors strategy costing investors billions
+    by: University of Newcastle, Australia
+    url: https://www.newcastle.edu.au/news/2014/04/smoke-and-mirrors-strategy-costing-mum-and-dad-investors-billions
+    minutes: 2
+    why: Mathematicians on how funds are sold on results that were found by trying many times.
+  - title: Survivorship bias explained
+    by: A Wealth of Common Sense
+    url: https://awealthofcommonsense.com/2016/09/survivorship-bias-explained/
+    minutes: 4
+    why: Why the failed companies have to stay in the test.
+  - title: Stop, stop-limit and trailing stop orders
+    by: Investor.gov, the US regulator
+    url: https://www.investor.gov/additional-resources/news-alerts/alerts-bulletins/investor-bulletin-stop-stop-limit-trailing-stop
+    minutes: 5
+    why: Optional. What a stop does and doesn't promise.
+words:
+  - {word: Backtest, means: "Running a rule over past prices to see what it would have done."}
+  - {word: Overfitting, means: "Tuning a rule until it matches the past so closely that it is useless for the future."}
+  - {word: Sweep, means: "Testing many versions of one rule, each with slightly different settings."}
+  - {word: Survivorship bias, means: "Judging by the winners because the losers are no longer around to count."}
+  - {word: Drawdown, means: "How far an account has fallen from its highest point."}
+  - {word: Stop, means: "A price at which a share is sold to limit the loss."}
+  - {word: Forward test, means: "Running a rule on new days as they happen. Also called paper trading."}

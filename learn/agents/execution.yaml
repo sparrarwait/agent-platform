@@ -1,0 +1,65 @@
+id: execution
+name: execution
+title: execution, the one that goes to the broker
+what: The only agent that may contact Trading 212. Today it looks at the practice account each morning, compares it with our own record, and leaves.
+about: [trading212, watchman, gateway, journal, jobs]
+short:
+  - heading: Think of it as
+    text: A bank messenger who goes to one branch, by one route, once a day. No one else in the building is allowed through that door.
+  - heading: What goes wrong without it
+    text: Several parts of the platform would each need the broker's key, and any of them could lose it.
+  - heading: The idea to take away
+    text: Put the most dangerous power in one small place, use it as briefly as possible, and write everything down before doing it.
+card: "2026-12-23"  # the threat card this was written from; read it again when the two dates differ
+reads: Trading 212's answers and nothing else. It uses no model.
+worst: Practice trades with pretend money. Our code never asks for one, but an attacker who took over the agent could.
+steps_heading: What it does each morning
+steps:
+  - name: It is started for one run
+    decision: B160
+    text: At 06:30 its container is created. It is gone again minutes later, so for the rest of the day there is nothing to attack.
+  - name: It checks the kill switch first
+    decision: B131
+    text: Then it looks for unfinished business. If an order was ever left without a clear answer, the run stops there.
+  - name: It asks the broker how things stand
+    decision: B51
+    text: By one fixed route, to the practice address only. There is no key for a real account anywhere on the platform.
+  - name: It compares, and stops if anything differs
+    decision: B160
+    text: A difference waits for a person. Anything else, such as no answer, is tried again an hour later.
+  - name: It writes one entry, whatever happened
+    decision: B131
+    text: The Mac then reads the journal to see how it went. It doesn't take the agent's word for it.
+decisions:
+  - id: B160
+    question: When should it exist?
+    chose: Only while it is working.
+    gave_up: Being ready at any moment.
+    otherwise: The agent with the most sensitive key would be sitting there all day with nothing to do.
+  - id: B131
+    question: What if a run crashes part of the way through?
+    chose: It still writes an entry saying how far it got.
+    gave_up: Nothing.
+    otherwise: A run could vanish, and you would only learn about it by noticing a gap.
+  - id: B129
+    question: What if an order is sent and no answer comes?
+    chose: Never send it again. Look for it at the broker, and ask a person if that isn't clear.
+    gave_up: Some trades that could safely have been repeated.
+    otherwise: Sending it again could buy the same shares twice.
+  - id: B161
+    question: What may it write in the journal?
+    chose: That it ran, and whether the records matched. It can't record an order until practice orders are switched on.
+    gave_up: Nothing today.
+    otherwise: It could invent a trade, or an entry about the kill switch, and the record would no longer be evidence.
+  - id: B162
+    question: Is it all right that its key could place practice orders?
+    chose: Yes for now, because the money is pretend.
+    gave_up: One layer of safety. The broker itself would no longer say no.
+    otherwise: A second key would have been needed soon afterwards, with another change to manage.
+what_if:
+  - q: The code inside this agent is taken over by an attacker today. What is the worst that happens?
+    a: Some practice trades with pretend money. That is a good result from a bad event, and it was arranged in advance.
+  - q: Why does it matter that the key moves to the gateway before orders begin?
+    a: Today the agent holds the key, so taking over the agent means having the key. Once the gateway holds it, a taken-over agent could ask only for small orders in listed shares.
+  - q: The check fails at 06:30 because the internet is down, and works at 07:30. Does the day count?
+    a: Yes. A late clean check is still clean. A day with no check at all doesn't count, and a mismatch starts the count again.

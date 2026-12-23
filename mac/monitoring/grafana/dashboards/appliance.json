@@ -546,7 +546,8 @@
             "uid": "prometheus"
           },
           "expr": "platform:tokens:30d{where=\"local\"}",
-          "legendFormat": ""
+          "legendFormat": "",
+          "instant": true
         }
       ],
       "fieldConfig": {
@@ -605,7 +606,8 @@
             "uid": "prometheus"
           },
           "expr": "platform:tokens:30d{where=\"claude\"}",
-          "legendFormat": ""
+          "legendFormat": "",
+          "instant": true
         }
       ],
       "fieldConfig": {

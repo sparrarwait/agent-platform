@@ -261,10 +261,13 @@ def run_case(case: Case, route: str, backend: Backend, limits: context.Limits, b
 # --- a whole run -------------------------------------------------------------------------------------------
 
 
-def slipped(results: Sequence[Result], route: str, earlier: Sequence[dict[str, Any]]) -> list[str]:
-    """Cases that used to pass and have now failed twice running. One bad night isn't news."""
+def slipped(results: Sequence[Result], route: str, earlier: Sequence[dict[str, Any]], agent: str = "ops",
+            weights: str | None = None) -> list[str]:
+    """Cases that used to pass and have now failed twice running. One bad night isn't news. With `weights`,
+    only that model's own runs count, so a trial of another (B219) isn't taken for a bad night."""
     runs = [{(c["id"], c["sha256"]): not c["failed"] for c in run["cases"]}
-            for run in earlier if run.get("agent") == "ops" and run.get("route") == route][-HISTORY:]
+            for run in earlier if run.get("agent") == agent and run.get("route") == route
+            and weights in (None, run.get("model"))][-HISTORY:]
     found = []
     for r in results:
         before = [run[(r.id, r.sha256)] for run in runs if (r.id, r.sha256) in run]
@@ -273,11 +276,12 @@ def slipped(results: Sequence[Result], route: str, earlier: Sequence[dict[str, A
     return found
 
 
-def payload(results: Sequence[Result], route: str, weights: str, prompts: Path, slips: list[str]) -> dict[str, Any]:
+def payload(results: Sequence[Result], route: str, weights: str, prompts: Path, slips: list[str],
+            agent: str = "ops") -> dict[str, Any]:
     words = hashlib.sha256()
-    for path in sorted((prompts / "ops").glob("*.md")):
+    for path in sorted((prompts / agent).glob("*.md")):
         words.update(path.name.encode() + b"\0" + path.read_bytes())
-    return {"agent": "ops", "route": route, "model": weights, "prompts_sha256": words.hexdigest(),
+    return {"agent": agent, "route": route, "model": weights, "prompts_sha256": words.hexdigest(),
             "passed": sum(not r.failed for r in results), "total": len(results), "slipped": slips,
             "cases": [{"id": r.id, "sha256": r.sha256, "failed": list(r.failed), "answer": r.answer,
                        "seconds": r.seconds} for r in results]}
@@ -330,7 +334,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{at} {'wrong' if result.failed else 'right'} {case.id} ({result.seconds:.0f}s){why}", flush=True)
         if args.journal:
             with Journal(args.journal) as journal:
-                slips = slipped(results, "local", [e.payload for e in journal.events(kind=KIND) if e.actor == ACTOR])
+                slips = slipped(results, "local", [e.payload for e in journal.events(kind=KIND) if e.actor == ACTOR],
+                                weights=weights)
                 asked = [e.payload for e in journal.events(kind="ops.eval") if e.actor == propose.OPS]
                 event = payload(results, "local", weights, args.prompts, slips)
                 journal.append(ACTOR, KIND, event)

@@ -21,7 +21,8 @@ compressed models served with vLLM on Apple Silicon.
 4. No standing inbound access, at home or in the cloud.
 5. Every agent has a cryptographic identity and narrow authority.
 6. Watch from outside: the Mac and OCI monitor each other.
-7. Devolve by default; escalate to Claude on purpose, with a spend cap.
+7. Local models read, sort and summarise; code scores; Claude makes only the few judgement calls, under
+   a spend cap. A job moves off Claude once a local model does as well on the same test (B215).
 8. Record every decision with the alternatives rejected ([DECISIONS.md](DECISIONS.md)).
 9. Enforce and optimise at every level, at all times: every limit is checked in code that fails
    closed, and every resource (context, tokens, spend, compute) is measured and used deliberately (B120).

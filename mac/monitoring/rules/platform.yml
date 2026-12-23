@@ -338,21 +338,23 @@ groups:
             The hourly job has not worked once. Check that the Tiingo key is in Vault
             (scripts/new-secret.sh tiingo-api). The reason is in /var/log/agent-platform/prices.log.
 
-      - alert: ReportingDatabaseUnderTarget
-        # Only once the sweeps have begun: before that there is nothing to fill it with. A day
-        # with no reading at all is ReportingDatabaseUnread's business.
+      - alert: ReportingDatabaseWorkWaiting
+        # The 80% target is a guide to how much time is free, not an alarm (B230). With every
+        # question answered, a quiet database is right. Quiet while work has been waiting all day
+        # means the jobs are stuck. A day with no reading at all is ReportingDatabaseUnread's business.
         expr: |
           max(rate(platform_reporting_cpu_seconds[1d])) / max(platform_reporting_cpus) < 0.8
+          and on() max(min_over_time(platform_sweeps_pieces_left[1d])) > 0
           and on() max(platform_sweeps_last_result_timestamp_seconds offset 1d) > 0
         for: 1h
         labels:
           tier: digest
-          decision: B134
+          decision: B230
         annotations:
-          summary: The free database used under 80% of its CPU over the last day
+          summary: The free database was quiet for a day while strategy tests were waiting
           description: >-
-            Either the sweeps have answered every question in config/sweep-questions.yaml and need
-            the next one, or their jobs are failing. The watchman dashboard shows which.
+            It used under 80% of its CPU although questions in config/sweep-questions.yaml still had
+            pieces to run, so their jobs are probably failing. The watchman dashboard shows which.
 
       # --- backups (B132) --------------------------------------------------------------------
       - alert: BackupMissed
@@ -489,4 +491,4 @@ groups:
           summary: "The {{ $labels.agent }} agent has not been tested for 3 days"
           description: >-
             The nightly test has not been scored. The reason is in
-            /var/log/agent-platform/eval-ops.log.
+            /var/log/agent-platform/eval-ops.log, or in eval-readers.log for an agent that reads the web.

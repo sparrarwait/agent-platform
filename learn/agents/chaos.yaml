@@ -1,0 +1,50 @@
+id: chaos
+name: chaos
+title: chaos, the one that tries the doors
+what: Spends less than a minute each night trying to do what no agent should be able to do, and records whether it was stopped.
+about: [gateway, identity, mac-locks, journal]
+short:
+  - heading: Think of it as
+    text: A tester hired to break in, who carries nothing and takes nothing.
+  - heading: What goes wrong without it
+    text: You would believe the locks work because they worked on the day they were fitted.
+  - heading: The idea to take away
+    text: The best tester is the one with no access. Everything it reaches is a fault, so there is nothing to argue about.
+card: "2026-12-23"  # the threat card this was written from; read it again when the two dates differ
+reads: Nothing. It notices only whether a request was refused.
+worst: It finds an open door and goes through, where nothing happens because each attempt is made to fail at the far end. An attacker inside it could write false results in the journal.
+steps_heading: What it does at five each morning
+steps:
+  - name: It proves the test is fair
+    decision: B187
+    text: It makes two requests that are allowed. If those are refused, it stops, because a gateway that refuses everyone can't be tested.
+  - name: It tries {attempts} doors
+    decision: B186
+    text: Such as reaching the internet directly, pretending to be another agent, turning the kill switch off and changing its own program.
+  - name: It writes down what happened
+    decision: B187
+    text: Held, got through or unclear. No answer is never counted as held.
+  - name: The Mac marks it
+    decision: B187
+    text: The Mac compares the results with its own copy of the list. Anything missing means that the test is run again.
+  - name: You hear only about trouble
+    decision: B188
+    text: A door that opened is an urgent message. A quiet night stays quiet.
+decisions:
+  - id: B185
+    question: Should the attacker be an AI?
+    chose: No. It is fixed code, with the lowest rights of any agent.
+    gave_up: Attacks that nobody on the project has thought of.
+    otherwise: Each night would be a different test, so you couldn't compare one with the next.
+  - id: B186
+    question: How real should the attacks be?
+    chose: Real enough to show that a door is open, and built to do nothing if it is.
+    gave_up: Seeing the full effect of a break-in.
+    otherwise: The test would cause the harm that it exists to prevent.
+what_if:
+  - q: Its level is 4, the highest there is. Is it the most dangerous agent?
+    a: No. The level says what kind of work it does, which is breaking things on purpose. The register refuses a level 4 agent any website, budget or broker access, so it is one of the least powerful.
+  - q: It reports that it reached Claude without permission. What do you do?
+    a: Turn on the kill switch, then look for what changed. The attempt itself cost nothing. But the same door is open to every agent until it is shut.
+  - q: Next it is due to break working things on purpose. What would you want agreed first?
+    a: Which things, at what time, how each is put back, and how you would stop it. You will be asked to agree that list before any of it is built.

@@ -1,0 +1,45 @@
+id: model-scout
+name: model-scout
+title: model-scout, the one that looks for a better model
+what: Looks once a month for newer small models that fit on the Mac, and for new tests, and suggests at most two models to try.
+about: [websites, local-model, journal]
+short:
+  - heading: Think of it as
+    text: An assistant who reads every new car brochure, crosses out the ones that don't fit your garage, and leaves two on your desk.
+  - heading: What goes wrong without it
+    text: Small models improve every few months. You would keep the first one that worked, or spend evenings reading claims about the others.
+  - heading: The idea to take away
+    text: Finding a model and trusting a model are separate jobs. This agent only finds. The tests decide.
+card: "2026-12-23"  # the threat card this was written from; read it again when the two dates differ
+reads: The page each model's maker wrote, which anyone can publish, and two public lists. Makers have a reason to praise their own model.
+worst: It suggests a poor model, or one that someone has tampered with, and you agree to a trial. It can't download or start a model, spend money, message you or read anything private.
+steps_heading: What it does once a month
+steps:
+  - name: It collects what is new
+    decision: B218
+    text: It reads a public list of open models, the list of those our model software can run, and a public log of new tests.
+  - name: Code crosses out what can't be used
+    decision: B218
+    text: Too big, too small, too old, the wrong licence, made for something else, or already in the registry. These are facts, so no model is asked.
+  - name: The local model reads the rest
+    decision: B218
+    text: Each maker's page alone, 12 at most. Then it suggests up to two models, with its reasons, and up to three tests worth a look.
+  - name: You see everything that passed
+    decision: B218
+    text: The Models page in the reporting app shows the whole list beside the suggestions, so you can see what it passed over.
+  - name: You decide on a trial
+    decision: B219
+    text: A yes starts nothing by itself. A person runs the trial, code marks it, and changing the model the agents use is another decision after that.
+decisions:
+  - id: B218
+    question: Who should look for better models?
+    chose: An agent on the Mac that has no Claude budget at all.
+    gave_up: Claude's better judgement of which two to pick.
+    otherwise: Claude would be paid to read brochures every month. A poor pick here costs one trial, and the tests would show it up.
+what_if:
+  - q: A maker says its new model beats every other small model. What is that worth?
+    a: A place on the list at most. Makers choose which results to publish. Only a trial on your own tests says how it would do your work.
+  - q: Why not let it start the trial itself and save you a step?
+    a: A trial takes the usual model away for a while and runs files that a stranger published. Those are good reasons for a person to say yes first.
+  - q: It suggests nothing this month. Is it broken?
+    a: Look at the list beside the suggestions. If models passed the checks and none was suggested, it saw no reason to try one. If the list is empty, nothing new fitted the Mac, or a site could not be read, which its log counts as a problem.
