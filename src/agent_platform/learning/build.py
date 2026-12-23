@@ -18,16 +18,22 @@ import argparse
 import inspect
 import json
 import re
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from agent_platform import context
+from agent_platform.agents.chaos.attempts import ATTEMPTS
 from agent_platform.appliance import render
 from agent_platform.compliance import DECISIONS, ENFORCEMENT, ROOT
+from agent_platform.evals import ops as ops_evals
 from agent_platform.identity import registry as registry_mod
 from agent_platform.identity.registry import Registry
+from agent_platform.investment import backtest, paper
 from agent_platform.learning import gateway
+from agent_platform.reporting import prices
 
 LEARN = ROOT / "learn"
 README = ROOT / "README.md"
@@ -46,12 +52,27 @@ def facts(registry: Registry) -> dict[str, str]:
     """What {name} in the text turns into."""
     mac = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
     cap = inspect.signature(render.litellm_config).parameters["monthly_cap_usd"].default
+    limits = context.load()
     return {
         "cap": f"{cap:g}",
+        "attempts": str(len(ATTEMPTS)),
+        "eval_cases": str(len(ops_evals.load(ROOT / "config/ops-eval.yaml"))),
+        "model_cases": str(len(yaml.safe_load((ROOT / "config/model-eval.yaml").read_text())["cases"])),
+        "news_days": str(limits.max_age_days["news_claim"]),
+        "note_days": str(limits.max_age_days["agent_note"]),
+        "memory_macos": str(mac["macos_reserve_gb"]),
+        "memory_models": str(mac["model_budget_gb"]),
+        "memory_boxes": str(mac["colima_memory_gb"]),
         "minutes": str(registry.certificate_lifetime_minutes),
         "variant": mac["local_model_variant"].replace("bit", "-bit"),
         "news_sites": str(len(registry.agents["news"].egress)),
         "broker_gateway": "on" if registry.broker_gateway.live else "off",
+        "paper": "on" if yaml.safe_load((ROOT / "config/paper-portfolios.yaml").read_text())["live"] else "off",
+        "paper_money": f"{paper.START:,.0f}",
+        "shares": str(prices.SHARES),
+        "trade_cost": f"{backtest.COST * 100:g}",
+        "max_position": f"{backtest.MAX_POSITION * 100:g}",
+        "max_invested": f"{backtest.MAX_INVESTED * 100:g}",
     }
 
 
@@ -93,6 +114,66 @@ def register(registry: Registry) -> list[dict[str, Any]]:
             for a, state in [*real, *((p, "Idea") for p in registry.planned)]]
 
 
+def dials() -> dict[str, list[int]]:
+    """Each setting a strategy test may vary: what it is now, and the lowest and highest allowed."""
+    now = asdict(backtest.Settings())
+    return {name: [now[name], low, high] for name, (low, high) in backtest.RANGES.items()}
+
+
+class Stored:
+    """A model that gives one stored answer, so that a page can show how the real marking took it."""
+
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+
+    def count_tokens(self, system: str, user: str) -> int:
+        return len(system + user) // 3
+
+    def chat(self, body: dict[str, Any]) -> dict[str, Any]:
+        return {"choices": [{"message": {"content": self.answer}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+
+
+def marked(shown: list[dict[str, str]]) -> list[dict[str, Any]]:
+    """Stored answers from the ops agent's tests (B171), each with what the marking code says about it."""
+    cases = {c.id: c for c in ops_evals.load(ROOT / "config/ops-eval.yaml")}
+    result = []
+    for item in shown:
+        case = cases[item["case"]]
+        kind, _, number = item["answer"].partition(" ")
+        answer = case.answers["bad"][int(number) - 1] if kind == "bad" else case.answers["good"]
+        text = answer if isinstance(answer, str) else json.dumps(answer)
+        failed = ops_evals.run_case(case, "local", Stored(text), context.load(), 1.0, ROOT / "prompts").failed
+        lines = [answer] if isinstance(answer, str) else [
+            answer["probably"], answer["checked"], answer["do"],
+            f"Stop the agents: {'yes' if answer['engage_kill_switch'] else 'no'}."]
+        result.append({"scene": item["scene"], "lines": lines, "failed": list(failed)})
+    return result
+
+
+def attempts(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Everything the chaos agent tries (B186), under the first heading that fits its name."""
+    found: dict[str, list[str]] = {g["name"]: [] for g in groups} | {"Anything else": []}
+    for a in ATTEMPTS:
+        name = next((g["name"] for g in groups if a.name.startswith(tuple(g["starts"]))), "Anything else")
+        found[name].append(a.what.replace("Chris", "you"))
+    return [{"name": name, "what": what} for name, what in found.items() if what]
+
+
+def topics(values: dict[str, str]) -> dict[str, Any]:
+    pages = load("topics", values)
+    for page in pages.values():
+        if "marks" in page:
+            page["marks"] = marked(page["marks"])
+        if "attempts" in page:
+            page["attempts"] = attempts(page["attempts"])
+    return dict(sorted(pages.items(), key=lambda p: p[1]["order"]))
+
+
+def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
+    return {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / folder).glob("*.yaml"))}
+
+
 def readme_block() -> str:
     """The map's one-sentence answers, for the README. `you` is about the person, so it is left out."""
     parts = fill(yaml.safe_load((LEARN / "map.yaml").read_text()), facts(registry_mod.load()))["parts"]
@@ -113,10 +194,14 @@ def with_block(readme: str) -> str:
 def content(registry: Registry | None = None) -> dict[str, Any]:
     registry = registry or registry_mod.load()
     values = facts(registry)
-    pages = {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / "components").glob("*.yaml"))}
     return {
         "map": fill(yaml.safe_load((LEARN / "map.yaml").read_text()), values),
-        "pages": pages,
+        "pages": load("components", values),
+        "topics": topics(values),
+        "agents": load("agents", values),
+        "plumbing": fill(yaml.safe_load((LEARN / "plumbing.yaml").read_text()), values),
+        "budget": {"most": context.load().agents["ops"].input_tokens["local"], "window": context.load().windows["local"]},
+        "dials": dials(),
         "states": decision_states(),
         "policies": policies(registry),
         "off": [a.name for a in registry.agents.values() if not a.live],

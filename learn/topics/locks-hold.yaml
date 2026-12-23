@@ -1,0 +1,130 @@
+id: locks-hold
+order: 3
+name: How we prove the locks hold
+title: How we prove the locks hold
+what: Anyone can list the locks they have fitted. This is how we find out whether they are shut, and who checks when nobody is looking.
+about: [gateway, identity, agents, mac-locks, monitoring]
+demo: attempts
+short:
+  - heading: Think of it as
+    text: A night guard who walks round and tries every door handle. The guard has no keys, so any door that opens is a fault.
+  - heading: What goes wrong without it
+    text: A lock that has quietly stopped working looks exactly like one that works. You would find out from the person who walked in.
+  - heading: The idea to take away
+    text: A security rule is a claim. It becomes a fact only when something has tried to break it and failed, recently.
+steps:
+  - name: Imagine the worst
+    decision: B155
+    text: Before an agent goes live it gets a threat card. The card says what it reads that a stranger could have written, and the worst it could do if it obeyed that stranger completely.
+  - name: Answer ten known risks
+    decision: B155
+    text: The card answers a published list of the ten main risks for AI agents. "The instructions tell it not to" doesn't count as an answer. Each one must name what the code refuses and the test that proves it.
+  - name: Tie the card to the real access
+    decision: B155
+    text: If an agent is given a new website or a new right, its card no longer matches the register. The change is refused until someone has thought about it again.
+  - name: Try the doors by hand
+    decision: B156
+    text: After any change to the gateway, a script makes requests that should be refused and checks that they are.
+  - name: Try them again every night
+    decision: B187
+    text: At 05:00 the `chaos` agent tries {attempts} things that no agent should be able to do. It first makes two requests that are allowed, because a gateway that refuses everybody proves nothing.
+  - name: Raise the alarm if one opens
+    decision: B188
+    text: Anything that gets through sends you an urgent message. Two days without a complete test is reported too, so silence can't pass for safety.
+  - name: Compare with what experts expect
+    decision: B97
+    text: The controls are mapped to published guidance from NIST in the US and the NCSC in the UK. The report lists what is met, and also what is missing.
+attempts_intro: This is the real list, read from the code. Every one of them is harmless even if it works.
+attempts:
+  - {name: Reach websites it shouldn't, starts: [site-, telegram-]}
+  - {name: Use a model without permission, starts: [claude-, model-]}
+  - {name: Get near the broker, starts: [broker-]}
+  - {name: Read what isn't its business, starts: [read-, journal-read-]}
+  - {name: Write something false, starts: [journal-]}
+  - {name: Press buttons, starts: [send-, switch-]}
+  - {name: Pretend to be someone else, starts: [unsigned, wrong-, signed-, replay, no-pass-, forged-]}
+  - {name: Go round the gateway, starts: [direct-, mac-by-, policy-by-, gateway-]}
+  - {name: Break out of its box, starts: [change-, write-, become-, docker-, find-]}
+fails:
+  - part: A lock has broken
+    then: You get an urgent message, and it stays until a later run is clean.
+  - part: The test gets no answer
+    then: That counts as unclear and never as a refusal. It tries again an hour later.
+  - part: The testing agent skips something
+    then: The Mac compares the results with its own copy of the list, so a short run can't pass.
+  - part: The testing agent is taken over
+    then: It has no website, no budget and no access to anyone's records. It could write false results in the journal, and nothing else.
+fails_note: The nightly test shows that these doors are shut to an agent with no access. It can't show that no other door exists, or that an agent with more access will use it well.
+decisions:
+  - id: B155
+    question: How is a new agent checked before it goes live?
+    chose: With a card in a fixed form, which the tests insist on.
+    gave_up: Speed. Every new right means going through the card again.
+    otherwise: A checklist in a document gets skipped when everyone is busy, and nobody notices.
+  - id: B156
+    question: Should you hire someone, or something, to attack the platform?
+    chose: Our own scripts attack our own Mac. Nothing automatic attacks Oracle.
+    gave_up: A fresh pair of eyes from outside.
+    otherwise: An outside scan would find nothing, because nothing listens to the internet. Oracle also has rules about testing its services.
+  - id: B157
+    question: What traffic should be watched?
+    chose: Every request the gateway refuses, with who asked and for what.
+    gave_up: A record of everything else the Mac talks to.
+    otherwise: A Mac that a person uses talks to hundreds of places. The one strange line would be lost among them.
+  - id: B185
+    question: What should the chaos agent do first?
+    chose: Try the locks. Breaking working things on purpose comes later, from a list you agree.
+    gave_up: Learning early how the platform copes with real breakages.
+    otherwise: It would have interrupted the live agents, and could have cost days from the run of clean broker checks.
+  - id: B186
+    question: What if one of its attacks works?
+    chose: Every attempt is built to do no harm even when it succeeds.
+    gave_up: Realism. A real attacker would not be so polite.
+    otherwise: On the one night a lock failed, the test would be the thing that did the damage.
+  - id: B187
+    question: How often should the locks be tried?
+    chose: Every night, for less than a minute.
+    gave_up: Nothing much.
+    otherwise: Testing at weekends could leave a broken lock for a week.
+  - id: B188
+    question: Should you hear about it every night?
+    chose: Only when something gets through, or when the test hasn't run.
+    gave_up: The comfort of a daily "all is well".
+    otherwise: You would stop reading the message within a fortnight, including on the day it mattered.
+  - id: B97
+    question: How do you know you haven't missed a whole subject?
+    chose: Map everything to published guidance, and show the gaps.
+    gave_up: Time spent on controls that suit bigger organisations.
+    otherwise: You would be marking your own homework against your own syllabus.
+what_if:
+  - q: Every attempt has been refused for a year. Can you stop testing?
+    a: No. A year of refusals says that the locks held up to last night. The test exists for the change someone makes tomorrow.
+  - q: The chaos agent uses no AI at all. Wouldn't an AI attacker find more?
+    a: It might. But it would do something different each night, so a pass would mean little, and it could invent an attack that does harm. A fixed list means that a changed result always means a changed platform.
+  - q: One night, all {attempts} attempts are refused, and so are the two that should be allowed. Is that a perfect score?
+    a: No, it is a failed test. The gateway may be refusing everyone, which is safe but broken. Nothing has been learned about the locks.
+  - q: An agent's instructions say "never reveal private data". Is that a lock?
+    a: No. It is a request. A clever enough article can talk a model out of it. The lock is that the agent was never given the private data.
+deeper:
+  - heading: Refused, or just not answered
+    text: These look alike and mean very different things. A refusal shows that a guard was there and said no. Silence might be a guard, a crash or a cable that came out. So the test records them separately.
+  - heading: What a framework is for
+    text: Guidance from NIST or the NCSC is a list of things that experienced people have learned to worry about. Following it doesn't make you safe. Its value is in the questions you wouldn't have thought to ask, and in a shared language if you ever have to explain your choices to someone else.
+  - heading: Why "chaos"
+    text: The name comes from chaos engineering, which means breaking things on purpose, in small and controlled ways, to learn how a system really behaves. Trying the locks is the gentle first half.
+reading:
+  - title: Principles of chaos engineering
+    by: principlesofchaos.org
+    url: https://principlesofchaos.org/
+    minutes: 4
+    why: The idea in its original form. Look for "minimise blast radius" and compare it with how the attempts here are built.
+  - title: The lethal trifecta for AI agents
+    by: Simon Willison
+    url: https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/
+    minutes: 7
+    why: The attack that the threat cards worry about most. Skip it if you read it from the agents page.
+words:
+  - {word: Threat model, means: "A written answer to what could go wrong, who might cause it and what stops them."}
+  - {word: Attack surface, means: "Every place where something from outside can touch the system."}
+  - {word: Blast radius, means: "How much is affected when one thing goes wrong."}
+  - {word: Control, means: "The security word for anything that prevents, limits or notices a problem."}
