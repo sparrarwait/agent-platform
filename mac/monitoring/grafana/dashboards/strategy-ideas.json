@@ -1,0 +1,59 @@
+{
+  "uid": "strategy-ideas",
+  "title": "Strategy ideas",
+  "description": "What Crazy Dave found (B200).",
+  "tags": [
+    "platform"
+  ],
+  "timezone": "Europe/London",
+  "editable": false,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "type": "logs",
+      "title": "What Crazy Dave found",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{filename=\"/host/log/platformd.log\"} | json | kind = \"crazy_dave.list\" | line_format \"{{.text}}\"",
+          "legendFormat": ""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      },
+      "id": 1,
+      "gridPos": {
+        "h": 30,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "description": "Written on Saturday mornings by Crazy Dave (B200). The Mac's own model found the ideas in what strangers wrote, and code added the links. Nothing here has been tested, and none of it is advice."
+    }
+  ]
+}

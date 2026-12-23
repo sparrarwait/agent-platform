@@ -1,35 +1,26 @@
 """Where the digest comes from (decision B168): two blogs, the papers one of them links to, and
 Wikipedia's daily list of world events, whose every line names its source.
 
-Code reads the pages. Titles, links, dates and reading times are taken from here, never from a
-model. Only GET, only the hosts in the agent's registry entry, and never a redirect: a page must
-not be able to send the agent somewhere else.
+Code reads the pages, through `agents/web.py`. Titles, links, dates and reading times are taken
+from here, never from a model.
 """
 
 from __future__ import annotations
 
 import html
-import http.client
 import math
 import re
 import time
-import urllib.parse
-import xml.etree.ElementTree as ET  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
-from collections.abc import Callable, Collection
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
-from email.utils import parsedate_to_datetime
-from html.parser import HTMLParser
+from datetime import date, datetime, timedelta
 
-from agent_platform.agents import tunnel
-from agent_platform.agents.appliance import Identity
+from agent_platform.agents.web import SiteError, host_ok, one_line, plain_text, when, xml
 
 LATENT_SPACE = "https://latent.space/feeds/all.xml"
 LANGCHAIN = "https://www.langchain.com/blog/rss.xml"
 ARXIV = "https://export.arxiv.org/api/query?max_results={count}&id_list={ids}"
 WORLD = "https://en.wikipedia.org/wiki/Portal:Current_events/{day:%Y_%B}_{day.day}?action=raw"
-USER_AGENT = "agent-platform/1.0"  # says nothing about whose it is
-PAUSE = 3.0  # seconds between requests; Wikipedia refused some that came faster
 SECOND_TRY = 60.0  # seconds before asking again for the days Wikipedia refused
 MAX_PAGES = 45  # LangChain posts opened in a run; its feed re-dates many old posts at once
 MAX_PAPERS = 15
@@ -42,10 +33,6 @@ _PAPER = re.compile(r"""href=["']https?://(?:www\.)?arxiv\.org/(?:abs|pdf|html)/
 _PUBLISHED = re.compile(r'"datePublished"\s*:\s*"([^"]{10,40})"')
 # Where a daily round-up's own article ends and its list of thousands of words of posts begins.
 _RECAP = re.compile(r"^AI (?:Twitter|Reddit) Recap$", re.MULTILINE)
-
-
-class SiteError(Exception):
-    """A site gave no usable answer."""
 
 
 @dataclass(frozen=True)
@@ -68,113 +55,8 @@ class Event:
     links: tuple[tuple[str, str], ...]  # address, outlet
 
 
-class Site:
-    def __init__(self, identity: Identity, hosts: Collection[str], sleep: Callable[[float], None] = time.sleep) -> None:
-        self.identity, self.hosts, self._sleep = identity, frozenset(hosts), sleep
-
-    def get(self, url: str) -> str:
-        """One page. An ApplianceError means the gateway refused; a SiteError is the site's own trouble."""
-        parts = urllib.parse.urlsplit(url)
-        if parts.scheme != "https" or parts.netloc not in self.hosts:
-            raise SiteError(f"{parts.netloc or url[:60]} is not a site this agent may read")
-        self._sleep(PAUSE)
-        path = urllib.parse.urlunsplit(("", "", parts.path or "/", parts.query, ""))
-        try:
-            status, body = tunnel.request(self.identity, parts.netloc, "GET", path, {"User-Agent": USER_AGENT}, None)
-        except (OSError, http.client.HTTPException) as exc:
-            raise SiteError(f"{parts.netloc}: {type(exc).__name__}") from exc
-        if status != 200:  # a redirect too
-            raise SiteError(f"{parts.netloc}{parts.path[:80]}: HTTP {status}")
-        return body.decode("utf-8", errors="replace")
-
-
-# --- pages as text ----------------------------------------------------------------------------------
-
-
-class _PlainText(HTMLParser):
-    """The words a reader would see, from the whole page or from one part of it. Hidden parts are left out."""
-
-    VOID = frozenset("area base br col embed hr img input link meta source track wbr".split())
-    HIDDEN = frozenset({"script", "style", "title", "noscript", "template"})
-    BLOCK = frozenset("p div tr li br h1 h2 h3 h4 h5 h6 table hr blockquote pre".split())
-
-    def __init__(self, inside: str | None) -> None:
-        super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
-        self._inside, self._wanted, self._hidden = inside, [], []  # the last two: tags open from there inwards
-
-    def _shown(self) -> bool:
-        return not self._hidden and (self._inside is None or bool(self._wanted))
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        given = dict(attrs)
-        if tag in self.BLOCK and self._shown():
-            self.parts.append("\n")
-        if tag in self.VOID:
-            return
-        style = re.sub(r"\s", "", (given.get("style") or "").lower())
-        if self._hidden or tag in self.HIDDEN or "hidden" in given or "display:none" in style or "visibility:hidden" in style:
-            self._hidden.append(tag)
-        if self._wanted or (self._inside and self._inside in (given.get("class") or "").split()):
-            self._wanted.append(tag)
-
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in self.BLOCK and self._shown():
-            self.parts.append("\n")
-
-    def handle_endtag(self, tag: str) -> None:
-        for open_tags in (self._hidden, self._wanted):
-            if tag in open_tags:
-                while open_tags.pop() != tag:
-                    pass
-        if tag in self.BLOCK and self._shown():
-            self.parts.append("\n")
-
-    def handle_data(self, data: str) -> None:
-        if self._shown():
-            self.parts.append(data)
-
-
-def plain_text(page: str, inside: str | None = None) -> str:
-    """`inside` is the class of the one element wanted."""
-    parser = _PlainText(inside)
-    parser.feed(page)
-    parser.close()
-    lines = (_line(line) for line in "".join(parser.parts).split("\n"))
-    return "\n".join(line for line in lines if line)
-
-
-def _line(text: str | None, most: int | None = None) -> str:
-    return re.sub(r"\s+", " ", text or "").strip()[:most]
-
-
-def _xml(page: str, where: str) -> ET.Element:
-    if "<!DOCTYPE" in page or "<!ENTITY" in page:  # no feed needs one, and they are how XML is used to attack
-        raise SiteError(f"{where}: the feed declares its own entities")
-    try:
-        return ET.fromstring(page)  # noqa: S314
-    except ET.ParseError as exc:
-        raise SiteError(f"{where}: not a feed") from exc
-
-
-def _when(text: str | None) -> datetime | None:
-    """A feed's date, in either usual form. None if it has none or gives no time zone."""
-    for read in (parsedate_to_datetime, datetime.fromisoformat):
-        try:
-            at = read((text or "").strip())
-        except (ValueError, TypeError):
-            continue
-        return at.astimezone(UTC) if at.tzinfo else None
-    return None
-
-
 def _minutes(text: str, words_a_minute: int) -> int:
     return max(1, math.ceil(len(text.split()) / words_a_minute))
-
-
-def _host_ok(url: str, host: str) -> bool:
-    parts = urllib.parse.urlsplit(url)
-    return parts.scheme == "https" and parts.netloc == host and not re.search(r"\s", url)
 
 
 # --- the blogs --------------------------------------------------------------------------------------
@@ -188,14 +70,14 @@ def latent_space(get: Callable[[str], str], since: datetime, now: datetime,
                  words_a_minute: int) -> tuple[list[Item], dict[str, datetime]]:
     """This week's posts and podcasts, and the papers they link to with the newest post's date."""
     items, papers = [], {}
-    for entry in _xml(get(LATENT_SPACE), "Latent Space").iter("item"):
-        at, url, title = _when(entry.findtext("pubDate")), _line(entry.findtext("link")), _line(entry.findtext("title"), 200)
-        if at is None or not since <= at <= now or not title or not _host_ok(url, "latent.space"):
+    for entry in xml(get(LATENT_SPACE), "Latent Space").iter("item"):
+        at, url, title = when(entry.findtext("pubDate")), one_line(entry.findtext("link")), one_line(entry.findtext("title"), 200)
+        if at is None or not since <= at <= now or not title or not host_ok(url, "latent.space"):
             continue
         body = entry.findtext(_CONTENT) or ""
         for paper in _PAPER.findall(body):
             papers[paper] = max(at, papers.get(paper, at))
-        blurb = _line(plain_text(entry.findtext("description") or ""), 600)
+        blurb = one_line(plain_text(entry.findtext("description") or ""), 600)
         text = plain_text(body)
         if recap := _RECAP.search(text):
             text = text[:recap.start()].strip()
@@ -216,9 +98,9 @@ def langchain(get: Callable[[str], str], since: datetime, now: datetime,
     """This week's posts. The feed's dates change whenever the site is republished, so each
     post's own page says when it was really written."""
     items, problems, opened = [], [], 0
-    for entry in _xml(get(LANGCHAIN), "LangChain").iter("item"):
-        touched, url = _when(entry.findtext("pubDate")), _line(entry.findtext("link"))
-        if touched is None or touched < since or not _host_ok(url, "www.langchain.com"):
+    for entry in xml(get(LANGCHAIN), "LangChain").iter("item"):
+        touched, url = when(entry.findtext("pubDate")), one_line(entry.findtext("link"))
+        if touched is None or touched < since or not host_ok(url, "www.langchain.com"):
             continue
         if opened == MAX_PAGES:
             problems.append(f"LangChain: more than {MAX_PAGES} posts changed, so some were not opened")
@@ -230,15 +112,15 @@ def langchain(get: Callable[[str], str], since: datetime, now: datetime,
             problems.append(str(exc))
             continue
         found = _PUBLISHED.search(page)
-        at = _when(found[1]) if found else None
+        at = when(found[1]) if found else None
         if at is None:
             problems.append(f"{url}: no date")
             continue
         if not since <= at <= now:
             continue
         heading = re.search(r"<h1[^>]*>(.*?)</h1>", page, re.DOTALL)
-        title = _line(entry.findtext("title"), 200) or _line(plain_text(heading[1]) if heading else "", 200)
-        blurb = _line(plain_text(entry.findtext("description") or ""), 600)
+        title = one_line(entry.findtext("title"), 200) or one_line(plain_text(heading[1]) if heading else "", 200)
+        blurb = one_line(plain_text(entry.findtext("description") or ""), 600)
         text = plain_text(page, inside="text-rich-text-v2-blog-post")
         if title and (text or blurb):
             if not text:
@@ -253,12 +135,12 @@ def papers(get: Callable[[str], str], linked: dict[str, datetime], minutes: int)
     if not wanted:
         return []
     items = []
-    for entry in _xml(get(ARXIV.format(count=len(wanted), ids=",".join(wanted))), "arXiv").iter(f"{_ATOM}entry"):
+    for entry in xml(get(ARXIV.format(count=len(wanted), ids=",".join(wanted))), "arXiv").iter(f"{_ATOM}entry"):
         number = re.search(r"/abs/(\d{4}\.\d{4,5})", entry.findtext(f"{_ATOM}id") or "")
-        title, text = _line(entry.findtext(f"{_ATOM}title"), 200), _line(entry.findtext(f"{_ATOM}summary"), 1600)
-        first = _when(entry.findtext(f"{_ATOM}published"))
+        title, text = one_line(entry.findtext(f"{_ATOM}title"), 200), one_line(entry.findtext(f"{_ATOM}summary"), 1600)
+        first = when(entry.findtext(f"{_ATOM}published"))
         if number and number[1] in linked and title and text and first and linked[number[1]] - first <= PAPER_AGE:
-            names = [_line(a.findtext(f"{_ATOM}name"), 60) for a in entry.iter(f"{_ATOM}author")]
+            names = [one_line(a.findtext(f"{_ATOM}name"), 60) for a in entry.iter(f"{_ATOM}author")]
             by = ", ".join(names[:3]) + (" and others" if len(names) > 3 else "")
             items.append(Item("paper", f"arXiv, {by}, {first:%B %Y}", title, f"https://arxiv.org/abs/{number[1]}",
                               linked[number[1]], minutes, "", text))
@@ -278,7 +160,7 @@ def _unwiki(text: str) -> str:
     text = re.sub(r"\{\{[^{}]*\}\}", "", text)
     text = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]", r"\1", text)
     text = re.sub(r"'{2,}|<[^>]+>|[\[\]]", "", text)
-    return re.sub(r"\s+([.,;])", r"\1", _line(html.unescape(text)))
+    return re.sub(r"\s+([.,;])", r"\1", one_line(html.unescape(text)))
 
 
 def world(page: str, day: date) -> list[Event]:

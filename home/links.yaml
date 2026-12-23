@@ -1,0 +1,102 @@
+# The home page (decision B195): one page of links to everything the platform has to show.
+#
+# Anything that can be opened belongs here, in the same pull request that adds it. Tests fail when a
+# Grafana dashboard, a page of the reporting app, a guide in docs/, a port on the Mac or an agent
+# that is on has no link, and when a link names something that no longer exists.
+#
+# `to` is one of:
+#   grafana:<dashboard>      with `panel: <its title>` to open one panel, `days: 7` to look further back
+#   report:<PAGE>            a page of the reporting app, by its alias in apex/pages/
+#   local:<port>/<path>      another service on the Mac
+#   repo:<path>              a file or folder in this repository
+#   learning                 the learning area on the Mac (B181)
+#   https://...              anything else
+# `agent` names the agent whose work the link shows. It is hidden while that agent is off.
+
+sections:
+  - title: Latest
+    links:
+      - name: Weekly digest
+        what: What to know and what to read this week, with two share prices. Written on Sunday mornings, newest first.
+        to: grafana:weekly-digest
+        agent: news
+      - name: Daily health digest
+        what: What the ops agent noticed on the platform, every morning, and its weekly check for drift.
+        to: grafana:appliance
+        panel: Daily digest and weekly drift check
+        days: 7
+        agent: ops
+      - name: Trading 212 practice check
+        what: How many days in a row the practice account has matched our own record.
+        to: grafana:appliance
+        panel: "Trading 212 demo: clean days in a row"
+        days: 7
+        agent: execution
+      - name: Nightly lock test
+        what: How many forbidden things the chaos agent tried last night, and how many were refused.
+        to: grafana:appliance
+        panel: "Nightly lock test: tried and refused"
+        days: 7
+        agent: chaos
+      - name: Strategy ideas
+        what: Unusual strategies Crazy Dave found this week, none of them tested. Written on Saturday mornings.
+        to: grafana:strategy-ideas
+        agent: crazy-dave
+
+  - title: Reporting
+    note: Results up to last night. Sign in as reader, with the password saved in Bitwarden as oci-reporting-app.
+    links:
+      - {name: Overview, what: The whole platform on one page., to: "report:OVERVIEW"}
+      - {name: Infrastructure, what: "How hard the Mac, the watchman and the database worked, and when each job last ran.", to: "report:INFRASTRUCTURE"}
+      - {name: Investment, what: "Real money, strategy tests on past prices, and the investment engine's runs.", to: "report:INVESTMENT"}
+      - {name: Strategies, what: "Each strategy, explained, and how far it has got.", to: "report:STRATEGIES"}
+      - {name: Changes, what: "What has been changed on the platform, and why.", to: "report:CHANGES"}
+      - {name: Agents, what: "Every agent, what it does and how much it is allowed to do.", to: "report:AGENTS"}
+
+  - title: Monitoring
+    note: Live, from this Mac. Sign in to Grafana as admin.
+    links:
+      - {name: Gateway and spending, what: "Claude spending against the limit, the kill switch, and what was refused.", to: "grafana:appliance"}
+      - {name: The Mac, what: "Processor, memory, disk, the last backup and the logs.", to: "grafana:mac-host"}
+      - {name: Local model, what: "How busy the Mac's own model is, and how fast it answers.", to: "grafana:models"}
+      - {name: Watchman and database, what: "The small computer in Oracle, the reporting database and the strategy sweeps.", to: "grafana:watchman"}
+      - {name: Alerts now, what: "What is wrong now. Watchdog is always listed, to show that alerts work.", to: "local:9093/#/alerts"}
+      - {name: Alert rules, what: "Everything that is watched for, and whether each rule is quiet.", to: "local:9090/alerts"}
+
+  - title: Learn
+    links:
+      - {name: How the platform works, what: "The map, a page on every part, and questions to test yourself.", to: learning}
+      - {name: Reading list, what: "Recommended reading, in order.", to: "https://claude.ai/artifact/2JiNcUo1SoRrxeNszEcy7E"}
+      - {name: Decisions, what: "Every decision, why it was made and what was turned down.", to: "repo:DECISIONS.md"}
+      - {name: Longer decision notes, what: The decisions that needed more than a paragraph., to: "repo:docs/decisions"}
+      - {name: Introduction, what: "What the platform is, its principles, and how far the build has got.", to: "repo:README.md"}
+
+  - title: Guides
+    links:
+      - {name: Incident plan, what: "What to do when something looks wrong, step by step.", to: "repo:docs/incident-plan.md", urgent: true}
+      - {name: Restoring from backup, what: How to get the records back., to: "repo:docs/restore.md"}
+      - {name: Playbook, what: "The order everything goes live in, how each step is tested, and what went wrong.", to: "repo:docs/day-one-playbook.md"}
+      - {name: Mac setup, what: "Setting up the Mac from new, step by step.", to: "repo:docs/mac-setup.md"}
+      - {name: Threat model, what: "What could go wrong, what stops it, and what risk is left.", to: "repo:docs/threat-model.md"}
+      - {name: Standards report, what: How the platform measures up to the NIST and NCSC guidance., to: "repo:docs/compliance/REPORT.md"}
+
+  - title: Build
+    links:
+      - {name: Project chat, what: "Ask for something, or see what is being built now.", to: "https://claude.ai/code/project/chan_01JE6TYsxTeXTXfPCprCDJTA"}
+      - {name: Changes waiting, what: Pull requests that are not merged yet., to: "https://github.com/sparrarwait/agent-platform/pulls"}
+      - {name: Changes merged, what: "Everything accepted so far, newest first.", to: "https://github.com/sparrarwait/agent-platform/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc"}
+      - {name: Test runs, what: The checks on every change., to: "https://github.com/sparrarwait/agent-platform/actions"}
+      - {name: Security findings, what: What the free scanners have found in the code., to: "https://github.com/sparrarwait/agent-platform/security"}
+
+  - title: Accounts
+    links:
+      - {name: Trading 212, what: The broker. Switch to Practice to see the practice account., to: "https://app.trading212.com/"}
+      - {name: Claude, what: "Credit, spending limit and keys.", to: "https://platform.claude.com/"}
+      - {name: Oracle Cloud, what: "The watchman, the database, backups and the Vault.", to: "https://cloud.oracle.com/?region=uk-london-1"}
+      - {name: Tailscale, what: The private network and the devices on it., to: "https://login.tailscale.com/admin/machines"}
+
+# Ports on the Mac with nothing to look at. Any other published port needs a link.
+no_page:
+  3100: Loki, which holds the logs. Grafana shows them.
+  4317: where agents send their measurements
+  4318: where agents send their measurements

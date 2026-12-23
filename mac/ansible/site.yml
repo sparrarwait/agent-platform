@@ -26,6 +26,7 @@
     - platformd
     - local_models
     - agents
+    - home # last, so it only links to what is installed
   post_tasks:
     # The heartbeat reports the saved result (B45). Without this, a first install would report
     # the check that ran before the later roles had finished, and alert until 02:30.
