@@ -249,12 +249,12 @@ tests:
               description: The nightly test has not been scored. The reason is in /var/log/agent-platform/eval-ops.log.
 
   - name: paper portfolios that stop, or an order the pre-trade check refuses
-    interval: 1h
+    interval: 5m
     input_series:
       - series: 'platform_paper_last_day_timestamp_seconds{job="mac"}'
-        values: '0x160'
+        values: '0x1800'
       - series: 'platform_paper_refused_orders{job="mac"}'
-        values: '0x9 1x9 0x160'
+        values: '0x120 1x120 0x1600'
     alert_rule_test:
       - eval_time: 5h
         alertname: PaperPortfoliosNeedALook
