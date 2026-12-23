@@ -993,6 +993,7 @@ B200:
     - test_crazy_dave.py::test_the_mac_starts_it_once_a_week_and_believes_only_the_journal
     - test_crazy_dave.py::test_launchd_and_the_container_agree_that_it_runs_once_a_week
     - test_crazy_dave.py::test_the_mac_starts_nothing_while_it_is_switched_off
+    - test_crazy_dave.py::test_a_long_run_stays_under_the_journals_limit
 B201:
   state: built
   tests:

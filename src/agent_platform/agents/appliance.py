@@ -35,6 +35,8 @@ MODEL_PORT = 10001
 SERVICE_PORT = 10002
 BROKER_PORT = 10003
 MAX_ANSWER = 2_000_000
+# Too many events in a minute, or a gateway that couldn't reach the Mac. The waits outlast platformd's minute.
+BUSY, WAITS = frozenset({429, 503}), (5.0, 20.0, 45.0)
 
 
 class ApplianceError(Exception):
@@ -43,6 +45,22 @@ class ApplianceError(Exception):
     def __init__(self, message: str, status: int = 0) -> None:
         super().__init__(message)
         self.status = status
+
+
+def record_patiently(appliance: Appliance, kind: str, payload: dict[str, Any],
+                     sleep: Callable[[float], None] = time.sleep) -> int:
+    """Write one event, trying again when the journal is only busy.
+
+    Only for an event that does no harm if it is written twice: a 503 can hide a write that worked.
+    """
+    for wait in WAITS:
+        try:
+            return appliance.record(kind, payload)
+        except ApplianceError as exc:
+            if exc.status not in BUSY:
+                raise
+        sleep(wait)
+    return appliance.record(kind, payload)
 
 
 class Identity:

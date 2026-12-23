@@ -14,11 +14,12 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from agent_platform import context
-from agent_platform.agents.appliance import Appliance, ApplianceError
+from agent_platform.agents.appliance import Appliance, ApplianceError, record_patiently
 from agent_platform.appliance.render import CLAUDE_HAIKU_PRICES, CLAUDE_SONNET_PRICES
 
 PRICES = {"claude-sonnet": CLAUDE_SONNET_PRICES, "claude-haiku": CLAUDE_HAIKU_PRICES}
@@ -142,7 +143,10 @@ class Models:
                     + tokens_out * PRICES[model]["output_cost_per_token"])
         budget = self.limits.agents[self.agent].input_tokens[route]
         try:
-            self.appliance.record(f"{self.kind}.{self.record_as}", {
+            # A run of many local calls waits for a busy journal. A `model_call` doesn't: `ops` may be
+            # on its way to the kill switch, and a second copy would count as spend twice.
+            record = self.appliance.record if self.record_as == "model_call" else partial(record_patiently, self.appliance)
+            record(f"{self.kind}.{self.record_as}", {
                 "model": model, "task": task, "turn": self.turn, "tokens_counted": tokens, "tokens_in": tokens_in,
                 "tokens_out": tokens_out, "tokens_cached": cached, "budget_fill": round(tokens / budget, 3),
                 "cost_usd": round(cost, 6), "finish": str(choice.get("finish_reason")),
