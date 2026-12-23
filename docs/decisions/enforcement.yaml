@@ -921,7 +921,7 @@ B190:
     - test_paper.py::test_each_day_is_worked_through_once_and_a_missed_one_later
     - test_paper.py::test_only_a_finished_question_that_beat_luck_counts
     - test_paper.py::test_the_trading_212_count_never_sees_a_paper_portfolio
-    - test_paper.py::test_the_portfolios_ship_switched_off
+    - test_paper.py::test_switched_off_means_nothing_happens
   review: After the first review day on real prices, a person looks at what it picked and whether the prices are right.
 B191:
   state: built

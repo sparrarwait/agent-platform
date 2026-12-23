@@ -1,9 +1,9 @@
 ---
 name: Rising shares, steadily
-status: testing
+status: paper
 since: 2026-12-23
 scenarios: []
-changes: [B90, B92, B137, B147]
+changes: [B90, B92, B137, B147, B190]
 ---
 Buys shares that have been rising for a year, and prefers the ones that rose steadily over the
 ones that jumped. It only considers a share that is above its own average price of the last 200
@@ -14,5 +14,6 @@ It reviews about once a month and buys at most two shares each time. No share ma
 what was paid, and that selling price can go up but never down.
 
 The database is testing thousands of variations of these rules on past prices. A variation only
-counts if it beats the same rules on shuffled prices, which shows it wasn't luck. No money, real
-or pretend, is being traded on it yet.
+counts if it beats the same rules on shuffled prices, which shows it wasn't luck. The current
+rules, and each variation that passes, also run forward day by day with $10,000 of pretend money.
+No order goes to a broker.

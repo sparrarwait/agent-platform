@@ -217,8 +217,9 @@ def test_the_trading_212_count_never_sees_a_paper_portfolio(tmp_path, journal, s
     assert not imported & {"trading212", "Trading212Demo", "OrderGuard", "orderguard"}
 
 
-def test_the_portfolios_ship_switched_off(tmp_path, capsys):
-    assert yaml.safe_load((ROOT / "config/paper-portfolios.yaml").read_text()) == {"live": False}
+def test_switched_off_means_nothing_happens(tmp_path, capsys):
+    shipped = yaml.safe_load((ROOT / "config/paper-portfolios.yaml").read_text())
+    assert set(shipped) == {"live"} and isinstance(shipped["live"], bool)
     config = tmp_path / "c.json"
     config.write_text('{"live": false}')
     args = ["--config", str(config)]
