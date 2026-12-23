@@ -5,7 +5,7 @@ import rego.v1
 import data.appliance.authz
 
 agents := {
-	"news": {"egress": ["feeds.example.org"], "claude_budget_usd_month": 0, "broker": false, "services": []},
+	"news": {"egress": ["feeds.example.org"], "claude_budget_usd_month": 0, "broker": false, "services": ["journal-own"]},
 	"research": {"egress": [], "claude_budget_usd_month": 2, "broker": false, "services": []},
 	"execution": {"egress": ["demo.trading212.com"], "claude_budget_usd_month": 0, "broker": true, "services": []},
 	"ops": {"egress": [], "claude_budget_usd_month": 1, "broker": false, "services": ["metrics", "logs", "alerts", "journal", "notes", "killswitch-engage"]},
@@ -125,6 +125,8 @@ service_routes := [
 	{"method": "GET", "path": "/loki/api/v1/query_range", "service": "logs"},
 	{"method": "GET", "path": "/platform/journal/events", "service": "journal"},
 	{"method": "POST", "path": "/platform/journal/events", "service": "journal"},
+	{"method": "GET", "path": "/platform/journal/events", "service": "journal-own"},
+	{"method": "POST", "path": "/platform/journal/events", "service": "journal-own"},
 	{"method": "POST", "path": "/platform/killswitch/engage", "service": "killswitch-engage"},
 ]
 
@@ -158,10 +160,17 @@ test_ops_can_engage_the_kill_switch_and_nothing_can_disengage_it if {
 }
 
 test_other_agents_reach_no_service if {
-	every agent in ["news", "research", "execution", "stranger"] {
+	every agent in ["research", "execution", "stranger"] {
 		every route in service_routes {
 			not ask_service(agent, route.method, route.path, off)
 		}
+	}
+}
+
+test_news_reaches_the_journal_and_nothing_else if {
+	every route in service_routes {
+		reached := {r | some r in ["yes"]; ask_service("news", route.method, route.path, off)}
+		count(reached) == count({r | some r in ["yes"]; route.path == "/platform/journal/events"})
 	}
 }
 

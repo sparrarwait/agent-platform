@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -110,7 +111,7 @@ BLOCK = [Block("Facts", NOW, "- one")]
 
 def test_ops_has_no_way_out_and_a_small_claude_budget():
     assert (OPS.egress, OPS.broker, OPS.claude_budget_usd_month) == ((), False, 1)
-    assert set(OPS.services) == set(SERVICES)
+    assert set(OPS.services) == set(SERVICES) - {"journal-own"}  # it has the whole journal
     assert {n: a.services for n, a in REGISTRY.agents.items() if n != "ops" and a.services} == {"execution": ("journal",)}
 
 
@@ -526,3 +527,11 @@ def test_the_reader_follows_the_command(reader, tmp_path):
     assert path.stat().st_mode & 0o777 == 0o644, "the reader is another user"
     killswitch.set_state(path, engaged=True, by="ops")
     assert reader.engaged(path) is True and json.loads(path.read_text())["by"] == "ops"
+
+
+def test_what_agents_write_never_comes_back_as_an_error():
+    """platformd logs each journal event. A headline that says "failed" must not reach this prompt (B166)."""
+    pattern = json.loads(evidence.NOT_OURS.removeprefix("!~ "))
+    line = json.dumps({"at": "x", "agent": "news", "kind": "news.digest", "seq": 1, "text": "The trial failed. Error!"})
+    refusal = json.dumps({"at": "x", "refused": "stale request", "status": 401})
+    assert re.search(pattern, line) and not re.search(pattern, refusal)

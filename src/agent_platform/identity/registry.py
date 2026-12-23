@@ -12,7 +12,7 @@ HOST = re.compile(r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "config" / "agents.yaml"
 # The platform services an agent may be allowed to use (B150). The routes behind each one are
 # in agent_platform.appliance.render.SERVICE_ROUTES.
-SERVICES = frozenset({"metrics", "logs", "alerts", "journal", "notes", "killswitch-engage"})
+SERVICES = frozenset({"metrics", "logs", "alerts", "journal", "journal-own", "notes", "killswitch-engage"})
 # The agent register's columns (B175). They describe an agent and grant it nothing.
 AREAS = ("reporting", "investment", "platform", "personal-data", "shopping")
 LEVELS = {0: "analyse", 1: "advise", 2: "act on approval", 3: "act within caps", 4: "break on purpose"}

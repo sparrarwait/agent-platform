@@ -95,7 +95,10 @@ def opa_data(registry: Registry) -> dict[str, Any]:
         },
         "broker_hosts": sorted(BROKER_HOSTS),
         "service_routes": [
-            {"method": method, "path": path, "service": service} for method, path, service, _, _ in SERVICE_ROUTES
+            {"method": method, "path": path, "service": name}
+            for method, path, service, _, _ in SERVICE_ROUTES
+            # The same route for both; platformd tells them apart, because it can read the request (B166).
+            for name in ((service, "journal-own") if service == "journal" else (service,))
         ],
         # Model names OPA allows, from LiteLLM's own route list, so the policy is an
         # allow-list that can't drift from the routes (review finding L6).

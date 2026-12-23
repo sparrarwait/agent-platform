@@ -6,7 +6,8 @@
 #
 # `services` lists the platform's own services an agent may use (B150), from this fixed set:
 # metrics (query Prometheus), logs (query Loki), alerts (read Alertmanager), journal (read it,
-# and add events under the agent's own name), notes (send Chris a Telegram note) and
+# and add events under the agent's own name), journal-own (the same, but it can read only its own
+# events: for an agent that reads the web, B166), notes (send Chris a Telegram note) and
 # killswitch-engage (turn the kill switch on; nothing can turn it off through the appliance).
 #
 # `live` is each agent's own switch (B165). While it is false the issuer gives the agent no
