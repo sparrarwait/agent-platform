@@ -260,7 +260,7 @@ function skippedPage(){
 function topicsPage(){
   $('main').innerHTML=`<h1>Ideas that cross the map</h1><p class="lead">The map shows the parts. These pages follow one idea through several of them.</p>
 <div class="rows">${topics.map(t=>`<div class="row"><h3>${link(t)}<br><span class="tag">${score(t)}</span></h3><p>${md(t.what)}</p></div>`).join('')}</div>
-<h2>Your agents</h2><p>A shorter page for each agent that is switched on.</p><div class="rows">${agents.map(t=>`<div class="row"><h3>${link(t)}<br><span class="tag">${score(t)}</span></h3><p>${md(t.what)}</p></div>`).join('')}</div>
+<h2>Your agents</h2><p>A shorter page for each agent that is on, or built and waiting for your yes.</p><div class="rows">${agents.map(t=>`<div class="row"><h3>${link(t)}<br><span class="tag">${D.off.includes(t.name)?'Off. ':''}${score(t)}</span></h3><p>${md(t.what)}</p></div>`).join('')}</div>
 <p style="margin-top:28px"><a href="#skipped">What these pages leave out, and why</a></p>`;
 }
 function questionsPage(){

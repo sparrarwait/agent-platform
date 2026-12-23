@@ -80,9 +80,9 @@ def test_every_topic_has_a_full_page():
 
 
 def test_every_live_agent_has_a_page_that_matches_its_threat_card():
-    """learn/agents/<name>.yaml. A card reviewed since then means the page needs reading again."""
+    """learn/agents/<name>.yaml. One that is switched off may have a page too. A card reviewed since then means the page needs reading again."""
     cards = yaml.safe_load((ROOT / "config/agent-threats.yaml").read_text())["agents"]
-    assert set(DATA["agents"]) == {a.name for a in REGISTRY.agents.values() if a.live}
+    assert {a.name for a in REGISTRY.agents.values() if a.live} <= set(DATA["agents"]) <= set(REGISTRY.agents)
     assert not set(DATA["agents"]) & (IDS | set(DATA["topics"]))
     for name, page in DATA["agents"].items():
         assert page["id"] == name
