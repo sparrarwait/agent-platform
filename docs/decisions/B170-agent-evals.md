@@ -1,6 +1,6 @@
 # B170 to B172: Testing the agents, `ops` first
 
-- **Status:** Proposed. These are provisional settings that Chris can change by pull request.
+- **Status:** Agreed (signed off 2026-12-23)
 - **Date:** 2026-12-23
 
 ## Context
