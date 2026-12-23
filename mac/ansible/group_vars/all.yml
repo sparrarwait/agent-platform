@@ -19,6 +19,8 @@ deploy_root: /opt/agent-platform
 log_dir: /var/log/agent-platform
 # The learning area (B181): one page, opened in a browser.
 learning_page_path: /Users/Shared/How the platform works.html
+# The home page (B195), in the same folder, because it links to the learning area by name.
+home_page_path: /Users/Shared/Platform home.html
 homebrew_prefix: /opt/homebrew
 python_bin: "{{ homebrew_prefix }}/bin/python3.12"
 # Root-owned virtual environment for code with third-party dependencies (decision B81).

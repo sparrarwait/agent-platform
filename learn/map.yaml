@@ -170,7 +170,7 @@ parts:
     what: Everything on this map is built from files on GitHub. A change is proposed, tested and merged there, then installed on the Mac by a playbook, which is a script that sets the machine up the same way every time.
     without: No one could say for certain how the platform was set up, or rebuild it.
     decisions: [B2, B3, B22, B62]
-    covers: {roles: [learning]}
+    covers: {roles: [learning, home]}
 
   - id: network
     name: The private network

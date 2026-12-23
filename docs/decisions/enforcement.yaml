@@ -913,6 +913,17 @@ B188:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
     - test_appliance.py::test_platformd_is_told_who_is_calling_and_uses_it_only_for_its_log
+B195:
+  state: built
+  tests:
+    - test_home.py::test_every_dashboard_report_page_and_guide_has_a_link
+    - test_home.py::test_every_agent_that_is_on_has_a_link_to_its_work
+    - test_home.py::test_every_port_on_the_mac_has_a_link_or_a_reason
+    - test_home.py::test_every_link_is_shown_and_leads_somewhere_safe
+    - test_home.py::test_a_link_to_something_that_is_gone_stops_the_build
+    - test_home.py::test_only_the_reports_address_leaves_vault
+    - test_home.py::test_the_mac_gets_the_page_built_from_its_own_checkout
+  review: A person checks that a link to a website outside the platform still opens.
 B190:
   state: built
   tests:

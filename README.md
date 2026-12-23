@@ -113,6 +113,17 @@ To look at a change before it is installed:
 uv run python -m agent_platform.learning.build --out /tmp/learning.html && open /tmp/learning.html
 ```
 
+## Finding everything
+
+The home page links to all there is to see: the latest from each agent, the reports, the dashboards,
+the guides and the accounts. The playbook puts it on the Mac as `/Users/Shared/Platform home.html`
+(B195). Anything new that can be opened gets a line in [home/links.yaml](home/links.yaml) in the same
+pull request, and CI refuses one that has been left out. To look at a change before it is installed:
+
+```sh
+uv run python -m agent_platform.home.build page --out /tmp/home.html && open /tmp/home.html
+```
+
 ## Standards
 
 NIST and NCSC controls (CSF 2.0, SSDF, SP 800-53, AI RMF, Cyber Essentials, Cloud Security

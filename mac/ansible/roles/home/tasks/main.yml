@@ -1,0 +1,55 @@
+# The home page (decision B195): links to everything there is to see. Made from the checkout being
+# installed, so it changes with every install. It has no service behind it.
+
+# The address names our database, so it isn't in this repository. The code that reads it prints the
+# address alone, never the password beside it in Vault.
+- name: Read the reporting app's address from Vault
+  ansible.builtin.command:
+    argv:
+      - "{{ venv_python }}"
+      - -E
+      - -s
+      - -m
+      - agent_platform.home.build
+      - report-host
+      - --settings
+      - "{{ oci_dir }}/platform-secrets.json"
+    chdir: "{{ deploy_root }}/lib"
+  environment:
+    HOME: "{{ platform_home }}"
+    PATH: "{{ homebrew_prefix }}/bin:/usr/bin:/bin"
+  become: true
+  become_user: "{{ platform_user }}"
+  register: home_report_host
+  changed_when: false
+  check_mode: false
+  # Without it the page says why the report's links are missing. That isn't worth stopping an install.
+  failed_when: false
+  when: oci_configured
+
+- name: Build the home page from this checkout
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -m
+      - agent_platform.home.build
+      - page
+      - --report-host
+      - "{{ home_report_host.stdout | default('') }}"
+      - --out
+      - "-"
+  environment:
+    PYTHONPATH: "{{ playbook_dir }}/../../src"
+  register: home_page
+  changed_when: false
+  check_mode: false
+
+# Owned by root, so no other account can send its links somewhere else.
+- name: Put it where any account on this Mac can open it
+  ansible.builtin.copy:
+    content: "{{ home_page.stdout }}\n"
+    dest: "{{ home_page_path }}"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
