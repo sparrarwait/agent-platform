@@ -186,9 +186,9 @@ class Appliance:
                            {"kind": kind, "since": since.isoformat(), "limit": limit}, signed=True)
         return answer["events"], answer["left_out"]
 
-    def record(self, kind: str, payload: dict[str, Any]) -> int:
+    def record(self, kind: str, payload: dict[str, Any], timeout: float = 30) -> int:
         return self.call(SERVICE_PORT, "POST", "/platform/journal/events",
-                         {"kind": kind, "payload": payload}, signed=True)["seq"]
+                         {"kind": kind, "payload": payload}, signed=True, timeout=timeout)["seq"]
 
     def note(self, title: str, text: str) -> None:
         self.call(SERVICE_PORT, "POST", "/platform/notes", {"title": title, "text": text}, signed=True)

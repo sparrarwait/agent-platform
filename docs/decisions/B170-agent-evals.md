@@ -1,4 +1,4 @@
-# B170 to B172: Testing the agents, `ops` first
+# B170 to B173: Testing the agents, `ops` first
 
 - **Status:** Agreed (signed off 2026-12-23)
 - **Date:** 2026-12-23
@@ -19,6 +19,7 @@ switch for runaway spend.
 - **B170:** the agent's own code runs on frozen days, and both the answer and the path are marked.
 - **B171:** code does the marking, never another model.
 - **B172:** pull requests run the cases without a model; the Mac runs them with one every night.
+- **B173:** code picks up to three real runs a week as new cases, and Chris approves them.
 
 ### What is tested where
 
@@ -41,10 +42,19 @@ Add the day to [ops-eval.yaml](../../config/ops-eval.yaml), whose first lines ex
 Rewrite log lines without private details first, because the repository is public. Give it one
 good answer and the bad one you want caught.
 
+### New cases from real runs
+
+1. `ops` journals the evidence it read for each urgent alert, beside its answer.
+2. Once a week the nightly job picks up to three runs and writes the pick to the journal.
+3. On the Mac, `python -m agent_platform.evals.propose --journal <journal>` prints them as drafts.
+4. Claude Code rewrites each draft without private details, adds the right answer and a wrong
+   one, and opens one pull request for Chris.
+
+Only urgent alerts are picked. A digest keeps its facts, but as finished text that can't be
+replayed through the agent's queries.
+
 ### Not in this step
 
-- **New cases from real runs.** `ops` records its answer but not the evidence it saw for an
-  urgent alert, so a real run can't be frozen yet.
 - **Claude's answers.** Claude writes most notes on urgent alerts, so this matters. It costs
   about 1 cent a case and needs its own spending limit.
 - **A held-out set.** The investment agents need cases that whoever tunes them never sees. `ops`
