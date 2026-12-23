@@ -1,0 +1,56 @@
+# The architecture scout (decisions B210 to B213). The repo is public, so the people on its map are never named here.
+version: 1
+
+# The map's size, and how many people may join it in a month once the first map exists.
+most_people: 200
+most_new_people: 10
+
+# How many talks, papers, posts and releases the Mac's own model reads in a month, one at a time.
+most_read: 60
+
+# Software we run or are watching, as GitHub names it. Only its release notes are read.
+releases: [envoyproxy/envoy, open-policy-agent/opa, BerriAI/litellm, vllm-project/vllm-metal, langchain-ai/langgraph]
+
+# What we already do in each area. Every suggestion is compared with this, and must name one of the
+# decisions. A test fails if one of them is no longer in force.
+parts:
+  design:
+    name: Agent design
+    ours: How our agents are built
+    what: Each agent runs in its own sealed container, starts fresh every run, does one narrow job in plain code, and calls a model only for the part that needs one. No agent framework is used.
+    decisions: [B42, B47, B114]
+  security:
+    name: Agent security
+    ours: Gateway, identity and threat cards
+    what: Every agent has a one-hour certificate and can reach only the sites and services on its list. Web pages are treated as hostile. Each agent is checked against ten known risks before it goes live, and one switch stops them all.
+    decisions: [B49, B151, B155]
+  evals:
+    name: Testing agents
+    ours: Nightly agent tests
+    what: Real past days are replayed against an agent every night and marked by code. A change to a prompt or model has to do at least as well before it is used.
+    decisions: [B170, B171, B173]
+  context:
+    name: Context and memory
+    ours: Limits on what a model reads
+    what: Every model call has a token limit. A model sees small, dated pieces that say where they came from, and one agent hands another a short record rather than whole documents.
+    decisions: [B113, B115, B117]
+  local:
+    name: Local models
+    ours: The Mac's own model
+    what: One open model of about 8 billion parameters runs on a Mac mini and does most of the work for free. Our own tests chose it. Memory on the Mac is tight.
+    decisions: [B54, B118]
+  coding:
+    name: Coding agents
+    ours: How the platform gets built
+    what: Claude Code writes each change, automatic tests check it, and it goes in through a reviewed pull request. Every decision is written down with a test that proves it.
+    decisions: [B47, B155]
+  training:
+    name: Models and training
+    ours: Nothing yet
+    what: We use models and don't train them. What matters here is a better small model we could run, or a new way models fail.
+    decisions: [B54]
+  finance:
+    name: AI in finance
+    ours: Strategy tests and Trading 212
+    what: Trading strategies are plain rules, tested on past prices with a check against luck, then on a practice account. Limits in code sit between any agent and an order.
+    decisions: [B137, B147]
