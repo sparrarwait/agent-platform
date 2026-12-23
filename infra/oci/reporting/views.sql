@@ -22,7 +22,8 @@ CREATE OR REPLACE VIEW reporting.database_use AS
 SELECT (SELECT ROUND(SUM(value) / 1e6, 2) FROM sys.v_$con_sys_time_model
          WHERE stat_name IN ('DB CPU', 'background cpu time')) AS cpu_seconds,
        (SELECT TO_NUMBER(value) FROM sys.v_$parameter WHERE name = 'cpu_count') AS cpus,
-       (SELECT SUM(bytes) FROM sys.dba_data_files) AS storage_bytes
+       -- Not Oracle's own sample data, which is about 200 GB and isn't ours.
+       (SELECT SUM(bytes) FROM sys.dba_data_files WHERE tablespace_name != 'SAMPLESCHEMA') AS storage_bytes
   FROM dual;
 
 GRANT READ ON reporting.load_status TO reporting_reader;
