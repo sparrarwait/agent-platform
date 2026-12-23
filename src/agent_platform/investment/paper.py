@@ -252,7 +252,16 @@ def ask_database(settings: Path) -> bytes:
     return database.ask(*database.login(secret), PASSED)
 
 
-def advance(journal: Journal, folder: Path, ask: Callable[[], bytes]) -> tuple[str, dict[str, dict[str, Any]]]:
+def before_the_next_open(day: str, now: datetime) -> bool:
+    """Whether what is decided on `day`'s prices can still be traded at the next open. After a
+    holiday the market opens later than this says, which only makes a new portfolio wait a day."""
+    after = date.fromisoformat(day) + timedelta(days=1)
+    while after.weekday() >= 5:
+        after += timedelta(days=1)
+    return now < datetime(after.year, after.month, after.day, 9, 30, tzinfo=daily_prices.NEW_YORK)
+
+
+def advance(journal: Journal, folder: Path, ask: Callable[[], bytes], now: datetime) -> tuple[str, dict[str, dict[str, Any]]]:
     """Work through every day that has arrived. Returns a line for the log and the portfolios."""
     current = books(journal)
     done = min((b["day"] for b in current.values()), default=None)  # they differ if the last run was cut short
@@ -275,7 +284,10 @@ def advance(journal: Journal, folder: Path, ask: Callable[[], bytes]) -> tuple[s
         if not arrived(m, day, holding):
             note = f"; {m.days[day]} isn't complete yet"
             break
-        if day == len(m.days) - 1:  # a new portfolio starts today, never in the past
+        # A new portfolio never starts in the past: its first purchases must still be to come.
+        if day == len(m.days) - 1 and not before_the_next_open(m.days[day], now):
+            note = "; too late in the day for a new portfolio, so any new one starts with the next day's prices"
+        elif day == len(m.days) - 1:
             if FIRST_BOOK not in current:
                 current[FIRST_BOOK] = opening(Settings())
             try:
@@ -337,7 +349,7 @@ def main(argv: list[str] | None = None, ask: Callable[[Path], bytes] = ask_datab
             print(f"{at} the kill switch is on; the missed days are worked through afterwards")
             return 0
         with Journal(args.journal) as journal:
-            line, current = advance(journal, args.folder, lambda: ask(args.settings))
+            line, current = advance(journal, args.folder, lambda: ask(args.settings), datetime.now(UTC))
         record(args.textfile_dir, current)
     except (PaperError, prices.PriceError, OSError, ValueError, KeyError) as exc:
         print(f"{at} FAIL  {type(exc).__name__}: {exc}", file=sys.stderr)

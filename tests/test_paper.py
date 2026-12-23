@@ -124,6 +124,12 @@ def put(folder: Path, series: dict[str, list[dict]], until: int, skip: tuple[str
         prices.save(folder / f"{t}.csv.gz", full, "x")
 
 
+def go(journal, folder, ask):
+    """The job, the morning after the newest prices."""
+    newest = daily_prices.newest_day(folder / "SPY.csv.gz")
+    return paper.advance(journal, folder, ask, datetime(newest.year, newest.month, newest.day, tzinfo=UTC) + timedelta(hours=34))
+
+
 def answer(*settings: Settings) -> bytes:
     rows = [{"question_id": "stop", "variant_id": n} | dict(zip(RANGES, astuple(s), strict=True))
             for n, s in enumerate(settings, 7)]
@@ -139,12 +145,12 @@ def journal(tmp_path):
 def test_each_day_is_worked_through_once_and_a_missed_one_later(tmp_path, journal, series):
     folder = tmp_path / "prices"
     put(folder, series, 600)
-    line, current = paper.advance(journal, folder, lambda: answer())
+    line, current = go(journal, folder, lambda: answer())
     assert list(current) == [paper.FIRST_BOOK] and current[paper.FIRST_BOOK]["day"] == DAYS[599], line
-    assert "nothing newer" in paper.advance(journal, folder, lambda: answer())[0]
+    assert "nothing newer" in go(journal, folder, lambda: answer())[0]
     put(folder, series, 603)
     better = Settings(stop=10)
-    paper.advance(journal, folder, lambda: answer(better, Settings()))
+    go(journal, folder, lambda: answer(better, Settings()))
     events = [e.payload for e in journal.events(kind=paper.KIND)]
     assert [(e["book"], e["day"]) for e in events] == [
         ("starting-rules", DAYS[599]), ("starting-rules", DAYS[600]), ("starting-rules", DAYS[601]),
@@ -152,10 +158,25 @@ def test_each_day_is_worked_through_once_and_a_missed_one_later(tmp_path, journa
     assert events[-1]["settings"] == list(astuple(better))
 
 
+def test_a_new_portfolio_waits_if_the_next_open_has_passed(tmp_path, journal, series):
+    folder = tmp_path / "prices"
+    put(folder, series, 600)
+    line, current = paper.advance(journal, folder, lambda: answer(), datetime.fromisoformat(DAYS[600] + "T19:30:00+00:00"))
+    assert not current and "too late" in line and not list(journal.events())
+    assert go(journal, folder, lambda: answer())[1]
+
+
+def test_the_next_open_skips_the_weekend_and_follows_new_yorks_clock():
+    assert paper.before_the_next_open("2026-12-22", datetime(2026, 12, 23, 14, 29, tzinfo=UTC))
+    assert not paper.before_the_next_open("2026-12-22", datetime(2026, 12, 23, 14, 30, tzinfo=UTC))
+    assert paper.before_the_next_open("2026-12-25", datetime(2026, 12, 28, 14, 29, tzinfo=UTC))
+    assert not paper.before_the_next_open("2026-07-01", datetime(2026, 7, 2, 13, 30, tzinfo=UTC))
+
+
 def test_a_run_cut_short_is_finished_by_the_next(tmp_path, journal, series, monkeypatch):
     folder = tmp_path / "prices"
     put(folder, series, 600)
-    paper.advance(journal, folder, lambda: answer(Settings(stop=10)))
+    go(journal, folder, lambda: answer(Settings(stop=10)))
     put(folder, series, 601)
     real, calls = paper.step, []
 
@@ -167,9 +188,9 @@ def test_a_run_cut_short_is_finished_by_the_next(tmp_path, journal, series, monk
 
     monkeypatch.setattr(paper, "step", fails_second)
     with pytest.raises(OSError):
-        paper.advance(journal, folder, lambda: answer())
+        go(journal, folder, lambda: answer())
     monkeypatch.setattr(paper, "step", real)
-    paper.advance(journal, folder, lambda: answer())
+    go(journal, folder, lambda: answer())
     got = sorted((e.payload["book"], e.payload["day"]) for e in journal.events(kind=paper.KIND))
     assert got == [(b, d) for b in ("starting-rules", "variant-7") for d in (DAYS[599], DAYS[600])]
 
@@ -177,9 +198,9 @@ def test_a_run_cut_short_is_finished_by_the_next(tmp_path, journal, series, monk
 def test_nothing_is_decided_on_half_a_day(tmp_path, journal, series):
     folder = tmp_path / "prices"
     put(folder, series, 600)
-    paper.advance(journal, folder, lambda: answer())
+    go(journal, folder, lambda: answer())
     put(folder, series, 601, skip=tuple(f"S{n:02}" for n in range(1, 20)))
-    line, current = paper.advance(journal, folder, lambda: answer())
+    line, current = go(journal, folder, lambda: answer())
     assert "isn't complete" in line and current[paper.FIRST_BOOK]["day"] == DAYS[599]
 
 
@@ -190,7 +211,7 @@ def test_an_unreachable_database_only_delays_new_portfolios(tmp_path, journal, s
     def down():
         raise paper.database.CheckError("the database could not be reached")
 
-    line, current = paper.advance(journal, folder, down)
+    line, current = go(journal, folder, down)
     assert list(current) == [paper.FIRST_BOOK] and "could not be reached" in line
 
 
@@ -210,7 +231,7 @@ def test_only_a_finished_question_that_beat_luck_counts():
 def test_the_trading_212_count_never_sees_a_paper_portfolio(tmp_path, journal, series):
     folder = tmp_path / "prices"
     put(folder, series, 600)
-    paper.advance(journal, folder, lambda: answer())
+    go(journal, folder, lambda: answer())
     assert {e.kind for e in journal.events()} == {paper.KIND} and clean_streak(journal, "demo") == 0
     tree = ast.parse((ROOT / "src/agent_platform/investment/paper.py").read_text())
     imported = {a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
@@ -252,7 +273,7 @@ def test_the_mac_runs_it_hourly_with_the_same_switch_as_the_prices():
 def test_the_numbers_for_grafana(tmp_path, journal, series):
     folder = tmp_path / "prices"
     put(folder, series, 600)
-    _, current = paper.advance(journal, folder, lambda: answer())
+    _, current = go(journal, folder, lambda: answer())
     paper.record(tmp_path, current)
     text = (tmp_path / "paper.prom").read_text()
     assert 'platform_paper_return{book="starting-rules"} 0.0' in text and "platform_paper_refused_orders 0.0" in text
