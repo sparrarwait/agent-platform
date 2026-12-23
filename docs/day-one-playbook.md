@@ -132,7 +132,7 @@ build.
 | | 4.5 `ops` agent | B47, B103, B104, B150, B151 | deployed |
 | | 4.6 Hourly log check and causes for smaller alerts | B152, B153 | planned |
 | | 4.7 Test cases for `ops` | B170 to B174 | built |
-| 5 Security check | 5.1 Threat model and incident plan | B6, B59, B155 | built |
+| 5 Security check | 5.1 Threat model and incident plan | B6, B59, B155 to B157 | deployed |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160 to B163 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
@@ -425,3 +425,4 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-23 | 2.4 | The 22 December fix for Alloy wasn't finished: Prometheus scraped it, but `ScrapeTargetDown` names its jobs and left Alloy out, so it could still have stopped without an alert. Found while turning setup day's faults into test cases | Alloy is named now, and a test lists any scraped job that has no alert (only Loki) | No |
 | 2026-12-23 | 5.1 | The threat model and incident plan are written, with a card each agent has to pass before it goes live (B155). Reading the code for them found six open items. The first: the gateway's refusals never reach Grafana and are lost when a container is replaced | Listed in [the threat model](threat-model.md#open-items) with when each starts to matter. B156 and B157 answer penetration testing (X1) and outgoing traffic (X3), and B157 fixes the first item | No |
 | 2026-12-23 | 5.2 | The compliance report was wrong both ways. Six controls counted as met rested on trading rules that aren't built, four gaps described alerts and prompt records that exist, and nine decisions proven on the Mac or in CI were still marked built | Corrected from this log. Now 82 of 128 decisions are deployed, and 92 of the 97 met controls rest only on those. CI refuses a met control that rests on a planned decision, and the report names what each of the others waits for | No |
+| 2026-12-23 | 5.1 | Passed on the Mac, apart from the quiet night: with the kill switch on, `scripts/gateway-test.sh` passed, and Loki held 8 refusals from 08:49 to 08:56, one a minute, all `ops` asking for alerts. They stopped when the switch went off. The gateway counted about 62 in the same 3 hours; the rest fit the time the switch was on that morning, before this log was installed | B156 and B157 marked deployed. The gateway test's own attempts never show in the log, because they are dropped before they become requests | No |
