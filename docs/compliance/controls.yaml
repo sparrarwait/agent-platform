@@ -203,7 +203,7 @@ controls:
     title: Log records are generated and made available for continuous monitoring
     status: partial
     decisions: [B8, B39]
-    gap: The Mac's own logs reach Loki. The gateway's refusals join them once B157 is installed. Oracle's audit logs are not pulled anywhere.
+    gap: The Mac's own logs reach Loki. So do the gateway's refusals (B157). Oracle's audit logs are not pulled anywhere.
   - id: CSF:PR.PS-05
     title: Installation and execution of unauthorised software are prevented
     status: met
