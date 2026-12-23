@@ -121,7 +121,7 @@ the guides and the accounts. The playbook puts it on the Mac as `/Users/Shared/P
 pull request, and CI refuses one that has been left out. To look at a change before it is installed:
 
 ```sh
-uv run python -m agent_platform.home.build page --out /tmp/home.html && open /tmp/home.html
+uv run python -m agent_platform.home.build --out /tmp/home.html && open /tmp/home.html
 ```
 
 ## Standards

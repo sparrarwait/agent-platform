@@ -921,7 +921,6 @@ B195:
     - test_home.py::test_every_port_on_the_mac_has_a_link_or_a_reason
     - test_home.py::test_every_link_is_shown_and_leads_somewhere_safe
     - test_home.py::test_a_link_to_something_that_is_gone_stops_the_build
-    - test_home.py::test_only_the_reports_address_leaves_vault
     - test_home.py::test_the_mac_gets_the_page_built_from_its_own_checkout
   review: A person checks that a link to a website outside the platform still opens.
 B190:

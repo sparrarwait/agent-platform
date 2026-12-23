@@ -13,7 +13,6 @@ import yaml
 
 from agent_platform.home import build
 from agent_platform.identity import registry as registry_mod
-from agent_platform.secrets import fetch
 
 ROOT = Path(__file__).resolve().parent.parent
 HOST = "example.adb.uk-london-1.oraclecloudapps.com"
@@ -83,7 +82,7 @@ def test_an_agent_that_is_off_is_not_shown():
 
 def test_without_the_reports_address_the_page_says_so():
     page = build.page(None)
-    assert "couldn&#x27;t read the report&#x27;s address" in page
+    assert "report_host isn&#x27;t set" in page
     assert "/ords/" not in page and len(hrefs(page)) == len(hrefs(PAGE)) - len(build.report_pages())
 
 
@@ -91,32 +90,18 @@ def test_the_page_needs_no_network():
     assert "<script" not in PAGE and "src=" not in PAGE and "@import" not in PAGE and "url(" not in PAGE
 
 
-def test_only_the_reports_address_leaves_vault(monkeypatch, capsys, tmp_path):
-    monkeypatch.setattr(fetch, "load_settings", lambda _path: None)
-    made_up = "Ab1" * 5
-    secret = json.dumps({"host": HOST, "password": made_up}).encode()
-    monkeypatch.setattr(fetch, "fetch_secret", lambda *_args: secret)
-    assert build.main(["report-host", "--settings", str(tmp_path)]) == 0
-    assert capsys.readouterr() == (f"{HOST}\n", "")
-    monkeypatch.setattr(fetch, "fetch_secret", lambda *_args: secret.replace(b".com", b".evil"))
-    assert build.main(["report-host", "--settings", str(tmp_path)]) == 1
-    out = capsys.readouterr()
-    assert out.out == "" and made_up not in out.err
-
-
 def test_the_mac_gets_the_page_built_from_its_own_checkout():
     ansible = ROOT / "mac/ansible"
-    ask, make, put = yaml.safe_load((ansible / "roles/home/tasks/main.yml").read_text())
-    assert ask["become_user"] == "{{ platform_user }}" and ask["failed_when"] is False
+    make, put = yaml.safe_load((ansible / "roles/home/tasks/main.yml").read_text())
     argv = make["ansible.builtin.command"]["argv"]
 
     def printed(host: str) -> str:
-        filled = [host if "home_report_host" in a else a for a in argv[1:]]
+        filled = [host if "report_host" in a else a for a in argv[1:]]
         return subprocess.run([sys.executable, *filled], capture_output=True, text=True, check=True,
                               env={"PYTHONPATH": str(ROOT / "src"), "PATH": "/usr/bin:/bin"}).stdout
 
     assert printed(HOST) == build.page(HOST, as_of=build.last_change()) + "\n"
-    assert "couldn&#x27;t read" in printed("")
+    assert "report_host isn&#x27;t set" in printed("")
     file = put["ansible.builtin.copy"]
     assert (file["owner"], file["mode"]) == ("root", "0644")
     settings = yaml.safe_load((ansible / "group_vars/all.yml").read_text())

@@ -1,14 +1,13 @@
 """Build the home page: links to everything the platform has to show (B195).
 
-    python -m agent_platform.home.build page --out home.html [--report-host HOST]
-    python -m agent_platform.home.build report-host --settings FILE
+    python -m agent_platform.home.build --out home.html [--report-host HOST]
 
 The links are written in home/links.yaml. Each one is looked up in the thing it points to, so a
 dashboard, panel, report page or guide that has been renamed or removed stops the build. The page
 is a single file with no server and no network requests.
 
 The reporting app's address names our database, so it stays out of this public repository. On the
-Mac, `report-host` reads it from Vault with the Mac's own identity and prints it, and nothing else.
+Mac it comes from the git-ignored host_vars, like the watchman's address.
 """
 
 from __future__ import annotations
@@ -17,7 +16,6 @@ import argparse
 import json
 import re
 import subprocess
-import sys
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -30,7 +28,6 @@ from agent_platform.compliance import ROOT
 from agent_platform.identity import registry as registry_mod
 from agent_platform.identity.registry import Registry
 from agent_platform.reporting import check
-from agent_platform.secrets import fetch
 
 HOME = ROOT / "home"
 DASHBOARDS = ROOT / "mac/monitoring/grafana/dashboards"
@@ -99,8 +96,8 @@ def section(title: str, note: str, shown: list[tuple[dict[str, Any], str | None]
         f"<b>{escape(link['name'])}</b><span>{escape(link['what'])}</span></a></li>"
         for link, url in shown if url)
     if any(url is None for _, url in shown):
-        note = "These links are missing, because the last install couldn't read the report's address from " \
-               "Vault. Run the playbook again to bring them back."
+        note = "These links are missing, because report_host isn't set in the Mac's own settings file, " \
+               "mac/ansible/host_vars/localhost.yml."
     return (f"<section><h2>{escape(title)}</h2>" + (f'<p class="note">{escape(note)}</p>' if note else "")
             + (f"<ul>\n{items}\n</ul>" if items else "") + "</section>")
 
@@ -130,27 +127,11 @@ def last_change() -> datetime | None:
     return datetime.fromisoformat(out) if out else None
 
 
-def report_host(settings: Path, runner: fetch.Runner = fetch.run_command) -> str:
-    host, _password = check.login(fetch.fetch_secret(fetch.REPORTING_READER, fetch.load_settings(settings), runner))
-    return host
-
-
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    commands = parser.add_subparsers(dest="command", required=True)
-    make = commands.add_parser("page")
-    make.add_argument("--out", required=True, help="write the page here, or - to print it")
-    make.add_argument("--report-host", default="", help="the reporting app's address; leave out if not known")
-    ask = commands.add_parser("report-host")
-    ask.add_argument("--settings", type=Path, required=True)
+    parser.add_argument("--out", required=True, help="write the page here, or - to print it")
+    parser.add_argument("--report-host", default="", help="the reporting app's address; leave out if not known")
     args = parser.parse_args(argv)
-    if args.command == "report-host":
-        try:
-            print(report_host(args.settings))
-        except (check.CheckError, fetch.SecretError, OSError, ValueError) as exc:
-            print(f"FAIL  {exc}", file=sys.stderr)
-            return 1
-        return 0
     if args.report_host and not check.HOST.fullmatch(args.report_host):
         parser.error("--report-host must be a database address ending .oraclecloudapps.com")
     made = page(args.report_host or None, as_of=last_change())
@@ -159,8 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         Path(args.out).write_text(made)
         print(f"wrote {args.out}")
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
