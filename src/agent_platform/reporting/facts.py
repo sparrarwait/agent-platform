@@ -104,7 +104,7 @@ def models(root: Path, reg: registry.Registry) -> dict[str, list[dict]]:
     held = catalogue.load(root / "config" / "models.yaml")
     catalogue.check_agents(held, reg)
     # A score only compares with others from the same questions, so the page says which are today's.
-    questions = {"short-questions": compare.load_suite(root / "config" / "model-eval.yaml").sha256}
+    questions = {t: compare.load_test(t, root / "config").sha256 for t in compare.TESTS}
     standing = {a.name: catalogue.standing(held, a) for a in reg.agents.values() if a.live}
     return {
         "models": [{**m, "checked": m["checked"].isoformat()} for m in held.models],

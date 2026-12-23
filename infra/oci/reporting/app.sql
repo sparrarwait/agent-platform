@@ -308,7 +308,7 @@ SELECT a.place, INITCAP(REPLACE(a.name, '-', ' ')) AS agent, UPPER(SUBSTR(a.area
 -- the newest run of each model on each version of a test.
 CREATE OR REPLACE VIEW reporting.app_model_scores AS
 WITH runs AS (
-  SELECT 'short-questions' AS test, JSON_VALUE(payload, '$.model') AS weights, JSON_VALUE(payload, '$.suite_sha256') AS questions,
+  SELECT NVL(JSON_VALUE(payload, '$.test'), 'short-questions') AS test, JSON_VALUE(payload, '$.model') AS weights, JSON_VALUE(payload, '$.suite_sha256') AS questions,
          JSON_VALUE(payload, '$.summary.passed' RETURNING NUMBER) AS passed, JSON_VALUE(payload, '$.summary.total' RETURNING NUMBER) AS total,
          JSON_VALUE(payload, '$.summary.tokens_per_s' RETURNING NUMBER) AS speed, seq, event_at
     FROM reporting.journal_events WHERE kind = 'model.eval'

@@ -180,6 +180,24 @@
     daemon_name: eval-ops
     daemon_template: "{{ playbook_dir }}/roles/agents/templates/eval-ops.plist.j2"
 
+# The same for the agents that read the web, on made-up texts (B217).
+- name: The web-reading agents' test cases
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../config/readers-eval.yaml"
+    dest: "{{ deploy_root }}/config/readers-eval.yaml"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+
+- name: Test the web-reading agents every night
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: eval-readers
+    daemon_template: "{{ playbook_dir }}/roles/agents/templates/eval-readers.plist.j2"
+
 - name: Daily check of the Trading 212 demo account (B160)
   ansible.builtin.include_role:
     name: common

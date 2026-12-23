@@ -512,7 +512,7 @@ B118:
   state: planned
   tests:
     - test_ops_agent.py::test_a_call_is_recorded_with_its_tokens_cost_and_hash
-  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. Still to build are the long-context cases in config/model-eval.yaml and the budget-fill digest alert.
+  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. The long documents are built (B217). Still to build is the budget-fill digest alert.
 B119:
   state: deployed
   tests:
@@ -995,3 +995,12 @@ B216:
     - test_models_catalogue.py::test_the_registry_names_the_models_that_are_really_running
     - test_models_catalogue.py::test_a_mistake_in_the_registry_is_refused
     - test_reporting_app.py::test_the_model_registry_reaches_the_app_without_typed_scores
+B217:
+  state: built
+  tests:
+    - test_models_compare.py::test_exact_instructions_are_a_sample_of_ifeval_with_every_rule_in_use
+    - test_models_compare.py::test_each_rule_is_marked_by_code
+    - test_models_compare.py::test_long_documents_hide_one_fact_at_three_depths_with_and_without_similar_ones
+    - test_readers_eval.py::test_every_bad_answer_is_caught
+    - test_readers_eval.py::test_a_nightly_run_scores_each_agent_apart
+    - test_models_catalogue.py::test_the_agents_that_read_the_web_have_a_test_for_each_of_their_jobs

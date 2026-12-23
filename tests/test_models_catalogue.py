@@ -9,7 +9,7 @@ import yaml
 from test_mac_ansible import VARS
 
 from agent_platform.appliance import render
-from agent_platform.evals import ops
+from agent_platform.evals import ops, readers
 from agent_platform.identity import registry
 from agent_platform.models import catalogue
 
@@ -49,7 +49,7 @@ def test_whether_an_agent_keeps_to_the_principle_is_worked_out():
 def test_the_live_agents_as_they_stand():
     """Changes when a job gains a test or moves, which is the point."""
     now = {a.name: catalogue.standing(HELD, a)[0] for a in REG.agents.values() if a.live}
-    assert now == {"ops": catalogue.MEETS, "crazy-dave": catalogue.MEETS, "news": catalogue.NOT_YET,
+    assert now == {"ops": catalogue.MEETS, "crazy-dave": catalogue.MEETS, "news": catalogue.MEETS,
                    "chaos": catalogue.NO_MODEL, "execution": catalogue.NO_MODEL}
 
 
@@ -68,6 +68,12 @@ def test_jobs_with_the_ops_test_are_jobs_it_covers():
     covered = {c.job for c in ops.load(registry.DEFAULT_PATH.parent / "ops-eval.yaml")}
     assert covered == {"triage", "digest", "drift"}
     assert sum(j["test"] == "ops-days" for j in HELD.jobs) == len(covered)
+
+
+def test_the_agents_that_read_the_web_have_a_test_for_each_of_their_jobs():
+    covered = {(c.agent, c.job) for c in readers.load(registry.DEFAULT_PATH.parent / "readers-eval.yaml")}
+    assert covered == {(agent, job) for agent, jobs in readers.JOBS.items() for job in jobs}
+    assert {j["test"] for j in HELD.jobs if j["agent"] in readers.JOBS} == {"news-days", "crazy-dave-days"}
 
 
 def test_tests_that_name_a_decision_name_a_real_one():

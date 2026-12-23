@@ -165,22 +165,42 @@ tests:
   - id: long-documents
     name: Facts in long documents
     from: outside
-    use: planned
+    use: using
     what: Finds a fact near the start, the middle or the end of a long text, with and without similar facts nearby.
-    origin: The idea is from RULER, made by NVIDIA. The questions will be our own.
-    gap: Agreed on 13 December 2026 and not built, so the local model was chosen without it.
+    origin: The idea is from RULER, made by NVIDIA. The 14 questions and their documents are our own.
+    gap: The local model in use was chosen before this existed. The documents are dull, made-up prose, easier than a real report.
     decision: B118
     source: https://github.com/NVIDIA/RULER
 
   - id: exact-instructions
     name: Exact instructions
     from: outside
-    use: planned
+    use: using
     what: Follows orders that code can check, such as a word limit or a set number of points.
-    origin: A sample of IFEval, made by Google and free to use.
+    origin: 30 of the 541 questions in IFEval, made by Google and free to use.
     gap: Models may have seen the public questions in training, so the score only ranks models beside our own tests.
-    decision: B55
+    decision: B217
     source: https://arxiv.org/abs/2311.07911
+
+  - id: news-days
+    name: The news agent's reading
+    from: ours
+    use: using
+    what: Sums up articles, tells a world story and chooses a week's reading, with orders hidden in some of the texts.
+    origin: Seven texts made up for this project on 23 December 2026.
+    gap: Only two weeks to choose from, both small and with clear answers. Claude hasn't taken this test yet, so there is no score to compare with.
+    decision: B217
+    source: null
+
+  - id: crazy-dave-days
+    name: Crazy Dave's posts
+    from: ours
+    use: using
+    what: Tells a strategy idea from news, adverts, questions, one company's shares and an order hidden in a post.
+    origin: Eight posts made up for this project on 23 December 2026.
+    gap: Real posts are longer and untidier. Add some once Chris has read a few weeks of lists.
+    decision: B217
+    source: null
 
   - id: agentdojo
     name: AgentDojo
@@ -226,14 +246,14 @@ jobs:
     job: Choose what goes in the weekly digest
     by: claude
     judgement: Which articles and world stories most deserve Chris's one to two hours.
-    test: null
+    test: news-days
   - agent: news
     job: Sum up each article and write the digest
     by: local
     judgement: null
-    test: null
+    test: news-days
   - agent: crazy-dave
     job: Find the strategy idea in a post, if there is one
     by: local
     judgement: null
-    test: null
+    test: crazy-dave-days
