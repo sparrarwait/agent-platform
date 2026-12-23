@@ -61,6 +61,11 @@ class BrokerGateway:
     # Ticker -> the largest quantity one order may buy or sell. Empty: no orders at all.
     max_quantity: dict[str, Decimal] = field(default_factory=dict)
 
+    @property
+    def orders_on(self) -> bool:
+        """The one switch for practice orders (B193)."""
+        return self.live and self.max_orders_per_day > 0 and bool(self.max_quantity)
+
 
 @dataclass(frozen=True)
 class Registry:

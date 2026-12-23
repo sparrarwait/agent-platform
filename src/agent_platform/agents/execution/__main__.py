@@ -2,6 +2,9 @@
 
 Started once a day by agent_platform.investment.daily. Exit codes: 0 ok, 2 halted and
 journalled, 3 the gateway refused it (the kill switch is probably on), 1 anything else.
+
+With `--names` it reads our tickers from standard input and prints which Trading 212 share each one
+is (B193). That run looks at the public list only, never the account, and writes nothing.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from agent_platform.agents import tunnel
 from agent_platform.agents.appliance import Appliance, ApplianceError, Identity, broker_request
 from agent_platform.agents.journal import RemoteJournal
 from agent_platform.identity import registry
+from agent_platform.investment import practice
 from agent_platform.investment.orderguard import EXECUTION
 from agent_platform.investment.run import RUN, run_once
 from agent_platform.investment.trading212 import HOST, Trading212Demo
@@ -56,8 +60,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--identity", type=Path, default=Path("/identity"))
     parser.add_argument("--secret", type=Path, default=Path("/secrets/t212.json"))
     parser.add_argument("--registry", type=Path, default=Path("/agent/config/agents.json"))
+    parser.add_argument("--names", action="store_true", help="match our tickers to Trading 212's and stop")
     args = parser.parse_args(argv)
-    gateway = registry.load(args.registry).broker_gateway.live
+    listed = registry.load(args.registry)
+    gateway = listed.broker_gateway.live
     appliance = Appliance(Identity(args.identity))
     journal = RemoteJournal(appliance, EXECUTION)
 
@@ -70,9 +76,21 @@ def main(argv: list[str] | None = None) -> int:
     try:
         appliance.identity.wait(60)
         engaged()
+        if args.names:
+            if gateway:
+                print("FAILED  the key is in the gateway now, which doesn't pass this list on", file=sys.stderr)
+                return 1
+            venue = Trading212Demo.from_secret_file(args.secret, transport=demo_transport(appliance.identity))
+            print(practice.names_file(venue.instruments(), sys.stdin.read().split()))
+            return 0
+        # Orders only for a written plan, only through the gateway, and only once switched on (B193).
+        waiting = practice.waiting(journal, datetime.now(UTC)) if listed.broker_gateway.orders_on else None
+        strategy = practice.FollowPlan(waiting, listed.broker_gateway.max_quantity, lambda: datetime.now(UTC)) \
+            if waiting else None
         try:
             if gateway:
-                venue = Trading212Demo.through_gateway(gateway_transport(appliance.identity))
+                venue = Trading212Demo.through_gateway(gateway_transport(appliance.identity),
+                                                       orders_enabled=strategy is not None)
             else:
                 venue = Trading212Demo.from_secret_file(args.secret, transport=demo_transport(appliance.identity))
         except VenueError as exc:
@@ -80,7 +98,10 @@ def main(argv: list[str] | None = None) -> int:
                                             "steps": [], "orders": []})
             print(f"HALTED  {exc}", file=sys.stderr)
             return 2
-        record = run_once(journal, venue, killswitch_engaged=engaged)
+        record = run_once(journal, venue, strategy=strategy, killswitch_engaged=engaged)
+    except VenueError as exc:  # only from --names: run_once journals its own
+        print(f"FAILED  {exc}", file=sys.stderr)
+        return 1
     except ApplianceError as exc:
         print(f"FAILED  {exc}", file=sys.stderr)
         return REFUSED if exc.status == 403 else 1

@@ -266,9 +266,13 @@ agents:
       ASI07:
         defence: >-
           It takes no instruction from another agent. In the journal it may write only its runs and
-          reconciliations, never an order.
+          reconciliations, and its orders only once practice orders are switched on (B193). The plan
+          it follows then is written by the Mac's own job, which no agent can do, and it checks every
+          order again itself.
         tests:
           - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
+          - test_practice.py::test_execution_may_record_orders_only_while_they_are_on
+          - test_practice.py::test_only_the_macs_own_job_can_write_a_plan
           - test_investment.py::test_a_halted_reconciliation_is_still_journalled
       ASI08:
         defence: >-

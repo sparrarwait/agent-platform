@@ -3,6 +3,7 @@ through the gateway, the journal through platformd, its container, and the Mac's
 
 from __future__ import annotations
 
+import io
 import json
 import socket
 import ssl
@@ -165,7 +166,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(tunnel, "request", lambda *a, **k: real(
         *a, **{"port": listener.getsockname()[1], "context": trusted, **k}))
     monkeypatch.setattr("agent_platform.investment.trading212.MIN_INTERVAL", dict.fromkeys(
-        ("summary", "positions", "orders", "history", "market"), 0))
+        ("summary", "positions", "orders", "history", "market", "instruments"), 0))
 
     def wait(self, seconds, sleep=None):
         AgentCertificates(tmp_path / "agents").refresh(issuer, datetime.now(UTC))
@@ -425,3 +426,34 @@ def test_once_the_gateway_makes_the_calls_the_agent_needs_no_key(world, monkeypa
     assert kinds(world) == ["reconcile.clean", "investment.run"] and world.connects == []
     assert {path for _, path, _, _ in asked} == set(world.broker.answers)
     assert all(m == "GET" and "Authorization" not in h and b is None for m, _, h, b in asked)
+
+
+# --- the one-off list of names (B193) ------------------------------------------------------------
+
+LIST = "/api/v0/equity/metadata/instruments"
+
+
+def test_the_list_of_names_comes_through_the_tunnel_and_leaves_no_trace(world, monkeypatch, capsys):
+    world.broker.answers[LIST] = [
+        {"ticker": "FB_US_EQ", "shortName": "META", "type": "STOCK", "currencyCode": "USD"}]
+    monkeypatch.setattr("sys.stdin", io.StringIO("SPY\nMETA\nGONE\n"))
+    assert agent.main([*world.args, "--names"]) == 0
+    printed = capsys.readouterr().out
+    assert yaml.safe_load(printed) == {"META": "FB_US_EQ"} and "1 of our 2 shares" in printed
+    assert [path for path, _ in world.broker.seen] == [LIST], "never the account"
+    assert world.connects == [f"{DEMO}:443"] and kinds(world) == [], "the seven-day count can't notice it"
+
+
+def test_the_kill_switch_stops_the_list_too(world, monkeypatch):
+    world.engaged = True
+    monkeypatch.setattr("sys.stdin", io.StringIO("META\n"))
+    assert agent.main([*world.args, "--names"]) == agent.REFUSED
+    assert world.broker.seen == []
+
+
+def test_the_script_asks_from_inside_the_container():
+    script = (ROOT / "scripts" / "practice-names.sh").read_text()
+    assert "t212.json" not in script
+    assert f"identity/request/{daily.REQUEST}" in script
+    compose = yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())
+    assert " ".join(compose["services"]["execution"]["command"]) + " --names" in script

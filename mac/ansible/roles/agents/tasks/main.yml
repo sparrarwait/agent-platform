@@ -180,6 +180,15 @@
     daemon_name: eval-ops
     daemon_template: "{{ playbook_dir }}/roles/agents/templates/eval-ops.plist.j2"
 
+- name: Practice orders, once they are switched on (B193)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: practice-orders
+    daemon_template: "{{ playbook_dir }}/roles/agents/templates/practice-orders.plist.j2"
+  when: appliance_missing | length == 0
+
 - name: Daily check of the Trading 212 demo account (B160)
   ansible.builtin.include_role:
     name: common
