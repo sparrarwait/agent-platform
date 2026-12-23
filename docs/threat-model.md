@@ -62,7 +62,7 @@ The [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owa
 
 | Risk | What it would look like here | What the platform does | What is left |
 |---|---|---|---|
-| ASI01 Agent Goal Hijack | An article tells `news` to praise a share | Raw web text never reaches a deciding agent, only short dated claims (B115, not built yet). Injection cases are in the model eval (B55) | A false claim in a real article |
+| ASI01 Agent Goal Hijack | An article tells an agent to praise a share | Raw web text never reaches a deciding agent, only short dated claims (B115, not built yet). Injection cases are in the model eval (B55) | A false claim in a real article |
 | ASI02 Tool Misuse and Exploitation | An agent uses an allowed route in a harmful way | Exact hosts and routes per agent (B47, B150), result sizes capped (B116), spend capped twice at $5 (B50) | An allowed website can still be sent data. Keep each list short |
 | ASI03 Identity and Privilege Abuse | A stolen certificate, or one agent posing as another | One-hour certificates from a key that can't leave the Mac's chip (B6), signed requests (B48), one broker agent at most | Whoever controls the `platform` account can issue certificates (B83) |
 | ASI04 Agentic Supply Chain Vulnerabilities | A poisoned package, image or model | Everything pinned by hash or digest and scanned (B12, B20, B42, B81). No agent installs plugins or tools while running | Model weights aren't pinned (open item 5) |

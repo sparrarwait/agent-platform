@@ -114,6 +114,101 @@ agents:
           the $5 caps would hold.
     before_live: []
 
+  news:
+    reviewed: 2026-12-23
+    access:
+      egress: [en.wikipedia.org, export.arxiv.org, latent.space, www.langchain.com]
+      services: [journal-own]
+      claude_budget_usd_month: 1
+      broker: false
+    untrusted_input: >-
+      Everything it reads: blog posts, paper abstracts and a Wikipedia page anyone can edit.
+    worst_case: >-
+      Chris reads a slanted or false sentence, or is sent to a poor article on a site already on
+      its list or to a source someone added to Wikipedia. It can waste up to its $1 of Claude. It
+      can't read anything private, message Chris, or touch money or the kill switch.
+    risks:
+      ASI01:
+        defence: >-
+          Each article is summed up alone, so one page can't steer how another is read. Claude
+          answers with IDs, and code supplies every title, link, date and reading time.
+        tests:
+          - test_news_agent.py::test_an_article_cannot_add_a_link_or_a_source_of_its_own
+          - test_news_agent.py::test_unknown_repeated_and_misplaced_choices_are_dropped
+          - test_news_agent.py::test_hidden_text_is_not_read
+        accepted: A page can still talk its way into the list, or colour the sentence about itself.
+      ASI02:
+        defence: >-
+          The models have no tools. Code asks four fixed sites for pages, follows no redirect and
+          opens at most 45 posts in a run; Envoy and OPA allow only those hosts.
+        tests:
+          - test_news_agent.py::test_any_other_address_is_refused_before_a_connection
+          - test_news_agent.py::test_a_redirect_or_an_error_is_never_followed
+          - test_news_agent.py::test_langchain_opens_a_bounded_number_of_pages
+      ASI03:
+        defence: >-
+          Its own one-hour certificate, and no secret: the share prices reach it as a file it can
+          only read. It can read back only its own journal events.
+        tests:
+          - test_platformd.py::test_an_agent_with_its_own_journal_only_sees_nothing_else
+          - test_identity.py::test_certificate_expires_after_one_hour
+          - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+      ASI04:
+        defence: >-
+          A pinned image, hash-checked packages, and prompts and code from reviewed pull requests,
+          all mounted read-only.
+        tests:
+          - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+        accepted: The local model's weights aren't pinned to a revision or hash.
+      ASI05:
+        defence: >-
+          Pages and answers are parsed, never run. A feed that declares its own XML entities is
+          refused, and the container has a read-only disk and no route but Envoy.
+        tests:
+          - test_news_agent.py::test_a_broken_or_booby_trapped_feed_is_refused
+          - test_news_agent.py::test_a_malformed_answer_is_never_repaired
+      ASI06:
+        defence: >-
+          Every run starts from nothing. All it takes from earlier digests is the addresses
+          already recommended, so as not to repeat them.
+        tests:
+          - test_news_agent.py::test_what_was_already_recommended_is_not_offered_again
+      ASI07:
+        defence: >-
+          It talks to no other agent, and its words are kept out of the log lines `ops` reads.
+        tests:
+          - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
+          - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
+      ASI08:
+        defence: >-
+          One run a week, three tries with Claude and then a digest without it. Nothing depends
+          on it, and the kill switch stops it part way.
+        tests:
+          - test_news_agent.py::test_after_three_bad_answers_the_digest_is_written_without_claude
+          - test_news_agent.py::test_the_kill_switch_stops_a_run
+      ASI09:
+        defence: >-
+          Every item links to its source, a comment with a number that wasn't in the source is
+          dropped, the prices come from code, and the digest says when something is missing.
+        tests:
+          - test_news_agent.py::test_a_number_that_was_not_shown_is_never_printed
+          - test_news_agent.py::test_old_prices_say_so
+          - test_news_agent.py::test_one_sites_trouble_does_not_stop_the_rest
+        accepted: A sentence with no number in it can still be wrong. Follow the link before relying on it.
+      ASI10:
+        defence: >-
+          Nothing it can reach changes anything but its own journal events, and its `live` switch
+          turns it off alone.
+        tests:
+          - test_news_agent.py::test_it_can_read_four_sites_and_write_its_own_journal_and_nothing_more
+          - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+        accepted: >-
+          Its $1 Claude share is checked by its own code, so if that code were taken over only
+          the $5 caps would hold.
+    before_live:
+      - Run scripts/gateway-test.sh on the Mac after the install that adds its four sites (B156).
+
   execution:
     reviewed: 2026-12-23
     access:

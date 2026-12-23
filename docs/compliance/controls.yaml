@@ -772,7 +772,7 @@ controls:
     title: Document your data, models and prompts
     status: partial
     decisions: [B54, B55, B119]
-    gap: Models and the ops agent's prompts are documented. Data sources (news, email) follow with the agents that read them.
+    gap: Models, prompts and the news agent's sources (B168) are documented. Email follows with the agent that reads it.
   - id: AICOP:9
     title: Conduct appropriate testing and evaluation
     status: met

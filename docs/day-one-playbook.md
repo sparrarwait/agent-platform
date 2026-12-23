@@ -138,7 +138,8 @@ build.
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
-| 7 Supporting agents | `news`, `newsletter`, more SRE agents | none agreed yet | planned |
+| 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
+| | `newsletter`, more SRE agents | none agreed yet | planned |
 | 8 The loop | Fitness functions, optimise, recurse | | not started |
 
 ## Wave 1: Pure infrastructure
@@ -304,8 +305,11 @@ tested.
 
 Each is a single increment through the same loop, added when it serves the framework.
 
-- **`news`**: gathers dated, checkable evidence for the 6d choices, deployed with 6d. Its
-  eval (does each choice cite a real, dated claim?) becomes an agent fitness function.
+- **`news`**: writes Chris's weekly digest (B167 to B169): what to read, what to know and two
+  share prices. It is installed switched off and goes live with Chris's yes.
+- **An evidence agent**, not named yet: gathers dated, checkable claims for the 6d choices
+  (B115), which `news` was first meant to do. Its eval (does each choice cite a real, dated
+  claim?) becomes an agent fitness function.
 - **`newsletter`**: the weekly digest by email, once there are paper results worth
   reading. Its email link is its own decision.
 - **More SRE agents** (Chris's direction, 12 Dec): each needs a decision first, and each

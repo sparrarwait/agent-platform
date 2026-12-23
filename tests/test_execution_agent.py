@@ -286,8 +286,9 @@ def test_the_remote_journal_reads_everything_and_writes_as_itself_only(world, mo
 def test_the_execution_container_is_locked_down_and_runs_once():
     services = yaml.safe_load((ROOT / "mac" / "agents" / "compose.yaml").read_text())["services"]
     service, ops = services["execution"], services["ops"]
-    for key in ("image", "user", "networks", "read_only", "security_opt", "cap_drop", "tmpfs", "mem_limit", "pids_limit"):
+    for key in ("image", "user", "networks", "read_only", "security_opt", "cap_drop", "tmpfs", "pids_limit"):
         assert service[key] == ops[key], key
+    assert service["mem_limit"] == "256m"
     assert service["read_only"] is True and service["cap_drop"] == ["ALL"] and service["networks"] == ["agents"]
     assert "ports" not in service and "env_file" not in service and "docker.sock" not in str(service)
     assert [v for v in service["volumes"] if not v.endswith(":ro")] == ["./execution/identity/request:/identity/request"]

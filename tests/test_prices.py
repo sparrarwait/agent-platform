@@ -185,3 +185,40 @@ def test_the_mac_fetches_prices_hourly():
     assert args[args.index("-m") + 1] == "agent_platform.reporting.prices"
     assert "/data/marketdata/" in args[args.index("--folder") + 1]
     assert args[args.index("--questions") + 1].endswith("/config/sweep-questions.json")
+    assert args[args.index("--digest-file") + 1].endswith("/agents/news/prices/shares.json"), "what compose.yaml mounts"
+
+
+def test_the_digest_gets_two_shares_closes_in_todays_shares(tmp_path):
+    """B168. ServiceNow split 5 for 1 in December 2025, so older closes must be divided by five."""
+    def day(when, close, split=1.0):
+        row = json.loads(answer(close, (when,)))[0]
+        return row | {"splitFactor": split}
+    held = [day("2025-12-15", 500.0), day("2025-12-18", 100.0, 5.0), day("2025-12-31", 110.0), day("2026-12-14", 77.0),
+            day("2026-12-16", 78.0), day("2026-12-21", 79.0)]
+    assert prices.closes(prices.parse("NOW", json.dumps(held).encode())) == {
+        "latest": {"day": "2026-12-21", "close": 79.0}, "week_before": {"day": "2026-12-14", "close": 77.0},
+        "last_year": {"day": "2025-12-31", "close": 110.0}}
+    assert prices.closes(prices.parse("NOW", json.dumps([held[0], held[1], *held[3:]]).encode()))["last_year"]["close"] == 100.0
+    before = [held[0], *held[3:], day("2026-12-22", 16.0, 5.0)]
+    assert prices.closes(prices.parse("NOW", json.dumps(before).encode()))["week_before"]["close"] == 15.4
+
+    dest, asked = tmp_path / "news" / "prices" / "shares.json", []
+
+    def tiingo(url, key):
+        asked.append((url, key))
+        return json.dumps(held).encode()
+    assert prices.for_digest(dest, KEY, NOW, tiingo) is True
+    assert set(json.loads(dest.read_text())["shares"]) == {"ORCL", "NOW"}
+    assert all("startDate=2025-12-15" in url and KEY not in url for url, _ in asked)
+    assert prices.for_digest(dest, KEY, NOW + timedelta(hours=1), tiingo) is False and len(asked) == 2
+    with pytest.raises(prices.BadShare):
+        prices.for_digest(dest, KEY, NOW + timedelta(days=1), lambda *_: b"[]")
+    assert json.loads(dest.read_text())["shares"], "the old file stays"
+    assert prices.PER_RUN + len(prices.DIGEST_SHARES) + 1 <= 50, "the free plan's requests in an hour"
+
+
+def test_the_first_days_of_january_still_find_last_year(tmp_path):
+    asked = []
+    with pytest.raises(prices.BadShare):
+        prices.for_digest(tmp_path / "x.json", KEY, datetime(2027, 1, 3, 7, tzinfo=UTC), lambda url, _: asked.append(url) or b"[]")
+    assert "startDate=2025-12-15" in asked[0], "on 3 January the last close may be from 31 December"

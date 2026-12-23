@@ -11,6 +11,9 @@ questions, if they have changed (B138), then:
 3. If a price we already held has changed, keep the old file beside the new one and count it.
 4. When every other history is fresh, send them all to the reporting bucket as one Parquet file.
 
+Once a day it also leaves the latest closing prices of the shares in Chris's weekly digest in a
+small file, which is all the news agent can see (B168).
+
 The free plan is for personal use: the prices stay on the Mac and in our own private bucket
 and database. The key is read from Vault for each run and never written to disk.
 """
@@ -33,7 +36,7 @@ import urllib.request
 import zipfile
 from collections import Counter
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import duckdb
@@ -56,6 +59,8 @@ MARKET = "SPY"  # the market itself, for the regime filter (S2)
 PER_RUN = 40
 MAX_AGE = 28 * 86400
 RETRY_AFTER = 86400  # a share that was set aside
+DIGEST_SHARES = ("ORCL", "NOW")  # shown in the weekly digest; the same list is in config/news.yaml
+DIGEST_AGE = 20 * 3600
 MAX_ASIDE = 20  # more than this is a problem with Tiingo or with us, not with a share or two
 # Our name, then Tiingo's. Prices are as traded; adj_close also allows for splits and dividends.
 FIELDS = {"open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume",
@@ -144,6 +149,39 @@ def save(path: Path, rows: list[dict], today: str) -> int:
     return revised
 
 
+def closes(rows: list[dict]) -> dict[str, dict]:
+    """The latest close, the one a week before it and the last one of the year before, in today's shares."""
+    held, shares = [], 1.0
+    for row in reversed(rows):  # a 5 for 1 split makes every earlier price five times too high
+        held.append((date.fromisoformat(row["day"]), row["close"] / shares))
+        shares *= row["split_factor"]
+    if not held:
+        raise BadShare("no prices")
+    latest = held[0][0]
+    picked = {"latest": latest, "week_before": latest - timedelta(days=7), "last_year": date(latest.year - 1, 12, 31)}
+    out = {}
+    for name, until in picked.items():
+        found = next((h for h in held if h[0] <= until), None)
+        if found is None:
+            raise BadShare(f"no price for {name}")
+        out[name] = {"day": found[0].isoformat(), "close": round(found[1], 4)}
+    return out
+
+
+def for_digest(dest: Path, key: str, now: datetime, getter: Get = get) -> bool:
+    """Write the digest's prices, at most once a day. The old file stays if anything goes wrong."""
+    if dest.exists() and now.timestamp() - dest.stat().st_mtime < DIGEST_AGE:
+        return False
+    start = f"{(now - timedelta(days=10)).year - 1}-12-15"
+    shares = {t: closes(parse(t, getter(PRICES_URL.format(ticker=t, start=start), key))) for t in DIGEST_SHARES}
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"fetched": now.isoformat(timespec="seconds"), "shares": shares}) + "\n")
+    os.replace(tmp, dest)
+    os.utime(dest, (now.timestamp(), now.timestamp()))
+    return True
+
+
 def to_parquet(folder: Path, dest: Path, scratch: Path) -> int:
     db = duckdb.connect(config={
         "memory_limit": "1GB", "threads": 2, "temp_directory": str(scratch),
@@ -213,6 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--questions", type=Path, required=True)
+    parser.add_argument("--digest-file", type=Path, required=True)
     parser.add_argument("--textfile-dir", type=Path, required=True)
     args = parser.parse_args(argv)
 
@@ -228,6 +267,11 @@ def main(argv: list[str] | None = None) -> int:
         key = fetch.fetch_secret(fetch.TIINGO, settings).decode("ascii", "replace").strip()
         if not KEY.fullmatch(key):
             raise PriceError(f"{fetch.TIINGO} does not look like a Tiingo key")
+        try:
+            if for_digest(args.digest_file, key, now):
+                print(f"{at} PASS  prices for the weekly digest")
+        except PriceError as exc:  # the sweeps' prices matter more, so carry on
+            print(f"{at} FAIL  prices for the weekly digest: {exc}", file=sys.stderr)
         left, revised, bad, name = run(args.folder, bucket, key, now)
         textfile.write(args.textfile_dir, "prices.prom", [
             textfile.Gauge("platform_prices_last_run_timestamp_seconds", "Last run that worked.", now.timestamp()),

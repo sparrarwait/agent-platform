@@ -1,0 +1,24 @@
+# The weekly digest (decisions B167 to B169). The repo is public, so nothing personal goes here.
+version: 1
+
+# When it is written, UK time. If the Mac was off, it is written as soon as it is back.
+run_day: sunday
+run_hour_uk: 7
+
+# Reading time offered in a week, in minutes. Fewer good articles means a shorter list.
+most_minutes: 120
+words_a_minute: 230
+paper_minutes: 30     # to read a paper's main parts, not every page
+
+# What Claude is told about who it is choosing for.
+reader: >-
+  Someone building a small platform of AI agents at home, in the evenings: a gateway with an
+  identity for each agent, evals, a local model beside Claude, monitoring, and later a cautious
+  investment engine. They work in enterprise software, write code with AI help, and would
+  rather have one good article than three that repeat each other. They want ideas they can use,
+  honest results and clear explanations, not launch announcements or funding news.
+
+# Share symbol: the name to show. The Mac's price job fetches the same list.
+shares:
+  ORCL: Oracle
+  NOW: ServiceNow
