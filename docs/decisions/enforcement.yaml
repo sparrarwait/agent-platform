@@ -845,6 +845,7 @@ B169:
     - test_news_agent.py::test_a_number_that_was_not_shown_is_never_printed
     - test_news_agent.py::test_a_malformed_answer_is_never_repaired
     - test_news_agent.py::test_after_three_bad_answers_the_digest_is_written_without_claude
+    - test_news_agent.py::test_a_digest_without_claude_is_written_again_after_a_restart
 B175:
   state: built
   tests:

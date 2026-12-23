@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -33,7 +34,10 @@ RETRY = timedelta(minutes=30)
 TRIES = 3  # with Claude, for one digest
 MAX_ITEMS, MAX_EVENTS = 40, 160
 FIRST_TRY = 6_000  # characters, near the 1,500 tokens one block may have (B116)
+EVENTS_TRY = 3_500  # the same for world events, whose names and IDs take more tokens
 DIGEST = "news.digest"
+CLAUDE = "claude-sonnet"
+NO_CLAUDE = "Claude: "  # starts the problem that says why Claude didn't choose
 
 
 class ConfigError(ValueError):
@@ -101,8 +105,9 @@ class News:
         due = self.due(now)
         if self.done == due or now < self.not_before:
             return
-        written, _ = self.appliance.events(DIGEST, due, 1)  # also across restarts
-        if not written:
+        written, _ = self.appliance.events(DIGEST, due, TRIES)  # also across restarts
+        # After a restart, a digest that had to do without Claude is written again, a few times at most.
+        if len(written) < TRIES and all(_without_claude(e) for e in written):
             self.not_before = now + RETRY  # holds only if the run stops part way
             self.run(now, due)
             self.not_before = datetime.min.replace(tzinfo=UTC)
@@ -125,12 +130,14 @@ class News:
                 self._stop_if_refused(exc)
                 if self.tries < TRIES and not isinstance(exc.__cause__, context.ContextBudgetError):
                     raise  # tick tries again in half an hour
-                problems.append(f"Claude: {exc}")
+                problems.append(f"{NO_CLAUDE}{exc}")
+        else:
+            problems.append(f"{NO_CLAUDE}no tries left")
         if picks is None:
             picks = digest.without_claude(items, self.config.most_minutes)
             notes.append("Claude couldn't be used this week, so these are simply the newest articles, and world news is missing.")
-        if problems:
-            notes.append(f"{len(problems)} thing{'s' * (len(problems) != 1)} couldn't be read, so something may be missing.")
+        if unread := sum(not p.startswith(NO_CLAUDE) for p in problems):
+            notes.append(f"{unread} thing{'s' * (unread != 1)} couldn't be read, so something may be missing.")
         page = self.comment(picks, items, events, shown, now)
         text = digest.write(now.astimezone(UK), page, digest.shares(self.prices, self.config.shares, now), notes)
         self.appliance.record(DIGEST, {
@@ -167,7 +174,7 @@ class News:
         if not found and not events:
             raise RuntimeError("no site could be read")
         earlier, _ = self.appliance.events(DIGEST, now - 6 * WEEK, 10)
-        told = {url for e in earlier for name in ("read", "listen") for url in e["payload"].get(name, [])}
+        told = {url for e in earlier if not _without_claude(e) for name in ("read", "listen") for url in e["payload"].get(name, [])}
         fresh = [i for i in {i.url: i for i in found}.values() if i.url not in told]
         fresh.sort(key=lambda i: (i.kind == "paper", -i.published.timestamp()))  # papers go first if there are too many
         for name, held, most in (("articles", fresh, MAX_ITEMS), ("events", events, MAX_EVENTS)):
@@ -217,7 +224,9 @@ class News:
             page.world.append(([events[k] for k in keys], what or " ".join(events[k].text for k in keys[:2])))
         chosen = "\n".join([*(f"To read: {i.title}. {w}" for i, w in page.read), *(f"World news: {w}" for _, w in page.world)])
         page.week = self.write_locally("week", lambda: [Block("In this week's digest", now, chosen[:4_000])],
-                                       "Introduce the week.", chosen, now)
+                                       "Introduce the week: the main thread in the reading, then the biggest world story."
+                                       if page.world else "Introduce the week's reading. Say nothing about world news.",
+                                       chosen, now)
         return page
 
     def _fit(self, item: Item) -> Block:
@@ -243,17 +252,34 @@ class News:
                    now: datetime) -> digest.Picks:
         blocks = [Block("The reader", now, self.config.reader)]
         blocks += [Block(key, item.published, shown[key]) for key, item in items.items()]
-        lines: list[str] = []
-        for key, event in events.items():
-            if sum(map(len, lines)) + len(shown[key]) > 4_000:  # well inside what one block may hold
-                blocks.append(Block("World events", now, "\n".join(lines)))
-                lines = []
-            lines.append(shown[key])
-        if lines:
-            blocks.append(Block("World events", now, "\n".join(lines)))
+        blocks += self._event_blocks([shown[key] for key in events], now)
         answer = Models("news", self.appliance, self.limits, self.claude_budget_usd, self.prompts, self.unrecorded_usd).ask(
-            "claude-sonnet", "pick", blocks, "Choose, and answer with the JSON object only.", now)
+            CLAUDE, "pick", blocks, "Choose, and answer with the JSON object only.", now)
         return digest.choose(answer, items, events, self.config.most_minutes)
+
+    def _event_blocks(self, lines: list[str], now: datetime) -> list[Block]:
+        """The world events in as many blocks as they need. Tokens are counted, not guessed (B113, B116)."""
+        most, blocks, waiting = self.limits.agents["news"].max_tool_result_tokens, [], []
+        for line in lines:
+            if not waiting or sum(map(len, waiting[-1])) + len(line) > EVENTS_TRY:
+                waiting.append([])
+            waiting[-1].append(line)
+        waiting.reverse()
+        while waiting:
+            group = waiting.pop()
+            block = Block("World events", now, "\n".join(group))
+            try:
+                tokens = self.appliance.count_tokens(CLAUDE, "-", block.render())
+            except ApplianceError as exc:
+                raise ModelRefused(f"{CLAUDE}: {exc}") from exc
+            if tokens <= most:
+                blocks.append(block)
+            elif len(group) > 1:
+                half = len(group) // 2
+                waiting += [group[half:], group[:half]]
+            else:
+                self.log(f"left out a world event of {tokens} tokens: too long")
+        return blocks
 
     @staticmethod
     def _stop_if_refused(exc: ModelRefused) -> None:
@@ -261,6 +287,10 @@ class News:
         cause = exc.__cause__
         if isinstance(cause, ApplianceError) and cause.status == 403:
             raise cause from exc
+
+
+def _without_claude(event: dict[str, Any]) -> bool:
+    return any(p.startswith(NO_CLAUDE) for p in event["payload"].get("problems", []))
 
 
 def _event_line(key: str, event: Event) -> str:

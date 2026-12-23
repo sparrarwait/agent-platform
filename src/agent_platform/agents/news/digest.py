@@ -41,6 +41,8 @@ def _digits(text: str) -> set[str]:
 def checked(words: str, source: str) -> str:
     """A model's sentence, or nothing if it is too long, holds a link or a number that `source` doesn't."""
     words = re.sub(r"\s+", " ", words).strip().strip('"')
+    # The local model likes to start with "They would learn"; the digest speaks to Chris.
+    words = re.sub(r"^(?:They|You|The reader|This reader) (?:would|will|can) (l)(?=earn)", lambda m: m[1].upper(), words)
     if len(words) > MAX_COMMENT or re.search(r"https?://|www\.", words, re.IGNORECASE):
         return ""
     return words if _digits(words) <= numbers(source) else ""
