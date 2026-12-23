@@ -34,7 +34,7 @@ def test_the_register_shows_every_agent_and_idea():
     assert set(rows) == set(reg.agents) | {p.name for p in reg.planned}
     assert rows["ops"]["status"] == "live" and "kill switch" in rows["ops"]["labels"]
     assert "broker" in rows["execution"]["labels"]
-    assert (rows["chaos"]["status"], rows["chaos"]["permission"]) == ("switched off", "break on purpose")
+    assert (rows["chaos"]["status"], rows["chaos"]["permission"]) == ("live", "break on purpose")
 
 
 def test_every_strategy_card_is_complete_and_names_real_decisions():

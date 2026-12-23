@@ -324,10 +324,10 @@ Each is a single increment through the same loop, added when it serves the frame
 - **More SRE agents** (Chris's direction, 12 Dec): each needs a decision first, and each
   starts read-only like `ops`.
 - **`chaos`**, first half (B185 to B188): tries over 50 things no agent should be able to do, at
-  05:00 every night, and records whether each was refused. It is installed switched off and goes
-  live with Chris's yes. The install changes the gateway's settings, so it follows the usual order:
-  kill switch on, playbook, `scripts/gateway-test.sh`, kill switch off. Once it is `live: true` the
-  playbook run starts the first test, or it runs an hour later if the kill switch was on.
+  05:00 every night, and records whether each was refused. Chris agreed on 23 December 2026
+  to switch it on at its first install. The install changes the gateway's settings, so it follows the usual order:
+  kill switch on, playbook, `scripts/gateway-test.sh`, kill switch off. The first test starts
+  with the playbook run, or up to an hour later because the kill switch is on for the install.
   **Pass:** `/var/log/agent-platform/chaos.log` says every attempt held, and Grafana's "Appliance and
   spend" dashboard shows the two numbers matching. If one got through on the first run, find out
   whether the lock is broken or the test is wrong before anything else. After mending a lock,
