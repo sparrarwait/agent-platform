@@ -616,20 +616,20 @@ B134:
     - test_sweeps.py::test_every_variant_is_recorded_or_the_piece_fails
   review: The dashboard shows a full day at 80% or more on the real database while questions are waiting (B230).
 B135:
-  state: built
+  state: deployed
   tests:
     - test_sweeps.py::test_the_database_checks_itself_against_these_answers
     - test_sweeps.py::test_every_sweep_job_gives_way_to_other_work
   review: When the second database is added, add an OpenTofu test that there are at most two and both are on the free tier.
 B137:
-  state: built
+  state: deployed
   tests:
     - test_sweeps.py::test_every_variant_is_recorded_or_the_piece_fails
     - test_sweeps.py::test_a_variant_must_beat_everything_tried_on_95_of_100_shuffles
     - test_sweeps.py::test_a_shuffled_history_keeps_the_market_and_loses_the_order
   review: When paper trading is built (6c), add a test that a variant which fails the shuffled-history check cannot enter it.
 B138:
-  state: built
+  state: deployed
   tests:
     - test_sweeps.py::test_every_question_says_what_it_could_change
     - test_sweeps.py::test_a_question_without_a_use_or_outside_the_limits_is_refused
@@ -679,7 +679,7 @@ B145:
     - test_alerting.py::test_rule_unit_tests_pass
   review: When the first sweep runs, a person checks that a database running flat out reads close to 100%, because Oracle doesn't say how many CPUs a free database reports.
 B146:
-  state: built
+  state: deployed
   tests:
     - test_prices.py::test_the_pick_is_repeatable_and_blind_to_failure
     - test_prices.py::test_a_run_stays_inside_the_free_plan_and_sends_only_a_full_set
@@ -690,7 +690,7 @@ B146:
     - test_prices.py::test_the_loader_replaces_all_or_nothing
   review: The first load of prices into the real database. A person re-reads Tiingo's terms before the prices are used for anything but our own research.
 B147:
-  state: built
+  state: deployed
   tests:
     - test_sweeps.py::test_the_database_checks_itself_against_these_answers
     - test_sweeps.py::test_the_sample_covers_every_setting_and_awkward_case
