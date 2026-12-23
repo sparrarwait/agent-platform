@@ -1143,3 +1143,6 @@ B233:
 B234:
   state: planned
   review: Not built yet. When built, add tests that Claude's review never changes a score, that an analysis Chris hasn't agreed with is never proposed as a test, that at most three are proposed a week, and that some of Claude's answers are made without the model's.
+B240:
+  state: planned
+  review: Not built yet. When built, add tests that the service listens only on 127.0.0.1, that the home and learning pages' port accepts no orders, that the roadmap refuses a request from any other origin or port, and that the playbook still puts both pages on the Mac as files.
