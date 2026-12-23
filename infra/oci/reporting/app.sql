@@ -47,6 +47,49 @@ CREATE TABLE IF NOT EXISTS reporting.facts_changes (
   target       VARCHAR2(400)
 );
 
+-- The model registry (B216).
+CREATE TABLE IF NOT EXISTS reporting.facts_models (
+  id      VARCHAR2(40)   PRIMARY KEY,
+  place   NUMBER         NOT NULL,
+  name    VARCHAR2(400)  NOT NULL,
+  runs    VARCHAR2(20)   NOT NULL,
+  maker   VARCHAR2(400)  NOT NULL,
+  licence VARCHAR2(400)  NOT NULL,
+  size_gb NUMBER,
+  weights VARCHAR2(200),
+  status  VARCHAR2(20)   NOT NULL,
+  why     VARCHAR2(1600) NOT NULL,
+  checked DATE           NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reporting.facts_model_tests (
+  id        VARCHAR2(40)   PRIMARY KEY,
+  place     NUMBER         NOT NULL,
+  name      VARCHAR2(400)  NOT NULL,
+  made      VARCHAR2(20)   NOT NULL,
+  use       VARCHAR2(20)   NOT NULL,
+  what      VARCHAR2(1600) NOT NULL,
+  origin    VARCHAR2(1600) NOT NULL,
+  gap       VARCHAR2(1600) NOT NULL,
+  questions VARCHAR2(64)
+);
+
+CREATE TABLE IF NOT EXISTS reporting.facts_model_jobs (
+  place     NUMBER        PRIMARY KEY,
+  agent     VARCHAR2(40)  NOT NULL,
+  job       VARCHAR2(400) NOT NULL,
+  done_by   VARCHAR2(20)  NOT NULL,
+  judgement VARCHAR2(1600),
+  test      VARCHAR2(40)
+);
+
+CREATE TABLE IF NOT EXISTS reporting.facts_model_agents (
+  agent    VARCHAR2(40)   PRIMARY KEY,
+  place    NUMBER         NOT NULL,
+  standing VARCHAR2(40)   NOT NULL,
+  why      VARCHAR2(4000) NOT NULL
+);
+
 -- These two only ever gain days: Prometheus forgets after 30.
 CREATE TABLE IF NOT EXISTS reporting.facts_utilisation (
   day     DATE         NOT NULL,
@@ -102,6 +145,38 @@ BEGIN
         permission_level NUMBER PATH '$.permission_level', permission VARCHAR2(40) PATH '$.permission',
         status VARCHAR2(40) PATH '$.status', description VARCHAR2(1000) PATH '$.description',
         budget_usd NUMBER PATH '$.budget_usd', labels VARCHAR2(400) PATH '$.labels'));
+
+  -- Facts sent before the registry existed have none of these four, which leaves the tables empty.
+  DELETE FROM reporting.facts_models;
+  INSERT INTO reporting.facts_models (id, place, name, runs, maker, licence, size_gb, weights, status, why, checked)
+    SELECT id, place, name, runs, maker, licence, size_gb, weights, status, why, TO_DATE(checked, 'YYYY-MM-DD')
+      FROM JSON_TABLE(p_facts, '$.models[*]' ERROR ON ERROR COLUMNS (
+        place FOR ORDINALITY, id VARCHAR2(40) PATH '$.id', name VARCHAR2(400) PATH '$.name',
+        runs VARCHAR2(20) PATH '$.runs', maker VARCHAR2(400) PATH '$.maker', licence VARCHAR2(400) PATH '$.licence',
+        size_gb NUMBER PATH '$.size_gb', weights VARCHAR2(200) PATH '$.weights', status VARCHAR2(20) PATH '$.status',
+        why VARCHAR2(1600) PATH '$.why', checked VARCHAR2(10) PATH '$.checked'));
+
+  DELETE FROM reporting.facts_model_tests;
+  INSERT INTO reporting.facts_model_tests (id, place, name, made, use, what, origin, gap, questions)
+    SELECT id, place, name, made, use, what, origin, gap, questions
+      FROM JSON_TABLE(p_facts, '$.model_tests[*]' ERROR ON ERROR COLUMNS (
+        place FOR ORDINALITY, id VARCHAR2(40) PATH '$.id', name VARCHAR2(400) PATH '$.name',
+        made VARCHAR2(20) PATH '$.from', use VARCHAR2(20) PATH '$.use', what VARCHAR2(1600) PATH '$.what',
+        origin VARCHAR2(1600) PATH '$.origin', gap VARCHAR2(1600) PATH '$.gap', questions VARCHAR2(64) PATH '$.questions'));
+
+  DELETE FROM reporting.facts_model_jobs;
+  INSERT INTO reporting.facts_model_jobs (place, agent, job, done_by, judgement, test)
+    SELECT place, agent, job, done_by, judgement, test
+      FROM JSON_TABLE(p_facts, '$.model_jobs[*]' ERROR ON ERROR COLUMNS (
+        place FOR ORDINALITY, agent VARCHAR2(40) PATH '$.agent', job VARCHAR2(400) PATH '$.job',
+        done_by VARCHAR2(20) PATH '$.by', judgement VARCHAR2(1600) PATH '$.judgement', test VARCHAR2(40) PATH '$.test'));
+
+  DELETE FROM reporting.facts_model_agents;
+  INSERT INTO reporting.facts_model_agents (agent, place, standing, why)
+    SELECT agent, place, standing, why
+      FROM JSON_TABLE(p_facts, '$.model_agents[*]' ERROR ON ERROR COLUMNS (
+        place FOR ORDINALITY, agent VARCHAR2(40) PATH '$.agent', standing VARCHAR2(40) PATH '$.standing',
+        why VARCHAR2(4000) PATH '$.why'));
 
   DELETE FROM reporting.facts_strategies;
   INSERT INTO reporting.facts_strategies (id, name, status, since, scenarios, changes_coming, description)
@@ -228,6 +303,58 @@ SELECT a.place, INITCAP(REPLACE(a.name, '-', ' ')) AS agent, UPPER(SUBSTR(a.area
                       WHERE actor LIKE 'spiffe://platform/agent/%')
               GROUP BY actor) e
     ON e.actor = 'spiffe://platform/agent/' || a.name;
+
+-- The model registry (B216). A model's scores are what the journal says it scored, and nothing else:
+-- the newest run of each model on each version of a test.
+CREATE OR REPLACE VIEW reporting.app_model_scores AS
+WITH runs AS (
+  SELECT 'short-questions' AS test, JSON_VALUE(payload, '$.model') AS weights, JSON_VALUE(payload, '$.suite_sha256') AS questions,
+         JSON_VALUE(payload, '$.summary.passed' RETURNING NUMBER) AS passed, JSON_VALUE(payload, '$.summary.total' RETURNING NUMBER) AS total,
+         JSON_VALUE(payload, '$.summary.tokens_per_s' RETURNING NUMBER) AS speed, seq, event_at
+    FROM reporting.journal_events WHERE kind = 'model.eval'
+  UNION ALL
+  SELECT JSON_VALUE(payload, '$.agent') || '-days', JSON_VALUE(payload, '$.model'), NULL,
+         JSON_VALUE(payload, '$.passed' RETURNING NUMBER), JSON_VALUE(payload, '$.total' RETURNING NUMBER), NULL, seq, event_at
+    FROM reporting.journal_events WHERE kind = 'agent.eval'
+  UNION ALL
+  -- Claude is asked one case at a time (B174), so its score is its newest answer to each.
+  SELECT 'ops-days', weights, NULL, COUNT(CASE WHEN wrong = 0 THEN 1 END), COUNT(*), NULL, MAX(seq), MAX(event_at)
+    FROM (SELECT JSON_VALUE(payload, '$.model') AS weights, JSON_VALUE(payload, '$.failed.size()' RETURNING NUMBER) AS wrong, seq, event_at,
+                 ROW_NUMBER() OVER (PARTITION BY JSON_VALUE(payload, '$.model'), JSON_VALUE(payload, '$.case') ORDER BY seq DESC) AS newest
+            FROM reporting.journal_events WHERE kind = 'ops.eval')
+   WHERE newest = 1
+   GROUP BY weights),
+newest AS (
+  SELECT r.*, ROW_NUMBER() OVER (PARTITION BY test, weights, questions ORDER BY seq DESC) AS place FROM runs r)
+SELECT NVL(m.name, n.weights) AS model, NVL(t.name, n.test) AS test, n.passed || ' of ' || n.total AS score,
+       n.speed AS tokens_a_second, m.id AS model_id, NVL(m.place, 999) AS model_place, NVL(t.place, 999) AS test_place, n.seq,
+       TO_CHAR(TO_TIMESTAMP_TZ(n.event_at, 'YYYY-MM-DD"T"HH24:MI:SS.FFTZH:TZM') AT TIME ZONE 'Europe/London', 'DD Mon YYYY, HH24:MI') AS ran_at,
+       CASE WHEN n.questions != t.questions THEN 'Older questions, so it doesn''t compare with later scores' END AS note
+  FROM newest n
+  LEFT JOIN reporting.facts_models m ON m.weights = n.weights
+  LEFT JOIN reporting.facts_model_tests t ON t.id = n.test
+ WHERE n.place = 1;
+
+CREATE OR REPLACE VIEW reporting.app_models AS
+SELECT m.place, m.name AS model, CASE m.runs WHEN 'mac' THEN 'The Mac' ELSE 'Claude' END AS runs, m.maker, m.licence,
+       CASE WHEN m.size_gb IS NOT NULL THEN TO_CHAR(m.size_gb, 'FM990D0') || ' GB' END AS download,
+       UPPER(SUBSTR(m.status, 1, 1)) || SUBSTR(m.status, 2) AS status, m.why, TO_CHAR(m.checked, 'DD Mon YYYY') AS checked,
+       CASE WHEN EXISTS (SELECT 1 FROM reporting.app_model_scores s WHERE s.model_id = m.id) THEN 'Yes' ELSE 'Not tested' END AS tested
+  FROM reporting.facts_models m;
+
+CREATE OR REPLACE VIEW reporting.app_model_tests AS
+SELECT place, name AS test, CASE made WHEN 'ours' THEN 'Ours' ELSE 'Outside' END AS made,
+       CASE use WHEN 'using' THEN 'In use' WHEN 'planned' THEN 'Agreed, not built' ELSE 'Not for us yet' END AS use, what, origin, gap
+  FROM reporting.facts_model_tests;
+
+CREATE OR REPLACE VIEW reporting.app_model_jobs AS
+SELECT j.place, INITCAP(REPLACE(j.agent, '-', ' ')) AS agent, j.job, CASE j.done_by WHEN 'claude' THEN 'Claude' ELSE 'The Mac' END AS done_by,
+       j.judgement, NVL(t.name, 'No test yet') AS test
+  FROM reporting.facts_model_jobs j
+  LEFT JOIN reporting.facts_model_tests t ON t.id = j.test;
+
+CREATE OR REPLACE VIEW reporting.app_model_agents AS
+SELECT place, INITCAP(REPLACE(agent, '-', ' ')) AS agent, standing, why FROM reporting.facts_model_agents;
 
 CREATE OR REPLACE VIEW reporting.app_strategies AS
 SELECT id, name, UPPER(SUBSTR(status, 1, 1)) || SUBSTR(status, 2) AS status, since, scenarios, changes_coming, description,

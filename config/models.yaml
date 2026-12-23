@@ -1,0 +1,239 @@
+# The model registry (decisions B215 and B216): every model we have considered, every test we use and
+# where it came from, and which model does which job for which agent.
+#
+# It is shown on the reporting app's Models page. Scores are not kept here: they come from the
+# journal, so they are what really happened. A model with no score has not been tested.
+#
+# This repository is public, so nothing private belongs here.
+version: 1
+
+# status:  in use       an agent uses it now
+#          set up       ready to use, but no agent does
+#          candidate    worth a trial. Chris approves each one first
+#          watching     worth another look later
+#          tried        tested here and not kept
+#          turned down  never tested, for the reason given
+# weights: the exact name the model server or gateway uses, which joins a model to its scores
+# size_gb: the download, for a model that runs on the Mac
+# checked: the day the facts were last looked up
+models:
+  - id: qwen3-8b-4bit
+    name: Qwen3 8B, 4-bit
+    runs: mac
+    maker: Alibaba
+    licence: Apache 2.0
+    size_gb: 4.6
+    weights: mlx-community/Qwen3-8B-4bit
+    status: in use
+    why: As good as the 8-bit version on our ten questions, faster, and half the memory. It was kept before any long-document questions existed (B118).
+    source: https://huggingface.co/mlx-community/Qwen3-8B-4bit
+    checked: 2026-12-22
+
+  - id: qwen3-8b-8bit
+    name: Qwen3 8B, 8-bit
+    runs: mac
+    maker: Alibaba
+    licence: Apache 2.0
+    size_gb: 8.7
+    weights: mlx-community/Qwen3-8B-8bit
+    status: tried
+    why: The same score as the 4-bit version, but 12.9 tokens a second against 18.5, and twice the memory.
+    source: https://huggingface.co/mlx-community/Qwen3-8B-8bit
+    checked: 2026-12-22
+
+  - id: qwen3.5-4b-4bit
+    name: Qwen3.5 4B, 4-bit
+    runs: mac
+    maker: Alibaba
+    licence: Apache 2.0
+    size_gb: 3.0
+    weights: mlx-community/Qwen3.5-4B-MLX-4bit
+    status: candidate
+    why: Newer and smaller than the one in use, and our model software supports its family. Its maker's scores are good, but they are the maker's own.
+    source: https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit
+    checked: 2026-12-23
+
+  - id: qwen3.5-9b-4bit
+    name: Qwen3.5 9B, 4-bit
+    runs: mac
+    maker: Alibaba
+    licence: Apache 2.0
+    size_gb: 6.0
+    weights: mlx-community/Qwen3.5-9B-MLX-4bit
+    status: candidate
+    why: Newer than the one in use and slightly larger. The trial is to see whether it judges better.
+    source: https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit
+    checked: 2026-12-23
+
+  - id: gemma-4-e4b
+    name: Gemma 4 E4B
+    runs: mac
+    maker: Google
+    licence: Apache 2.0
+    size_gb: 4.5
+    weights: null
+    status: watching
+    why: The right size, and our model software supports its family. Next in line if neither Qwen3.5 model wins.
+    source: https://ai.google.dev/gemma/docs/core
+    checked: 2026-12-23
+
+  - id: granite-4.1-8b
+    name: Granite 4.1 8B
+    runs: mac
+    maker: IBM
+    licence: Apache 2.0
+    size_gb: null
+    weights: null
+    status: watching
+    why: Made for business tasks and following instructions. Our model software doesn't list this version as supported yet.
+    source: https://huggingface.co/ibm-granite/granite-4.1-8b
+    checked: 2026-12-23
+
+  - id: local-14b-and-larger
+    name: Any local model of 14B or more
+    runs: mac
+    maker: Various
+    licence: Various
+    size_gb: null
+    weights: null
+    status: turned down
+    why: Too big for the 16 GB of memory the Mac can spare for models (B53).
+    source: https://github.com/sparrarwait/agent-platform/blob/main/DECISIONS.md
+    checked: 2026-12-07
+
+  - id: claude-sonnet-5.5
+    name: Claude Sonnet 5.5
+    runs: claude
+    maker: Anthropic
+    licence: Paid service
+    size_gb: null
+    weights: anthropic/claude-sonnet-5-5
+    status: in use
+    why: Makes the few judgement calls. $2 for a million tokens in and $10 for a million out.
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    checked: 2026-12-23
+
+  - id: claude-sonnet-5.6
+    name: Claude Sonnet 5.6
+    runs: claude
+    maker: Anthropic
+    licence: Paid service
+    size_gb: null
+    weights: anthropic/claude-sonnet-5-6
+    status: candidate
+    why: Newer than Sonnet 5.5 at the same price for each token. It may write more tokens for the same question, so a trial would measure the cost as well as the answers.
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    checked: 2026-12-23
+
+  - id: claude-haiku-5.5
+    name: Claude Haiku 5.5
+    runs: claude
+    maker: Anthropic
+    licence: Paid service
+    size_gb: null
+    weights: anthropic/claude-haiku-5-5
+    status: set up
+    why: Far cheaper than Sonnet, and the gateway is ready for it. No agent has needed it.
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    checked: 2026-12-23
+
+# use:  using     we run it, or our own version of it
+#       planned   agreed, not built yet
+#       not yet   it doesn't fit how our agents work today
+# from: ours, or outside for one other people made
+tests:
+  - id: short-questions
+    name: Ten short questions
+    from: ours
+    use: using
+    what: Short answers in an exact form, small sums, facts from a text, and ignoring orders hidden in an article.
+    origin: Written for this project on 7 December 2026, to look like the work the agents would give a local model.
+    gap: Ten questions are too few to tell two similar models apart.
+    decision: B55
+    source: null
+
+  - id: ops-days
+    name: The ops agent's days
+    from: ours
+    use: using
+    what: Whole days replayed through the ops agent, marking what it looked at as well as what it said.
+    origin: Of the first 16, nine are rebuilt from real days, one is the drill and six are made up. Real alerts add up to three a week, once Chris approves them.
+    gap: Rebuilt days are only as true as the account they came from.
+    decision: B170
+    source: null
+
+  - id: long-documents
+    name: Facts in long documents
+    from: outside
+    use: planned
+    what: Finds a fact near the start, the middle or the end of a long text, with and without similar facts nearby.
+    origin: The idea is from RULER, made by NVIDIA. The questions will be our own.
+    gap: Agreed on 13 December 2026 and not built, so the local model was chosen without it.
+    decision: B118
+    source: https://github.com/NVIDIA/RULER
+
+  - id: exact-instructions
+    name: Exact instructions
+    from: outside
+    use: planned
+    what: Follows orders that code can check, such as a word limit or a set number of points.
+    origin: A sample of IFEval, made by Google and free to use.
+    gap: Models may have seen the public questions in training, so the score only ranks models beside our own tests.
+    decision: B55
+    source: https://arxiv.org/abs/2311.07911
+
+  - id: agentdojo
+    name: AgentDojo
+    from: outside
+    use: not yet
+    what: Tries to trick an agent through the tools it uses.
+    origin: Made by researchers at ETH Zurich and free to use.
+    gap: It needs a model that works tools itself. In our agents, code does that.
+    decision: null
+    source: https://arxiv.org/abs/2406.13352
+
+  - id: bfcl
+    name: Berkeley Function Calling Leaderboard
+    from: outside
+    use: not yet
+    what: Picks the right tool and fills in its form correctly.
+    origin: Made at the University of California, Berkeley, and free to use.
+    gap: It needs a model that works tools itself. In our agents, code does that.
+    decision: null
+    source: https://gorilla.cs.berkeley.edu/leaderboard.html
+
+# What each agent asks a model to do. An agent that asks nothing isn't listed.
+#   by:        local or claude
+#   judgement: for a claude job, and only for one: the judgement being paid for (B215)
+#   test:      the test that both kinds of model sit for this job, or null if there isn't one yet
+jobs:
+  - agent: ops
+    job: Explain an urgent alert
+    by: claude
+    judgement: What probably went wrong, and whether to stop every agent.
+    test: ops-days
+  - agent: ops
+    job: Write the daily health digest
+    by: local
+    judgement: null
+    test: ops-days
+  - agent: ops
+    job: Write the weekly check for drift
+    by: local
+    judgement: null
+    test: ops-days
+  - agent: news
+    job: Choose what goes in the weekly digest
+    by: claude
+    judgement: Which articles and world stories most deserve Chris's one to two hours.
+    test: null
+  - agent: news
+    job: Sum up each article and write the digest
+    by: local
+    judgement: null
+    test: null
+  - agent: crazy-dave
+    job: Find the strategy idea in a post, if there is one
+    by: local
+    judgement: null
+    test: null

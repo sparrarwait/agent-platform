@@ -24,6 +24,11 @@ fails:
     then: Nothing tells you by itself. That is why code writes the opening of the daily digest and keeps the facts beside the model's words, and why models and agents are tested on fixed cases.
 fails_note: The last row is the hard one. A program that crashes is easy to notice, and a model that is wrong sounds the same as one that is right.
 decisions:
+  - id: B216
+    question: How do you know this is the right model?
+    chose: A registry of every model considered, with scores taken from the journal. It shows that only one local model has been tried so far.
+    gave_up: A tidy answer. The registry shows gaps as well as results.
+    otherwise: The first model that worked would stay for ever, and nobody would remember why it was chosen.
   - id: B11
     question: Which software should run the model?
     chose: A version of vLLM, which is what large organisations use.

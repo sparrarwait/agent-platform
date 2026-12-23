@@ -37,6 +37,20 @@ def test_the_register_shows_every_agent_and_idea():
     assert (rows["chaos"]["status"], rows["chaos"]["permission"]) == ("live", "break on purpose")
 
 
+def test_the_model_registry_reaches_the_app_without_typed_scores():
+    """Scores are joined in the database from the journal, by the exact name of the weights (B216)."""
+    sent = facts.models(ROOT, registry.load())
+    assert set(sent) == {"models", "model_tests", "model_jobs", "model_agents"}
+    json.dumps(sent)
+    assert not any("score" in key for rows in sent.values() for row in rows for key in row)
+    [ours] = [t["questions"] for t in sent["model_tests"] if t["id"] == "short-questions"]
+    assert re.fullmatch(r"[0-9a-f]{64}", ours)
+    for name in sent:
+        assert f"$.{name}[*]" in SQL
+    scores = SQL.split("VIEW reporting.app_model_scores", 1)[1].split(";", 1)[0]
+    assert all(f"kind = '{kind}'" in scores for kind in ("model.eval", "agent.eval", "ops.eval"))
+
+
 def test_every_strategy_card_is_complete_and_names_real_decisions():
     cards = facts.strategies(ROOT)
     assert cards and all(c["description"] and c["status"] in facts.STATUSES for c in cards)
@@ -185,7 +199,7 @@ def test_the_facts_are_taken_whole_or_not_at_all():
     assert body.index("-20020") < body.index("DELETE FROM")
     assert body.count("COMMIT") == 1 and body.index("COMMIT") > body.rindex("INSERT INTO")
     assert "ROLLBACK" in body
-    assert body.count("ERROR ON ERROR COLUMNS") == body.count("JSON_TABLE(") == 5
+    assert body.count("ERROR ON ERROR COLUMNS") == body.count("JSON_TABLE(") == 9
     for out in ("PUT_OBJECT", "EXPORT_DATA", "DELETE_OBJECT", "UTL_HTTP", "SEND_REQUEST"):
         assert out not in SQL.upper(), out
 

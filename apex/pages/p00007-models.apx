@@ -1,0 +1,736 @@
+page 7 (
+    name: Models
+    alias: MODELS
+    title: Models
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region principle (
+        name: Does each agent keep to the principle? Local models read, code scores, Claude judges
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select agent, standing, why
+                  from reporting.app_model_agents
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column AGENT (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Agent
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column STANDING (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Today
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column WHY (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Why
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region jobs (
+        name: Which model does which job
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select agent, job, done_by, judgement, test
+                  from reporting.app_model_jobs
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column AGENT (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Agent
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column JOB (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Job
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column DONE_BY (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Done by
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column JUDGEMENT (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: The judgement Claude is paid for
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column TEST (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Test
+                alignment: start
+            }
+            layout {
+                sequence: 5
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region models (
+        name: Every model considered
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select model, status, tested, runs, download, maker, licence, why, checked
+                  from reporting.app_models
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column MODEL (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Model
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column STATUS (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Status
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column TESTED (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Tested here
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column RUNS (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Runs on
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column DOWNLOAD (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Size
+                alignment: end
+            }
+            layout {
+                sequence: 5
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column MAKER (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Maker
+                alignment: start
+            }
+            layout {
+                sequence: 6
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column LICENCE (
+            reportColumnQueryId: 7
+            derivedColumn: N
+            heading {
+                heading: Licence
+                alignment: start
+            }
+            layout {
+                sequence: 7
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column WHY (
+            reportColumnQueryId: 8
+            derivedColumn: N
+            heading {
+                heading: Why
+                alignment: start
+            }
+            layout {
+                sequence: 8
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column CHECKED (
+            reportColumnQueryId: 9
+            derivedColumn: N
+            heading {
+                heading: Facts checked
+                alignment: start
+            }
+            layout {
+                sequence: 9
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region scores (
+        name: Scores
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select test, model, score, tokens_a_second, ran_at, note
+                  from reporting.app_model_scores
+                 order by test_place, model_place, seq desc
+                ```
+        }
+        layout {
+            sequence: 40
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column TEST (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Test
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column MODEL (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Model
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column SCORE (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Right
+                alignment: end
+            }
+            layout {
+                sequence: 3
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column TOKENS_A_SECOND (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Tokens a second
+                alignment: end
+            }
+            layout {
+                sequence: 4
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column RAN_AT (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Ran
+                alignment: start
+            }
+            layout {
+                sequence: 5
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column NOTE (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Note
+                alignment: start
+            }
+            layout {
+                sequence: 6
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region tests (
+        name: Where the tests come from
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select test, made, use, what, origin, gap
+                  from reporting.app_model_tests
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 50
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column TEST (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Test
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column MADE (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Made by
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column USE (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Status
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column WHAT (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: What it checks
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column ORIGIN (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Where it came from
+                alignment: start
+            }
+            layout {
+                sequence: 5
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column GAP (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: What it misses
+                alignment: start
+            }
+            layout {
+                sequence: 6
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+)

@@ -982,3 +982,16 @@ B205:
   tests:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_dashboards.py::test_appliance_dashboard_counts_the_platforms_tokens
+B215:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_every_agent_with_claude_money_names_the_judgement_it_pays_for
+    - test_models_catalogue.py::test_whether_an_agent_keeps_to_the_principle_is_worked_out
+    - test_models_catalogue.py::test_the_live_agents_as_they_stand
+  review: At each monthly model check, a person looks at whether a job Claude does could move to the Mac.
+B216:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_the_registry_names_the_models_that_are_really_running
+    - test_models_catalogue.py::test_a_mistake_in_the_registry_is_refused
+    - test_reporting_app.py::test_the_model_registry_reaches_the_app_without_typed_scores
