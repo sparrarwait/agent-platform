@@ -282,9 +282,9 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
   universe; many paper portfolios side by side (B106); `research` running the nightly
   backtests (B110).
 - **First half, no broker (B190 to B192):** simulated portfolios, the pre-trade check and daily
-  prices are built and switched off. To start them, once the first full price history has loaded,
-  set `live: true` in `config/paper-portfolios.yaml` and run the playbook. The first portfolio
-  starts on the next complete trading day; `/var/log/agent-platform/paper.log` says so.
+  prices are built, and `config/paper-portfolios.yaml` switches them on (Chris, 23 December 2026).
+  They need the first full price history loaded and a playbook run. The first portfolio starts
+  on the next complete trading day; `/var/log/agent-platform/paper.log` says so.
 - **Second half, practice orders,** still to build: matching our share names to Trading 212's,
   dollars to pounds, `tax_check` before each order, how a stop works at the broker, and the
   `order.*` events for `execution` (B161). It starts after 6a's seven clean days, the key's move
