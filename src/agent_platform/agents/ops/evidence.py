@@ -6,12 +6,13 @@ dated block, short by construction, and says how much it left out.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from agent_platform.agents.appliance import Appliance
+from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block
 
 MAX_LOG_LINES = 25
@@ -66,6 +67,58 @@ def _counted(metric: str, days: int, ago: int = 0) -> str:
             f"or 0 * {first}))")
 
 
+class Looked:
+    """Reads for one alert, and keeps what came back, so the run can become a test case (B173).
+
+    Lines are kept as cut for the prompt, never whole: the journal can't be edited afterwards.
+    """
+
+    MOST_BYTES = 16_000  # half of what platformd and the reporting copy take
+
+    def __init__(self, appliance: Appliance) -> None:
+        self.appliance = appliance
+        self.values: dict[str, float | None] = {}
+        self.lines: list[list[str]] = []
+        self.unread: list[str] = []
+
+    def metrics(self, promql: str, at: datetime) -> list[tuple[dict[str, str], float]]:
+        try:
+            result = self.appliance.metrics(promql, at)
+        except ApplianceError:
+            self.unread.append("metrics")
+            raise
+        self.values[promql] = result[0][1] if result else None
+        return result
+
+    def logs(self, logql: str, start: datetime, end: datetime, limit: int) -> list[tuple[datetime, str]]:
+        name = re.search(rf'filename="{LOGS}/([^"]+)"', logql)
+        try:
+            lines = self.appliance.logs(logql, start, end, limit)
+        except ApplianceError:
+            self.unread.append("logs")
+            raise
+        self.lines += [[at.isoformat(timespec="seconds"), name[1] if name else "", line.strip()[:MAX_LINE]]
+                       for at, line in lines[-MAX_LOG_LINES:]]
+        return lines
+
+    def payload(self, alert: dict[str, Any], occurrence: str, now: datetime,
+                earlier: list[dict[str, Any]]) -> dict[str, Any]:
+        labels = {q: label for label, q, _ in HEALTH}
+        notes = alert.get("annotations", {})
+        found: dict[str, Any] = {
+            "alert": alert["labels"]["alertname"], "occurrence": occurrence, "looked": now.isoformat(timespec="seconds"),
+            "since": alert["startsAt"], "tier": alert["labels"].get("tier", ""),
+            "labels": {k: str(v)[:60] for k, v in alert["labels"].items() if k not in ("alertname", "tier", "decision")},
+            "summary": str(notes.get("summary", ""))[:200], "description": str(notes.get("description", ""))[:800],
+            "metrics": {labels.get(q, q): v for q, v in self.values.items()},
+            "earlier": [{"at": e["at"], "probably": str(e["payload"].get("probably", ""))} for e in earlier],
+            "unread": self.unread, "logs": sorted(self.lines), "left_out": 0}
+        while found["logs"] and len(json.dumps(found, ensure_ascii=False).encode()) > self.MOST_BYTES:
+            found["logs"].pop(0)
+            found["left_out"] += 1
+        return found
+
+
 Row = tuple[str, str, Callable[[float], str]]
 
 HEALTH: tuple[Row, ...] = (
@@ -97,7 +150,7 @@ WEEK: tuple[Row, ...] = (
 )
 
 
-def table(appliance: Appliance, source: str, rows: tuple[Row, ...], now: datetime) -> Block:
+def table(appliance: Appliance | Looked, source: str, rows: tuple[Row, ...], now: datetime) -> Block:
     lines = []
     for label, query, show in rows:
         result = appliance.metrics(query, now)
@@ -173,7 +226,7 @@ def error_counts(appliance: Appliance, now: datetime) -> Block:
     return Block("Errors in the logs, last 24 hours", now, text if lines else "None.")
 
 
-def logs_around(appliance: Appliance, alertname: str, began: datetime, now: datetime) -> list[Block]:
+def logs_around(appliance: Appliance | Looked, alertname: str, began: datetime, now: datetime) -> list[Block]:
     start = max(began - timedelta(minutes=30), now - timedelta(hours=24))
     blocks = [_log_block("Log lines mentioning errors", appliance.logs(
         f'{{host="mac"}} {ERRORS} {NOT_OURS}', start, now, MAX_LOG_LINES + 1), now)]

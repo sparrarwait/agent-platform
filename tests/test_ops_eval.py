@@ -303,7 +303,7 @@ def test_a_nightly_run_is_scored_and_recorded(tmp_path, nightly, capsys):
     assert evals.main(nightly) == 0
     with Journal(tmp_path / "j.db") as journal:
         [event] = journal.events(kind="agent.eval")
-        assert journal.verify() == 1
+        assert [e.kind for e in journal.events()] == ["agent.eval", "agent.eval_proposed"] and journal.verify() == 2
     assert event.actor == evals.ACTOR and event.payload["model"] == "org/weights"
     # Only the quiet day is really normal.
     assert (event.payload["passed"], event.payload["total"]) == (1, len(CASES))

@@ -28,12 +28,13 @@ import yaml
 from agent_platform import context
 from agent_platform.agents.model import _THINK
 from agent_platform.agents.ops import evidence, jobs
+from agent_platform.evals import propose
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone, Replay
 from agent_platform.host import textfile
 from agent_platform.identity import registry
 from agent_platform.journal import Journal, JournalError
 
-ACTOR = "spiffe://platform/system/agent-eval"
+ACTOR = propose.ACTOR
 KIND = "agent.eval"
 JOBS = ("triage", "digest", "drift")
 MOST_WORDS = {"digest": 150, "drift": 120}  # as their prompts say
@@ -316,6 +317,8 @@ def main(argv: list[str] | None = None) -> int:
                 slips = slipped(results, "local", [e.payload for e in journal.events(kind=KIND) if e.actor == ACTOR])
                 event = payload(results, "local", weights, args.prompts, slips)
                 journal.append(ACTOR, KIND, event)
+                if picked := propose.propose(journal, now):
+                    print(f"{at} picked {picked} real runs that would make good test cases (B173)")
             if args.textfile_dir:
                 textfile.write(args.textfile_dir, "agent_eval_ops.prom", gauges(event, now))
     except (CaseError, ModelGone, JournalError, OSError, KeyError, ValueError) as exc:

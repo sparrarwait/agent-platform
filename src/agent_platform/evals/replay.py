@@ -122,7 +122,7 @@ class Replay:
         found = [e for e in self.journal if e["kind"] == kind and datetime.fromisoformat(e["at"]) >= since]
         return found[-limit:], max(0, len(found) - limit)
 
-    def record(self, kind: str, payload: dict[str, Any]) -> int:
+    def record(self, kind: str, payload: dict[str, Any], timeout: float = 30) -> int:
         self._asked("record", kind)
         self.journal.append({"kind": kind, "payload": json.loads(json.dumps(payload)), "at": self.now.isoformat()})
         return len(self.journal)

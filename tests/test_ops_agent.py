@@ -56,7 +56,7 @@ class FakeAppliance:
         found = [e for e in self.journal if e["kind"] == kind and datetime.fromisoformat(e["at"]) >= since]
         return found[-limit:], max(0, len(found) - limit)
 
-    def record(self, kind, payload):
+    def record(self, kind, payload, timeout=30):
         self._up("journal")
         self.journal.append({"kind": kind, "payload": json.loads(json.dumps(payload)), "at": self.now.isoformat()})
         return len(self.journal)
@@ -282,6 +282,47 @@ def test_engaging_does_not_wait_for_the_note_or_the_journal(world, down):
     world.down.add(down)
     agent.triage(alert("ClaudeSpendHigh", began=NOW + timedelta(hours=2)), NOW + timedelta(hours=2))
     assert len(world.engaged) == 2
+
+
+def test_a_run_keeps_the_evidence_it_saw(world):
+    """So that a real run can become a test case (B173)."""
+    world.metrics = lambda promql, at: [({}, 0.91)] if promql == evidence.HEALTH[0][1] else []
+    world.logs = lambda logql, start, end, limit: [(NOW, "error " + "x" * 500)] if "backup.log" in logql else []
+    ops(world).triage(alert("BackupMissed"), NOW)
+    [seen] = world.kinds("ops.triage_inputs")
+    assert (seen["alert"], seen["occurrence"]) == ("BackupMissed", world.kinds("ops.triage")[0]["occurrence"])
+    assert seen["metrics"]["Mac disk used"] == 0.91 and seen["metrics"]["Mac swap used"] is None
+    assert set(seen["metrics"]) == {label for label, _, _ in evidence.HEALTH}
+    [(_, file, line)] = seen["logs"]
+    assert file == "backup.log" and len(line) == evidence.MAX_LINE
+
+
+def test_the_kept_evidence_is_small_and_says_what_is_missing(world):
+    big = "é" * 5000
+    world.logs = lambda logql, start, end, limit: [(NOW + timedelta(seconds=i), big) for i in range(limit)]
+    world.down.add("metrics")
+    ops(world).triage(alert("BackupMissed"), NOW)
+    [seen] = world.kinds("ops.triage_inputs")
+    assert len(json.dumps(seen, ensure_ascii=False).encode()) <= evidence.Looked.MOST_BYTES
+    assert seen["left_out"] > 0 and len(seen["logs"]) + seen["left_out"] == 2 * evidence.MAX_LOG_LINES
+    assert seen["unread"] == ["metrics"]
+
+
+def test_the_kill_switch_does_not_depend_on_the_kept_evidence(world):
+    order, record, waits = [], world.record, []
+
+    def refuse_inputs(kind, payload, timeout=30):
+        order.append(kind)
+        if kind == "ops.triage_inputs":
+            waits.append(timeout)
+            raise ApplianceError("too slow")
+        return record(kind, payload)
+
+    world.record = refuse_inputs
+    world.engage_kill_switch = lambda *_: order.append("engage")
+    world.answers["claude-sonnet"] = engaging()
+    ops(world).triage(alert("ClaudeSpendHigh"), NOW)
+    assert order[-3:] == ["ops.triage", "ops.triage_inputs", "engage"] and waits == [jobs.INPUTS_WAIT] and waits[0] <= 5
 
 
 def test_the_local_model_steps_in_when_claude_cannot(world):
