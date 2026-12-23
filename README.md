@@ -106,7 +106,8 @@ description, edit [learn/map.yaml](learn/map.yaml) and run
 
 <!-- learn:end -->
 
-To build the learning area and open it on the Mac:
+The playbook puts the learning area on the Mac as `/Users/Shared/How the platform works.html` (B181).
+To look at a change before it is installed:
 
 ```sh
 uv run python -m agent_platform.learning.build --out /tmp/learning.html && open /tmp/learning.html

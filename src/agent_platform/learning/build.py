@@ -73,7 +73,7 @@ def decision_states() -> dict[str, str]:
         if re.fullmatch(r"B\d+", cells[0]) and cells[4] == "Agreed":
             live.add(cells[0])
     states = yaml.safe_load(ENFORCEMENT.read_text())
-    return {d: STATES[states[d]["state"]] for d in live}
+    return {d: STATES[states[d]["state"]] for d in sorted(live)}  # the same page every time
 
 
 def policies(registry: Registry) -> list[dict[str, Any]]:
@@ -134,12 +134,14 @@ def page(data: dict[str, Any]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     what = parser.add_mutually_exclusive_group(required=True)
-    what.add_argument("--out", type=Path, help="write the learning page here")
+    what.add_argument("--out", type=Path, help="write the learning page here, or - to print it")
     what.add_argument("--readme", action="store_true", help="rewrite the README's part of it")
     args = parser.parse_args()
     if args.readme:
         README.write_text(with_block(README.read_text()))
         print(f"wrote {README}")
+    elif str(args.out) == "-":
+        print(page(content()))
     else:
         args.out.write_text(page(content()))
         print(f"wrote {args.out}")

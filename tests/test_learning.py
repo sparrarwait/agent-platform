@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -125,3 +126,14 @@ def test_try_it_answers_match_the_real_policy(tmp_path, registry):
     assert len(answers) == len(cases) > 0
     assert True in answers and False in answers
     assert answers == expected
+
+
+def test_the_mac_gets_the_page_built_from_its_own_checkout():
+    ansible = ROOT / "mac" / "ansible"
+    make, put = yaml.safe_load((ansible / "roles" / "learning" / "tasks" / "main.yml").read_text())
+    argv = make["ansible.builtin.command"]["argv"]
+    printed = subprocess.run([sys.executable, *argv[1:]], capture_output=True, text=True, check=True,
+                             env={"PYTHONPATH": str(ROOT / "src"), "PATH": ""}).stdout
+    assert printed == build.page(build.content()) + "\n"
+    file = put["ansible.builtin.copy"]
+    assert (file["owner"], file["mode"]) == ("root", "0644")
