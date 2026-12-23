@@ -206,8 +206,7 @@ agents:
         accepted: >-
           Its $1 Claude share is checked by its own code, so if that code were taken over only
           the $5 caps would hold.
-    before_live:
-      - Run scripts/gateway-test.sh on the Mac after the install that adds its four sites (B156).
+    before_live: []
 
   execution:
     reviewed: 2026-12-23
