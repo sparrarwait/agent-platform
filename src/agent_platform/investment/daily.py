@@ -64,12 +64,12 @@ def clean_days(journal: Journal, book: str = BOOK) -> tuple[int, str | None, boo
     return len(days), last, mismatch
 
 
-def start_container(docker_compose: str, agents_dir: Path, agent: str = "execution") -> int:
+def start_container(docker_compose: str, agents_dir: Path, agent: str = "execution", timeout: int = TIMEOUT) -> int:
     """One run of an agent that isn't always up. The container is gone when this returns."""
     try:
         return subprocess.run(  # noqa: S603 - fixed argv
             [docker_compose, "--project-directory", str(agents_dir), "run", "--rm", "--no-deps", "-T", agent],
-            cwd=agents_dir, env={**os.environ, "PLATFORM_UID": str(os.getuid())}, timeout=TIMEOUT, check=False,
+            cwd=agents_dir, env={**os.environ, "PLATFORM_UID": str(os.getuid())}, timeout=timeout, check=False,
         ).returncode
     finally:
         # Its key went with it, so stop the issuer renewing a certificate nobody can use.

@@ -24,6 +24,10 @@
     - news/identity/request
     - news/identity/issued
     - news/prices
+    - crazy-dave
+    - crazy-dave/identity
+    - crazy-dave/identity/request
+    - crazy-dave/identity/issued
     - execution
     - execution/identity
     - execution/identity/request
@@ -47,6 +51,7 @@
     - { src: config/context.yaml, dest: runtime/config/ }
     - { src: config/ops-eval.yaml, dest: runtime/config/ }
     - { src: config/news.yaml, dest: runtime/config/ }
+    - { src: config/crazy-dave.yaml, dest: runtime/config/ }
     - { src: mac/agents/compose.yaml, dest: ./ }
   become: true
 
@@ -191,4 +196,13 @@
   vars:
     daemon_name: chaos
     daemon_template: "{{ playbook_dir }}/roles/agents/templates/chaos.plist.j2"
+  when: appliance_missing | length == 0
+
+- name: Weekly hunt for strategy ideas (B200)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: crazy-dave
+    daemon_template: "{{ playbook_dir }}/roles/agents/templates/crazy-dave.plist.j2"
   when: appliance_missing | length == 0

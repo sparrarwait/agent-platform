@@ -38,6 +38,10 @@ sections:
         panel: "Nightly lock test: tried and refused"
         days: 7
         agent: chaos
+      - name: Strategy ideas
+        what: Unusual strategies Crazy Dave found this week, none of them tested. Written on Saturday mornings.
+        to: grafana:strategy-ideas
+        agent: crazy-dave
 
   - title: Reporting
     note: Results up to last night. Sign in as reader, with the password saved in Bitwarden as oci-reporting-app.

@@ -139,6 +139,7 @@ build.
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, B190 to B192, S1 to S15, X4 | partly built |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
 | 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
+| | `crazy-dave`, the strategy hunter | B200 to B203 | built |
 | | `newsletter`, more SRE agents | none agreed yet | planned |
 | 8 The loop | Fitness functions, optimise, recurse | | not started |
 
@@ -342,8 +343,14 @@ Each is a single increment through the same loop, added when it serves the frame
   run `scripts/chaos-test.sh`, or wait for 05:00.
 - **`chaos`**, second half: breaking things on purpose. Only after Trading 212's seven clean days,
   and only from a list Chris has agreed.
-- **Later ideas**, each through a decision first:
-  signed actions for bank access, the "Crazy Dave" strategy finder (shadow mode, S16),
+- **`crazy-dave`** (B200 to B203): reads a traders' forum, strategy blogs, Hacker News and arXiv on
+  Saturday mornings and lists the strategies it finds. It is installed switched off. Its four sites
+  change the gateway's settings, so the install follows the usual order: kill switch on, playbook,
+  `scripts/gateway-test.sh`, kill switch off. Once Chris says yes and it is switched on, the next
+  install starts the first hunt. **Pass:** `/var/log/agent-platform/crazy-dave.log` says how many
+  posts it read, and the list is in Grafana's "Strategy ideas" dashboard. Compare a few ideas with
+  their posts before trusting the rest.
+- **Later ideas**, each through a decision first: signed actions for bank access,
   the spend recommendation engine, ServiceNow.
 
 ## Wave 8: The loop

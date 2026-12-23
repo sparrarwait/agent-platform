@@ -33,9 +33,9 @@ def datasource_refs(node):
             yield from datasource_refs(value)
 
 
-def test_the_five_agreed_dashboards_exist():
+def test_the_six_agreed_dashboards_exist():
     titles = {load(p)["title"] for p in DASHBOARDS}
-    assert titles == {"Mac host", "Appliance and spend", "Local model", "Watchman", "Weekly digest"}
+    assert titles == {"Mac host", "Appliance and spend", "Local model", "Watchman", "Weekly digest", "Strategy ideas"}
 
 
 @pytest.mark.parametrize("path", DASHBOARDS, ids=lambda p: p.name)
