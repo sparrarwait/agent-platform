@@ -455,6 +455,108 @@ agents:
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
     before_live: []
 
+  architecture-scout:
+    reviewed: 2026-12-23
+    access:
+      egress: [ai.engineer, api.github.com, api.openalex.org, deepmind.google, genai.owasp.org, latent.space,
+               simonwillison.net, www.langchain.com, www.thoughtworks.com]
+      services: [journal-own]
+      claude_budget_usd_month: 1
+      broker: false
+    untrusted_input: >-
+      Everything it reads. The sites are well known, but anyone can publish a paper, companies post
+      about what they sell, and a talk's description is written by its speaker.
+    worst_case: >-
+      Chris reads a suggestion that someone planted or that sells something, and asks for it to be
+      looked at. It can't change the platform, open a pull request, send a message or read anything
+      private. A person who shouldn't be on the map could also get a place on it.
+    risks:
+      ASI01:
+        defence: >-
+          The local model reads each thing alone. Claude sees only the closest few, and each answer
+          must fit a fixed form and name one of our decisions. Code supplies every link and date.
+        tests:
+          - test_architecture_scout.py::test_each_thing_is_read_alone_by_the_macs_model_and_claude_is_asked_once
+          - test_architecture_scout.py::test_a_malformed_match_is_refused
+          - test_architecture_scout.py::test_a_suggestion_that_fails_a_check_is_never_repaired
+        accepted: A text can still talk its own idea into the list, and Claude judges up to 12 texts in one call.
+      ASI02:
+        defence: >-
+          The models have no tools. Code asks nine fixed sites, about 500 pages a month, and follows
+          no redirect; Envoy and OPA allow only those hosts.
+        tests:
+          - test_architecture_scout.py::test_it_can_read_nine_sites_and_write_its_own_journal_and_nothing_more
+          - test_news_agent.py::test_any_other_address_is_refused_before_a_connection
+          - test_news_agent.py::test_a_redirect_or_an_error_is_never_followed
+      ASI03:
+        defence: >-
+          Its own one-hour certificate, only while it runs, and no secret. It reads GitHub without
+          signing in, and can read back only its own journal events.
+        tests:
+          - test_platformd.py::test_an_agent_with_its_own_journal_only_sees_nothing_else
+          - test_identity.py::test_certificate_expires_after_one_hour
+          - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+      ASI04:
+        defence: >-
+          A pinned image, hash-checked packages, and prompts and code from reviewed pull requests,
+          all mounted read-only. A suggestion to use new software is only words until a person asks.
+        tests:
+          - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+        accepted: The local model's weights aren't pinned to a revision or hash.
+      ASI05:
+        defence: >-
+          Pages and answers are parsed, never run. The page on the Mac runs only its own script,
+          matched by hash, shows what was read as plain text, and can't send anything anywhere.
+        tests:
+          - test_architecture_scout.py::test_a_page_that_makes_no_sense_is_the_sites_trouble
+          - test_architecture_scout.py::test_nothing_on_the_page_can_run_or_send_anything
+      ASI06:
+        defence: >-
+          Last month's map is where this month starts, so a wrong person could stay. Citations are
+          followed one step only, a newcomer needs two kinds of source, those who have written
+          together don't count for each other, at most 10 join in a month, and people with no new
+          work for a year drop off.
+        tests:
+          - test_architecture_scout.py::test_one_kind_of_source_is_not_enough_for_a_researcher
+          - test_architecture_scout.py::test_a_group_that_only_cites_itself_gains_nothing
+          - test_architecture_scout.py::test_people_who_go_quiet_drop_off_and_few_join_in_a_month
+          - test_architecture_scout.py::test_a_paper_by_someone_with_the_same_name_is_kept_out
+        accepted: OpenAlex can join two people who share a name, and engineers need only one source.
+      ASI07:
+        defence: >-
+          It talks to no other agent, no other code reads its events, and its words are kept out of
+          the log lines `ops` reads.
+        tests:
+          - test_architecture_scout.py::test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them
+          - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
+          - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
+      ASI08:
+        defence: >-
+          One run a month, at most 60 things read, and one question to Claude. It stops when the
+          local model is down or the kill switch is on. Nothing depends on it.
+        tests:
+          - test_architecture_scout.py::test_a_busy_month_is_held_to_its_limits
+          - test_architecture_scout.py::test_the_kill_switch_stops_a_run_at_once
+          - test_architecture_scout.py::test_a_model_that_is_down_stops_the_run
+      ASI09:
+        defence: >-
+          At most three changes are suggested, each with its cost, its risk and how far to trust it.
+          The page says who chose, and "Analyse this" only copies a question for Chris to paste.
+        tests:
+          - test_architecture_scout.py::test_there_are_at_most_three_changes_and_none_twice
+          - test_architecture_scout.py::test_a_suggestion_names_our_decision_why_and_the_cost_and_code_adds_the_link
+        accepted: A high score means often cited or often invited. It doesn't mean right.
+      ASI10:
+        defence: >-
+          Nothing it can reach changes anything but its own journal events, and its `live` switch
+          turns it off alone.
+        tests:
+          - test_architecture_scout.py::test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them
+          - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+    before_live:
+      - Chris says yes to switching it on.
+
   model-scout:
     reviewed: 2026-12-23
     access:

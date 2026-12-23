@@ -140,6 +140,7 @@ build.
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
 | 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
 | | `crazy-dave`, the strategy hunter | B200 to B203 | built |
+| | `architecture-scout`, the map of the field | B210 to B214 | built |
 | | The model registry, its tests, `model-scout` and model trials | B215 to B219 | built |
 | | `newsletter`, more SRE agents | none agreed yet | planned |
 | 8 The loop | Fitness functions, optimise, recurse | | not started |
@@ -351,6 +352,15 @@ Each is a single increment through the same loop, added when it serves the frame
   an hour later because the kill switch is on for the install. **Pass:** `/var/log/agent-platform/crazy-dave.log` says how many
   posts it read, and the list is in Grafana's "Strategy ideas" dashboard. Compare a few ideas with
   their posts before trusting the rest.
+- **`architecture-scout`** (B210 to B214): maps who matters in this field on the 1st of each month,
+  and suggests up to three changes to the platform. Nine sites change the gateway's settings, so the
+  install follows the usual order: kill switch on, playbook, `scripts/gateway-test.sh`, kill switch
+  off. It is switched off until Chris agrees. The first run after that starts with the playbook, or
+  up to an hour later, and takes up to an hour. **Pass:** `/var/log/agent-platform/architecture-scout.log`
+  says how many people are on the map and that the page is built, and the "AI field map" link on the
+  home page opens it. Check that few or no problems are counted: four of the sites could only be
+  tested with made-up pages.
+  Thirty days after switching it on, review its sources (B214).
 - **The model registry** (B215 to B219): what every model scored, which job each does, and a monthly look
   for better ones. Two new sites for `model-scout` change the gateway's settings, so the install
   follows the usual order: kill switch on, playbook, `scripts/gateway-test.sh`, kill switch off. Then

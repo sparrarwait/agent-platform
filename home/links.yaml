@@ -10,6 +10,7 @@
 #   local:<port>/<path>      another service on the Mac
 #   repo:<path>              a file or folder in this repository
 #   learning                 the learning area on the Mac (B181)
+#   field-map                the architecture scout's map on the Mac (B212)
 #   https://...              anything else
 # `agent` names the agent whose work the link shows. It is hidden while that agent is off.
 
@@ -42,6 +43,10 @@ sections:
         what: Unusual strategies Crazy Dave found this week, none of them tested. Written on Saturday mornings.
         to: grafana:strategy-ideas
         agent: crazy-dave
+      - name: AI field map
+        what: Who matters in this field, and up to three suggested changes to the platform. Made on the 1st of the month.
+        to: field-map
+        agent: architecture-scout
 
   - title: Reporting
     note: Results up to last night. Sign in as reader, with the password saved in Bitwarden as oci-reporting-app.

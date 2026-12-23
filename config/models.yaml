@@ -257,6 +257,16 @@ jobs:
     by: local
     judgement: null
     test: crazy-dave-days
+  - agent: architecture-scout
+    job: Match each new talk, paper or release to the part of the platform it touches
+    by: local
+    judgement: null
+    test: null
+  - agent: architecture-scout
+    job: Suggest at most three changes to the platform
+    by: claude
+    judgement: Whether the closest few finds are worth adding, or using in place of what we have.
+    test: null
   - agent: model-scout
     job: Read what makers say about new models, and suggest at most two for a trial
     by: local

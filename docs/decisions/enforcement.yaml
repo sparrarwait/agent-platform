@@ -983,6 +983,40 @@ B205:
   tests:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_dashboards.py::test_appliance_dashboard_counts_the_platforms_tokens
+B210:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_it_can_read_nine_sites_and_write_its_own_journal_and_nothing_more
+    - test_architecture_scout.py::test_the_mac_starts_it_once_a_month_and_believes_only_the_journal
+    - test_architecture_scout.py::test_launchd_and_the_container_agree_that_it_runs_once_a_month
+    - test_architecture_scout.py::test_the_mac_starts_nothing_while_it_is_switched_off
+B211:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_it_can_read_nine_sites_and_write_its_own_journal_and_nothing_more
+    - test_architecture_scout.py::test_the_sites_that_refuse_robots_are_not_on_the_list
+  review: Every three months a person checks each site's terms and robots file again.
+B212:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_the_score_is_code_and_counts_three_things
+    - test_architecture_scout.py::test_one_kind_of_source_is_not_enough_for_a_researcher
+    - test_architecture_scout.py::test_a_group_that_only_cites_itself_gains_nothing
+    - test_architecture_scout.py::test_people_who_go_quiet_drop_off_and_few_join_in_a_month
+    - test_architecture_scout.py::test_the_ranking_is_checked_against_what_happened_next
+    - test_architecture_scout.py::test_nothing_on_the_page_can_run_or_send_anything
+B213:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_every_part_names_decisions_that_are_still_in_force
+    - test_architecture_scout.py::test_a_suggestion_that_fails_a_check_is_never_repaired
+    - test_architecture_scout.py::test_there_are_at_most_three_changes_and_none_twice
+    - test_architecture_scout.py::test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them
+B214:
+  state: built
+  tests:
+    - test_architecture_scout.py::test_each_run_records_what_a_review_of_the_sources_needs
+  review: Thirty days after the scout is switched on, a person reads the review and decides which sources to add or drop.
 B215:
   state: built
   tests:
