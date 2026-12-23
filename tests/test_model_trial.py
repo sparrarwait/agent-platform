@@ -1,0 +1,198 @@
+"""Trying another local model, and always putting the usual one back (decision B219)."""
+
+from __future__ import annotations
+
+import argparse
+import plistlib
+import re
+import signal
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+import yaml
+
+from agent_platform.appliance import render
+from agent_platform.evals import ops
+from agent_platform.host import model_trial as mt
+from agent_platform.identity import registry
+
+ROOT = Path(__file__).resolve().parent.parent
+MODELS = ROOT / "config" / "models.yaml"
+USUAL, NEW = "mlx-community/Qwen3-8B-4bit", "mlx-community/Qwen3.5-4B-MLX-4bit"
+VARS = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
+PLIST = plistlib.loads(re.sub(r"\{\{.*?\}\}", lambda m: {"local_model_port": "8000", "homebrew_prefix": "/opt/homebrew"}.get(
+    m[0].strip("{} "), USUAL if "variants" in m[0] else "x"),
+    (ROOT / "mac/ansible/roles/local_models/templates/vllm.plist.j2").read_text()).encode())
+
+
+@pytest.fixture(autouse=True)
+def signals():
+    """The trial stops listening to Ctrl-C at the end, which must not outlast a test."""
+    held = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    yield
+    for sig, handler in held.items():
+        signal.signal(sig, handler)
+
+
+class FakeProcess:
+    code = None
+
+    def poll(self):
+        return self.code
+
+
+class FakeMac:
+    """Port 8000 answers while the usual job is loaded, and 8001 while the candidate runs."""
+
+    def __init__(self, dies=False, breaks=None, stuck=0):
+        self.did, self.up, self.process = [], True, None
+        self.dies, self.breaks, self.stuck = dies, breaks, stuck
+
+    def say(self, line):
+        self.did.append(line.split()[0])
+
+    def run(self, command):
+        assert not self.up and self.process, "tests run on the candidate alone"
+        self.did.append("test")
+        if self.breaks:
+            raise self.breaks
+        return 0
+
+    def start(self, command, log):
+        assert not self.up, "two models at once"
+        self.did.append("start")
+        self.process, self.weights = FakeProcess(), command[2]
+        self.process.code = 1 if self.dies else None
+        return self.process
+
+    def stop(self, process):
+        self.did.append("stop")
+        self.process = None
+
+    def loaded(self):
+        return self.up
+
+    def unload(self):
+        self.did.append("unload")
+        self.up = False
+
+    def load(self):
+        assert self.process is None, "two models at once"
+        if self.stuck:
+            self.stuck -= 1
+            return
+        self.did.append("load")
+        self.up = True
+
+    def served(self, port):
+        if port == 8000:
+            return USUAL if self.up else None
+        return self.weights if self.process and self.process.code is None else None
+
+    def hold_alert(self):
+        self.did.append("hold")
+        return "id"
+
+    def release_alert(self, held):
+        self.did.append("release")
+
+    def sleep(self, seconds):
+        pass
+
+
+def run(mac):
+    return mt.trial(mac, USUAL, ["vllm", "serve", NEW], [["a"], ["b"]], Path("/x"))
+
+
+def test_the_candidate_is_tested_alone_and_the_usual_model_comes_back():
+    mac = FakeMac(stuck=2)  # launchd refuses twice while the old job is still stopping
+    assert run(mac) == (2, True)
+    assert [d for d in mac.did if d.islower()] == ["hold", "unload", "start", "test", "test", "stop", "load", "release"]
+
+
+@pytest.mark.parametrize(("mac", "error"), [
+    (FakeMac(dies=True), mt.TrialError), (FakeMac(breaks=KeyboardInterrupt()), KeyboardInterrupt), (FakeMac(breaks=OSError("x")), OSError),
+])
+def test_the_usual_model_comes_back_whatever_goes_wrong(mac, error):
+    with pytest.raises(error):
+        run(mac)
+    assert mac.up and mac.process is None and mac.did[-2:] == ["release", "PASS"]
+
+
+def test_if_it_does_not_come_back_the_person_is_told():
+    assert run(FakeMac(stuck=10_000)) == (2, False)
+
+
+def test_only_a_candidate_or_the_model_in_use_can_be_tested():
+    assert mt.pick(MODELS, "qwen3.5-4b-4bit")["weights"] == NEW
+    assert mt.pick(MODELS, "qwen3-8b-4bit")["weights"] == USUAL
+    for refused in ("qwen3-8b-8bit", "gemma-4-e4b", "claude-sonnet-5.6", "nope"):
+        with pytest.raises(mt.TrialError):
+            mt.pick(MODELS, refused)
+
+
+def test_the_candidate_gets_the_usual_settings_on_a_port_no_agent_is_sent_to():
+    command = mt.candidate_command(PLIST, NEW)
+    usual = PLIST["ProgramArguments"]
+    assert [(a, b) for a, b in zip(usual, command, strict=True) if a != b] == [(USUAL, NEW), ("8000", "8001")]
+    assert VARS["local_model_port"] == 8000 != mt.PORT
+    assert str(mt.PORT) not in str(render.litellm_config(registry.load()))
+    assert mt.LABEL == f"{VARS['launchd_prefix']}.vllm"
+    with pytest.raises(mt.TrialError):
+        mt.candidate_command(PLIST | {"ProgramArguments": ["vllm", "chat"]}, NEW)
+
+
+def test_the_alert_it_holds_back_is_a_real_one():
+    rules = [r for p in (ROOT / "mac/monitoring/rules").glob("*.yml") for g in yaml.safe_load(p.read_text())["groups"] for r in g["rules"]]
+    [rule] = [r for r in rules if r.get("alert") == "ScrapeTargetDown"]
+    assert "vllm" in rule["expr"]
+
+
+@pytest.mark.parametrize(("when", "ok"), [
+    (datetime(2027, 1, 5, 11, tzinfo=UTC), True), (datetime(2027, 1, 5, 9, 59, tzinfo=UTC), False),
+    (datetime(2027, 1, 5, 19, tzinfo=UTC), False), (datetime(2027, 1, 9, 11, tzinfo=UTC), False),
+    (datetime(2027, 6, 1, 11, tzinfo=UTC), False), (datetime(2027, 6, 2, 11, tzinfo=UTC), False),
+])
+def test_trials_keep_clear_of_other_work(when, ok):
+    assert mt.quiet(when) is ok
+
+
+def test_it_finds_the_servers_own_python(tmp_path):
+    server = tmp_path / "vllm"
+    server.write_text("#!/opt/homebrew/x/bin/python3.12\nimport sys\n")
+    assert mt.server_python(server) == "/opt/homebrew/x/bin/python3.12"
+    inner = tmp_path / "libexec" / "bin"
+    inner.mkdir(parents=True)
+    (inner / "python").touch()
+    server.write_text(f'#!/bin/bash\nexec "{inner}/vllm" "$@"\n')
+    assert mt.server_python(server) == str(inner / "python")
+    server.write_text("#!/bin/bash\necho hello\n")
+    with pytest.raises(mt.TrialError, match="Nothing was changed"):
+        mt.server_python(server)
+
+
+def test_a_candidate_sits_every_test_and_its_scores_stay_out_of_grafana():
+    args = argparse.Namespace(**{n: Path(f"/{n}") for n in ("config", "prompts", "cases", "journal")})
+    every = mt.tests_for("py", "new", mt.PORT, args, general_only=False)
+    assert [c[4] for c in every] == ["agent_platform.models.compare", "agent_platform.evals.ops", "agent_platform.evals.readers"]
+    assert all(any(":8001" in w for w in c) and "/journal" in c and "--textfile-dir" not in c for c in every)
+    assert [c[4] for c in mt.tests_for("py", "usual", 8000, args, general_only=True)] == ["agent_platform.models.compare"]
+    for name in ("ops", "readers"):
+        assert (ROOT / "config" / f"{name}-eval.yaml").exists()
+
+
+def test_a_trial_is_not_mistaken_for_a_bad_night():
+    """The nightly alert compares a model only with itself."""
+    def night(model, *failed):
+        return {"agent": "ops", "route": "local", "model": model, "cases": [{"id": "a", "sha256": "1", "failed": list(failed)}]}
+    bad = [ops.Result("a", "1", ("x",), "", 1.0)]
+    assert ops.slipped(bad, "local", [night("usual"), night("usual"), night("new", "x")], weights="usual") == []
+    assert ops.slipped(bad, "local", [night("usual"), night("usual"), night("usual", "x")], weights="usual") == ["a"]
+
+
+def test_the_script_uses_the_deployed_files():
+    text = (ROOT / "scripts" / "model-trial.sh").read_text()
+    assert "agent_platform.host.model_trial" in text and "/opt/agent-platform/venv/bin/python" in text
+    tasks = (ROOT / "mac/ansible/roles/agents/tasks/main.yml").read_text()
+    assert "src: config/models.yaml, dest: runtime/config/" in tasks

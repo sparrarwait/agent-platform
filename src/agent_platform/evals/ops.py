@@ -261,10 +261,13 @@ def run_case(case: Case, route: str, backend: Backend, limits: context.Limits, b
 # --- a whole run -------------------------------------------------------------------------------------------
 
 
-def slipped(results: Sequence[Result], route: str, earlier: Sequence[dict[str, Any]], agent: str = "ops") -> list[str]:
-    """Cases that used to pass and have now failed twice running. One bad night isn't news."""
+def slipped(results: Sequence[Result], route: str, earlier: Sequence[dict[str, Any]], agent: str = "ops",
+            weights: str | None = None) -> list[str]:
+    """Cases that used to pass and have now failed twice running. One bad night isn't news. With `weights`,
+    only that model's own runs count, so a trial of another (B219) isn't taken for a bad night."""
     runs = [{(c["id"], c["sha256"]): not c["failed"] for c in run["cases"]}
-            for run in earlier if run.get("agent") == agent and run.get("route") == route][-HISTORY:]
+            for run in earlier if run.get("agent") == agent and run.get("route") == route
+            and weights in (None, run.get("model"))][-HISTORY:]
     found = []
     for r in results:
         before = [run[(r.id, r.sha256)] for run in runs if (r.id, r.sha256) in run]
@@ -331,7 +334,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{at} {'wrong' if result.failed else 'right'} {case.id} ({result.seconds:.0f}s){why}", flush=True)
         if args.journal:
             with Journal(args.journal) as journal:
-                slips = slipped(results, "local", [e.payload for e in journal.events(kind=KIND) if e.actor == ACTOR])
+                slips = slipped(results, "local", [e.payload for e in journal.events(kind=KIND) if e.actor == ACTOR],
+                                weights=weights)
                 asked = [e.payload for e in journal.events(kind="ops.eval") if e.actor == propose.OPS]
                 event = payload(results, "local", weights, args.prompts, slips)
                 journal.append(ACTOR, KIND, event)

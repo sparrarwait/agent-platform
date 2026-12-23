@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
             with Journal(args.journal) as journal:
                 earlier = [e.payload for e in journal.events(kind=ops.KIND) if e.actor == ops.ACTOR]
                 for agent, scored in results.items():
-                    slips = ops.slipped(scored, "local", earlier, agent)
+                    slips = ops.slipped(scored, "local", earlier, agent, weights)
                     event = ops.payload(scored, "local", weights, args.prompts, slips, agent)
                     journal.append(ops.ACTOR, ops.KIND, event)
                     if args.textfile_dir:

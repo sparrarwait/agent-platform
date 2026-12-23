@@ -1004,3 +1004,19 @@ B217:
     - test_readers_eval.py::test_every_bad_answer_is_caught
     - test_readers_eval.py::test_a_nightly_run_scores_each_agent_apart
     - test_models_catalogue.py::test_the_agents_that_read_the_web_have_a_test_for_each_of_their_jobs
+B218:
+  state: built
+  tests:
+    - test_model_scout.py::test_code_drops_what_cannot_be_used
+    - test_model_scout.py::test_each_page_is_read_alone_by_the_macs_own_model
+    - test_model_scout.py::test_the_report_holds_the_whole_list_and_the_suggestions
+    - test_model_scout.py::test_it_is_switched_off_until_chris_agrees
+  review: Its reader for Hugging Face is tested on made-up answers only. Check it against the real site before switching it on.
+B219:
+  state: built
+  tests:
+    - test_model_trial.py::test_the_candidate_is_tested_alone_and_the_usual_model_comes_back
+    - test_model_trial.py::test_the_usual_model_comes_back_whatever_goes_wrong
+    - test_model_trial.py::test_the_candidate_gets_the_usual_settings_on_a_port_no_agent_is_sent_to
+    - test_model_trial.py::test_a_trial_is_not_mistaken_for_a_bad_night
+  review: The first trial on the Mac shows whether launchd, the download and the way back work as the tests assume.
