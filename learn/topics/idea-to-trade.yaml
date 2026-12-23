@@ -1,4 +1,5 @@
 id: idea-to-trade
+order: 1
 name: From idea to trade
 title: From idea to trade
 what: How an idea for making money becomes a rule, is tested until it nearly always fails, and only then gets near any money.
@@ -105,6 +106,16 @@ decisions:
     chose: No. The strategy can't tell which one it is in.
     gave_up: Shortcuts that would make testing simpler.
     otherwise: You would prove one program and then trade with another.
+  - id: B106
+    question: How do you learn faster without risking more money?
+    chose: By running many pretend portfolios side by side.
+    gave_up: Simplicity. There is more to compare.
+    otherwise: Trading more often would also give more results, but each one would cost money and the habit would be a bad one.
+  - id: B110
+    question: Where should thousands of tests run?
+    chose: The big searches run on Oracle's free machines. The nightly check runs on the Mac.
+    gave_up: One place for everything. The two have to be shown to agree.
+    otherwise: The big searches would compete with the agents for the Mac, or the nightly check would fail whenever Oracle did.
 what_if:
   - q: A thousand rules were tried, and the best one beat the market by 5% a year. Are you impressed?
     a: Not yet. Set the panel above to 1,000 rules and 5%. The best of a thousand pure guesses beats that every time. The number tried matters as much as the result, and a salesman will rarely mention it.

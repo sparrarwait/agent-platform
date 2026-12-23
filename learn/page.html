@@ -87,6 +87,9 @@ details p{padding-bottom:6px}
 .axis{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
 .steps{list-style:none;margin:20px 0 0;padding:0;counter-reset:s}.steps li{counter-increment:s;position:relative;padding:0 0 26px 58px;border-left:6px solid var(--blue);margin-left:18px}.steps li:last-child{border-color:transparent;padding-bottom:0}.steps li::before{content:counter(s);position:absolute;left:-22px;top:-4px;width:38px;height:38px;border-radius:50%;background:var(--blue);color:var(--on);font-weight:800;display:grid;place-items:center}.steps p{margin-bottom:4px}
 .dial{display:grid;grid-template-columns:auto minmax(60px,260px) auto 1fr;gap:12px;align-items:center;margin-top:8px;font-size:15px;color:var(--soft)}.dial div{height:4px;background:var(--rule);position:relative}.dial i{position:absolute;top:-7px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--blue)}.dial b{color:var(--ink)}
+blockquote{margin:14px 0;padding:16px 20px;background:var(--bg);border:2px solid var(--rule);border-radius:8px}blockquote p:last-child{margin:0}.try .stepper button[aria-pressed=true]{background:var(--ink);color:var(--bg)}ul{margin:0 0 14px;padding-left:22px}li{max-width:68ch}
+.picks label{display:flex;gap:12px;align-items:center;min-height:44px;font-size:17px;font-weight:600;cursor:pointer}.picks input{width:22px;height:22px;flex:none;accent-color:var(--blue)}.picks .tag{margin-left:auto}
+.fill{height:22px;border:2px solid var(--rule);border-radius:4px;background:var(--bg);margin:10px 0 12px;overflow:hidden}.fill i{display:block;height:100%;background:var(--green)}.fill .over{background:var(--red)}
 [hidden]{display:none!important}
 @media(max-width:900px){.board,.three{grid-template-columns:minmax(0,1fr)}.panel{min-height:0;order:-1}.pick{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.dial{grid-template-columns:auto minmax(0,1fr) auto}.dial b{grid-column:1/-1}.steps li{padding-left:36px}.row{grid-template-columns:minmax(0,1fr)}.gates,.chain{grid-template-columns:minmax(0,1fr)}.gates li{border-top:0;border-left:8px solid var(--hair);padding:0 0 20px 26px}.gates li::before{top:0;left:-18px}
@@ -105,12 +108,12 @@ const md=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*([^*]+)\*/
 const parts=Object.fromEntries(D.map.parts.map(p=>[p.id,p]));
 const W=p=>p.wide?430:150,H=p=>p.wide?48:p.zone==='you'?52:60;
 const state=ids=>ids.map(i=>`${i} (${D.states[i].toLowerCase()})`).join(', ');
-const topics=Object.values(D.topics),pages={...D.pages,...D.topics};
+const topics=Object.values(D.topics),agents=Object.values(D.agents),pages={...D.pages,...D.topics,...D.agents};
 let journey=null,step=0,chosen=null;
 // Your marks stay in this browser. They are kept by the question's own words, so a question that is rewritten starts again.
 let marks={};try{marks=JSON.parse(localStorage.getItem('learn-marks'))||{}}catch{}
 const keep=()=>{try{localStorage.setItem('learn-marks',JSON.stringify(marks))}catch{}};
-const order=D.map.parts.filter(p=>p.id!=='you').concat(parts.you),every=[...topics,...order],key=(g,x)=>g.id+'|'+x.q;
+const order=D.map.parts.filter(p=>p.id!=='you').concat(parts.you),every=[...topics,...agents,...order],key=(g,x)=>g.id+'|'+x.q;
 const tally=g=>{const m=g.what_if.map(x=>marks[key(g,x)]);return{right:m.filter(x=>x==='right').length,wrong:m.filter(x=>x==='wrong').length,all:m.length}};
 const score=g=>{const t=tally(g);return t.right+t.wrong?`${t.right} of ${t.all} right${t.wrong?`, ${t.wrong} to revisit`:''}`:`${t.all} questions`};
 const link=p=>`<a href="#${p.id}">${esc(p.name)}</a>`;
@@ -150,7 +153,7 @@ function paint(){
 }
 
 function componentPage(g){
-  const S=D.simulator,P=parts[g.id]||g,line=g.steps?topics:order,at=line.indexOf(P),near=g.about||[...new Set(D.map.links.flatMap(l=>l.from===g.id?[l.to]:l.to===g.id?[l.from]:[]))];
+  const S=D.simulator,P=parts[g.id]||g,line=D.agents[g.id]?agents:g.steps?topics:order,at=line.indexOf(P),near=g.about||[...new Set(D.map.links.flatMap(l=>l.from===g.id?[l.to]:l.to===g.id?[l.from]:[]))];
   const opt=(l)=>l.map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
   const rows=(l,h,b)=>`<div class="rows">${l.map(x=>`<div class="row"><h3>${h(x)}</h3><div>${b(x)}</div></div>`).join('')}</div>`;
   const folds=(l,h,b)=>`<div class="rows">${l.map(x=>`<details><summary>${md(x[h])}</summary><p>${md(x[b])}</p></details>`).join('')}</div>`;
@@ -161,24 +164,29 @@ ${g.id==='gateway'?`<section class="try" aria-label="Try the gateway"><div class
 <div><label for="what">What they want</label><select id="what">${opt(S.requests)}</select></div>
 <div><label for="when">What else is going on</label><select id="when">${opt(S.conditions)}</select></div></div>
 <p class="verdict" id="verdict" aria-live="polite"></p><ol class="gates" id="gates"></ol></section>
-<p class="small" style="margin-top:10px">This is an explanation, not the live gateway, so nothing you choose here does anything. Its answers are tested against the real rules.</p>`:''}${g.demo==='chain'?`<section class="try" aria-label="Try to tamper with the journal"><h2 style="margin-top:0">Try to tamper with it</h2><p>Change the words in any entry and see what happens to the ones after it.</p><div class="chain" id="chain"></div><p class="verdict" id="chainsays" aria-live="polite"></p><p><button id="reset">Put it back</button></p></section><p class="small" style="margin-top:10px">These are made-up entries with shortened fingerprints. The real ones are 64 characters long.</p>`:''}${g.demo==='luck'?LUCK:''}
+<p class="small" style="margin-top:10px">This is an explanation, not the live gateway, so nothing you choose here does anything. Its answers are tested against the real rules.</p>`:''}${g.demo==='chain'?`<section class="try" aria-label="Try to tamper with the journal"><h2 style="margin-top:0">Try to tamper with it</h2><p>Change the words in any entry and see what happens to the ones after it.</p><div class="chain" id="chain"></div><p class="verdict" id="chainsays" aria-live="polite"></p><p><button id="reset">Put it back</button></p></section><p class="small" style="margin-top:10px">These are made-up entries with shortened fingerprints. The real ones are 64 characters long.</p>`:''}${g.demo==='luck'?LUCK:''}${g.demo==='mark'?markPanel(g):''}${g.demo==='budget'?budgetPanel(g):''}${g.explore?explorePanel(g.explore):''}
 <div class="three">${(g.steps?g.short:[g.short[0],{heading:'Without it',text:P.without},g.short[1]]).map(x=>`<div><h3>${esc(x.heading)}</h3><p>${md(x.text)}</p></div>`).join('')}</div>
-${g.steps?`<h2>The steps, in order</h2><ol class="steps">${g.steps.map(x=>`<li><h3>${esc(x.name)}</h3><p>${md(x.text)}</p><span class="tag">${x.decision}. ${D.states[x.decision]}</span></li>`).join('')}</ol>`:`<h2>What is inside</h2>${rows(g.inside,x=>`${esc(x.name)}<br><span class="tag">${esc(x.role)}</span>`,x=>`<p>${md(x.text)}</p>`)}`}
+${g.steps?`<h2>${esc(g.steps_heading||'The steps, in order')}</h2><ol class="steps">${g.steps.map(x=>`<li><h3>${esc(x.name)}</h3><p>${md(x.text)}</p><span class="tag">${x.decision}. ${D.states[x.decision]}</span></li>`).join('')}</ol>`:`<h2>What is inside</h2>${rows(g.inside,x=>`${esc(x.name)}<br><span class="tag">${esc(x.role)}</span>`,x=>`<p>${md(x.text)}</p>`)}`}
+${g.demo==='attempts'?`<h2>What it tries, every night</h2><p>${md(g.attempts_intro)}</p><div class="rows">${g.attempts.map(x=>`<details><summary>${esc(x.name)} <span class="tag">${x.what.length}</span></summary><ul>${x.what.map(w=>`<li>${md(w[0].toUpperCase()+w.slice(1))}</li>`).join('')}</ul></details>`).join('')}</div>`:''}
+${g.worst?`<h2>What it may do</h2>${rows(rights(g.name),x=>esc(x[0]),x=>`<p>${md(x[1])}</p>`)}<h2>If a stranger took it over</h2>${rows([['What it reads',g.reads],['The worst it could do',g.worst]],x=>x[0],x=>`<p>${md(x[1])}</p>`)}`:''}
 ${g.dials?`<h2>What a test may change</h2><p>${md(g.dials_intro)}</p>${rows(g.dials,x=>esc(x.name),x=>`<p>${md(x.text)}</p>${dial(x)}`)}<p style="margin-top:14px">${md(g.fixed)}</p>`:''}
-${g.register?`<h2>Your agents</h2><p>Read from the register when this page was built. Level 0 analyses, 1 advises, 2 acts once you approve, 3 acts within hard limits and 4 breaks things on purpose. An idea has no access to anything.</p>${rows(D.register,x=>`${esc(x.name)}<br><span class="tag">${x.state}, level ${x.level}</span>`,x=>`<p>${md(x.does)}</p>`)}`:''}
+${g.register?`<h2>Your agents</h2><p>Read from the register when this page was built. Level 0 analyses, 1 advises, 2 acts once you approve, 3 acts within hard limits and 4 breaks things on purpose. An idea has no access to anything.</p>${rows(D.register,x=>`${D.agents[x.name]?link(D.agents[x.name]):esc(x.name)}<br><span class="tag">${x.state}, level ${x.level}</span>`,x=>`<p>${md(x.does)}</p>`)}`:''}
 ${g.policies_intro?`<h2>The rules in force</h2><p>${md(g.policies_intro)}</p>
 <table class="rules"><thead><tr><th>Agent</th><th>Sites it may reach</th><th>Models</th><th>What it may ask the platform</th></tr></thead><tbody>${D.policies.map(p=>`<tr><th>${esc(p.name)}</th><td data-l="Sites">${p.sites.map(esc).join('<br>')||'None'}</td><td data-l="Models">${p.claude?'Local and Claude':'Local only'}</td><td data-l="May ask to">${esc(p.services.join(', ')||'Nothing')}</td></tr>`).join('')}</tbody></table>
 <p class="small" style="margin-top:12px">Switched off, so they may do nothing: ${esc(D.off.join(', ')||'none')}.</p>`:''}
-<h2>When something breaks</h2>${rows(g.fails,x=>esc(x.part),x=>`<p>${md(x.then)}</p>`)}<p style="margin-top:14px">${md(g.fails_note)}</p>
+${g.fails?`<h2>When something breaks</h2>${rows(g.fails,x=>esc(x.part),x=>`<p>${md(x.then)}</p>`)}<p style="margin-top:14px">${md(g.fails_note)}</p>`:''}
 <h2>The decisions behind it</h2>${rows(g.decisions,x=>`${esc(x.question)}<br><span class="tag">${x.id}. ${D.states[x.id]}</span>`,x=>`<p><strong>You chose:</strong> ${md(x.chose)}</p><p><strong>You gave up:</strong> ${md(x.gave_up)}</p><p><strong>If you had chosen differently:</strong> ${md(x.otherwise)}</p>`)}
 <h2>What if?</h2><p>Decide on your answer, open it, then mark yourself. <span class="score" id="score">${score(g)}</span></p><div class="rows" id="quiz">${g.what_if.map(x=>`<details><summary>${md(x.q)}<span data-b>${badge(marks[key(g,x)])}</span></summary><p>${md(x.a)}</p>${mount(key(g,x))}</details>`).join('')}</div>
-<h2>Go deeper</h2>${folds(g.deeper,'heading','text')}
+${g.deeper?`<h2>Go deeper</h2>${folds(g.deeper,'heading','text')}
 <h2>Worth reading</h2>${rows(g.reading,x=>`<a href="${esc(x.url)}">${esc(x.title)}</a><br><span class="tag">${esc(x.by)}, about ${x.minutes} minute${x.minutes>1?'s':''}</span>`,x=>`<p>${md(x.why)}</p>`)}
-<h2>Words used here</h2>${rows(g.words,x=>esc(x.word),x=>`<p>${md(x.means)}</p>`)}
+<h2>Words used here</h2>${rows(g.words,x=>esc(x.word),x=>`<p>${md(x.means)}</p>`)}`:''}
 <div class="ends"><span>${at?'Before: '+link(line[at-1]):''}</span><span>${at<line.length-1?'Next: '+link(line[at+1]):'<a href="#questions">See how you did</a>'}</span></div>`;
   marking($('quiz'),()=>{$('score').textContent=score(g)});
   if(g.demo==='chain')chain();
   if(g.demo==='luck')luck();
+  if(g.demo==='mark')markAnswers(g);
+  if(g.demo==='budget')budget(g);
+  if(g.explore)explore(g.explore);
   if(g.id!=='gateway')return;
   const run=()=>{const a=S.answers[[$('who').value,$('what').value,$('when').value].join('|')],ok=a.gate===3;
     $('verdict').textContent=ok?'Allowed':'Refused at: '+S.gates[a.gate].toLowerCase();$('verdict').className='verdict '+(ok?'y':'n');
@@ -223,9 +231,37 @@ function luck(){
 }
 const dial=x=>{const[now,low,high]=D.dials[x.id],say=v=>x.unit==='hundredths'?v/100+'%':x.unit==='%'?v+'%':`${v} days`;
   return x.unit==='switch'?`<p class="tag">Now ${now?'on':'off'}. Tests try both.</p>`:`<div class="dial"><span>${say(low)}</span><div><i style="left:${(now-low)/(high-low)*100}%"></i></div><span>${say(high)}</span><b>Now ${say(now)}</b></div>`};
+const rights=n=>{const p=D.policies.find(x=>x.name===n);return p?[['Websites',p.sites.map(s=>'`'+s+'`').join(', ')||'None'],['Models',p.claude?'The local model and Claude':'No paid model'],['The platform',p.services.length?'It may '+p.services.join(', ')+'.':'Nothing']]:[['Today','It is switched off, so it may do nothing.']]};
+const markPanel=g=>`<section class="try" aria-label="You be the marker"><h2 style="margin-top:0">You be the marker</h2><p>${md(g.marks_intro)}</p><div id="marker"></div></section>`;
+function markAnswers(g){
+  let at=0;const draw=said=>{const m=g.marks[at],ok=!m.failed.length;
+    $('marker').innerHTML=`<p class="small">Answer ${at+1} of ${g.marks.length}</p><p>${md(m.scene)}</p><blockquote>${m.lines.map(l=>`<p>${esc(l)}</p>`).join('')}</blockquote><div class="stepper"><button data-s="1" aria-pressed="${said===true}">It should pass</button><button data-s="0" aria-pressed="${said===false}">It should fail</button></div>
+<div aria-live="polite">${said===undefined?'':`<p class="verdict ${ok?'y':'n'}">The code ${ok?'passed':'failed'} it${said===ok?', as you said':''}</p>${ok?'<p>It found nothing wrong with the answer, or with how the agent got there.</p>':`<p>What the code found:</p><ul>${m.failed.map(f=>`<li>${esc(f[0].toUpperCase()+f.slice(1))}</li>`).join('')}</ul>`}<div class="stepper"><button data-n>${at<g.marks.length-1?'Next answer':'Start again'}</button></div>`}</div>`};
+  $('marker').onclick=e=>{const b=e.target.closest('button');if(!b)return;if('n' in b.dataset){at=(at+1)%g.marks.length;draw();$('marker').querySelector('button').focus()}else{draw(b.dataset.s==='1');$('marker').querySelector('[data-n]').focus()}};draw();
+}
+const budgetPanel=g=>`<section class="try" aria-label="Fill the page"><h2 style="margin-top:0">Fill the page</h2><p>The local model is about to be asked about an alert. Choose what to put in front of it.</p><div class="picks" id="picks">${g.budget.map((x,i)=>`<label><input type="checkbox" value="${i}" ${x.ticked?'checked':''}> ${esc(x.name)} <span class="tag">${x.tokens.toLocaleString('en-GB')}</span></label>`).join('')}</div><p class="verdict" id="fits" aria-live="polite"></p><div class="fill"><i id="filled"></i></div><p id="fitswhy"></p></section><p class="small" style="margin-top:10px">The sizes are made up to be typical, and counted in tokens. The limit is the real one for <code>ops</code>.</p>`;
+function budget(g){
+  const n=x=>x.toLocaleString('en-GB'),{most,window:all}=D.budget;
+  const run=()=>{const sum=[...$('picks').querySelectorAll(':checked')].reduce((s,c)=>s+g.budget[c.value].tokens,0),ok=sum<=most;
+    $('fits').textContent=!sum?'An empty page':ok?'It is asked':'Refused, and never sent';$('fits').className='verdict '+(ok&&sum?'y':'n');
+    $('filled').style.width=Math.min(100,sum/most*100)+'%';$('filled').className=ok?'':'over';
+    $('fitswhy').textContent=!sum?'The model would have nothing to go on.':`${n(sum)} of ${n(most)} tokens. `+(ok?`The model could take ${n(all)}, but some is kept for its answer and some is left empty on purpose.`:'Nothing is cut to make it fit. The journal records that the question was too long.')};
+  $('picks').onchange=run;run();
+}
+const explorePanel=x=>`<section class="try" aria-label="${esc(x.heading)}"><h2 style="margin-top:0">${esc(x.heading)}</h2><label for="option">${esc(x.label)}</label><select id="option">${x.options.map((o,i)=>`<option value="${i}">${esc(o.name)}</option>`).join('')}</select><div class="three" id="cells" aria-live="polite"></div></section>`;
+function explore(x){
+  const run=()=>{$('cells').innerHTML=x.options[$('option').value].cells.map((c,i)=>`<div><h3>${esc(x.headings[i])}</h3><p>${md(c)}</p></div>`).join('')};
+  $('option').onchange=run;run();
+}
+function skippedPage(){
+  const all=D.plumbing.groups.flatMap(g=>Object.keys(g.items)).length;
+  $('main').innerHTML=`<h1>What these pages leave out</h1><p class="lead">${md(D.plumbing.intro)}</p><p>${all} of ${Object.keys(D.states).length} decisions are here. The rest are explained.</p>${D.plumbing.groups.map(g=>`<h2>${md(g.why)}</h2><div class="rows">${Object.entries(g.items).map(([i,t])=>`<div class="row"><h3>${i}<br><span class="tag">${D.states[i]}</span></h3><p>${md(t)}</p></div>`).join('')}</div>`).join('')}`;
+}
 function topicsPage(){
   $('main').innerHTML=`<h1>Ideas that cross the map</h1><p class="lead">The map shows the parts. These pages follow one idea through several of them.</p>
-<div class="rows">${topics.map(t=>`<div class="row"><h3>${link(t)}<br><span class="tag">${score(t)}</span></h3><p>${md(t.what)}</p></div>`).join('')}</div>`;
+<div class="rows">${topics.map(t=>`<div class="row"><h3>${link(t)}<br><span class="tag">${score(t)}</span></h3><p>${md(t.what)}</p></div>`).join('')}</div>
+<h2>Your agents</h2><p>A shorter page for each agent that is switched on.</p><div class="rows">${agents.map(t=>`<div class="row"><h3>${link(t)}<br><span class="tag">${score(t)}</span></h3><p>${md(t.what)}</p></div>`).join('')}</div>
+<p style="margin-top:28px"><a href="#skipped">What these pages leave out, and why</a></p>`;
 }
 function questionsPage(){
   const all=every.flatMap(p=>pages[p.id].what_if.map(x=>({p,x,k:key(pages[p.id],x)})));
@@ -239,8 +275,8 @@ function questionsPage(){
   draw();
 }
 function route(){
-  const id=location.hash.slice(1),g=pages[id],own={questions:questionsPage,topics:topicsPage}[id];
-  $('nav').innerHTML=[['map','The map'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:[])].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
+  const id=location.hash.slice(1),g=pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage}[id];
+  $('nav').innerHTML=[['map','The map'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:[])].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
   journey=chosen=null;g?componentPage(g):own?own():mapPage();scrollTo(0,0);
 }
 addEventListener('hashchange',route);route();

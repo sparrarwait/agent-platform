@@ -45,6 +45,11 @@ decisions:
     chose: Check it every night with a program that is itself tested.
     gave_up: Breadth. It looks at the settings that matter here, not the hundreds in a full standard.
     otherwise: A one-off setup slowly drifts, and an update or a hurried change could open something without anyone noticing.
+  - id: B122
+    question: Should trading agents run all day?
+    chose: No. They will exist only during set hours, and their pass will be refused outside them.
+    gave_up: Reacting overnight. With daily prices there is nothing to react to.
+    otherwise: An agent with nothing to do would still be there to attack, all night and all weekend.
 what_if:
   - q: The Mac is off at 03:30. Is that night's backup lost?
     a: It is late, not lost. The job also runs whenever the Mac starts. If it stays off, the watchman has already told you.

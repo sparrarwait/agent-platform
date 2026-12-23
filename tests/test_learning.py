@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from agent_platform.agents.chaos.attempts import ATTEMPTS
 from agent_platform.appliance import render
 from agent_platform.identity import registry as registry_mod
 from agent_platform.investment import backtest
@@ -69,12 +70,55 @@ def test_every_topic_has_a_full_page():
     assert not IDS & set(DATA["topics"])
     for name, page in DATA["topics"].items():
         assert page["id"] == name
+        assert all(len(o["cells"]) == len(page["explore"]["headings"]) for o in page.get("explore", {}).get("options", []))
         for section in ("name", "title", "what", "about", "short", "steps", "fails", "fails_note", "decisions", "what_if",
                         "deeper", "reading", "words"):
             assert page.get(section), f"{name} has no {section}"
         assert set(page["about"]) <= IDS
         assert len(page["short"]) == 3 and len(page["what_if"]) >= 3
         check_questions_and_reading(page)
+
+
+def test_every_live_agent_has_a_page_that_matches_its_threat_card():
+    """learn/agents/<name>.yaml. A card reviewed since then means the page needs reading again."""
+    cards = yaml.safe_load((ROOT / "config/agent-threats.yaml").read_text())["agents"]
+    assert set(DATA["agents"]) == {a.name for a in REGISTRY.agents.values() if a.live}
+    assert not set(DATA["agents"]) & (IDS | set(DATA["topics"]))
+    for name, page in DATA["agents"].items():
+        assert page["id"] == name
+        for section in ("name", "title", "what", "about", "reads", "worst", "steps", "decisions", "what_if"):
+            assert page.get(section), f"{name} has no {section}"
+        assert set(page["about"]) <= IDS
+        assert len(page["short"]) == 3 and len(page["what_if"]) >= 3
+        assert str(page["card"]) == str(cards[name]["reviewed"])
+
+
+def explained() -> set[str]:
+    pages = [*DATA["pages"].values(), *DATA["topics"].values(), *DATA["agents"].values()]
+    return {d["id"] for g in pages for d in g["decisions"]} | {s["decision"] for g in pages for s in g.get("steps", [])}
+
+
+def test_every_live_decision_is_explained_or_listed_as_plumbing():
+    """A new decision needs a place in learn/: on a page, or in plumbing.yaml under the reason it isn't (B183)."""
+    listed = [d for g in DATA["plumbing"]["groups"] for d in g["items"]]
+    assert all(g["why"] for g in DATA["plumbing"]["groups"])
+    assert len(set(listed)) == len(listed)
+    live = set(DATA["states"])
+    assert not live - explained() - set(listed), f"not explained: {sorted(live - explained() - set(listed))}"
+    assert not set(listed) - live, f"no longer live: {sorted(set(listed) - live)}"
+    assert not set(listed) & explained(), f"explained, so not plumbing: {sorted(set(listed) & explained())}"
+
+
+def test_the_stored_answers_shown_are_marked_by_the_real_code():
+    shown = [m for t in DATA["topics"].values() for m in t.get("marks", [])]
+    raw = yaml.safe_load((build.LEARN / "topics/how-good.yaml").read_text())["marks"]
+    assert [not m["failed"] for m in shown] == [r["answer"] == "good" for r in raw]
+    assert {True, False} == {not m["failed"] for m in shown}
+
+
+def test_everything_the_chaos_agent_tries_has_a_heading():
+    groups = DATA["topics"]["locks-hold"]["attempts"]
+    assert sum(len(g["what"]) for g in groups) == len(ATTEMPTS)
 
 
 def test_the_strategy_settings_shown_are_the_ones_a_test_may_change():
@@ -90,14 +134,13 @@ def test_the_readme_says_the_same_as_the_learning_area():
 
 
 def test_only_live_decisions_are_explained():
-    used = {d for p in PARTS for d in p["decisions"]} | {d["id"] for g in [*DATA["pages"].values(), *DATA["topics"].values()] for d in g["decisions"]}
-    used |= {s["decision"] for t in DATA["topics"].values() for s in t["steps"]}
+    used = {d for p in PARTS for d in p["decisions"]} | explained()
     assert used <= set(DATA["states"]), f"superseded or missing: {sorted(used - set(DATA['states']))}"
 
 
 def test_the_rules_shown_are_the_registrys():
     assert {p["name"] for p in DATA["policies"]} == {a.name for a in REGISTRY.agents.values() if a.live}
-    assert not re.search(r"\{[a-z_]+\}", json.dumps([DATA["map"], DATA["pages"], DATA["topics"]]))
+    assert not re.search(r"\{[a-z_]+\}", json.dumps([DATA["map"], DATA["pages"], DATA["topics"], DATA["agents"]]))
 
 
 def test_the_page_needs_no_network_and_no_text_can_break_out_of_it():

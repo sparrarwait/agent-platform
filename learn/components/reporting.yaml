@@ -39,6 +39,11 @@ decisions:
     chose: When it beats the best result from as many tries on shuffled prices, at least 95 times in 100.
     gave_up: Exciting results. Most candidates fail.
     otherwise: If you try thousands of ideas, some will look brilliant by luck. Picking the top of the table would be picking the luckiest.
+  - id: B18
+    question: May data from here go to ServiceNow?
+    chose: Yes, to your own employee instance. You confirmed that this is allowed.
+    gave_up: Nothing yet, because nothing is sent today.
+    otherwise: A separate developer instance would have kept it apart from work, but might have lacked the AI features you want to learn.
 what_if:
   - q: You test 1,000 random strategies. Roughly how many will look good by chance?
     a: With an ordinary test that is fooled one time in twenty, about 50. That is why the bar here rises with the number of tries.

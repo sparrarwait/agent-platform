@@ -888,7 +888,14 @@ B182:
   tests:
     - test_learning.py::test_every_topic_has_a_full_page
     - test_learning.py::test_the_strategy_settings_shown_are_the_ones_a_test_may_change
+    - test_learning.py::test_every_live_agent_has_a_page_that_matches_its_threat_card
+    - test_learning.py::test_the_stored_answers_shown_are_marked_by_the_real_code
+    - test_learning.py::test_everything_the_chaos_agent_tries_has_a_heading
   review: A person checks that the explanations are right and clear.
+B183:
+  state: built
+  tests:
+    - test_learning.py::test_every_live_decision_is_explained_or_listed_as_plumbing
 B178:
   state: built
   tests:

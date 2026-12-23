@@ -1,0 +1,58 @@
+id: news
+name: news
+title: news, the weekly reader
+what: Reads a few chosen sites every week and tells you what deserves your one to two hours, with a line on each choice.
+about: [websites, local-model, claude, journal]
+short:
+  - heading: Think of it as
+    text: A well-read friend who sends you a short list on Sunday morning. They don't summarise the articles so that you needn't read them. They tell you which ones to read.
+  - heading: What goes wrong without it
+    text: You would skim forty headlines and read the three with the best titles.
+  - heading: The idea to take away
+    text: Split a job by what each part needs. Reading in bulk is cheap work. Choosing is judgement. Links and numbers are facts, and code should handle those.
+card: "2026-12-23"  # the threat card this was written from; read it again when the two dates differ
+reads: Blog posts, paper summaries and a Wikipedia page that anyone can edit.
+worst: You read something slanted or false, or are sent to a poor article. It can waste up to a dollar of Claude. It can't read anything private, message you or touch money.
+steps_heading: What it does on Sunday morning
+steps:
+  - name: It collects the week
+    decision: B168
+    text: From {news_sites} sites and nowhere else. It never follows a link to anywhere new.
+  - name: The local model reads each article alone
+    decision: B169
+    text: Each one gets its own empty page. An article that tries to give orders can only affect the sentence about itself.
+  - name: Claude chooses
+    decision: B169
+    text: It sees only the summaries and a list of world events. It answers with reference numbers and nothing else.
+  - name: The local model writes a line on each
+    decision: B169
+    text: If the line has a number that isn't in the article, it is thrown away and the article's own words are used.
+  - name: Code puts it together
+    decision: B168
+    text: Every title, link, date and reading time comes from code. So do the two share prices, which no model ever sees.
+  - name: You read it in Grafana
+    decision: B167
+    text: It isn't sent to your phone, because nothing in it is urgent.
+decisions:
+  - id: B167
+    question: Should one agent gather news for you and evidence for trading?
+    chose: No. This one writes for a person.
+    gave_up: Reusing the same reading twice.
+    otherwise: Pages chosen because they are interesting would sit one step away from decisions about money.
+  - id: B168
+    question: How far may it roam?
+    chose: A short fixed list of sites.
+    gave_up: Surprising finds from elsewhere.
+    otherwise: An agent that can visit any address can also be told to carry something there.
+  - id: B166
+    question: May it see what the other agents have done?
+    chose: No. It sees only its own past entries.
+    gave_up: Any chance of it connecting the news with what the platform is doing.
+    otherwise: Something planted in an article could have reached `ops`, which is the agent with the red button.
+what_if:
+  - q: Someone edits a Wikipedia page just before the digest is written. What could they achieve?
+    a: A misleading sentence in front of you, or a poor link in the list. They can't reach your other records, send anything out or touch money. Follow the link before you rely on it.
+  - q: You want it to read one more blog. Is that a small change?
+    a: In work, yes. In risk, it is one more stranger who can put words in front of a model. It needs a look at the site's terms, a new entry on the gateway's list and another look at the threat card.
+  - q: Claude is down on Sunday. What do you get?
+    a: A digest with the newest articles, and a line saying that Claude wasn't used. A plainer list that admits it is better than a clever one that doesn't.
