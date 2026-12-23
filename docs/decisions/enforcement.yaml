@@ -722,3 +722,11 @@ B172:
 B154:
   state: deployed
   review: A person checks, at each weekly decision review, that no merged pull request changed a live system or held a decision Chris hadn't agreed.
+B165:
+  state: built
+  tests:
+    - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+    - test_agentcerts.py::test_an_agent_switched_off_is_not_served_until_it_is_on_again
+    - test_platformd.py::test_an_agent_that_is_switched_off_is_refused_with_a_good_certificate
+    - test_appliance.py::test_an_agent_that_is_switched_off_is_unknown_to_opa
+    - test_identity.py::test_registry_mistakes_are_refused

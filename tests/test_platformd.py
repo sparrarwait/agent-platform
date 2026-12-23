@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import json
 import threading
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -22,7 +23,8 @@ from agent_platform.journal import Journal
 
 ROOT = Path(__file__).resolve().parent.parent
 NOW = datetime(2026, 12, 22, 9, 0, tzinfo=UTC)
-REGISTRY = load()
+_loaded = load()
+REGISTRY = replace(_loaded, agents={n: replace(a, live=True) for n, a in _loaded.agents.items()})  # all switched on
 
 
 class Caller:
@@ -46,7 +48,9 @@ def service(tmp_path):
     switch = tmp_path / "state" / "data.json"
     switch.parent.mkdir()
     switch.write_text('{"engaged": false}')
-    s = platformd.Service(tmp_path / "trust", tmp_path / "root.pub", ROOT / "config" / "agents.yaml", tmp_path / "journal.db", switch,
+    registry = tmp_path / "agents.yaml"  # with every agent switched on, like REGISTRY
+    registry.write_text((ROOT / "config" / "agents.yaml").read_text().replace("live: false", "live: true"))
+    s = platformd.Service(tmp_path / "trust", tmp_path / "root.pub", registry, tmp_path / "journal.db", switch,
                           clock=lambda: NOW)
     s.issuer, s.notes, s.lines = issuer, [], []
     s.note = lambda title, text, agent, now: s.notes.append((title, text, agent))
@@ -125,6 +129,15 @@ def test_agents_without_the_service_are_refused_even_past_opa(service, name):
     assert refused(service, caller, "GET", EVENTS) == 403
     assert refused(service, caller, "POST", "/platform/killswitch/engage", {"alert": "X", "reason": "y"}) == 403
     assert json.loads(service.killswitch_file.read_text()) == {"engaged": False}
+
+
+def test_an_agent_that_is_switched_off_is_refused_with_a_good_certificate(service):
+    """B165. Not 403, which is what an agent without the service gets."""
+    news = Caller(service.issuer, "news")
+    assert refused(service, news, "GET", EVENTS) == 403
+    service.registry_path = ROOT / "config" / "agents.yaml"
+    off = next(n for n, a in _loaded.agents.items() if not a.live)
+    assert refused(service, Caller(service.issuer, off), "GET", EVENTS) == 401
 
 
 def test_engaging_the_kill_switch_records_and_tells(service, ops):

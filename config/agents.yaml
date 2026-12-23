@@ -8,6 +8,11 @@
 # metrics (query Prometheus), logs (query Loki), alerts (read Alertmanager), journal (read it,
 # and add events under the agent's own name), notes (send Chris a Telegram note) and
 # killswitch-engage (turn the kill switch on; nothing can turn it off through the appliance).
+#
+# `live` is each agent's own switch (B165). While it is false the issuer gives the agent no
+# certificate and the appliance and platformd treat it as unknown, so its container can run but can
+# reach nothing. A new agent starts with false; turning one on or off is a pull request and a
+# playbook run. To stop everything at once, use the kill switch.
 
 trust_domain: platform
 certificate_lifetime_minutes: 60
@@ -19,6 +24,7 @@ agents:
     claude_budget_usd_month: 0
     broker: false
     services: []
+    live: false
 
   - name: newsletter
     description: Consolidates the other agents' output into a weekly email.
@@ -26,6 +32,7 @@ agents:
     claude_budget_usd_month: 0
     broker: false
     services: []
+    live: false
 
   - name: research
     description: Runs overnight backtests. No broker access, ever.
@@ -33,6 +40,7 @@ agents:
     claude_budget_usd_month: 0
     broker: false
     services: []
+    live: false
 
   - name: execution
     description: The only agent that may reach Trading 212, through the watchman's broker proxy.
@@ -40,6 +48,7 @@ agents:
     claude_budget_usd_month: 0
     broker: true
     services: []
+    live: false
 
   - name: ops
     description: >-
@@ -49,3 +58,4 @@ agents:
     claude_budget_usd_month: 1
     broker: false
     services: [metrics, logs, alerts, journal, notes, killswitch-engage]
+    live: true

@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import ssl
 from pathlib import Path
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -29,7 +30,8 @@ from agent_platform.identity.ca import (
 from agent_platform.identity.requests import RequestVerifier, sign_request
 
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
-REGISTRY = reg.load()
+_loaded = reg.load()
+REGISTRY = replace(_loaded, agents={n: replace(a, live=True) for n, a in _loaded.agents.items()})  # all switched on
 
 
 def test_the_pinned_root_is_a_p256_public_key():
@@ -89,6 +91,8 @@ def _raw():
         (lambda d: d.update(certificate_lifetime_minutes=1440), "at most one hour"),
         (lambda d: d["agents"][0].update(claude_budget_usd_month=50), "0 to 5"),
         (lambda d: d["agents"][0].update(extra=1), "wrong keys"),
+        (lambda d: d["agents"][0].pop("live"), "wrong keys"),
+        (lambda d: d["agents"][0].update(live="yes"), "live must be"),
         (lambda d: d.update(agents=[]), "non-empty"),
     ],
 )
@@ -178,6 +182,18 @@ def test_revoked_agent_is_locked_out(issuer, trust):
     revoked = reg.parse(data)
     with pytest.raises(IdentityError, match="unknown or revoked"):
         verify_certificate(cert, trust, revoked, NOW + timedelta(minutes=5))
+
+
+def test_an_agent_that_is_switched_off_gets_nothing(issuer, trust):
+    """B165: no new certificate, and one it already holds stops working at once."""
+    cert = issuer.issue("news", new_key().public_key(), NOW)
+    off = replace(REGISTRY, agents={**REGISTRY.agents, "news": replace(REGISTRY.agents["news"], live=False)})
+    with pytest.raises(IdentityError, match="unknown or revoked"):
+        verify_certificate(cert, trust, off, NOW)
+    issuer.registry = off
+    with pytest.raises(IdentityError, match="switched off"):
+        issuer.issue("news", new_key().public_key(), NOW)
+    assert issuer.issue("ops", new_key().public_key(), NOW), "the others carry on"
 
 
 def test_certificate_from_another_issuer_is_refused(root, trust):

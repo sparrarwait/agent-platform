@@ -29,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
 
     me = registry.load(args.config / "agents.json").get("ops")
     if me is None:
-        say("ops is not in the registry")
+        say("ops is not in the registry, or is switched off")
         return 1
     appliance = Appliance(Identity(args.identity))
     ops = Ops(appliance, context.load(args.config / "context.yaml"), me.claude_budget_usd_month, args.prompts, log=say)
