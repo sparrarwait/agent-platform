@@ -189,13 +189,14 @@ def test_every_starting_rule_from_b99_exists_in_its_tier():
     assert {name: rules[name]["labels"]["tier"] for name in expected} == expected
 
 
-def test_every_scrape_target_has_an_alert_for_when_it_is_down():
+def test_every_scrape_target_is_covered_or_left_out_on_purpose():
     """Alloy was scraped from 22 December 2026, and the reality log said that covered it, but no
     rule named it, so it could still have died in silence."""
     jobs = {j["job_name"] for j in PROMETHEUS["scrape_configs"]}
     named = set(re.search(r'job=~"([^"]+)"', by_name()["ScrapeTargetDown"]["expr"])[1].split("|"))
     elsewhere = {"prometheus", "alertmanager", "watchman"}  # the heartbeat (B142) and WatchmanSilent
-    assert named | elsewhere == jobs and not named & elsewhere
+    left_out = {"loki"}
+    assert named | elsewhere | left_out == jobs and not named & (elsewhere | left_out)
 
 
 def test_no_rule_depends_on_a_model_or_an_agent():

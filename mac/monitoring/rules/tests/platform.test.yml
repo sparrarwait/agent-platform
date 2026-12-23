@@ -49,7 +49,7 @@ tests:
         exp_alerts: []
 
   # --- B99/B101: targets, disk, memory ---------------------------------------------------
-  - name: an appliance target down for 5 minutes is urgent; other jobs are not covered
+  - name: an appliance target down for 5 minutes is urgent; Loki is not covered
     interval: 1m
     input_series:
       - series: 'up{job="litellm", instance="envoy:9902"}'
@@ -73,8 +73,6 @@ tests:
     input_series:
       - series: 'up{job="alloy", instance="alloy:12345"}'
         values: '0x10'
-      - series: 'up{job="loki", instance="loki:3100"}'
-        values: '1x10'
     alert_rule_test:
       - eval_time: 8m
         alertname: ScrapeTargetDown

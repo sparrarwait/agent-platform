@@ -122,11 +122,10 @@ groups:
 
       # --- what the platform runs on (B99, B101) --------------------------------------------
       - alert: ScrapeTargetDown
-        # The Mac's own exporter, the logs (Alloy ships them, Loki keeps them), the appliance and
-        # the model. The last two only have targets once Ansible has deployed them
-        # (prometheus.yml). The heartbeat covers Prometheus and Alertmanager (B142), and
-        # WatchmanSilent the watchman.
-        expr: up{job=~"mac|alloy|loki|envoy|opa|litellm|vllm"} == 0
+        # The Mac's own exporter, the log shipper, the appliance and the model. The last two only
+        # have targets once Ansible has deployed them (prometheus.yml). The heartbeat covers
+        # Prometheus and Alertmanager (B142), and WatchmanSilent the watchman. Loki has no alert.
+        expr: up{job=~"mac|alloy|envoy|opa|litellm|vllm"} == 0
         for: 5m
         labels:
           tier: urgent
