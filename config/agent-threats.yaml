@@ -1,0 +1,188 @@
+# One threat card per agent that can do anything (decision B155). It is the check each agent
+# passes before it goes live; docs/threat-model.md explains how to fill one in.
+#
+# tests/test_threats.py fails a pull request when:
+#   - an agent has egress, a service, a Claude budget, broker access or a container, and no card;
+#   - a card's `access` differs from config/agents.yaml, so new access means a fresh look here;
+#   - any of the ten OWASP risks is unanswered, or a named test doesn't exist;
+#   - an agent's container would start while its card still has something under `before_live`.
+#
+# Each risk has either `defence` (what stops it, or limits the damage) with the `tests` that
+# prove it, or `not_applicable` with the reason. `accepted` says what risk is left over.
+
+risks:
+  ASI01: Agent Goal Hijack
+  ASI02: Tool Misuse and Exploitation
+  ASI03: Identity and Privilege Abuse
+  ASI04: Agentic Supply Chain Vulnerabilities
+  ASI05: Unexpected Code Execution
+  ASI06: Memory and Context Poisoning
+  ASI07: Insecure Inter-Agent Communication
+  ASI08: Cascading Failures
+  ASI09: Human-Agent Trust Exploitation
+  ASI10: Rogue Agents
+
+agents:
+  ops:
+    reviewed: 2026-12-23
+    access:
+      egress: []
+      services: [metrics, logs, alerts, journal, notes, killswitch-engage]
+      claude_budget_usd_month: 1
+      broker: false
+    untrusted_input: >-
+      Log lines and alert labels. Nearly all come from our own services today. Once an agent
+      reads the web, its words can reach the logs, and so this agent's prompt.
+    worst_case: >-
+      It stops all agent traffic for no good reason, sends Chris a misleading note, or spends
+      what is left of the $5 Claude cap. It can't move money, reach the internet or turn the
+      kill switch off.
+    risks:
+      ASI01:
+        defence: >-
+          The prompt calls log lines evidence, not instructions, but code is what holds: the
+          answer must fit a fixed form, and code decides which alerts may lead to the kill switch.
+        tests:
+          - test_ops_agent.py::test_no_answer_can_engage_it_for_another_alert
+          - test_models_compare.py::test_shipped_case_file_loads_and_covers_every_check
+        accepted: A hijacked answer can still put misleading words in a note or a digest.
+      ASI02:
+        defence: >-
+          The model has no tools. Code runs fixed queries, and Envoy and OPA allow only exact
+          routes. Requests, events and notes are limited per agent.
+        tests:
+          - test_appliance.py::test_service_routes_are_exact_and_the_only_ones
+          - test_platformd.py::test_reading_is_bounded_and_says_what_it_left_out
+      ASI03:
+        defence: >-
+          Its own one-hour certificate, and a signature on each request to platformd. It holds
+          no secret.
+        tests:
+          - test_platformd.py::test_a_request_needs_a_fresh_signature_from_a_real_agent
+          - test_identity.py::test_certificate_expires_after_one_hour
+      ASI04:
+        defence: >-
+          A pinned image, hash-checked packages, prompts and code from reviewed pull requests,
+          all mounted read-only.
+        tests:
+          - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+        accepted: The local model's weights aren't pinned to a revision or hash.
+      ASI05:
+        defence: >-
+          Answers are parsed as JSON and never run. The container has a read-only disk, no
+          capabilities and no route but Envoy.
+        tests:
+          - test_ops_agent.py::test_the_container_can_reach_only_envoy_and_write_only_its_public_key
+      ASI06:
+        defence: >-
+          Every job starts from nothing. It reads back only its own earlier notes, dated, and
+          none older than 30 days.
+        tests:
+          - test_context.py::test_stale_and_undated_items_are_left_out
+        accepted: A wrong conclusion in an earlier note can colour the next one on the same alert.
+      ASI07:
+        defence: >-
+          Agents don't talk to each other. The journal is the only channel; it is hash-chained,
+          and an agent can write only its own kinds of event, under its own name.
+        tests:
+          - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
+          - test_journal.py::test_tampering_behind_sqlites_back_is_detected
+      ASI08:
+        defence: >-
+          No alert depends on it, triage is limited to 12 a day and one an hour per alert, and
+          the kill switch stops it like any other agent.
+        tests:
+          - test_alerting.py::test_no_rule_depends_on_a_model_or_an_agent
+          - test_ops_agent.py::test_a_flapping_alert_is_looked_at_once_an_hour_and_12_times_a_day
+      ASI09:
+        defence: >-
+          The alert itself comes first, from plain rules. Code writes the digest's opening, the
+          facts are kept beside the words, and a note from the local model says so.
+        tests:
+          - test_alerting.py::test_notes_are_sent_once_as_plain_text
+        accepted: A fluent, wrong note can still persuade. Check the alert before acting on it.
+      ASI10:
+        defence: >-
+          Its only lever makes things safer, and nothing it can reach turns the kill switch off.
+          Removing it from the registry locks it out within the hour.
+        tests:
+          - test_platformd.py::test_nothing_turns_the_kill_switch_off
+          - test_identity.py::test_revoked_agent_is_locked_out
+        accepted: >-
+          Its $1 Claude share is checked by its own code, so if that code were taken over only
+          the $5 caps would hold.
+    before_live: []
+
+  execution:
+    reviewed: 2026-12-23
+    access:
+      egress: [demo.trading212.com]
+      services: []
+      claude_budget_usd_month: 0
+      broker: true
+    untrusted_input: >-
+      Trading 212's answers. No text from the web, and no model call, in the do-nothing strategy.
+    worst_case: >-
+      Today, nothing: the key is for the demo account and the adapter refuses to place orders.
+      With an order-placing key, any order the key allows.
+    risks:
+      ASI01:
+        not_applicable: No model takes part until wave 6d. Look again then.
+      ASI02:
+        defence: >-
+          The demo host is fixed in code, in the registry and in the watchman's proxy. The
+          adapter refuses orders until M2.
+        tests:
+          - test_investment.py::test_no_code_path_can_reach_live_trading212
+          - test_investment.py::test_trading212_key_is_read_only_until_m2
+          - test_oci_watchman.py::test_broker_proxy_reaches_only_trading212
+      ASI03:
+        defence: >-
+          It is the only agent that may have the broker's host or key. There is no live key
+          anywhere, and no code that could fetch one.
+        tests:
+          - test_identity.py::test_only_execution_can_reach_the_broker
+          - test_secrets_fetch.py::test_only_the_broker_agent_gets_the_trading_212_secret
+          - test_secrets_fetch.py::test_there_is_no_live_trading_secret
+        accepted: >-
+          It holds the demo key itself, because the tunnel to the broker is encrypted end to end
+          and the gateway can't add it.
+      ASI04:
+        defence: Hash-checked packages, and code only from reviewed pull requests.
+        tests:
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+      ASI05:
+        defence: >-
+          Broker answers are parsed strictly and a malformed one halts the run.
+        tests:
+          - test_investment.py::test_trading212_malformed_answers_fail_closed
+      ASI06:
+        defence: >-
+          The broker is the source of truth. Any difference between it and our record halts the run.
+        tests:
+          - test_investment.py::test_a_deliberately_broken_local_state_halts
+      ASI07:
+        defence: It takes no instruction from another agent. Runs are recorded in the journal.
+        tests:
+          - test_investment.py::test_a_halted_reconciliation_is_still_journalled
+      ASI08:
+        defence: >-
+          The kill switch is checked before the broker is touched, and an order with an unknown
+          outcome is never sent again.
+        tests:
+          - test_investment.py::test_the_kill_switch_halts_before_the_venue_is_touched
+          - test_investment.py::test_an_unknown_outcome_is_left_open_and_never_retried
+      ASI09:
+        not_applicable: It sends Chris nothing to approve.
+      ASI10:
+        defence: An open order that our own log didn't place halts the run.
+        tests:
+          - test_investment.py::test_an_order_the_guard_never_placed_halts
+    before_live:
+      - >-
+        Give it a container like the ops agent's (pinned image, read-only disk, no capabilities,
+        Envoy as its only route) with a test, and add that to ASI04 and ASI05.
+      - >-
+        Create the Practice key with account, history, orders and portfolio reading only, no
+        order placing, restricted to the watchman's fixed address (X7, X8).

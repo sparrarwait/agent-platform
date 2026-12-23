@@ -29,6 +29,8 @@ def pinned(compose_files: Sequence[Path]) -> dict[Service, str]:
     for path in compose_files:
         data = yaml.safe_load(path.read_text())
         for name, service in data["services"].items():
+            if service.get("profiles"):  # an agent that isn't live yet is kept off this way (B155)
+                continue
             out[(data["name"], name)] = service["image"]
     return out
 
