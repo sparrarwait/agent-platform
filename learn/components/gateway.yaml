@@ -1,0 +1,118 @@
+# The gateway's page (decision B180). See learn/map.yaml for how it is written.
+id: gateway
+title: The gateway
+summary: The only door out for your agents. It checks who is asking and whether that is allowed, then passes the request on or refuses it.
+
+short:
+  - heading: Think of it as
+    text: A building with one door and a guard. The guard checks your pass, phones the rule keeper about this exact request, and only then lets it through. The guard never relies on the visitor to behave.
+  - heading: Without it
+    text: Each agent would hold its own keys and decide for itself where to go. An article with a hidden instruction in it could then send your data anywhere, and nothing would be in the way.
+  - heading: The idea to take away
+    text: Don't try to build an agent that can't go wrong. Assume it will, and put the limits somewhere the agent can't reach.
+
+inside:
+  - name: Envoy
+    role: The guard at the door
+    text: Well-known open source software that handles network traffic. Every request arrives here. It checks the pass, asks for a decision and carries it out. It doesn't make the decision.
+  - name: Open Policy Agent (OPA)
+    role: The rule keeper
+    text: Holds the rules and answers yes or no. It has no connection to the internet or to the agents, only to the guard and the kill switch.
+  - name: The kill switch reader
+    role: The big red button
+    text: A tiny program that answers one question, which is whether the switch is on right now. The rule keeper asks it for every single request.
+  - name: LiteLLM
+    role: The switchboard for models
+    text: Sends a question to the local model or to Claude, adds the paid key, and counts the money. It stops at ${cap} a month.
+
+policies_intro: The rules start from "no". A request gets through only if a rule says yes. These are today's rules, read from the settings when this page was built.
+
+fails:
+  - part: Envoy stops
+    then: No agent can reach anything. Alerts still get to your phone, because they don't pass through here.
+  - part: The rule keeper stops
+    then: Envoy gets no answer, so it refuses everything.
+  - part: The kill switch can't be read
+    then: It counts as on, so everything is refused.
+  - part: LiteLLM stops
+    then: Agents can't ask any model. `ops` can still read, record and send notes, so you get the facts without the explanation.
+  - part: Monitoring stops
+    then: Refusals still happen. You just can't see them until it is back.
+
+fails_note: In none of these does a fault let an agent through unchecked. Architects call that failing closed. The price is that a small fault stops useful work, and that was chosen on purpose.
+
+decisions:
+  - id: B7
+    question: Why a gateway at all?
+    chose: One audited door for every model call and website, made from well-known parts.
+    gave_up: Simplicity. There are four more programs to run, update and understand.
+    otherwise: If agents called the internet directly there would be less to run, but every agent would need its own keys and its own limits. You would have to trust each one separately.
+  - id: B49
+    question: What happens when something is unsure?
+    chose: Refuse. No answer, a missing file or a strange answer all count as no.
+    gave_up: Some availability. A fault in the gateway stops all of the agents.
+    otherwise: If doubt meant yes, the agents would keep working through a fault, and an attacker would only need to break the checker to get past it.
+  - id: B50
+    question: How is Claude's cost limited?
+    chose: Two separate limits of ${cap} a month, one here and one at Anthropic. If one fails, the other holds.
+    gave_up: Exact limits for each agent at the gateway. It knows whether an agent may use Claude, but it counts one shared total.
+    otherwise: Separate limits for each agent would need another database to run and back up. That becomes worth it when several agents compete for the same money.
+  - id: B165
+    question: How do you stop just one agent?
+    chose: Each agent has its own on and off setting, and the kill switch stops them all.
+    gave_up: Speed for the single switch. It takes a reviewed change and an install, while the kill switch works at once.
+    otherwise: With only the kill switch, stopping one misbehaving agent would also stop `ops`, which watches the others.
+  - id: B163
+    question: Should the gateway look inside trades?
+    chose: Yes, once trading starts. The gateway would read each order, check it against a list and hold the broker's key itself. It is built, and switched {broker_gateway}.
+    gave_up: Some privacy inside the gateway, because it can then see the order and the key for a moment.
+    otherwise: Today the connection to Trading 212 is sealed, so the gateway knows where it goes but not what is in it. That is fine for reading with practice money. It wouldn't be enough for orders.
+
+what_if:
+  - q: An article tells the `news` agent to send its notes to a website you have never heard of. What stops it?
+    a: The gateway does. The address isn't on that agent's list, so the request is refused and the refusal shows in Grafana. It doesn't matter whether the model believed the article.
+  - q: The article asks it to use a site that *is* on the list. What stops that?
+    a: Not much, at the gateway. It sees which site is being contacted, but the contents are sealed. This is a real limit of the design, and it is why each list is kept very short.
+  - q: Someone steals an agent's pass. How bad is it?
+    a: They could act as that one agent, with only its rights, for up to {minutes} minutes. They would also need to be on the agents' own closed network. Short-lived passes are chosen so that a theft goes stale by itself.
+  - q: You turn on the kill switch. What keeps running?
+    a: Anything that isn't an agent. Backups, the nightly copy, monitoring and alerts to your phone all carry on. So would an order already sent to a broker, which is why that needs its own plan.
+  - q: You want a new agent to read one more website. What has to change?
+    a: One line in the settings, which is that agent's list of sites, plus its safety card. A test checks both, you approve the install, and the gateway's rules are rebuilt from the settings. Nobody edits the gateway by hand.
+
+deeper:
+  - heading: Why the guard and the rule keeper are separate
+    text: Security designers call Envoy the enforcement point and OPA the decision point. Keeping them apart means the rules can be read, tested and changed without touching the traffic, and the same rule keeper could serve other doors later. The cost is one extra question for every request, which has to be answered within half a second.
+  - heading: How the pass works
+    text: Agent and gateway each show the other a certificate, so both sides know who they are talking to. This is called mutual TLS. An agent's certificate carries a name such as `spiffe://platform/agent/news`, and the rules are written against that name. The agent makes its own private key, in memory, and never shares it.
+  - heading: Why an agent can't walk round it
+    text: The agents sit on a closed network inside the Mac whose only other member is Envoy. There is no other route out, so this isn't a rule they are asked to follow. It is how the network is wired.
+  - heading: Four doors, not one
+    text: Strictly, Envoy has a separate entrance for each kind of request, which are models, websites and the platform's own services, with a fourth for broker orders that is switched {broker_gateway}. Each one accepts only its own kind, so a mistake in one doesn't open another.
+  - heading: What it doesn't protect you from
+    text: It doesn't judge whether an answer is right, and it can't see inside a sealed connection to an allowed site. It doesn't cover scheduled jobs, which aren't agents. Anyone who controlled the Mac's platform account could issue passes. The threat model lists what is left.
+
+reading:
+  - title: Use policies to authorise requests
+    by: National Cyber Security Centre
+    url: https://www.ncsc.gov.uk/collection/zero-trust/architecture-design-principles/use-policies-to-authorise-requests
+    minutes: 6
+    why: Start here. It explains the guard and the rule keeper in plain terms, as a general design that large organisations use.
+  - title: Philosophy
+    by: Open Policy Agent
+    url: https://openpolicyagent.org/docs/philosophy
+    minutes: 10
+    why: Read the part on policy decoupling, which is why rules are kept apart from programs. Skip the rest unless it interests you.
+  - title: What is Envoy
+    by: Envoy
+    url: https://envoyproxy.io/docs/envoy/latest/intro/what_is_envoy
+    minutes: 6
+    why: Optional, and more technical. The opening gives the idea. The feature list assumes networking knowledge.
+
+words:
+  - {word: Proxy, means: "Something that makes a request on another's behalf, so the two sides never talk directly."}
+  - {word: Policy, means: "A rule written so that a machine can apply it the same way every time."}
+  - {word: Certificate, means: "A digital pass that proves who holds it, signed by someone both sides trust."}
+  - {word: Fail closed, means: "When in doubt, refuse. The opposite, failing open, lets things through."}
+  - {word: Allow-list, means: "A list of what is permitted. Everything else is refused without needing to be named."}
+  - {word: Tunnel, means: "A sealed connection. The gateway can see where it goes and not what is in it."}

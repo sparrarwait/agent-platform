@@ -1,0 +1,108 @@
+"""The learning area (B180) must describe the platform as it is, and teach only rules that are true."""
+
+from __future__ import annotations
+
+import itertools
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+from agent_platform.appliance import render
+from agent_platform.identity import registry as registry_mod
+from agent_platform.learning import build, gateway
+
+ROOT = Path(__file__).resolve().parent.parent
+REGISTRY = registry_mod.load()
+DATA = build.content()
+PARTS = DATA["map"]["parts"]
+IDS = {p["id"] for p in PARTS}
+
+
+def covered(kind: str) -> list[str]:
+    return [name for p in PARTS for name in p.get("covers", {}).get(kind, [])]
+
+
+def test_every_container_and_role_is_on_the_map():
+    """Something new isn't finished until the map says what it is for: add it to learn/map.yaml."""
+    containers = [s for f in (ROOT / "mac").glob("*/compose.yaml") for s in yaml.safe_load(f.read_text())["services"]]
+    roles = [r.name for r in (ROOT / "mac/ansible/roles").iterdir() if (r / "tasks/main.yml").exists()]
+    assert sorted(covered("containers")) == sorted(containers)
+    assert sorted(covered("roles")) == sorted(roles)
+
+
+def test_every_link_and_step_points_at_a_real_part():
+    links = {link["id"]: link for link in DATA["map"]["links"]}
+    assert all({link["from"], link["to"]} <= IDS for link in links.values())
+    for journey in DATA["map"]["journeys"]:
+        for step in journey["steps"]:
+            assert step["at"] in IDS
+            assert set(step["links"]) <= set(links)
+    assert {p["page"] for p in PARTS if "page" in p} == set(DATA["pages"])
+
+
+def test_only_live_decisions_are_explained():
+    used = {d for p in PARTS for d in p["decisions"]} | {d["id"] for g in DATA["pages"].values() for d in g["decisions"]}
+    assert used <= set(DATA["states"]), f"superseded or missing: {sorted(used - set(DATA['states']))}"
+
+
+def test_the_rules_shown_are_the_registrys():
+    assert {p["name"] for p in DATA["policies"]} == {a.name for a in REGISTRY.agents.values() if a.live}
+    assert not re.search(r"\{[a-z_]+\}", json.dumps([DATA["map"], DATA["pages"]]))
+
+
+def test_the_page_needs_no_network_and_no_text_can_break_out_of_it():
+    page = build.page(build.content())
+    assert not re.search(r"<(script|link|img|iframe)[^>]+(src|href)=", page)
+    assert "fetch(" not in page and "@import" not in page
+    assert build.page({"x": "</script><script>alert(1)"}).count("</script>") == page.count("</script>")
+
+
+BROKERED = registry_mod.parse({
+    **yaml.safe_load((ROOT / "config/agents.yaml").read_text()),
+    "broker_gateway": {"live": True, "max_orders_per_day": 0, "max_quantity": {}},
+})
+
+
+@pytest.mark.parametrize("registry", [REGISTRY, BROKERED], ids=["today", "broker_gateway"])
+def test_try_it_answers_match_the_real_policy(tmp_path, registry):
+    opa = shutil.which("opa")
+    if opa is None:
+        if os.environ.get("CI"):
+            pytest.fail("opa must be installed in CI (scripts/install-ci-tools.sh)")
+        pytest.skip("opa not installed (brew install opa)")
+    cases, expected = [], []
+    conditions = {c: reply for c, (_, reply) in gateway.CONDITIONS.items() if reply is not None}
+    # A switched-off agent and a stranger never get past Envoy, but OPA must refuse them too.
+    names = [c["id"] for c in gateway.callers(registry)]
+    for name, request, (condition, reply) in itertools.product(names, gateway.REQUESTS, conditions.items()):
+        tunnel = request.method == "CONNECT"
+        cases.append({"switch": reply, "input": {
+            "attributes": {
+                "source": {"principal": f"spiffe://platform/agent/{name}"},
+                "destination": {"address": {"socketAddress": {"portValue": request.port}}},
+                "request": {"http": {
+                    "method": request.method,
+                    "host": f"{request.target}:443" if tunnel else "appliance",
+                    "path": "" if tunnel else request.target,
+                }},
+            },
+            "parsed_body": {"model": request.model},
+        }})
+        expected.append(gateway.answer(registry, name, request, condition)["gate"] == 3)
+    (tmp_path / "data.json").write_text(json.dumps({**render.opa_data(registry), "cases": cases}))
+    (tmp_path / "ask.rego").write_text(
+        "package ask\n\nimport rego.v1\n\nanswers := [a | some c in data.cases; "
+        "a := data.appliance.authz.allow with input as c.input with http.send as c.switch]\n")
+    out = subprocess.run(
+        [opa, "eval", "--format=json", "-d", str(tmp_path), "-d", str(ROOT / "mac/appliance/policy/appliance.rego"),
+         "data.ask.answers"], capture_output=True, text=True, check=True).stdout
+    answers = json.loads(out)["result"][0]["expressions"][0]["value"]
+    assert len(answers) == len(cases) > 0
+    assert True in answers and False in answers
+    assert answers == expected

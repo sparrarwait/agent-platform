@@ -56,6 +56,15 @@ controls are running rather than only designed.
 | — | Analytics: DuckDB on the Mac, Parquet snapshots, reporting feed (B85, B110, B111) | DuckDB limits, journal copy and the nightly reporting feed built (B112); strategy sweeps in the reporting database built (B135, B147); snapshots planned |
 | 10 | ServiceNow: traces and evals to the employee instance | Not started |
 
+## Learning how it works
+
+[learn/](learn) holds a plain-English map of the platform, journeys through it and a page on each part
+(B180). To build it and open it on the Mac:
+
+```sh
+uv run python -m agent_platform.learning.build --out /tmp/learning.html && open /tmp/learning.html
+```
+
 ## Standards
 
 NIST and NCSC controls (CSF 2.0, SSDF, SP 800-53, AI RMF, Cyber Essentials, Cloud Security
