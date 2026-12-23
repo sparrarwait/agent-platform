@@ -101,7 +101,7 @@ class FakeWeb:
                                         '<link href="https://simonwillison.net/2026/Dec/20/again/#atom"/><published>2026-12-20T10:00:00Z</published>'
                                         '<content type="html">&lt;p&gt;It is &lt;a href="https://www.newplace.example/a?b=1"&gt;unsolved&lt;/a&gt;, '
                                         '&lt;a href="https://newplace.example/2"&gt;still&lt;/a&gt;. See &lt;a href="https://simonwillison.net/x"&gt;me'
-                                        '&lt;/a&gt;, &lt;a href="https://10.0.0.1/"&gt;this&lt;/a&gt;.&lt;/p&gt;</content></entry></feed>'),
+                                        '&lt;/a&gt;, &lt;a href="https://tools.simonwillison.net/"&gt;mine&lt;/a&gt;, &lt;a href="https://10.0.0.1/"&gt;this&lt;/a&gt;.&lt;/p&gt;</content></entry></feed>'),
                       "owasp": rss(("Old news", "https://genai.owasp.org/old/", "Mon, 02 Mar 2026 09:00:00 GMT", "x"))}
 
     def __call__(self, url):

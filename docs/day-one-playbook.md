@@ -357,7 +357,7 @@ Each is a single increment through the same loop, added when it serves the frame
   off. It is switched off until Chris agrees. The first run after that starts with the playbook, or
   up to an hour later, and takes up to an hour. **Pass:** `/var/log/agent-platform/architecture-scout.log`
   says how many people are on the map and that the page is built, and the "AI field map" link on the
-  home page opens it. Check that few or no problems are counted: five of the sites could only be
+  home page opens it. Check that few or no problems are counted: four of the sites could only be
   tested with made-up pages.
   Thirty days after switching it on, review its sources (B214).
 - **Later ideas**, each through a decision first: signed actions for bank access,

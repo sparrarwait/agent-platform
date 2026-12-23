@@ -176,7 +176,8 @@ def posts(get: Get, source: str, since: date, today: date) -> list[Item]:
 def linked(body: str, own: str) -> tuple[str, ...]:
     """The names of the sites a post links to, once each. The addresses themselves are dropped."""
     names = {n.lower().removeprefix("www.") for n in re.findall(r"""href=["']https?://([\w.-]+)""", body)}
-    return tuple(sorted(n for n in names if HOST.fullmatch(n) and n != own.removeprefix("www.")))
+    own = own.removeprefix("www.")
+    return tuple(sorted(n for n in names if HOST.fullmatch(n) and n != own and not n.endswith(f".{own}")))
 
 
 def _day(text: str | None) -> date | None:
