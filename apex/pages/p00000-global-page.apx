@@ -1,0 +1,34 @@
+page 0 (
+    name: Global Page
+
+    region freshness (
+        name: How old this is
+        type: dynamicContent
+        source {
+            plsqlFunctionBody:
+                ```plsql
+                for f in (select * from reporting.app_freshness) loop
+                    return '<p>' || case f.is_old when 'N' then 'Up to date.' else '<strong>Out of date: last night''s copy is missing.</strong>' end
+                        || ' Measured ' || apex_escape.html(nvl(f.facts_made, 'never'))
+                        || '. Records copied ' || apex_escape.html(nvl(f.journal_copied, 'never'))
+                        || '. Platform version from ' || apex_escape.html(nvl(f.version_from, 'unknown')) || '.</p>';
+                end loop;
+                ```
+        }
+        layout {
+            sequence: 5
+            slot: body
+        }
+        appearance {
+            template: @/blank-with-attributes
+            templateOptions: [
+                #DEFAULT#
+                margin-bottom-sm
+            ]
+        }
+        serverSideCondition {
+            type: userIsAuthenticated
+        }
+    )
+
+)

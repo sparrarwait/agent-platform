@@ -1,0 +1,56 @@
+page 1 (
+    name: Overview
+    alias: OVERVIEW
+    title: Overview
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region headlines (
+        name: Overview
+        type: cards
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select place, label, value, note
+                  from reporting.app_headlines
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/cards-container
+            templateOptions: #DEFAULT#
+        }
+        componentAppearance {
+            layout: grid
+            gridColumns: 4
+        }
+        title {
+            column: VALUE
+        }
+        subtitle {
+            column: LABEL
+        }
+        body {
+            column: NOTE
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+    )
+
+)

@@ -1,0 +1,461 @@
+page 3 (
+    name: Investment
+    alias: INVESTMENT
+    title: Investment
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region real-money (
+        name: Real money
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select 'No real money is invested yet.' as position,
+                       clean_days || ' of 7' as clean_days,
+                       to_char(last_clean_day, 'DD Mon YYYY') as last_clean_day
+                  from reporting.app_clean_days
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column POSITION (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Position
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column CLEAN_DAYS (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Clean practice days
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column LAST_CLEAN_DAY (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Last clean day
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region sweeps (
+        name: Strategy tests on past prices
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select question, status, percent_done || '%' as percent_done, to_char(variants, 'FM999G990') as variants,
+                       beat_luck, best_return || '%' as best_return, current_return || '%' as current_return,
+                       market_return || '%' as market_return, best_drawdown || '%' as best_drawdown
+                  from reporting.app_sweeps
+                 order by priority
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: The strategy tests have not started yet.
+        }
+
+        column QUESTION (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Question
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column STATUS (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Status
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column PERCENT_DONE (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Done
+                alignment: end
+            }
+            layout {
+                sequence: 3
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column VARIANTS (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Variations
+                alignment: end
+            }
+            layout {
+                sequence: 4
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column BEAT_LUCK (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Beat luck
+                alignment: end
+            }
+            layout {
+                sequence: 5
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column BEST_RETURN (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Best yearly return
+                alignment: end
+            }
+            layout {
+                sequence: 6
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column CURRENT_RETURN (
+            reportColumnQueryId: 7
+            derivedColumn: N
+            heading {
+                heading: Our rules
+                alignment: end
+            }
+            layout {
+                sequence: 7
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column MARKET_RETURN (
+            reportColumnQueryId: 8
+            derivedColumn: N
+            heading {
+                heading: US market
+                alignment: end
+            }
+            layout {
+                sequence: 8
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column BEST_DRAWDOWN (
+            reportColumnQueryId: 9
+            derivedColumn: N
+            heading {
+                heading: Best one&apos;s biggest fall
+                alignment: end
+            }
+            layout {
+                sequence: 9
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region runs (
+        name: Investment engine runs
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select ran_at, venue, strategy, outcome, orders, reason
+                  from reporting.app_investment_runs
+                 order by seq desc
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 15
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: The engine has not run yet.
+        }
+
+        column RAN_AT (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: When
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column VENUE (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Account
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column STRATEGY (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Strategy
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column OUTCOME (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Result
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column ORDERS (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Orders
+                alignment: end
+            }
+            layout {
+                sequence: 5
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column REASON (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Why it stopped
+                alignment: start
+            }
+            layout {
+                sequence: 6
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+)

@@ -1,0 +1,405 @@
+page 2 (
+    name: Infrastructure
+    alias: INFRASTRUCTURE
+    title: Infrastructure
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region cpu (
+        name: CPU, average each day
+        type: chart
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: line
+        }
+        legend {
+            show: true
+        }
+
+        series mac (
+            name: Mac
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select to_char(day, 'DD Mon') as day, max(case when host = 'Mac' then average end) as average
+                      from reporting.app_utilisation
+                     where what = 'CPU' and day > trunc(sysdate) - 60
+                     group by day
+                     order by app_utilisation.day
+                    ```
+            }
+            columnMapping {
+                label: DAY
+                value: AVERAGE
+            }
+            appearance {
+                color: #257de0
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        series database (
+            name: Database
+            execution {
+                sequence: 20
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select to_char(day, 'DD Mon') as day, max(case when host = 'Database' then average end) as average
+                      from reporting.app_utilisation
+                     where what = 'CPU' and day > trunc(sysdate) - 60
+                     group by day
+                     order by app_utilisation.day
+                    ```
+            }
+            columnMapping {
+                label: DAY
+                value: AVERAGE
+            }
+            appearance {
+                color: #f47230
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        series watchman (
+            name: Watchman
+            execution {
+                sequence: 30
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select to_char(day, 'DD Mon') as day, max(case when host = 'Watchman' then average end) as average
+                      from reporting.app_utilisation
+                     where what = 'CPU' and day > trunc(sysdate) - 60
+                     group by day
+                     order by app_utilisation.day
+                    ```
+            }
+            columnMapping {
+                label: DAY
+                value: AVERAGE
+            }
+            appearance {
+                color: #00b894
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        axis x (
+            name: x
+        )
+
+        axis y (
+            name: y
+            title: %
+            value {
+                format: decimal
+                decimalPlaces: 0
+            }
+            majorTicks {
+                minStep: 1
+            }
+        )
+
+    )
+
+    region last-day (
+        name: Last full day against target
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select host, what, average_shown, peak_shown, target, against_target
+                  from reporting.app_utilisation
+                 where day = (select max(day) from reporting.app_utilisation)
+                 order by host, what
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: No full day has been measured yet.
+        }
+
+        column HOST (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Where
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column WHAT (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: What
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column AVERAGE_SHOWN (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Average
+                alignment: end
+            }
+            layout {
+                sequence: 3
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column PEAK_SHOWN (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Highest
+                alignment: end
+            }
+            layout {
+                sequence: 4
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column TARGET (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Target
+                alignment: start
+            }
+            layout {
+                sequence: 5
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column AGAINST_TARGET (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Result
+                alignment: start
+            }
+            layout {
+                sequence: 6
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region jobs (
+        name: When each job last worked, by day
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select to_char(day, 'DD Mon YYYY') as day_shown, job, last_worked, outcome
+                  from reporting.app_jobs
+                 where day > trunc(sysdate) - 8
+                 order by day desc, job
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+            startNewRow: false
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 20
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: No full day has been measured yet.
+        }
+
+        column DAY_SHOWN (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Day
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column JOB (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Job
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column LAST_WORKED (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Last worked
+                alignment: end
+            }
+            layout {
+                sequence: 3
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column OUTCOME (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Result
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+)

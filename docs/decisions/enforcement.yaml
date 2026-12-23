@@ -536,17 +536,25 @@ B123:
   state: planned
   review: Not built yet. Add tests that every registered agent has a schedule profile and that the placement report's suggested slots keep the modelled Mac load inside B108 and B31 for a sample set of agents.
 B124:
-  state: planned
-  review: Not built yet. When the app is built, add tests that `apex/` validates with SQLcl in CI, that the APEXlang source has no data-changing processes, forms or outbound REST sources, and that the reporting schema holds only SELECT grants.
+  state: built
+  tests:
+    - test_reporting_app.py::test_the_app_has_nothing_that_changes_or_sends_data
+    - test_reporting_app.py::test_the_app_reads_only_its_own_views
+    - test_reporting_app.py::test_the_app_can_only_read_views_made_for_it
+    - test_reporting_app.py::test_every_page_says_how_old_its_data_is
+  review: Built except for the parts with no data yet, which are the real money against a benchmark, the paper league table, run times against the trading sessions, spare capacity, and OCI limits and spend.
 B125:
   state: planned
-  review: Not built yet. When the export grows, add tests that it writes the utilisation, run-time, strategy and change tables to the reporting bucket as daily summaries, and an OpenTofu test that the database's new policy allows only reading limits and usage.
+  review: Everything but the OCI limits and spend is built as B176 says. Those need an Oracle policy that allows only reading limits and usage, with an OpenTofu test.
 B126:
   state: planned
   review: Not built yet. Add a CI test that fails a pull request with no kind or with an optimisation metric outside config/report-metrics.yaml, an infra/github test for the squash commit message setting, and a unit test of the before and after calculation.
 B127:
-  state: planned
-  review: Not built yet. When the first strategy card is written, add a test that every card in strategies/ has valid front matter and lists only decisions that exist.
+  state: built
+  tests:
+    - test_reporting_app.py::test_every_strategy_card_is_complete_and_names_real_decisions
+    - test_reporting_app.py::test_change_coming_follows_the_decision_log
+    - test_reporting_app.py::test_a_card_with_a_mistake_is_refused
 B128:
   state: built
   tests:
@@ -806,3 +814,18 @@ B175:
     - test_identity.py::test_registry_mistakes_are_refused
     - test_identity.py::test_an_idea_is_listed_but_gets_nothing
   review: A person checks, when an agent is added, that its area and its level (0 or 1) describe what it really does.
+B176:
+  state: built
+  tests:
+    - test_reporting_app.py::test_the_two_halves_go_to_the_bucket_as_one_file
+    - test_reporting_app.py::test_utilisation_is_one_row_for_each_finished_day
+    - test_reporting_app.py::test_the_change_log_needs_no_token
+    - test_reporting_app.py::test_the_facts_are_taken_whole_or_not_at_all
+    - test_reporting_app.py::test_the_mac_sends_them_after_the_journal
+B177:
+  state: built
+  tests:
+    - test_reporting_app.py::test_the_app_goes_in_one_signed_in_request
+    - test_reporting_app.py::test_an_old_apex_is_left_alone
+    - test_reporting_app.py::test_the_committed_sql_is_made_in_ci
+    - test_reporting_app.py::test_every_page_is_on_the_menu

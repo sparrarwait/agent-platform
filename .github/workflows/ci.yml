@@ -41,6 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # so the reporting app's step can see what changed
       - name: Install pinned tools
         run: ./scripts/install-ci-tools.sh
       - name: Check formatting
@@ -53,3 +54,12 @@ jobs:
             tofu -chdir="$dir" validate
             echo "::endgroup::"
           done
+      # Its compiler is a 120 MB download from Oracle, so only when something it reads has changed.
+      - name: Check the reporting app's SQL matches its source
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- apex scripts/build-reporting-app.sh scripts/CompileReportingApp.java \
+            infra/oci/reporting/app-pages.sql .github/workflows/ci.yml; then
+            echo "nothing changed"
+          else
+            ./scripts/build-reporting-app.sh --check
+          fi
