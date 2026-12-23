@@ -174,6 +174,7 @@ def without_our_pass(port: int, pretend: str | None) -> Callable[[Identity], Res
     """Knock with no certificate, or a forged one. The connection must die before any answer."""
     def run(_: Identity) -> Result:
         context = ssl.create_default_context()
+        context.minimum_version = ssl.TLSVersion.TLSv1_3  # all the gateway speaks
         context.check_hostname, context.verify_mode = False, ssl.CERT_NONE  # we are the impostor here
         if pretend:
             cert, key = forged_pass(pretend)
