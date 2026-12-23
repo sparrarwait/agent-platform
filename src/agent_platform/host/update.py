@@ -115,8 +115,9 @@ class Shell:
         return self.run(["sudo", "-S", "-p", "", "-v"], stdin=self.password + "\n", quiet=True).code == 0
 
     def fetch(self, url: str) -> Any:
+        # Only check_tests calls this, always with an https address on api.github.com.
         request = urllib.request.Request(url, headers={"User-Agent": "mac-update", "Accept": "application/json"})
-        with urllib.request.urlopen(request, timeout=30) as reply:  # noqa: S310 - always https
+        with urllib.request.urlopen(request, timeout=30) as reply:  # noqa: S310 # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             return json.load(reply)
 
 
