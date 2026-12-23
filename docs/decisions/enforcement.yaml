@@ -40,7 +40,7 @@ B6:
     - test_identity.py::test_certificate_expires_after_one_hour
     - test_identity.py::test_secure_enclave_helper_never_exports_the_private_key
 B7:
-  state: built
+  state: deployed
   tests:
     - test_appliance.py::test_every_request_is_checked_by_opa_and_fails_closed
     - test_appliance.py::test_envoy_is_the_only_door_from_the_agents_network
@@ -191,13 +191,13 @@ B46:
     - test_identity.py::test_intermediate_not_endorsed_by_the_root_is_refused
     - test_identity.py::test_intermediate_expires_after_a_day
 B47:
-  state: built
+  state: deployed
   tests:
     - test_identity.py::test_registry_mistakes_are_refused
     - test_identity.py::test_only_execution_can_reach_the_broker
     - test_identity.py::test_revoked_agent_is_locked_out
 B48:
-  state: built
+  state: deployed
   tests:
     - test_identity.py::test_replayed_request_is_refused
     - test_identity.py::test_tampered_request_is_refused
@@ -208,7 +208,7 @@ B49:
     - test_appliance.py::test_agents_network_has_no_way_out
     - test_appliance.py::test_kill_switch_fails_closed
 B50:
-  state: built
+  state: deployed
   tests:
     - test_appliance.py::test_litellm_has_a_global_spend_cap_and_no_inline_keys
     - test_appliance.py::test_agent_budgets_cannot_exceed_the_cap
@@ -373,15 +373,15 @@ B99:
     - test_secrets_fetch.py::test_alertmanager_gets_the_telegram_files_it_reads
   review: Delivery to Telegram was proven on 22 December 2026 (playbook 2.4). The agent half of the certificate rule waits for the B121 scheduler's `platform_agents_scheduled`.
 B100:
-  state: built
+  state: deployed
   tests:
     - test_dashboards.py::test_dashboard_parses_and_uses_only_provisioned_data_sources
     - test_dashboards.py::test_dashboard_is_read_only_and_tidy
     - test_dashboards.py::test_provisioning_makes_dashboards_read_only
     - test_dashboards.py::test_the_four_agreed_dashboards_exist
-  review: Panels querying vllm-metal assume vLLM's standard metric names; check them on screen at playbook 4.4.
+  review: Panels querying vllm-metal use vLLM's standard metric names; look at them again when vllm-metal is updated.
 B101:
-  state: built
+  state: deployed
   tests:
     - test_mac_monitoring.py::test_prometheus_scrapes_the_appliance_through_envoys_metrics_listener
     - test_mac_monitoring.py::test_prometheus_scrapes_vllm_on_the_macs_loopback
@@ -404,7 +404,7 @@ B102:
     - test_host_heartbeat.py::test_a_failed_beat_keeps_the_last_success_so_it_ages
   review: Playbook 2.5 passed on 22 December 2026. The nightly reporting push records its success (B111).
 B103:
-  state: built
+  state: deployed
   tests:
     - test_ops_agent.py::test_ops_has_no_way_out_and_a_small_claude_budget
     - test_appliance.py::test_service_routes_are_exact_and_the_only_ones
@@ -414,7 +414,7 @@ B103:
     - test_ops_agent.py::test_an_urgent_alert_gets_one_note
   review: The digest is in the journal and Grafana; the newsletter that would carry it isn't built.
 B104:
-  state: built
+  state: deployed
   tests:
     - test_platformd.py::test_nothing_turns_the_kill_switch_off
     - test_platformd.py::test_engaging_the_kill_switch_records_and_tells
@@ -671,7 +671,7 @@ B147:
     - test_sweeps.py::test_the_database_has_the_same_limits_in_the_same_order
   review: A person reads the first real answers for prices that look wrong. When 6c builds the live screen and sizing, its answers must match backtest.py too.
 B150:
-  state: built
+  state: deployed
   tests:
     - test_appliance.py::test_service_routes_are_exact_and_the_only_ones
     - test_appliance.py::test_rego_policy_passes_opa_test
@@ -684,7 +684,7 @@ B150:
     - test_ops_agent.py::test_no_answer_can_engage_it_for_another_alert
     - test_alerting.py::test_notes_are_sent_once_as_plain_text
 B151:
-  state: built
+  state: deployed
   tests:
     - test_appliance.py::test_opa_watches_its_policy_and_asks_for_the_kill_switch
     - test_ops_agent.py::test_anything_but_an_explicit_false_is_engaged

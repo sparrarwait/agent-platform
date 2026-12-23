@@ -126,10 +126,10 @@ build.
 | | 3.3 Reporting database and the nightly Parquet copy | B35, B111, B112 | deployed |
 | | 3.4 OCI batch capacity in use | B107 to B110, B134, B135, B137 to B139 | planned |
 | 4 Platform core and SRE | 4.1 Root of trust and issuer | B6, B46, B83, B105 | deployed |
-| | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | built |
+| | 4.2 Appliance with the kill switch engaged | B7, B42, B48 to B50, B82, B84 | deployed |
 | | 4.3 Local model and the 4-bit versus 8-bit comparison | B10, B11, B31, B52 to B55 | deployed |
-| | 4.4 Dashboards and appliance metrics | B100, B101 | built |
-| | 4.5 `ops` agent | B47, B103, B104, B150, B151 | built |
+| | 4.4 Dashboards and appliance metrics | B100, B101 | deployed |
+| | 4.5 `ops` agent | B47, B103, B104, B150, B151 | deployed |
 | | 4.6 Hourly log check and causes for smaller alerts | B152, B153 | planned |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
@@ -208,7 +208,7 @@ first (B47, B49, B103, B104), and the appliance won't start without the root of 
 platform before any agent that touches money. It is the only SRE agent agreed; more need
 their own decisions (wave 7).
 
-**Gate 4:** 4.1 to 4.5 passed, and the kill switch is engaged. 4.6 needs a week of running, so it doesn't hold up wave 5.
+**Gate 4:** 4.1 to 4.5 passed, on 23 December 2026. The kill switch is off from here, because `ops` is live. 4.6 needs a week of running, so it doesn't hold up wave 5.
 
 ## Wave 5: Analysis and security check
 
@@ -397,3 +397,7 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-22 | 2.6 | The watchman was rebuilt with the new heartbeat code: 1 added, 1 changed, 1 destroyed. It was on the tailnet five minutes after the apply finished, at a new address, so the Mac's Prometheus couldn't reach it until `host_vars` was updated and the playbook run | All 10 targets are up, and the heartbeat finds `Watchdog` in Alertmanager | No |
 | 2026-12-22 | 2.6 | Passed: with Alertmanager stopped for 8 minutes, the watchman's bot sent one message naming it and one when it recovered. Alertmanager came back by itself | B142 and B143 marked deployed. The first agent no longer waits for this | No |
 | 2026-12-23 | 3.3 | Passed: the 04:15 copy loaded at 04:40 with nobody involved, and the Mac's own check reads it every 5 minutes with the read-only login. The price tables and sweeps were set up the same morning. The first storage reading was 223 GB on a 20 GB database, probably because it counted Oracle's own sample data | B144 and B145 marked deployed. The view leaves the sample data out; the new figure still has to be seen on the real database | No |
+| 2026-12-23 | 4.5 | Passed: `ops`'s own certificate got through Envoy on the Mac, Claude answered the drill alert by engaging the kill switch for under 1 cent and Telegram said why, its attempts to turn the switch off were refused, and the first digest was written at 07:00 | B47, B103, B104, B150 and B151 marked deployed, and B7, B48, B50, B100 and B101, which waited for a real agent. The weekly drift check first runs on Monday 28 December | No |
+| 2026-12-23 | 4.5 | A dry run the evening before showed the local model misjudging: "nothing needs attention" on a day with two urgent alerts, and never the kill switch for runaway spend | Code writes the digest's opening, and a note from the local model says so. In practice only Claude's answer engages the switch; the $5 cap works without either | No |
+| 2026-12-23 | 4.4 | Grafana and the spend alerts read $0 after the first real Claude call. `increase()` misses what a counter already holds when it first appears, and LiteLLM's appear with their first call | The figure now adds each new series' first value, and matched LiteLLM's own counter ($0.0065) after the next playbook run | No |
+| 2026-12-23 | 4.5 | While the kill switch was on, `ops` asked for alerts once a minute and was refused, so `EnvoyRefusalsHigh` fired overnight and after the switch went off | The rule leaves out refusals from while the switch is on and the hour after | No |
