@@ -47,7 +47,7 @@
     path: "{{ field_map_path | dirname }}"
     state: directory
     owner: "{{ platform_user }}"
-    group: staff # everyone with an account on the Mac, and the map inside takes the same group
+    group: staff # everyone with an account on the Mac. Nobody else can open anything in here.
     mode: "0750"
   become: true
 

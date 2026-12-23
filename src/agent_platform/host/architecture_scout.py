@@ -23,11 +23,9 @@ import argparse
 import base64
 import hashlib
 import json
-import os
 import re
 import subprocess
 import sys
-import tempfile
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -94,19 +92,10 @@ def page(journal: Journal, report: Event, config: Config) -> str:
 
 
 def put(text: str, path: Path) -> None:
-    """All of the page or none of it, readable by the people with an account on the Mac.
-
-    On macOS a new file takes its folder's group, and the playbook gave the folder to everyone's: staff.
-    """
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".field-map-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.chmod(tmp, 0o640)
-        os.replace(tmp, path)
-    except OSError:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    """All of the page or none of it. Who may read it is decided by its folder, which the playbook makes (B212)."""
+    new = path.with_name(".field-map.new")
+    new.write_text(text, encoding="utf-8")
+    new.replace(path)
 
 
 def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int], show: Callable[[Event], None],

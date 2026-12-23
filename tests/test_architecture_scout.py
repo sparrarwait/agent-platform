@@ -559,7 +559,7 @@ def test_the_page_is_replaced_whole(tmp_path):
     path = tmp_path / "AI field map.html"
     host.put("one", path)
     host.put("two", path)
-    assert path.read_text() == "two" and path.stat().st_mode & 0o777 == 0o640 and list(tmp_path.iterdir()) == [path]
+    assert path.read_text() == "two" and list(tmp_path.iterdir()) == [path]
 
 
 def test_the_mac_starts_nothing_while_it_is_switched_off(tmp_path, monkeypatch, capsys):
