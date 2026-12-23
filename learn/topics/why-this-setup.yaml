@@ -1,0 +1,145 @@
+id: why-this-setup
+order: 5
+name: Why this setup, and what happens when it fails
+title: Why this setup, and what happens when it fails
+what: One Mac at home, a few free machines in Oracle and one paid service. Here is why the work is split this way, and what you would notice if each piece went missing.
+about: [watchman, local-model, backups, monitoring, network, reporting]
+explore:
+  heading: Take something away
+  label: What has failed
+  headings: [What stops, What carries on, How you find out]
+  options:
+    - name: The power at home
+      cells: ["Everything on the Mac. It restarts by itself, then waits for you to unlock its disk.", "The watchman, the backups and the reporting database. Every journal entry already confirmed is safe.", "A message from the watchman after about five minutes."]
+    - name: The internet at home
+      cells: ["Claude, the weekly digest, the broker check and the nightly backup.", "The local model, the journal and the dashboards. Nothing on the Mac itself needs the internet to stay up.", "A message from the watchman. The Mac may be fine, but it can't tell you so itself."]
+    - name: All of Oracle
+      cells: ["The broker check, because it goes out through the watchman. Backups and reports.", "The agents and the gateway. The Mac keeps working copies of the secrets it needs.", "An urgent message from the Mac after ten minutes."]
+    - name: Claude
+      cells: ["Its judgement on urgent alerts, and its choice of what goes in the digest.", "Everything else. The local model stands in for alerts, and the digest lists the newest articles.", "The note or digest says that Claude wasn't used."]
+    - name: Trading 212
+      cells: ["The daily check of the practice account. It tries again every hour.", "Everything else.", "A line in the daily digest. The day doesn't count towards the run of clean checks."]
+    - name: Telegram
+      cells: ["Messages to your phone.", "Everything else, and the alerts still show in Grafana.", "Probably by noticing the quiet. This is the weak spot, because both the Mac and the watchman use it to reach you."]
+    - name: The Mac is stolen
+      cells: ["All of it. Unplugging the Mac locks its disk.", "The code on GitHub, the secrets in the Vault, and the journal up to the last nightly backup.", "A message from the watchman. Then you follow the incident plan from your phone, cancelling the keys first."]
+short:
+  - heading: Think of it as
+    text: A workshop at home with a small lock-up across town. The heavy work happens at home. The lock-up holds the spare keys and the copies, and someone there notices if your lights go out.
+  - heading: What goes wrong without it
+    text: Put everything in one place and one event takes it all, including whatever was supposed to tell you.
+  - heading: The idea to take away
+    text: You can't stop things failing. You can choose what fails together, what carries on, and how quickly you find out.
+steps_heading: How the work was shared out
+steps:
+  - name: The Mac does the thinking
+    decision: B1
+    text: It has fast memory that its graphics chip can share, which is what running a model needs. Oracle's free machines are too small for that.
+  - name: Its memory is divided up in advance
+    decision: B31
+    text: "{memory_macos} GB for macOS, {memory_models} GB for models and {memory_boxes} GB for the containers. A busy night of work can't starve the model, because it can't take what isn't its own."
+  - name: Oracle does what must be elsewhere
+    decision: B19
+    text: Watching, copies, spare keys and a fixed address. All of it sits inside a free allowance, with an alarm if it ever costs a dollar.
+  - name: Free computers are kept busy
+    decision: B134
+    text: Oracle's databases come with processing that is lost if it isn't used. They are given strategy tests to run, and only work whose result is kept counts towards the target.
+  - name: The two watch each other
+    decision: B41
+    text: The Mac signals the watchman every minute. If the signal stops, or says that something is wrong, you get a message.
+  - name: And the alarm itself is watched
+    decision: B142
+    text: One alert fires all the time, on purpose. If the watchman stops hearing about it, the Mac's alarm system is broken, and that is reported as well.
+fails:
+  - part: The Mac runs short of memory
+    then: The shares are fixed, so one part fails and the rest carry on. Some agents exist only for the minutes they work, because the containers' share is full.
+  - part: The prepaid Claude credit runs out
+    then: You are reminded by date, well before the earliest day it could happen. Nobody can read the balance automatically, so the reminder assumes the worst.
+  - part: Two things fail at once
+    then: Some pairs would leave you uninformed, such as the Mac and Telegram together. That is accepted at these stakes.
+  - part: The whole Mac has to be rebuilt
+    then: There is a written plan, but it has never been tried from start to finish. The compliance report lists it as a gap.
+fails_note: The design accepts being down for hours. It doesn't accept losing the record, or acting on out-of-date facts when it comes back.
+decisions:
+  - id: B1
+    question: Where should the main computer be?
+    chose: At home. Oracle does the jobs that have to be somewhere else.
+    gave_up: Reliability. A home has power cuts and a data centre has generators.
+    otherwise: The free cloud machines are too small for these models, and renting one that is big enough would mean a bill every month.
+  - id: B10
+    question: Should the models run in containers, like the agents?
+    chose: No. The agents run in containers and the models run directly on the Mac.
+    gave_up: Treating everything the same way.
+    otherwise: A container can't reach the Mac's graphics chip, so the models would be too slow to use.
+  - id: B31
+    question: Should programs share memory freely?
+    chose: No. Each part has a fixed amount.
+    gave_up: Some memory that sits idle at quiet times.
+    otherwise: At the busiest moment everything would slow down together, and nothing could be relied on.
+  - id: B57
+    question: Is it worth buying a battery backup?
+    chose: Not yet. A power cut costs time and not data.
+    gave_up: Running through short power cuts.
+    otherwise: It would be money spent protecting £30 a month. It is worth another look if more is at stake.
+  - id: B15
+    question: Wi-Fi or a cable?
+    chose: Wi-Fi, because that is how the Mac can be connected today.
+    gave_up: A steadier connection.
+    otherwise: A cable would remove the likeliest cause of false alarms. It can be added at any time.
+  - id: B19
+    question: Is a free cloud account enough?
+    chose: A paid-up account that stays inside the free allowance.
+    gave_up: The certainty of never getting a bill.
+    otherwise: Oracle can take back free machines that look idle, and paid-up accounts are reported to be exempt. The watchman looks idle by design.
+  - id: B108
+    question: How hard should the machines work?
+    chose: About half to 60% for the Mac, and as hard as possible for the free machines.
+    gave_up: Getting everything out of the Mac.
+    otherwise: A Mac at full stretch runs hot and has nothing left for a sudden burst.
+  - id: B134
+    question: Should the free databases be kept busy?
+    chose: Yes, but only with work whose result is kept.
+    gave_up: An easy way to hit the target.
+    otherwise: Made-up work would reach the number and teach you nothing.
+  - id: B41
+    question: What should the Mac tell the watchman?
+    chose: Very little. It sends the time, the last security check and how far the journal has got.
+    gave_up: A detailed picture from outside.
+    otherwise: The more it sends, the more someone could learn by breaking in to the watchman.
+  - id: B142
+    question: Who notices when the alarm is broken?
+    chose: The watchman, by listening for an alert that should never stop.
+    gave_up: A simpler design.
+    otherwise: It already happened once. The alarm stayed down after a restart and nothing said so.
+  - id: B143
+    question: How do you avoid running out of Claude credit by surprise?
+    chose: A reminder worked out from the worst case.
+    gave_up: Accuracy. It will usually come too early.
+    otherwise: Topping up automatically would remove the hard stop that protects you from a runaway bill.
+what_if:
+  - q: You move everything to a large cloud provider. What gets better, and what gets worse?
+    a: Power, network and repairs become someone else's problem. You would pay every month, your data would sit on someone else's computers, and running a model of this size would cost far more than the Mac does.
+  - q: You add a second Mac. Is the platform twice as reliable?
+    a: Not by itself. Both would share one house, one internet line and one plug circuit. You would also have a new problem, which is deciding which of the two is in charge.
+  - q: The power goes off while a broker check is running. What happens when it comes back?
+    a: You unlock the disk and the services start. The check runs again and compares our record with the broker's before anything else. It never assumes that it knows how things were left.
+  - q: Which single failure should worry you most?
+    a: One that nobody hears about. A loud failure costs a few hours. A backup that quietly stopped a month ago costs you the journal. That is why so many of the alarms here are for silence.
+deeper:
+  - heading: The cost of one more nine
+    text: Reliability is often counted in nines. At 99% a system is down for about three and a half days a year, and at 99.9% for about nine hours. Each extra nine tends to cost far more than the last. The useful question is what an hour of downtime costs you, and here the answer is almost nothing.
+  - heading: What the running costs are
+    text: Claude is limited to ${cap} a month. Oracle, GitHub, Tailscale, Telegram and the price data are kept within free plans. The rest is electricity and the Mac itself.
+  - heading: Failing safe, and failing open
+    text: When a part breaks it can either stop everything or let everything through. A fire door should open and a bank vault should stay shut. Here the gateway stays shut when anything is in doubt, because an hour without agents costs less than an hour without rules.
+reading:
+  - title: How complex systems fail
+    by: Richard Cook, on Farnam Street
+    url: https://fs.blog/how-complex-systems-fail/
+    minutes: 7
+    why: Eighteen short points by a doctor who studied accidents. It applies to hospitals, aircraft and this Mac.
+words:
+  - {word: Single point of failure, means: "One part whose loss stops everything."}
+  - {word: Capacity, means: "How much work a machine can do. Headroom is the part kept spare."}
+  - {word: Fail closed, means: "When in doubt, refuse. The opposite is fail open."}
+  - {word: Latency, means: "The wait between asking and getting an answer."}

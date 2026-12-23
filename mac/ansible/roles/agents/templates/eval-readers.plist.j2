@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/agents). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.eval-readers</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ venv_python }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.evals.readers</string>
+    <string>--cases</string>
+    <string>{{ deploy_root }}/config/readers-eval.yaml</string>
+    <string>--config</string>
+    <string>{{ agents_dir }}/runtime/config</string>
+    <string>--prompts</string>
+    <string>{{ agents_dir }}/runtime/prompts</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--textfile-dir</string>
+    <string>{{ textfile_dir }}</string>
+  </array>
+  <!-- After the ops test, which uses the same model. Before the nightly backup and reporting copy, so both hold the night's scores. -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>2</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/eval-readers.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/eval-readers.log</string>
+</dict>
+</plist>

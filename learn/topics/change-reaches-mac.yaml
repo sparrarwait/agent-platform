@@ -1,0 +1,150 @@
+id: change-reaches-mac
+order: 6
+name: How a change reaches your Mac
+title: How a change reaches your Mac
+what: Nothing on the platform is changed by hand. Follow one change from a conversation to a running system, and see where you can stop it.
+about: [repo, mac-locks, gateway, monitoring, you]
+explore:
+  heading: Pick a change
+  label: What you want to change
+  headings: [What is checked, Where your yes is needed, When it takes effect]
+  options:
+    - name: The words on one of these pages
+      cells: ["The tests check that every part still has a page and that the links work.", "Not to accept it, because it changes nothing that runs. You still approve the install.", "At the next install."]
+    - name: A new website for an agent
+      cells: ["The agent's threat card must be gone through again, or the change is refused.", "Twice. You agree to the new access, and later to the install.", "At the next install. A script then tries what should still be refused."]
+    - name: A brand new agent
+      cells: ["It needs a place on the map, a threat card and a limit on what it may read.", "To build it, to install it switched off, and again to switch it on.", "Only when it is switched on, which is a change of its own."]
+    - name: Something in Oracle
+      cells: ["The tool first writes out exactly what it will add, change or destroy.", "To that exact plan.", "Straight away, once you have said yes."]
+    - name: A newer version of software we use
+      cells: ["Its fingerprint is updated, and known faults are looked for.", "Yes, if the Mac runs it, because the next install would bring it in.", "At the next install."]
+    - name: Stop all the agents now
+      cells: ["Nothing. Stopping is always allowed.", "It is your command, or `ops` doing it for one of a few alerts.", "On the very next request. Turning them back on takes a person at the Mac."]
+short:
+  - heading: Think of it as
+    text: Changing a building that people live in. You agree the drawings, an inspector checks them, and the builder follows them exactly on a day you choose.
+  - heading: What goes wrong without it
+    text: Small fixes made by hand add up. Within a year nobody can say how the machine is set up, and nobody dares to restart it.
+  - heading: The idea to take away
+    text: Agreed, merged and running are three different things. Most confusion about whether something is done comes from mixing them up.
+steps:
+  - name: A decision is written down
+    decision: B62
+    text: It records what was chosen, why, and what was turned down. It is linked to the test that will show whether it is being kept.
+  - name: The change is proposed
+    decision: B154
+    text: It goes to GitHub as a pull request, which shows the exact lines that would change. Nothing has happened yet.
+  - name: The tests run
+    decision: B12
+    text: They check the rules of the platform. Separate scanners look for passwords left in by mistake and for software with known faults.
+  - name: It is merged
+    decision: B154
+    text: If everything passes and nothing live changes, Claude merges it without asking. If there is a clash, or a decision you haven't made, it stops and asks.
+  - name: You choose when to install
+    decision: B220
+    text: One command shows you what is new since the last install, and points out anything that touches the locks. Your Mac password is your yes, and it covers exactly that list. The playbook then changes only what is different.
+  - name: It starts safely
+    decision: B221
+    text: The kill switch goes on first, so no agent works while things are changing. It goes off again only if every check passes.
+  - name: It is checked on the real machine
+    decision: B156
+    text: Scripts try what should work and what should be refused. Only then is the decision marked as running, which is the label you see on these pages.
+fails:
+  - part: A test fails
+    then: The change can't be merged. The test is never switched off to get it through.
+  - part: The install stops halfway
+    then: The kill switch stays on, so the agents are stopped and not half working. Once the fault is fixed it can be run again, and what is already right is left alone.
+  - part: The change was a mistake
+    then: Another change puts it back, by the same route. The history shows both.
+  - part: Someone changes the Mac by hand
+    then: The nightly security check notices some of these, and the next install puts back what the code says.
+fails_note: The gap between merged and running is useful, but it is also where surprises collect. Installing little and often keeps each surprise small.
+decisions:
+  - id: B2
+    question: How should the Mac be set up?
+    chose: With a playbook that describes the result, and can be run again safely.
+    gave_up: The quickness of typing a command.
+    otherwise: A script of steps works once. The second time, half of its steps are already done and the other half fail.
+  - id: B3
+    question: And Oracle?
+    chose: With a tool that shows its plan before it acts.
+    gave_up: Clicking through Oracle's own screens.
+    otherwise: You couldn't review a change before it happened, or build the same thing again.
+  - id: B154
+    question: Must you approve every change?
+    chose: No. You approve decisions and installs. Passing changes that touch nothing live are merged for you.
+    gave_up: Seeing each one before it goes in.
+    otherwise: You would approve dozens a week without reading them, and an approval given by habit protects nobody.
+  - id: B220
+    question: Why not install by itself after a merge?
+    chose: One command, and your password, for each install.
+    gave_up: Never having to think about it.
+    otherwise: A bad merge would reach the Mac with full control of it and nobody looking. Claude merges through your GitHub account, so a merge alone doesn't show that you agreed.
+  - id: B221
+    question: Who turns the agents back on after an install?
+    chose: The installer, if every check passed and they were running before.
+    gave_up: You turning them back on yourself each time.
+    otherwise: It would be one more step to forget. If something else stopped them during the install, they stay stopped until you decide.
+  - id: B12
+    question: Who checks the work for security mistakes?
+    chose: Several free scanners, on every change.
+    gave_up: The extra features of paid services.
+    otherwise: One person's care is the only check, on the day they are tired.
+  - id: B21
+    question: Who checks the scanner?
+    chose: A test hands it a fake secret and makes sure it objects.
+    gave_up: Nothing.
+    otherwise: A scanner that had stopped working would show the same green tick as a clean result.
+  - id: B13
+    question: Should your Mac run the tests?
+    chose: No. GitHub's own machines do.
+    gave_up: Testing on the real hardware before a merge.
+    otherwise: Anyone who proposed a change to the public code could run a program inside your home.
+  - id: B23
+    question: What if a password is about to be published?
+    chose: GitHub refuses it on the way in.
+    gave_up: Nothing.
+    otherwise: Deleting it afterwards is too late, because public code is copied within minutes.
+  - id: B84
+    question: How should a new gateway start?
+    chose: Only when it is complete, and with the agents stopped.
+    gave_up: A quicker first run.
+    otherwise: A half-finished gateway might let things through while it was missing its rules.
+  - id: B42
+    question: How do you know you are running the software you tested?
+    chose: Each outside part is named by its exact fingerprint.
+    gave_up: Getting updates automatically.
+    otherwise: The same name can point to something different tomorrow, and that is a common way in for attackers.
+  - id: B20
+    question: What about the tools that run the tests?
+    chose: Each one is fixed to an exact version, and a test refuses any that isn't.
+    gave_up: Automatic updates. Each one arrives as a proposed change instead.
+    otherwise: Someone who took over a popular tool could have run their own code in your project the same day.
+what_if:
+  - q: A page here says "Built, not running yet". The change was merged last week. Is something wrong?
+    a: No. It is waiting for an install, or for someone to check it on the Mac and record that. The label tells you what has been shown to work, and that always comes last.
+  - q: You are told that a change is urgent and there is no time for the tests. What do you do?
+    a: Use the kill switch if something is doing harm, because stopping needs no approval. Then make the change properly. The tests take a few minutes, and rushed changes cause many of the worst failures.
+  - q: Ten changes are waiting. Is it better to install them together or one at a time?
+    a: Together saves your time. One at a time tells you which one broke something. Here they are grouped once a day, and anything risky is kept out until it can go in alone.
+  - q: Claude writes the change, writes the tests and merges it. Who is checking Claude?
+    a: Partly the tests that existed before, the scanners, and rules it can't switch off. Mostly you, at two points. You agree the decision before it is built, and you approve the install. If those become a habit, there is no check.
+deeper:
+  - heading: Safe to run twice
+    text: The playbook says "this file should look like this", and not "add this line". If the file is already right, nothing happens. That one property is what makes it safe to run after a failure, or when you aren't sure what state the Mac is in.
+  - heading: Why so many small changes
+    text: A small change is easy to read, quick to test and simple to undo. When something breaks after one small change, you know where to look. After fifty at once, you have an investigation.
+  - heading: What Terraform and OpenTofu are
+    text: You will hear both names. They are versions of the same tool, which builds cloud services from a description. OpenTofu is the one with an open licence, and it is used here.
+reading:
+  - title: Deployment pipeline
+    by: Martin Fowler
+    url: https://martinfowler.com/bliki/DeploymentPipeline.html
+    minutes: 2
+    why: The idea of stages, each a little slower and more thorough than the one before.
+words:
+  - {word: CI, means: "Continuous integration. The tests that run by themselves on every proposed change."}
+  - {word: Playbook, means: "A description of how a machine should be set up, which a tool can carry out."}
+  - {word: Drift, means: "The slow growth of differences between how a system should be and how it is."}
+  - {word: Rollback, means: "Going back to how things were before a change."}

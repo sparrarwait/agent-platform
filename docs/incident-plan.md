@@ -82,7 +82,7 @@ the case where it wasn't locked. All of them work from a phone.
 
 ## Software we use turns out to be malicious
 
-1. **Kill switch on**, and don't run the playbook, which installs updates.
+1. **Kill switch on**, and don't run the playbook or `scripts/update-mac.sh`, which install updates.
 2. **Shut the Mac down** if the bad version was installed on it. Then revoke **every** key in the
    table, because all of them can be read by the account it ran as.
 3. Go back to the last good version in a pull request, and rebuild rather than clean up.

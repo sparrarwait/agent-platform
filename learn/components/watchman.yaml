@@ -39,6 +39,16 @@ decisions:
     chose: You don't. It is thrown away and built again from its description, in a few minutes.
     gave_up: Quick fixes by hand.
     otherwise: A machine that is repaired by hand slowly becomes one that nobody could build again.
+  - id: B45
+    question: What should count as bad news from the Mac?
+    chose: Five minutes of silence, a failed security check, or a journal that has gone backwards. You get one message when it starts and one when it ends.
+    gave_up: Hearing sooner. A restart that takes three minutes goes unmentioned.
+    otherwise: A message every minute until it was fixed would teach you to turn the messages off.
+  - id: B32
+    question: Should every connection share one route out?
+    chose: No. Each route has its own door on the watchman, and only the broker agent is sent to the broker's.
+    gave_up: Convenience. A third destination would need a third door.
+    otherwise: A shared route couldn't tell which agent was using it, so any agent could arrive at the broker from your trusted address.
 what_if:
   - q: Your home internet goes down for an hour. What do you see?
     a: A message from the watchman after about five minutes, and another when the Mac is back. The Mac may be perfectly healthy. From outside, a healthy Mac with no internet looks the same as a dead one.

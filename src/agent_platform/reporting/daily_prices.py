@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import csv
 import gzip
+import json
 import os
 import time
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -29,6 +31,7 @@ from agent_platform.reporting import prices
 
 NEW_YORK = ZoneInfo("America/New_York")
 FINAL_HOUR = 20
+POUND_URL = "https://api.tiingo.com/tiingo/fx/gbpusd/prices?startDate={start}&resampleFreq=1day"
 ENDED_AFTER = timedelta(days=14)  # a history that stops this long before the market's has ended
 
 
@@ -113,6 +116,32 @@ def fetch(folder: Path, key: str, now: datetime, most: int, getter: prices.Get, 
         if ticker == prices.MARKET and date.fromisoformat(rows[-1]["day"]) < final:
             return 0  # a holiday, or Tiingo is late: ask only the market again next hour
     return waiting
+
+
+def fetch_pound(folder: Path, key: str, now: datetime, getter: prices.Get) -> bool:
+    """How many dollars a pound buys, for the practice account (B193), at most once a day."""
+    dest = folder / "daily" / "gbpusd.json"
+    if dest.exists() and now.timestamp() - dest.stat().st_mtime < 20 * 3600:
+        return False
+    try:
+        last = json.loads(getter(POUND_URL.format(start=(now - timedelta(days=5)).date()), key), parse_float=Decimal)[-1]
+        found = {"day": date.fromisoformat(last["date"][:10]).isoformat(), "rate": str(Decimal(last["close"]))}
+    except (ValueError, KeyError, TypeError, IndexError, InvalidOperation):
+        raise prices.BadShare("unexpected answer from Tiingo about the pound") from None
+    dest.parent.mkdir(mode=0o700, exist_ok=True)
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(json.dumps(found) + "\n")
+    os.replace(tmp, dest)
+    os.utime(dest, (now.timestamp(), now.timestamp()))
+    return True
+
+
+def pound(folder: Path) -> tuple[Decimal, str]:
+    try:
+        held = json.loads((folder / "daily" / "gbpusd.json").read_text())
+        return Decimal(held["rate"]), held["day"]
+    except (OSError, ValueError, KeyError, InvalidOperation):
+        raise prices.PriceError("no rate for the pound yet") from None
 
 
 def _write(dest: Path, rows: list[dict], now: datetime) -> None:

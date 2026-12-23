@@ -64,7 +64,11 @@ decisions:
     chose: Yes, once trading starts. The gateway would read each order, check it against a list and hold the broker's key itself. It is built, and switched {broker_gateway}.
     gave_up: Some privacy inside the gateway, because it can then see the order and the key for a moment.
     otherwise: Today the connection to Trading 212 is sealed, so the gateway knows where it goes but not what is in it. That is fine for reading with practice money. It wouldn't be enough for orders.
-
+  - id: B151
+    question: How quickly must the kill switch work?
+    chose: At once. The rule keeper looks at the switch again for every single request.
+    gave_up: A little speed on each request.
+    otherwise: Remembering the last answer would be faster, and might go on saying "off" after you had pressed the button.
 what_if:
   - q: An article tells the `news` agent to send its notes to a website you have never heard of. What stops it?
     a: The gateway does. The address isn't on that agent's list, so the request is refused and the refusal shows in Grafana. It doesn't matter whether the model believed the article.

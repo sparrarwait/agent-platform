@@ -42,6 +42,21 @@ decisions:
     chose: The gateway, so that the agent never has it.
     gave_up: Privacy inside the gateway, which would see the orders.
     otherwise: An agent that was taken over would have the key and could skip every check.
+  - id: B93
+    question: Should it trade crypto?
+    chose: No. Everything stays inside the ISA.
+    gave_up: A market that never closes.
+    otherwise: You would need a second provider, a second set of keys and a tax record for every sale.
+  - id: B94
+    question: Should you pay for better price data?
+    chose: Not yet. Free end-of-day prices are used, and saved as they looked on the day.
+    gave_up: Prices during the day, and quicker corrections.
+    otherwise: About 20 euros a month would be more than half of the £30 you plan to put in.
+  - id: B98
+    question: Who watches for tax mistakes?
+    chose: A simple check that warns you before money moves in a way that might matter for tax.
+    gave_up: Tax calculations. It gives warnings and not advice.
+    otherwise: You could go over the ISA allowance, or move money out of it, without noticing until the letter came.
 what_if:
   - q: The strategy doubles its pretend money in a month. Is it ready for real money?
     a: No. One good month can easily be luck. The rules ask for at least three months, and for a result better than the luckiest of as many random tries. Only then do you decide.

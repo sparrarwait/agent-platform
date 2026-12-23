@@ -38,6 +38,26 @@
   become: true
   when: oci_configured
 
+- name: Which Trading 212 share each of ours is, as JSON (B193)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../config/practice-shares.yaml') | from_yaml | to_nice_json }}"
+    dest: "{{ deploy_root }}/config/practice-shares.json"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+  when: oci_configured
+
+- name: The tax thresholds each practice order is checked against (B98)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../config/uk_tax.yaml"
+    dest: "{{ deploy_root }}/config/uk_tax.yaml"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+  when: oci_configured
+
 - name: Fetch daily share prices for the strategy sweeps (B146)
   ansible.builtin.include_role:
     name: common

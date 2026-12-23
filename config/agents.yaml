@@ -107,6 +107,32 @@ agents:
     services: [journal-own]
     live: true
 
+  - name: architecture-scout
+    area: platform
+    permission_level: 1
+    description: >-
+      Maps once a month who matters in this field, and suggests at most three changes to the
+      platform. It reads talks, papers, a few blogs and release notes. Nothing it suggests happens
+      by itself.
+    egress: [latent.space, ai.engineer, api.openalex.org, www.langchain.com, deepmind.google,
+             www.thoughtworks.com, simonwillison.net, genai.owasp.org, api.github.com]
+    claude_budget_usd_month: 1
+    broker: false
+    services: [journal-own]
+    live: true
+
+  - name: model-scout
+    area: platform
+    permission_level: 0
+    description: >-
+      Looks once a month for newer small models that fit on the Mac, and for new tests, and suggests at
+      most two models for a trial. Chris approves each trial; it can't download or start a model.
+    egress: [huggingface.co, raw.githubusercontent.com]
+    claude_budget_usd_month: 0
+    broker: false
+    services: [journal-own]
+    live: false
+
 # The gateway's own route to Trading 212 demo (B163). While `live` is false it doesn't exist, and
 # `execution` reaches the demo host through an encrypted tunnel, holding the key itself. When it is
 # true the gateway holds the key, reads every request, and refuses the tunnel.
@@ -121,11 +147,6 @@ broker_gateway:
 # Ideas, so the register shows what may be coming (B175). Nothing here has an identity, access or
 # a budget: the code that grants those never reads this list. An idea that is agreed moves up.
 planned:
-  - name: architecture-scout
-    area: platform
-    permission_level: 1
-    description: Researches better designs for the platform and proposes them.
-
   - name: spend-recommender
     area: investment
     permission_level: 1

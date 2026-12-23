@@ -64,6 +64,7 @@ MIN_INTERVAL = {
     "orders": 5.5,
     "history": 3.1,
     "market": 1.3,
+    "instruments": 51.0,
 }
 
 Transport = Callable[[str, str, dict[str, str], bytes | None], tuple[int, bytes]]
@@ -250,6 +251,13 @@ class Trading212Demo:
                 raise VenueError(f"position {ticker} is listed twice")
             held[ticker] = to_decimal(p.get("quantity"), f"position {ticker} quantity")
         return AccountState(currency, cash, held)
+
+    def instruments(self) -> list[dict[str, Any]]:
+        """Every share Trading 212 offers. Not part of `Venue`, and not one of the gateway's reads."""
+        raw = self._call("instruments", "GET", f"{API}/equity/metadata/instruments")
+        if not isinstance(raw, list) or not all(isinstance(i, dict) for i in raw):
+            raise VenueError("instruments is not a list")
+        return raw
 
     def open_orders(self) -> list[VenueOrder]:
         raw = self._call("orders", "GET", f"{API}/equity/orders")

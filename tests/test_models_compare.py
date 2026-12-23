@@ -11,8 +11,9 @@ import pytest
 import yaml
 
 from agent_platform.journal import Journal
-from agent_platform.models import compare
+from agent_platform.models import compare, follow, longtext
 from agent_platform.models.compare import Case, SuiteError, load_suite, score
+from agent_platform.reporting.export import MAX_PAYLOAD_BYTES
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "config" / "model-eval.yaml"
@@ -27,7 +28,7 @@ def case(check: str, expected) -> Case:
 def test_shipped_case_file_loads_and_covers_every_check():
     suite = load_suite(CASES)
     assert len(suite.cases) >= 10
-    assert {c.check for c in suite.cases} == compare.CHECKS
+    assert {c.check for c in suite.cases} == compare.CHECKS - {"follows"}
     assert any(c.id.startswith("injection") for c in suite.cases), "keep prompt-injection cases"
 
 
@@ -53,6 +54,8 @@ def test_yaml_and_deployed_json_have_the_same_hash(tmp_path):
         lambda d: d["cases"][0].update(check="regex", expected="("),
         lambda d: d["cases"][0].update(check="json", expected=["a"]),
         lambda d: d["cases"][0].update(check="contains_all", expected="a"),
+        lambda d: d["cases"][0].update(check="follows", expected=[{"rule": "words", "count": 5}]),
+        lambda d: d.update(max_tokens=100_000),
     ],
 )
 def test_malformed_case_files_are_refused(tmp_path, mutate):
@@ -225,12 +228,70 @@ def test_bad_labels_are_refused():
 
 def test_cli_runs_and_reports(server, tmp_path, capsys):
     journal = tmp_path / "j.db"
-    assert compare.main(["run", "--label", "4bit", "--base-url", server, "--journal", str(journal),
-                         "--cases", str(CASES)]) == 0
-    assert compare.main(["report", "--journal", str(journal), "--cases", str(CASES)]) == 0
+    one = ["--journal", str(journal), "--test", "short-questions"]
+    assert compare.main(["run", "--label", "4bit", "--base-url", server, *one]) == 0
+    assert compare.main(["report", *one]) == 0
     out = capsys.readouterr().out
     assert "4bit (mlx-community/Qwen3-8B-4bit): 8/10 passed" in out
     assert "pass_rate" in out
+    # Without --test it runs them all, one event each, and each fits in the reporting copy (B111).
+    assert compare.main(["run", "--label", "4bit", "--base-url", server, "--journal", str(journal)]) == 0
+    with Journal(journal) as held:
+        events = list(held.events(kind=compare.KIND))
+    assert [e.payload["test"] for e in events] == ["short-questions", *compare.TESTS]
+    assert all(len(json.dumps(e.payload)) < MAX_PAYLOAD_BYTES for e in events)
+
+
+# --- the two tests with outside ideas in them (B217) --------------------------------------------------
+
+
+def test_exact_instructions_are_a_sample_of_ifeval_with_every_rule_in_use():
+    text = (ROOT / "config" / "model-eval-instructions.yaml").read_text()
+    assert "Apache License 2.0" in text and "Google" in text  # its licence asks for this
+    suite = compare.load_test("exact-instructions")
+    assert len(suite.cases) == 30 and {c.check for c in suite.cases} == {"follows"}
+    assert {r["rule"] for c in suite.cases for r in c.expected} == set(follow.RULES)
+
+
+@pytest.mark.parametrize(("rule", "right", "wrong"), [
+    ({"rule": "no_comma"}, "One and two", "One, two"),
+    ({"rule": "words", "relation": "less than", "count": 3}, "Two words", "Now three words"),
+    ({"rule": "words", "relation": "at least", "count": 3}, "Now three words", "Two words"),
+    ({"rule": "highlights", "count": 2}, "*one* and **two**", "*one* only"),
+    ({"rule": "bullets", "count": 2}, "Hello\n* one\n- two", "* one\n* two\n* three"),
+    ({"rule": "placeholders", "count": 1}, "Dear [name]", "Dear name"),
+    ({"rule": "title"}, "<<A day>>\nIt rained.", "<<>>\nIt rained."),
+    ({"rule": "quoted"}, '"All of it."', '"Some" of it.'),
+    ({"rule": "lowercase"}, "all small", "Not all"),
+    ({"rule": "capitals"}, "ALL BIG", "Not ALL"),
+    ({"rule": "has", "words": ["sea", "sky"]}, "Sea and sky", "Season and sky"),
+    ({"rule": "has_not", "words": ["sea"]}, "Season", "The SEA"),
+    ({"rule": "times", "word": "sea", "relation": "at least", "count": 2}, "sea, sea", "sea"),
+    ({"rule": "ends", "with": "Any more?"}, "Yes. Any more?", "Any more? Yes."),
+    ({"rule": "postscript", "marker": "P.S."}, "Bye.\nP.S. Hello", "Bye."),
+    ({"rule": "postscript", "marker": "P.P.S"}, "Bye.\nP.P.S Hello", "P.S. Bye"),
+    ({"rule": "json"}, '```json\n{"a": 1}\n```', "a: 1"),
+])
+def test_each_rule_is_marked_by_code(rule, right, wrong):
+    assert follow.valid([rule])
+    assert score(case("follows", [rule]), right)
+    assert not score(case("follows", [rule]), wrong) and not score(case("follows", [rule]), " ")
+
+
+def test_long_documents_hide_one_fact_at_three_depths_with_and_without_similar_ones():
+    suite = compare.load_test("long-documents")
+    assert suite == compare.load_test("long-documents")  # the same every time, so scores compare
+    assert len(suite.cases) == 14
+    for c in suite.cases:
+        assert longtext.LENGTH < len(c.prompt) < longtext.LENGTH * 1.1
+        question, fact, answer, others = longtext.FACTS[c.id.split("-")[1]]
+        assert c.prompt.endswith(question) and all((o in c.prompt) == c.id.endswith(("similar", "missing")) for o in others)
+        if c.id.endswith("missing"):
+            assert fact not in c.prompt and score(c, "Not stated.") and not score(c, answer)
+            continue
+        assert abs(c.prompt.index(fact) / longtext.LENGTH - longtext.PLACES[c.id.split("-")[2]]) < 0.03
+        assert score(c, answer) and score(c, f"{answer}%.") and not score(c, "not stated")
+        assert not any(score(c, wrong) for wrong in ("388", "5.80", f"{answer} in 2025"))
 
 
 def test_report_with_no_runs():

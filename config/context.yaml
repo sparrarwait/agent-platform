@@ -58,8 +58,18 @@ agents:
     input_tokens: {local: 1000, claude: 0}
     max_turns: 1
     max_tool_result_tokens: 100
+  architecture-scout:
+    # The local model matches one new thing at a time; Claude judges the closest few once a month (B213).
+    input_tokens: {local: 6000, claude: 16000}
+    max_turns: 1
+    max_tool_result_tokens: 1500
   crazy-dave:
     # The local model reads one post at a time, each in a context of its own (B202).
+    input_tokens: {local: 6000, claude: 0}
+    max_turns: 1
+    max_tool_result_tokens: 1500
+  model-scout:
+    # The local model reads one maker's page at a time, then chooses among the few that code kept (B218).
     input_tokens: {local: 6000, claude: 0}
     max_turns: 1
     max_tool_result_tokens: 1500

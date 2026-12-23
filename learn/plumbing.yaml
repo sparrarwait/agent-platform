@@ -1,0 +1,50 @@
+# Live decisions that no page explains, and why not (B183). A new decision must either be explained,
+# by a part, topic or agent page, or be listed here. tests/test_learning.py refuses anything else.
+intro: These decisions are real and in force, but knowing them wouldn't change how you see the platform. If you think one deserves a page, ask for it.
+groups:
+  - why: They set up a tool in a safe way. The idea behind each is explained elsewhere, and only the settings are new.
+    items:
+      B26: Which kinds of network address may appear in the public code
+      B29: Which parts of the install tool may be used
+      B52: Where the software that runs the local model is downloaded from
+      B59: Which type of key the Mac uses to open the Vault
+      B60: Where the record of what was built in Oracle is kept
+      B81: How our own programs' libraries are installed
+      B82: How the gateway changes its certificates without restarting
+      B105: Which strength of key each part uses
+      B133: Where the same record is kept for GitHub and the network
+      B141: Which address the reporting database sees us arrive from
+  - why: They fill in the detail of something a page already explains.
+    items:
+      B85: How much memory the analysis tool may use
+      B101: Which measurements monitoring collects from the gateway and the model
+      B102: How the Mac watches Oracle in return
+      B109: Which of Oracle's analysis tools are used, and which aren't
+      B111: What file format the nightly copy travels in
+      B125: What else goes with the nightly copy
+      B135: How the big strategy searches run inside the database
+      B144: Which login the reports are read with
+      B145: How the database's own use is measured
+      B176: How facts about the platform reach the reports
+      B177: How the reporting app is installed
+      B178: How Safari finds the reporting app
+      B192: When each day's share prices are collected
+      B222: Where the installer looks up the settings that only your Mac has
+  - why: They are agreed but not built, and will be explained when they are.
+    items:
+      B121: One calendar of market days for every agent
+      B123: A plan of which agent runs when, so that they don't collide
+      B126: How to tell whether an improvement improved anything
+      B231: How quickly security fixes must be made
+      B232: The roadmap you can work with
+      B233: What the roadmap app may ask Claude, and why it never starts a build
+      B234: How your answers in the roadmap app teach us about the Mac's model
+  - why: They are about keeping track of things, and not about how the platform works.
+    items:
+      B16: Where account recovery codes are kept
+      B127: A card that describes each strategy
+      B180: This learning area
+      B181: How this learning area gets on to your Mac
+      B182: The topic pages here
+      B183: This list
+      B195: The home page of links
