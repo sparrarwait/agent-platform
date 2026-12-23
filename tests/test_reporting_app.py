@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import threading
 from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -111,6 +113,33 @@ def test_utilisation_is_one_row_for_each_finished_day():
     assert jobs["Share price fetch"] is None, "a time from an earlier day means it didn't work that day"
 
 
+def test_prometheus_is_asked_and_a_refusal_is_an_error(monkeypatch):
+    asked, answers = [], [(200, {"data": {"result": [{"values": [[1, "2.5"]]}]}}), (200, {"data": {"result": []}}), (400, {})]
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            status, body = answers.pop(0)
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(json.dumps(body).encode())
+
+        def log_message(self, *_args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(facts, "PROMETHEUS", server.server_address)
+    now = datetime(2026, 12, 23, tzinfo=UTC)
+    assert facts.prometheus("up{a='b'}", now, now) == [(1.0, 2.5)]
+    assert facts.prometheus("up", now, now) == []
+    with pytest.raises(facts.FactsError, match="400"):
+        facts.prometheus("up", now, now)
+    server.shutdown()
+    server.server_close()
+    assert asked[0].startswith("/api/v1/query_range?query=up%7Ba%3D%27b%27%7D&start=") and "step=86400" in asked[0]
+
+
 def test_the_two_halves_go_to_the_bucket_as_one_file(tmp_path):
     checkout = tmp_path / "report-facts.json"
     checkout.write_text(json.dumps({"commit": "abc", "agents": []}))
@@ -158,6 +187,13 @@ def test_the_facts_are_taken_whole_or_not_at_all():
     assert body.count("ERROR ON ERROR COLUMNS") == body.count("JSON_TABLE(") == 5
     for out in ("PUT_OBJECT", "EXPORT_DATA", "DELETE_OBJECT", "UTL_HTTP", "SEND_REQUEST"):
         assert out not in SQL.upper(), out
+
+
+def test_the_hourly_job_waits_its_turn_and_pages_never_work_out_the_sweeps():
+    job = SQL.split("DBMS_SCHEDULER.CREATE_JOB(", 1)[1].split(");", 1)[0]
+    assert "BYMINUTE=5'" in job and "'LOW'" in job
+    pages = SQL.split("-- The views:", 1)[1]
+    assert "reporting.sweep_" not in pages
 
 
 # --- the app's source -----------------------------------------------------------------------

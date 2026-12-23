@@ -65,6 +65,22 @@ CREATE TABLE IF NOT EXISTS reporting.facts_jobs (
   PRIMARY KEY (day, job)
 );
 
+-- The strategy tests' answers as they were at the last hourly run: working them out live is slow
+-- for a page once there are many.
+CREATE TABLE IF NOT EXISTS reporting.facts_sweeps (
+  priority         NUMBER,
+  question         VARCHAR2(4000),
+  status           VARCHAR2(20),
+  pieces_done      NUMBER,
+  variants         NUMBER,
+  variants_passing NUMBER,
+  best_return      NUMBER,
+  current_return   NUMBER,
+  market_return    NUMBER,
+  best_drawdown    NUMBER,
+  variants_tried   NUMBER
+);
+
 -- All or nothing: a file that is missing a part, or holds a value that doesn't fit, changes nothing.
 CREATE OR REPLACE PROCEDURE reporting.take_facts(p_name VARCHAR2, p_facts CLOB) AUTHID DEFINER AS
   c_time CONSTANT VARCHAR2(40) := 'YYYY-MM-DD"T"HH24:MI:SS"Z"';
@@ -153,6 +169,23 @@ BEGIN
 END;
 /
 
+CREATE OR REPLACE PROCEDURE reporting.copy_sweeps AUTHID DEFINER AS
+BEGIN
+  DELETE FROM reporting.facts_sweeps;
+  INSERT INTO reporting.facts_sweeps (priority, question, status, pieces_done, variants, variants_passing,
+                                      best_return, current_return, market_return, best_drawdown, variants_tried)
+    SELECT priority, question, status, pieces_done, variants, variants_passing,
+           best_return, current_return, market_return, best_drawdown,
+           (SELECT COUNT(DISTINCT variant_id) FROM reporting.sweep_results WHERE variant_id > 0)
+      FROM reporting.sweep_answers;
+  COMMIT;
+EXCEPTION
+  WHEN OTHERS THEN
+    ROLLBACK;
+    RAISE;
+END;
+/
+
 BEGIN
   DBMS_SCHEDULER.DROP_JOB('REPORTING.LOAD_FACTS_HOURLY');
 EXCEPTION
@@ -163,11 +196,14 @@ END;
 BEGIN
   DBMS_SCHEDULER.CREATE_JOB(
     job_name        => 'REPORTING.LOAD_FACTS_HOURLY',
-    job_type        => 'STORED_PROCEDURE',
-    job_action      => 'REPORTING.LOAD_FACTS',
-    repeat_interval => 'FREQ=HOURLY;BYMINUTE=45',
-    job_class       => 'TP',
+    job_type        => 'PLSQL_BLOCK',
+    job_action      => 'BEGIN reporting.copy_sweeps; reporting.load_facts; END;',
+    -- After the journal, prices and questions, which load from 40 to 55 minutes past.
+    repeat_interval => 'FREQ=HOURLY;BYMINUTE=5',
+    job_class       => 'LOW',
     enabled         => TRUE);
+  -- And once now, in the background.
+  DBMS_SCHEDULER.RUN_JOB('REPORTING.LOAD_FACTS_HOURLY', use_current_session => FALSE);
 END;
 /
 
@@ -248,9 +284,8 @@ CREATE OR REPLACE VIEW reporting.app_sweeps AS
 SELECT priority, question, UPPER(SUBSTR(status, 1, 1)) || SUBSTR(status, 2) AS status, ROUND(100 * pieces_done / 101) AS percent_done, variants,
        CASE WHEN status = 'answered' THEN variants_passing END AS beat_luck,
        ROUND(100 * best_return, 1) AS best_return, ROUND(100 * current_return, 1) AS current_return,
-       ROUND(100 * market_return, 1) AS market_return, ROUND(100 * best_drawdown, 1) AS best_drawdown,
-       ROUND(100 * current_drawdown, 1) AS current_drawdown, changes_when
-  FROM reporting.sweep_answers;
+       ROUND(100 * market_return, 1) AS market_return, ROUND(100 * best_drawdown, 1) AS best_drawdown
+  FROM reporting.facts_sweeps;
 
 -- The home page: one line for each thing worth knowing first.
 CREATE OR REPLACE VIEW reporting.app_headlines AS
@@ -263,7 +298,8 @@ UNION ALL
 SELECT 3, 'Real money', 'None yet', 'Practice account: ' || clean_days || ' of 7 clean days' FROM reporting.app_clean_days
 UNION ALL
 SELECT 4, 'Strategy tests', CASE WHEN questions > 0 THEN answered || ' of ' || questions ELSE 'Not started' END, CASE WHEN questions > 0 THEN 'questions answered, ' || TO_CHAR(variants_tried, 'FM999G999G990') || ' variations tried' END
-  FROM reporting.sweep_status
+  FROM (SELECT COUNT(*) AS questions, COUNT(CASE WHEN status = 'answered' THEN 1 END) AS answered, NVL(MAX(variants_tried), 0) AS variants_tried
+          FROM reporting.facts_sweeps)
 UNION ALL
 SELECT 5, 'Changes', TO_CHAR(COUNT(*)), 'in the last 7 days' FROM reporting.app_changes WHERE day > TRUNC(SYSDATE) - 7
 UNION ALL

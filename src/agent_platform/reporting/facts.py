@@ -17,6 +17,7 @@ copy. The database replaces the first half and adds the second to the days it al
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import math
 import os
@@ -24,9 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -36,7 +35,7 @@ from agent_platform.identity import registry
 
 BUCKET = "platform-reporting-feed"  # as in export.py, which needs DuckDB and this doesn't
 PREFIX = "facts/"
-PROMETHEUS = "http://127.0.0.1:9090"
+PROMETHEUS = ("127.0.0.1", 9090)
 DAYS = 14  # sent every night, so a missed night fills itself in; Prometheus keeps 30
 CHANGES = 1000
 STATUSES = ("testing", "paper", "live", "retiring")
@@ -180,13 +179,18 @@ def from_checkout(root: Path) -> dict:
 def prometheus(query: str, start: datetime, end: datetime) -> list[tuple[float, float]]:
     """One value a day, as (time, value). An empty list means Prometheus holds nothing for it."""
     query = urllib.parse.urlencode({"query": query, "start": start.timestamp(), "end": end.timestamp(), "step": 86400})
+    connection = http.client.HTTPConnection(*PROMETHEUS, timeout=60)
     try:
-        with urllib.request.urlopen(f"{PROMETHEUS}/api/v1/query_range?{query}", timeout=60) as answer:  # noqa: S310
-            data = json.load(answer)
-        series = data["data"]["result"]
+        connection.request("GET", f"/api/v1/query_range?{query}")
+        answer = connection.getresponse()
+        if answer.status != 200:
+            raise FactsError(f"Prometheus refused a question ({answer.status})")
+        series = json.loads(answer.read())["data"]["result"]
         return [(float(at), float(value)) for at, value in series[0]["values"]] if series else []
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError) as exc:
         raise FactsError(f"Prometheus could not be asked ({type(exc).__name__})") from None
+    finally:
+        connection.close()
 
 
 def daily(ask: Ask, now: datetime) -> dict:
