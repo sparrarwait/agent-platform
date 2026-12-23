@@ -1017,3 +1017,27 @@ B214:
   tests:
     - test_architecture_scout.py::test_each_run_records_what_a_review_of_the_sources_needs
   review: Thirty days after the scout is switched on, a person reads the review and decides which sources to add or drop.
+B220:
+  state: built
+  tests:
+    - test_update.py::test_everything_happens_in_order_and_the_switch_comes_back_off
+    - test_update.py::test_a_failure_stops_there_with_the_switch_on
+    - test_update.py::test_no_yes_means_nothing_changes
+    - test_update.py::test_the_yes_is_a_fresh_password_that_reaches_only_sudo_and_the_playbook
+    - test_update.py::test_only_a_commit_whose_tests_passed_is_offered
+    - test_update.py::test_the_list_points_out_changes_to_the_locks_and_what_it_will_not_do
+    - test_update.py::test_it_waits_for_a_job_that_is_due_or_running
+B221:
+  state: built
+  tests:
+    - test_update.py::test_the_switch_stays_on_if_it_was_on_before
+    - test_update.py::test_the_switch_stays_on_if_anything_else_turned_it_on_during_the_install
+    - test_update.py::test_a_lock_that_gives_way_turns_the_switch_back_on
+    - test_update.py::test_control_c_leaves_the_switch_on
+B222:
+  state: built
+  tests:
+    - test_update.py::test_settings_are_filled_in_and_everything_else_is_kept
+    - test_update.py::test_a_value_of_the_wrong_shape_is_never_written
+    - test_update.py::test_the_address_is_saved_but_never_shown_or_logged
+    - test_update.py::test_a_failed_look_up_keeps_what_is_saved

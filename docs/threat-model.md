@@ -81,7 +81,7 @@ The [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owa
 | Anthropic | What agents send to Claude: alerts and log lines today. Holds the prepaid credit | Triage falls back to the local model. At most the workspace's $5 a month |
 | Trading 212 | The account and its orders | Runs halt until it answers. The app still works |
 | Tailscale | Which devices are connected, not their traffic. Its admin could let a device in | The Mac and watchman lose touch and both alert. Nothing is exposed |
-| GitHub | The code, which is public. A bad merge reaches the Mac at the next playbook run | Nothing on the Mac changes until Chris runs the playbook |
+| GitHub | The code, which is public. A bad merge reaches the Mac at the next install | Nothing on the Mac changes until Chris has seen the list and typed the Mac password (B220). That is a check on what goes in and when, not a code review |
 | Telegram | The text of alerts and notes | Grafana still shows alerts. Nothing accepts orders by Telegram |
 | Tiingo | Which shares we ask about | The strategy tests keep the prices they have |
 | Hugging Face (`mlx-community`) | Supplies the local model | The copy on disk carries on |
