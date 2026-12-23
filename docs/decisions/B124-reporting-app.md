@@ -158,6 +158,7 @@ installed over HTTPS from SQL that CI proves was made from `apex/`. The steps:
    Oracle sign-in and the ADMIN password. The first time, choose the report's password and save it
    in Bitwarden as `oci-reporting-app`; after that, press Return to keep it.
 3. Open the report at `/ords/r/reporting/report/` on the database's address
-   (`tofu -chdir=infra/oci output reporting_apex_url`) and sign in as `reader`.
+   (`tofu -chdir=infra/oci output reporting_apex_url`) and sign in as `reader`. On the Mac, Safari
+   gets there by the proxy rule in B178.
 
 The facts arrive after the next playbook run, which installs their nightly job.

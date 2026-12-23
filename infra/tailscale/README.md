@@ -6,7 +6,7 @@ OpenTofu. Everything is denied unless a grant below allows it (decision B4).
 | From | To | Ports | Why |
 |---|---|---|---|
 | Chris's devices (`autogroup:admin`) | Mac (`tag:mac`) | 3000 | Grafana from his phone |
-| Chris's devices | Watchman (`tag:watchman`) | 3129 | browser proxy to APEX on the reporting database |
+| Chris's devices | Watchman (`tag:watchman`) | 3129 | browser proxy to APEX on the reporting database (B178 on the Mac) |
 | Mac | Watchman | 9101 | heartbeat to the dead-man's switch |
 | Mac | Watchman | 3128 | broker egress proxy: Trading 212 only, execution agent only (B32) |
 | Mac | Watchman | 3129 | reporting egress proxy: reading the load and the database's use (B144, B145) |
