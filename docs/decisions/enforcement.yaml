@@ -196,6 +196,14 @@ B47:
     - test_identity.py::test_registry_mistakes_are_refused
     - test_identity.py::test_only_execution_can_reach_the_broker
     - test_identity.py::test_revoked_agent_is_locked_out
+B155:
+  state: deployed
+  tests:
+    - test_threats.py::test_every_agent_with_access_has_a_complete_threat_card
+    - test_threats.py::test_an_agent_given_any_access_needs_a_card
+    - test_threats.py::test_new_access_means_going_through_the_card_again
+    - test_threats.py::test_an_agent_cannot_be_live_with_work_left_on_its_card
+  review: A test can't judge an answer. When a card changes, a person reads whether its worst case and accepted risks are still true.
 B48:
   state: deployed
   tests:

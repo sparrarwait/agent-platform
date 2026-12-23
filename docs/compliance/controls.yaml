@@ -109,9 +109,9 @@ controls:
     note: The README principles and DECISIONS.md are the policy; enforcement.yaml ties each rule to a test.
   - id: CSF:GV.SC-07
     title: Supplier risks are understood, recorded and prioritised
-    status: partial
+    status: review
     decisions: [B20, B42, B52, B81]
-    gap: Dependencies and images are pinned, but there is no single list of suppliers (Oracle, Tailscale, Anthropic, Trading 212, GitHub) with what each can see and what happens if it fails.
+    note: docs/threat-model.md lists each supplier, what it can see and what happens if it fails. Check the list at each yearly standards check, and when a supplier is added.
   - id: CSF:GV.OV-01
     title: Strategy outcomes are reviewed to inform adjustments
     status: review
@@ -146,8 +146,9 @@ controls:
     decisions: [B12, B21]
   - id: CSF:ID.RA-05
     title: Threats, vulnerabilities, likelihoods and impacts are used to prioritise risk responses
-    status: review
-    note: Decisions record threats informally in their reasons. No written threat model exists yet; see AICOP:3.
+    status: met
+    decisions: [B155]
+    note: docs/threat-model.md for the platform, and a card for each agent with access.
   - id: CSF:ID.RA-09
     title: The authenticity and integrity of hardware and software are assessed before use
     status: met
@@ -241,9 +242,12 @@ controls:
     decisions: [B17, B45]
   - id: CSF:RS.MA-01
     title: The incident response plan is executed once an incident is declared
-    status: partial
-    tests: [test_compliance.py::test_security_policy_offers_private_reporting]
-    gap: SECURITY.md covers a leaked credential only. There is no playbook for a compromised agent, the Mac being stolen, or a rogue trade.
+    status: met
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_incident_plan.py::test_the_plan_says_where_to_revoke_every_secret
+      - test_compliance.py::test_security_policy_offers_private_reporting
+    note: docs/incident-plan.md. It has not been used or practised yet.
   - id: CSF:RS.MI-01
     title: Incidents are contained
     status: met
@@ -439,18 +443,24 @@ controls:
     decisions: [B6, B46, B59, B96]
   - id: SP800-53:IR-4
     title: Incident handling
-    status: partial
+    status: met
     decisions: [B49]
-    tests: [test_compliance.py::test_security_policy_offers_private_reporting]
-    gap: Same as CSF RS.MA-01.
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_compliance.py::test_security_policy_offers_private_reporting
   - id: SP800-53:IR-8
     title: Incident response plan
-    status: gap
-    gap: Write a one-page plan covering a leaked credential, a compromised agent, a stolen Mac and a rogue order, with the kill switch as step one.
+    status: met
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_incident_plan.py::test_the_plan_says_where_to_revoke_every_secret
+      - test_incident_plan.py::test_the_kill_switch_command_is_the_real_one
+    note: docs/incident-plan.md, practised once a quarter with the restore drill.
   - id: SP800-53:RA-3
     title: Risk assessment
-    status: review
-    note: Decisions carry the risk reasoning; no standalone assessment. See AICOP:3 for the threat model gap.
+    status: met
+    decisions: [B155]
+    note: docs/threat-model.md is the assessment. A card is looked at again whenever its agent's access changes.
   - id: SP800-53:RA-5
     title: Vulnerability monitoring and scanning
     status: met
@@ -555,9 +565,9 @@ controls:
     decisions: [B50, B53]
   - id: AIRMF:MP.4
     title: Risks and benefits are mapped for all components, including third-party software and data
-    status: partial
-    decisions: [B47, B94]
-    gap: No per-agent note of what can go wrong if its model is wrong or manipulated.
+    status: met
+    decisions: [B47, B155]
+    note: Each agent's card says what goes wrong if its model is wrong or manipulated; the threat model lists the suppliers.
   - id: AIRMF:MP.5
     title: Impacts to individuals, groups, communities, organisations and society are characterised
     status: not_applicable
@@ -596,9 +606,10 @@ controls:
     gap: Same as GV.6 (model weights not pinned by hash).
   - id: AIRMF:MG.4
     title: Risk treatments, including response and recovery, are documented and monitored
-    status: partial
-    decisions: [B49]
-    gap: The kill switch exists; no written AI incident playbook (see SP800-53 IR-8).
+    status: met
+    decisions: [B49, B155]
+    tests: [test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents]
+    note: The threat model lists the treatments and the accepted risks; docs/incident-plan.md is the response.
 
   # --- NIST AI 600-1 Generative AI Profile risks ----------------------------------------
   - id: GENAI:InformationSecurity
@@ -733,8 +744,8 @@ controls:
     decisions: [B7, B49, B48]
   - id: AICOP:3
     title: Evaluate the threats and manage the risks to your AI system
-    status: gap
-    gap: No written threat model for the agents (prompt injection through news and email, a manipulated model, a stolen certificate). Write one before the news and email agents are built.
+    status: met
+    decisions: [B155]
   - id: AICOP:4
     title: Enable human responsibility for AI systems
     status: met
