@@ -66,6 +66,10 @@ class _InnerTLS(io.RawIOBase):
         buffer[:len(data)] = data
         return len(data)
 
+    def close(self) -> None:
+        """Nothing yet. When the answer says "Connection: close", http.client closes its socket
+        before it reads the body. `request` closes the real one when it is done."""
+
     def makefile(self, *_: object, **__: object) -> io.BufferedReader:
         return io.BufferedReader(self)
 
