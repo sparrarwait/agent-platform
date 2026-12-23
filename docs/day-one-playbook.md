@@ -136,7 +136,7 @@ build.
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160 to B163 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
-| | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, B190 to B192, S1 to S15, X4 | partly built |
+| | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, B190 to B194, S1 to S15, X4 | partly built |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
 | 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
 | | `crazy-dave`, the strategy hunter | B200 to B203 | built |
@@ -286,10 +286,12 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
   prices are built, and `config/paper-portfolios.yaml` switches them on (Chris, 23 December 2026).
   They need the first full price history loaded and a playbook run. The first portfolio starts
   on the next complete trading day; `/var/log/agent-platform/paper.log` says so.
-- **Second half, practice orders,** still to build: matching our share names to Trading 212's,
-  dollars to pounds, `tax_check` before each order, how a stop works at the broker, and the
-  `order.*` events for `execution` (B161). It starts after 6a's seven clean days, the key's move
-  below, and Chris's word.
+- **Second half, practice orders (B193, B194):** built and switched off. The switch is
+  `broker_gateway` in `config/agents.yaml`. It waits for 6a's seven clean days, the list of names
+  and the key's move below, and Chris's word.
+- **Before the key moves, make the list of names.** Run `./scripts/practice-names.sh` on the Mac,
+  away from 06:30. It only reads, from inside the `execution` container. What it prints goes in
+  `config/practice-shares.yaml`, in a pull request.
 - **Account link:** the platform starts placing orders with the demo key (B162), demo only.
 - **First, move the key to the gateway (B163).** Do it while the platform still places no orders:
   1. In one pull request, set `broker_gateway.live: true` in `config/agents.yaml` with no orders

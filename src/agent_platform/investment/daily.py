@@ -8,6 +8,12 @@ the journal, not the container's word, to see what happened:
 - The account didn't match: a person has to look, so stop until tomorrow.
 - Anything else went wrong (the network, the gateway, Trading 212): try again in an hour.
 
+With `--orders` it is the second job, for practice orders (B193): it starts the same container when
+a plan is waiting, and otherwise does nothing. Only then does the container place orders. With
+`--names` it asks Trading 212 for its list of shares once, for a person (scripts/practice-names.sh).
+One lock keeps the three apart, because two runs at once could both act on one plan, and they share
+one certificate request.
+
 "Again in an hour" is exit code 1, which launchd retries (investment-check.plist.j2). It leaves
 the results for Prometheus, so a check that fails or never runs shows in the daily digest.
 
@@ -18,13 +24,16 @@ the results for Prometheus, so a check that fails or never runs shows in the dai
 from __future__ import annotations
 
 import argparse
+import fcntl
 import os
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import IO
 from zoneinfo import ZoneInfo
 
 from agent_platform.appliance import killswitch
@@ -33,6 +42,7 @@ from agent_platform.identity import registry
 from agent_platform.identity.agentcerts import REQUEST
 from agent_platform.journal import Journal
 
+from . import practice
 from .orderguard import EXECUTION
 from .reconcile import CLEAN, HALTED
 from .run import RUN
@@ -64,12 +74,23 @@ def clean_days(journal: Journal, book: str = BOOK) -> tuple[int, str | None, boo
     return len(days), last, mismatch
 
 
-def start_container(docker_compose: str, agents_dir: Path, agent: str = "execution", timeout: int = TIMEOUT) -> int:
+@contextmanager
+def one_at_a_time(lock: Path) -> Iterator[None]:
+    """Wait for any other run of the execution agent to end. The system lets go of the lock if this process dies."""
+    with lock.open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        yield
+
+
+def start_container(docker_compose: str, agents_dir: Path, agent: str = "execution", timeout: int = TIMEOUT,
+                    option: str | None = None, stdin: IO[str] | None = None) -> int:
     """One run of an agent that isn't always up. The container is gone when this returns."""
+    # Naming a command replaces the compose file's, so an option brings the whole of it.
+    command = ["python", "-s", "-m", f"agent_platform.agents.{agent}", option] if option else []
     try:
         return subprocess.run(  # noqa: S603 - fixed argv
-            [docker_compose, "--project-directory", str(agents_dir), "run", "--rm", "--no-deps", "-T", agent],
-            cwd=agents_dir, env={**os.environ, "PLATFORM_UID": str(os.getuid())}, timeout=timeout, check=False,
+            [docker_compose, "--project-directory", str(agents_dir), "run", "--rm", "--no-deps", "-T", agent, *command],
+            stdin=stdin, cwd=agents_dir, env={**os.environ, "PLATFORM_UID": str(os.getuid())}, timeout=timeout, check=False,
         ).returncode
     finally:
         # Its key went with it, so stop the issuer renewing a certificate nobody can use.
@@ -77,10 +98,13 @@ def start_container(docker_compose: str, agents_dir: Path, agent: str = "executi
 
 
 def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int],
-          now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> tuple[int, str]:
-    """Run today's check if it is due. Returns the exit code and a line for the log."""
+          now: Callable[[], datetime] = lambda: datetime.now(UTC), orders: bool = False) -> tuple[int, str]:
+    """Run today's check if it is due, or the plan that is waiting. Returns the exit code and a line for the log."""
     _, last, mismatch = clean_days(journal)
-    if last and not mismatch and uk_day(last) == now().astimezone(UK).date():
+    if orders:
+        if practice.waiting(journal, now()) is None:
+            return 0, "no practice plan is waiting"
+    elif last and not mismatch and uk_day(last) == now().astimezone(UK).date():
         return 0, "already clean today"
     if engaged():
         return 1, "the kill switch is on, so nothing was started"
@@ -127,14 +151,26 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("registry", "journal", "killswitch", "agents-dir", "textfile-dir"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--docker-compose", default="docker-compose")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--orders", action="store_true", help="only start if a practice plan is waiting, and place it")
+    mode.add_argument("--names", type=Path, help="a file of our tickers: print which Trading 212 share each one is")
     args = parser.parse_args(argv)
     stamp = datetime.now(UTC).isoformat(timespec="seconds")
-    if registry.load(args.registry).get("execution") is None:
+    listed = registry.load(args.registry)
+    if args.orders and not listed.broker_gateway.orders_on:
+        print(f"{stamp} practice orders are switched off", flush=True)
+        return 0
+    if listed.get("execution") is None:
         print(f"{stamp} execution is switched off, so there is no check", flush=True)
         return 0  # and no metrics, so the alert stays quiet until it is switched on
-    with Journal(args.journal) as journal:
+    lock = args.journal.with_name("execution.lock")
+    if args.names:
+        with one_at_a_time(lock), args.names.open() as ours:
+            return start_container(args.docker_compose, args.agents_dir, option="--names", stdin=ours)
+    with one_at_a_time(lock), Journal(args.journal) as journal:
         code, line = check(journal, lambda: killswitch.is_engaged(args.killswitch),
-                           lambda: start_container(args.docker_compose, args.agents_dir))
+                           lambda: start_container(args.docker_compose, args.agents_dir,
+                                                   option="--orders" if args.orders else None), orders=args.orders)
         print(f"{stamp} {line}", flush=True)
         record(args.textfile_dir, journal, time.time())
     return code
