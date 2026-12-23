@@ -501,6 +501,65 @@
         "x": 12,
         "y": 12
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "Agent test cases passed",
+      "description": "Each agent's own code on frozen days, marked by code every night (B170 to B172). The reasons for wrong answers are in the journal's agent.eval events.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "platform_agent_eval_passed",
+          "legendFormat": "{{agent}} on {{model}}: passed"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "platform_agent_eval_cases",
+          "legendFormat": "{{agent}}: cases"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      }
     }
   ],
   "templating": {
