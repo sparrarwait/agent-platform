@@ -204,6 +204,18 @@ B155:
     - test_threats.py::test_new_access_means_going_through_the_card_again
     - test_threats.py::test_an_agent_cannot_be_live_with_work_left_on_its_card
   review: A test can't judge an answer. When a card changes, a person reads whether its worst case and accepted risks are still true.
+B156:
+  state: built
+  tests:
+    - test_gateway_script.py::test_passes_only_when_everything_is_refused
+    - test_host_attest.py::test_every_check_fails_closed
+  review: A person runs scripts/gateway-test.sh after each change to the appliance or to an agent's access, and checks that nothing scheduled tests Oracle's side.
+B157:
+  state: built
+  tests:
+    - test_appliance.py::test_every_refusal_is_sent_to_loki_without_its_query
+    - test_dashboards.py::test_appliance_dashboard_shows_who_was_refused
+  review: "Run on 23 December 2026 with the pinned Envoy, OPA, Alloy and Loki: refusals arrived with the agent's name, and Envoy still refused at once with Alloy stopped. Still to see on the Mac."
 B48:
   state: deployed
   tests:
