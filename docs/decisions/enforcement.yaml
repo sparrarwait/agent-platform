@@ -928,7 +928,7 @@ B188:
     - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
     - test_appliance.py::test_platformd_is_told_who_is_calling_and_uses_it_only_for_its_log
 B195:
-  state: built
+  state: deployed
   tests:
     - test_home.py::test_every_dashboard_report_page_and_guide_has_a_link
     - test_home.py::test_every_agent_that_is_on_has_a_link_to_its_work
