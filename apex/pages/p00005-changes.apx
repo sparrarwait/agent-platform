@@ -1,0 +1,316 @@
+page 5 (
+    name: Changes
+    alias: CHANGES
+    title: Changes
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region by-week (
+        name: Changes each week, by kind
+        type: chart
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: bar
+        }
+        chartAppearance {
+            stack: true
+        }
+        legend {
+            show: true
+        }
+
+        series changes (
+            name: Changes
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select k.kind, to_char(w.week, 'DD Mon') as week, count(c.week) as changes
+                      from (select trunc(sysdate, 'IW') - 7 * (level - 1) as week from dual connect by level <= 12) w
+                     cross join (select distinct kind from reporting.app_changes) k
+                      left join reporting.app_changes c on c.week = w.week and c.kind = k.kind
+                     group by k.kind, w.week
+                     order by w.week, k.kind
+                    ```
+            }
+            columnMapping {
+                seriesName: KIND
+                label: WEEK
+                value: CHANGES
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        axis x (
+            name: x
+        )
+
+        axis y (
+            name: y
+            value {
+                format: decimal
+                decimalPlaces: 0
+            }
+            majorTicks {
+                minStep: 1
+            }
+        )
+
+    )
+
+    region optimisations (
+        name: Optimisations and what they aimed for
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select changed_at, title, metric, target
+                  from reporting.app_changes
+                 where kind = 'Optimisation'
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 15
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: No optimisation has been recorded yet.
+        }
+
+        column CHANGED_AT (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: When
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column TITLE (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Change
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column METRIC (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Metric
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column TARGET (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Target
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region latest (
+        name: Latest changes
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select changed_at, title, kind, pull_request
+                  from reporting.app_changes
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 25
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column CHANGED_AT (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: When
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column TITLE (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Change
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column KIND (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Kind
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column PULL_REQUEST (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Pull request
+                alignment: end
+            }
+            layout {
+                sequence: 4
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+)

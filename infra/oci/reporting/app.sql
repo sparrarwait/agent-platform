@@ -1,0 +1,286 @@
+-- What the reporting app reads (decisions B124, B125 and B176). scripts/reporting-db.sh app fills
+-- in __FACTS_URI__ and runs this as ADMIN, after views.sql. Safe to run again: the days stay.
+
+-- The app's own schema. Nobody can sign in as it, and it can only read the views at the end.
+CREATE USER IF NOT EXISTS reporting_app NO AUTHENTICATION;
+-- Even a permission granted by mistake can't let it change anything.
+ALTER USER reporting_app READ ONLY;
+
+CREATE TABLE IF NOT EXISTS reporting.facts_loads (
+  object_name VARCHAR2(200) PRIMARY KEY,
+  loaded_at   TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
+  made_at     TIMESTAMP WITH TIME ZONE NOT NULL,
+  commit_id   VARCHAR2(40)  NOT NULL,
+  commit_at   TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reporting.facts_agents (
+  name             VARCHAR2(40)   PRIMARY KEY,
+  place            NUMBER         NOT NULL,
+  area             VARCHAR2(40)   NOT NULL,
+  permission_level NUMBER(1)      NOT NULL,
+  permission       VARCHAR2(40)   NOT NULL,
+  status           VARCHAR2(40)   NOT NULL,
+  description      VARCHAR2(1000) NOT NULL,
+  budget_usd       NUMBER,
+  labels           VARCHAR2(400)
+);
+
+CREATE TABLE IF NOT EXISTS reporting.facts_strategies (
+  id             VARCHAR2(60)   PRIMARY KEY,
+  name           VARCHAR2(200)  NOT NULL,
+  status         VARCHAR2(20)   NOT NULL,
+  since          DATE           NOT NULL,
+  scenarios      VARCHAR2(400),
+  changes_coming VARCHAR2(400),
+  description    VARCHAR2(4000) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reporting.facts_changes (
+  sha          VARCHAR2(40)  PRIMARY KEY,
+  place        NUMBER        NOT NULL,
+  changed_at   TIMESTAMP WITH TIME ZONE NOT NULL,
+  title        VARCHAR2(400) NOT NULL,
+  pull_request NUMBER,
+  kind         VARCHAR2(20)  NOT NULL,
+  metric       VARCHAR2(200),
+  target       VARCHAR2(400)
+);
+
+-- These two only ever gain days: Prometheus forgets after 30.
+CREATE TABLE IF NOT EXISTS reporting.facts_utilisation (
+  day     DATE         NOT NULL,
+  host    VARCHAR2(40) NOT NULL,
+  what    VARCHAR2(40) NOT NULL,
+  unit    VARCHAR2(10) NOT NULL,
+  average NUMBER       NOT NULL,
+  peak    NUMBER       NOT NULL,
+  PRIMARY KEY (day, host, what)
+);
+
+CREATE TABLE IF NOT EXISTS reporting.facts_jobs (
+  day         DATE          NOT NULL,
+  job         VARCHAR2(100) NOT NULL,
+  finished_at TIMESTAMP WITH TIME ZONE,
+  PRIMARY KEY (day, job)
+);
+
+-- All or nothing: a file that is missing a part, or holds a value that doesn't fit, changes nothing.
+CREATE OR REPLACE PROCEDURE reporting.take_facts(p_name VARCHAR2, p_facts CLOB) AUTHID DEFINER AS
+  c_time CONSTANT VARCHAR2(40) := 'YYYY-MM-DD"T"HH24:MI:SS"Z"';
+  l_missing NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO l_missing FROM dual
+   WHERE NOT JSON_EXISTS(p_facts, '$.agents[*]') OR NOT JSON_EXISTS(p_facts, '$.changes[*]')
+      OR NOT JSON_EXISTS(p_facts, '$.strategies') OR NOT JSON_EXISTS(p_facts, '$.utilisation')
+      OR NOT JSON_EXISTS(p_facts, '$.jobs');
+  IF l_missing > 0 THEN
+    RAISE_APPLICATION_ERROR(-20020, p_name || ' is not a complete set of facts');
+  END IF;
+
+  DELETE FROM reporting.facts_agents;
+  INSERT INTO reporting.facts_agents (name, place, area, permission_level, permission, status, description, budget_usd, labels)
+    SELECT name, place, area, permission_level, permission, status, description, budget_usd, labels
+      FROM JSON_TABLE(p_facts, '$.agents[*]' ERROR ON ERROR COLUMNS (
+        place FOR ORDINALITY, name VARCHAR2(40) PATH '$.name', area VARCHAR2(40) PATH '$.area',
+        permission_level NUMBER PATH '$.permission_level', permission VARCHAR2(40) PATH '$.permission',
+        status VARCHAR2(40) PATH '$.status', description VARCHAR2(1000) PATH '$.description',
+        budget_usd NUMBER PATH '$.budget_usd', labels VARCHAR2(400) PATH '$.labels'));
+
+  DELETE FROM reporting.facts_strategies;
+  INSERT INTO reporting.facts_strategies (id, name, status, since, scenarios, changes_coming, description)
+    SELECT id, name, status, TO_DATE(since, 'YYYY-MM-DD'), scenarios, changes_coming, description
+      FROM JSON_TABLE(p_facts, '$.strategies[*]' ERROR ON ERROR COLUMNS (
+        id VARCHAR2(60) PATH '$.id', name VARCHAR2(200) PATH '$.name', status VARCHAR2(20) PATH '$.status',
+        since VARCHAR2(10) PATH '$.since', scenarios VARCHAR2(400) PATH '$.scenarios',
+        changes_coming VARCHAR2(400) PATH '$.changes_coming', description VARCHAR2(4000) PATH '$.description'));
+
+  DELETE FROM reporting.facts_changes;
+  INSERT INTO reporting.facts_changes (sha, place, changed_at, title, pull_request, kind, metric, target)
+    SELECT sha, place, FROM_TZ(TO_TIMESTAMP(changed_at, c_time), 'UTC'),
+           title, pull_request, kind, metric, target
+      FROM JSON_TABLE(p_facts, '$.changes[*]' ERROR ON ERROR COLUMNS (
+        place FOR ORDINALITY, sha VARCHAR2(40) PATH '$.sha', changed_at VARCHAR2(30) PATH '$.at',
+        title VARCHAR2(400) PATH '$.title', pull_request NUMBER PATH '$.pull_request',
+        kind VARCHAR2(20) PATH '$.kind', metric VARCHAR2(200) PATH '$.metric', target VARCHAR2(400) PATH '$.target'));
+
+  MERGE INTO reporting.facts_utilisation t
+  USING (SELECT TO_DATE(day, 'YYYY-MM-DD') AS day, host, what, unit, average, peak
+           FROM JSON_TABLE(p_facts, '$.utilisation[*]' ERROR ON ERROR COLUMNS (
+             day VARCHAR2(10) PATH '$.day', host VARCHAR2(40) PATH '$.host', what VARCHAR2(40) PATH '$.what',
+             unit VARCHAR2(10) PATH '$.unit', average NUMBER PATH '$.average', peak NUMBER PATH '$.peak'))) s
+     ON (t.day = s.day AND t.host = s.host AND t.what = s.what)
+   WHEN MATCHED THEN UPDATE SET t.unit = s.unit, t.average = s.average, t.peak = s.peak
+   WHEN NOT MATCHED THEN INSERT (day, host, what, unit, average, peak)
+        VALUES (s.day, s.host, s.what, s.unit, s.average, s.peak);
+
+  MERGE INTO reporting.facts_jobs t
+  USING (SELECT TO_DATE(day, 'YYYY-MM-DD') AS day, job,
+                FROM_TZ(TO_TIMESTAMP(finished_at, c_time), 'UTC') AS finished_at
+           FROM JSON_TABLE(p_facts, '$.jobs[*]' ERROR ON ERROR COLUMNS (
+             day VARCHAR2(10) PATH '$.day', job VARCHAR2(100) PATH '$.job',
+             finished_at VARCHAR2(30) PATH '$.finished_at'))) s
+     ON (t.day = s.day AND t.job = s.job)
+   WHEN MATCHED THEN UPDATE SET t.finished_at = s.finished_at
+   WHEN NOT MATCHED THEN INSERT (day, job, finished_at) VALUES (s.day, s.job, s.finished_at);
+
+  INSERT INTO reporting.facts_loads (object_name, made_at, commit_id, commit_at)
+    VALUES (p_name, FROM_TZ(TO_TIMESTAMP(JSON_VALUE(p_facts, '$.made_at' ERROR ON ERROR), c_time), 'UTC'),
+            JSON_VALUE(p_facts, '$.commit' ERROR ON ERROR),
+            FROM_TZ(TO_TIMESTAMP(JSON_VALUE(p_facts, '$.commit_at' ERROR ON ERROR), c_time), 'UTC'));
+  COMMIT;
+EXCEPTION
+  WHEN OTHERS THEN
+    ROLLBACK;
+    RAISE;
+END;
+/
+
+CREATE OR REPLACE PROCEDURE reporting.load_facts AUTHID DEFINER AS
+  c_uri   CONSTANT VARCHAR2(500) := '__FACTS_URI__';
+  l_name  VARCHAR2(200);
+  l_count NUMBER;
+BEGIN
+  SELECT MAX(REGEXP_SUBSTR(object_name, '\d{8}T\d{6}Z\.json$')) INTO l_name
+    FROM TABLE(DBMS_CLOUD.LIST_OBJECTS('OCI$RESOURCE_PRINCIPAL', c_uri));
+  IF l_name IS NULL THEN
+    RETURN;
+  END IF;
+  SELECT COUNT(*) INTO l_count FROM reporting.facts_loads WHERE object_name = l_name;
+  IF l_count = 0 THEN
+    reporting.take_facts(l_name, TO_CLOB(DBMS_CLOUD.GET_OBJECT('OCI$RESOURCE_PRINCIPAL', c_uri || l_name)));
+  END IF;
+END;
+/
+
+BEGIN
+  DBMS_SCHEDULER.DROP_JOB('REPORTING.LOAD_FACTS_HOURLY');
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLCODE != -27475 THEN RAISE; END IF; -- there was no job to replace
+END;
+/
+BEGIN
+  DBMS_SCHEDULER.CREATE_JOB(
+    job_name        => 'REPORTING.LOAD_FACTS_HOURLY',
+    job_type        => 'STORED_PROCEDURE',
+    job_action      => 'REPORTING.LOAD_FACTS',
+    repeat_interval => 'FREQ=HOURLY;BYMINUTE=45',
+    job_class       => 'TP',
+    enabled         => TRUE);
+END;
+/
+
+-- The views: everything the app can see. Times are shown as they were in London.
+
+CREATE OR REPLACE VIEW reporting.app_freshness AS
+SELECT (SELECT TO_CHAR(MAX(loaded_at) AT TIME ZONE 'Europe/London', 'DD Mon YYYY, HH24:MI') FROM reporting.feed_loads) AS journal_copied,
+       (SELECT TO_CHAR(MAX(made_at) AT TIME ZONE 'Europe/London', 'DD Mon YYYY, HH24:MI') FROM reporting.facts_loads) AS facts_made,
+       (SELECT TO_CHAR(MAX(commit_at) KEEP (DENSE_RANK LAST ORDER BY made_at) AT TIME ZONE 'Europe/London', 'DD Mon YYYY, HH24:MI')
+          FROM reporting.facts_loads) AS version_from,
+       (SELECT CASE WHEN MAX(made_at) > SYSTIMESTAMP - INTERVAL '36' HOUR THEN 'N' ELSE 'Y' END FROM reporting.facts_loads) AS is_old
+  FROM dual;
+
+CREATE OR REPLACE VIEW reporting.app_agents AS
+SELECT a.place, INITCAP(REPLACE(a.name, '-', ' ')) AS agent, UPPER(SUBSTR(a.area, 1, 1)) || REPLACE(SUBSTR(a.area, 2), '-', ' ') AS area,
+       a.permission_level, a.permission_level || ' ' || a.permission AS permission,
+       UPPER(SUBSTR(a.status, 1, 1)) || SUBSTR(a.status, 2) AS status, a.description, a.budget_usd, a.labels,
+       e.actions_30_days, TO_CHAR(e.last_at AT TIME ZONE 'Europe/London', 'DD Mon YYYY, HH24:MI') AS last_seen
+  FROM reporting.facts_agents a
+  LEFT JOIN (SELECT actor, MAX(at) AS last_at, COUNT(CASE WHEN at > SYSTIMESTAMP - INTERVAL '30' DAY THEN 1 END) AS actions_30_days
+               FROM (SELECT actor, TO_TIMESTAMP_TZ(event_at, 'YYYY-MM-DD"T"HH24:MI:SS.FFTZH:TZM') AS at FROM reporting.journal_events
+                      WHERE actor LIKE 'spiffe://platform/agent/%')
+              GROUP BY actor) e
+    ON e.actor = 'spiffe://platform/agent/' || a.name;
+
+CREATE OR REPLACE VIEW reporting.app_strategies AS
+SELECT id, name, UPPER(SUBSTR(status, 1, 1)) || SUBSTR(status, 2) AS status, since, scenarios, changes_coming, description,
+       CASE WHEN changes_coming IS NOT NULL THEN 'A change to these rules is agreed but not built yet (' || changes_coming || ').' END AS change_note
+  FROM reporting.facts_strategies;
+
+CREATE OR REPLACE VIEW reporting.app_changes AS
+SELECT place, TRUNC(CAST(changed_at AT TIME ZONE 'Europe/London' AS DATE)) AS day,
+       TRUNC(CAST(changed_at AT TIME ZONE 'Europe/London' AS DATE), 'IW') AS week,
+       TO_CHAR(changed_at AT TIME ZONE 'Europe/London', 'DD Mon YYYY, HH24:MI') AS changed_at,
+       title, pull_request, UPPER(SUBSTR(kind, 1, 1)) || SUBSTR(kind, 2) AS kind, metric, target
+  FROM reporting.facts_changes;
+
+-- Against the targets in B108 and B134. A target is for CPU averaged over the day.
+CREATE OR REPLACE VIEW reporting.app_utilisation AS
+SELECT day, host, what, unit, average, peak,
+       CASE unit WHEN '$' THEN '$' || TO_CHAR(average, 'FM9990D00') ELSE TO_CHAR(average, 'FM99990D0') || REPLACE(' ' || unit, ' %', '%') END AS average_shown,
+       CASE unit WHEN '$' THEN '$' || TO_CHAR(peak, 'FM9990D00') ELSE TO_CHAR(peak, 'FM99990D0') || REPLACE(' ' || unit, ' %', '%') END AS peak_shown,
+       CASE WHEN what != 'CPU' THEN NULL WHEN host = 'Mac' THEN '50 to 60%' WHEN host = 'Database' THEN '80% or more' END AS target,
+       CASE WHEN what != 'CPU' OR host = 'Watchman' THEN NULL
+            WHEN host = 'Mac' AND average > 60 THEN 'Above'
+            WHEN host = 'Mac' AND average >= 50 THEN 'On target'
+            WHEN host = 'Database' AND average >= 80 THEN 'On target'
+            ELSE 'Below' END AS against_target
+  FROM reporting.facts_utilisation;
+
+CREATE OR REPLACE VIEW reporting.app_jobs AS
+SELECT day, job, TO_CHAR(finished_at AT TIME ZONE 'Europe/London', 'HH24:MI') AS last_worked,
+       CASE WHEN finished_at IS NULL THEN 'No success seen' ELSE 'Worked' END AS outcome
+  FROM reporting.facts_jobs;
+
+-- Every run of the investment engine (B131) and every reconciliation (B130).
+CREATE OR REPLACE VIEW reporting.app_investment_runs AS
+SELECT seq, TO_CHAR(TO_TIMESTAMP_TZ(event_at, 'YYYY-MM-DD"T"HH24:MI:SS.FFTZH:TZM') AT TIME ZONE 'Europe/London', 'DD Mon YYYY, HH24:MI') AS ran_at,
+       INITCAP(JSON_VALUE(payload, '$.venue')) AS venue,
+       NVL((SELECT s.name FROM reporting.facts_strategies s WHERE s.id = JSON_VALUE(payload, '$.strategy')), JSON_VALUE(payload, '$.strategy')) AS strategy,
+       CASE JSON_VALUE(payload, '$.outcome') WHEN 'ok' THEN 'Clean' ELSE 'Stopped' END AS outcome,
+       JSON_VALUE(payload, '$.reason') AS reason, JSON_VALUE(payload, '$.orders.size()' RETURNING NUMBER) AS orders
+  FROM reporting.journal_events
+ WHERE kind = 'investment.run';
+
+-- Counted as B160 does: UK days with a clean check since the last mismatch. Seven come before any
+-- strategy may trade, even with pretend money. A day with no check neither counts nor resets it.
+CREATE OR REPLACE VIEW reporting.app_clean_days AS
+WITH checks AS (
+  SELECT seq, kind, TRUNC(CAST(TO_TIMESTAMP_TZ(event_at, 'YYYY-MM-DD"T"HH24:MI:SS.FFTZH:TZM') AT TIME ZONE 'Europe/London' AS DATE)) AS day
+    FROM reporting.journal_events
+   WHERE kind IN ('reconcile.clean', 'reconcile.halted') AND JSON_VALUE(payload, '$.book') = 'demo')
+SELECT COUNT(DISTINCT CASE WHEN seq > (SELECT NVL(MAX(seq), 0) FROM checks WHERE kind = 'reconcile.halted') THEN day END) AS clean_days,
+       MAX(CASE WHEN kind = 'reconcile.clean' THEN day END) AS last_clean_day
+  FROM checks;
+
+CREATE OR REPLACE VIEW reporting.app_sweeps AS
+SELECT priority, question, UPPER(SUBSTR(status, 1, 1)) || SUBSTR(status, 2) AS status, ROUND(100 * pieces_done / 101) AS percent_done, variants,
+       CASE WHEN status = 'answered' THEN variants_passing END AS beat_luck,
+       ROUND(100 * best_return, 1) AS best_return, ROUND(100 * current_return, 1) AS current_return,
+       ROUND(100 * market_return, 1) AS market_return, ROUND(100 * best_drawdown, 1) AS best_drawdown,
+       ROUND(100 * current_drawdown, 1) AS current_drawdown, changes_when
+  FROM reporting.sweep_answers;
+
+-- The home page: one line for each thing worth knowing first.
+CREATE OR REPLACE VIEW reporting.app_headlines AS
+SELECT 1 AS place, 'Agents' AS label, TO_CHAR(COUNT(CASE WHEN status = 'Live' THEN 1 END)) || ' live' AS value,
+       COUNT(CASE WHEN status = 'Switched off' THEN 1 END) || ' switched off, ' || COUNT(CASE WHEN status = 'Planned' THEN 1 END) || ' planned' AS note
+  FROM reporting.app_agents
+UNION ALL
+SELECT 2, 'Strategies', TO_CHAR(COUNT(*)), COUNT(change_note) || ' with a change coming' FROM reporting.app_strategies
+UNION ALL
+SELECT 3, 'Real money', 'None yet', 'Practice account: ' || clean_days || ' of 7 clean days' FROM reporting.app_clean_days
+UNION ALL
+SELECT 4, 'Strategy tests', CASE WHEN questions > 0 THEN answered || ' of ' || questions ELSE 'Not started' END, CASE WHEN questions > 0 THEN 'questions answered, ' || TO_CHAR(variants_tried, 'FM999G999G990') || ' variations tried' END
+  FROM reporting.sweep_status
+UNION ALL
+SELECT 5, 'Changes', TO_CHAR(COUNT(*)), 'in the last 7 days' FROM reporting.app_changes WHERE day > TRUNC(SYSDATE) - 7
+UNION ALL
+SELECT 6, 'Mac CPU', NVL(MAX(ROUND(average)) KEEP (DENSE_RANK LAST ORDER BY day) || '%', 'No data'), 'average over the last full day, target 50 to 60%'
+  FROM reporting.app_utilisation WHERE host = 'Mac' AND what = 'CPU'
+UNION ALL
+SELECT 7, 'Database CPU', NVL(MAX(ROUND(average)) KEEP (DENSE_RANK LAST ORDER BY day) || '%', 'No data'), 'average over the last full day, target 80% or more'
+  FROM reporting.app_utilisation WHERE host = 'Database' AND what = 'CPU'
+UNION ALL
+SELECT 8, 'Claude spend', NVL('$' || TO_CHAR(MAX(peak) KEEP (DENSE_RANK LAST ORDER BY day), 'FM990D00'), 'No data'), 'over 30 days, of a $5 limit'
+  FROM reporting.app_utilisation WHERE host = 'Claude';
+
+BEGIN
+  FOR v IN (SELECT view_name FROM dba_views WHERE owner = 'REPORTING' AND view_name LIKE 'APP\_%' ESCAPE '\') LOOP
+    EXECUTE IMMEDIATE 'GRANT READ ON reporting.' || v.view_name || ' TO reporting_app';
+  END LOOP;
+END;
+/
+
+SELECT 'ready' AS status, COUNT(*) AS views FROM dba_tab_privs WHERE grantee = 'REPORTING_APP' AND privilege = 'READ';

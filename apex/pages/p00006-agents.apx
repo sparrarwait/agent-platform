@@ -1,0 +1,459 @@
+page 6 (
+    name: Agents
+    alias: AGENTS
+    title: Agents
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region by-area (
+        name: Agents by area
+        type: chart
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: bar
+        }
+        chartAppearance {
+            stack: true
+        }
+        legend {
+            show: true
+        }
+
+        series live (
+            name: Live
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select area, count(case when status = 'Live' then 1 end) as agents
+                      from reporting.app_agents
+                     group by area
+                     order by area
+                    ```
+            }
+            columnMapping {
+                label: AREA
+                value: AGENTS
+            }
+            appearance {
+                color: #257de0
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        series switched-off (
+            name: Switched off
+            execution {
+                sequence: 20
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select area, count(case when status = 'Switched off' then 1 end) as agents
+                      from reporting.app_agents
+                     group by area
+                     order by area
+                    ```
+            }
+            columnMapping {
+                label: AREA
+                value: AGENTS
+            }
+            appearance {
+                color: #f47230
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        series planned (
+            name: Planned
+            execution {
+                sequence: 30
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select area, count(case when status = 'Planned' then 1 end) as agents
+                      from reporting.app_agents
+                     group by area
+                     order by area
+                    ```
+            }
+            columnMapping {
+                label: AREA
+                value: AGENTS
+            }
+            appearance {
+                color: #00b894
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        axis x (
+            name: x
+        )
+
+        axis y (
+            name: y
+            value {
+                format: decimal
+                decimalPlaces: 0
+            }
+            majorTicks {
+                minStep: 1
+            }
+        )
+
+    )
+
+    region by-permission (
+        name: Agents by what they may do
+        type: chart
+        layout {
+            sequence: 20
+            slot: body
+            startNewRow: false
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: bar
+        }
+        chartAppearance {
+            stack: true
+        }
+        legend {
+            show: true
+        }
+
+        series live (
+            name: Live
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select permission, count(case when status = 'Live' then 1 end) as agents
+                      from reporting.app_agents
+                     group by permission
+                     order by permission
+                    ```
+            }
+            columnMapping {
+                label: PERMISSION
+                value: AGENTS
+            }
+            appearance {
+                color: #257de0
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        series switched-off (
+            name: Switched off
+            execution {
+                sequence: 20
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select permission, count(case when status = 'Switched off' then 1 end) as agents
+                      from reporting.app_agents
+                     group by permission
+                     order by permission
+                    ```
+            }
+            columnMapping {
+                label: PERMISSION
+                value: AGENTS
+            }
+            appearance {
+                color: #f47230
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        series planned (
+            name: Planned
+            execution {
+                sequence: 30
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select permission, count(case when status = 'Planned' then 1 end) as agents
+                      from reporting.app_agents
+                     group by permission
+                     order by permission
+                    ```
+            }
+            columnMapping {
+                label: PERMISSION
+                value: AGENTS
+            }
+            appearance {
+                color: #00b894
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        axis x (
+            name: x
+        )
+
+        axis y (
+            name: y
+            value {
+                format: decimal
+                decimalPlaces: 0
+            }
+            majorTicks {
+                minStep: 1
+            }
+        )
+
+    )
+
+    region register (
+        name: Agent register
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select agent, area, permission, status, description, labels,
+                       case when budget_usd is not null then '$' || to_char(budget_usd, 'FM990D00') end as budget,
+                       last_seen, actions_30_days
+                  from reporting.app_agents
+                 order by decode(status, 'Live', 1, 'Switched off', 2, 3), place
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column AGENT (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Agent
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column AREA (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Area
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column PERMISSION (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: May
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column STATUS (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Status
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column DESCRIPTION (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: What it does
+                alignment: start
+            }
+            layout {
+                sequence: 5
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column LABELS (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: Special access
+                alignment: start
+            }
+            layout {
+                sequence: 6
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column BUDGET (
+            reportColumnQueryId: 7
+            derivedColumn: N
+            heading {
+                heading: Claude a month
+                alignment: end
+            }
+            layout {
+                sequence: 7
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column LAST_SEEN (
+            reportColumnQueryId: 8
+            derivedColumn: N
+            heading {
+                heading: Last seen
+                alignment: start
+            }
+            layout {
+                sequence: 8
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column ACTIONS_30_DAYS (
+            reportColumnQueryId: 9
+            derivedColumn: N
+            heading {
+                heading: Records in 30 days
+                alignment: end
+            }
+            layout {
+                sequence: 9
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+)

@@ -36,3 +36,34 @@
     daemon_name: prices
     daemon_template: "{{ playbook_dir }}/roles/reporting/templates/prices.plist.j2"
   when: oci_configured
+
+# What the reporting app shows from the repository: the agent register, the strategy cards and the
+# change log (B125). Read here, from the checkout being installed, so it says what the Mac is running.
+- name: Read the register, strategy cards and change log from this checkout
+  ansible.builtin.command:
+    argv: ["{{ ansible_playbook_python }}", -m, agent_platform.reporting.facts, checkout, --root, "{{ playbook_dir }}/../.."]
+  environment:
+    PYTHONPATH: "{{ playbook_dir }}/../../src"
+  register: report_facts
+  changed_when: false
+  check_mode: false
+  when: oci_configured
+
+- name: Leave them for the nightly copy
+  ansible.builtin.copy:
+    content: "{{ report_facts.stdout }}\n"
+    dest: "{{ deploy_root }}/config/report-facts.json"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+  when: oci_configured
+
+- name: Nightly facts for the reporting app (B125, B176)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: reporting-facts
+    daemon_template: "{{ playbook_dir }}/roles/reporting/templates/reporting-facts.plist.j2"
+  when: oci_configured

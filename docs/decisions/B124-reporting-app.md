@@ -147,3 +147,17 @@ extra has to be kept up to date by hand.
   a unit test of the before and after calculation, including the "can't separate" case.
 - **B127:** a test that every strategy file has valid front matter and that every
   decision it lists exists.
+
+## Built on 23 December 2026
+
+B176 and B177 change how two parts work: the facts travel as one JSON file, and the app is
+installed over HTTPS from SQL that CI proves was made from `apex/`. The steps:
+
+1. Change `apex/`, run `./scripts/build-reporting-app.sh`, and commit both.
+2. After the merge, run `./scripts/reporting-db.sh app` from the admin account. It needs the
+   Oracle sign-in and the ADMIN password. The first time, choose the report's password and save it
+   in Bitwarden as `oci-reporting-app`; after that, press Return to keep it.
+3. Open the report at `/ords/r/reporting/report/` on the database's address
+   (`tofu -chdir=infra/oci output reporting_apex_url`) and sign in as `reader`.
+
+The facts arrive after the next playbook run, which installs their nightly job.

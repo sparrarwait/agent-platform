@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Set up the reporting database, load it now, or check it (decisions B111, B112, B135 and B144 to B147).
+# Set up the reporting database, load it now, or check it (decisions B111, B112, B124, B135, B144 to B147 and B177).
 #
 #   ./scripts/reporting-db.sh setup    create the tables, the loader and its hourly job
 #   ./scripts/reporting-db.sh load     load the newest file now and show what is held
 #   ./scripts/reporting-db.sh reader   make the read-only login, or give it a new password
 #   ./scripts/reporting-db.sh views    update what that login may see (needs the login first)
 #   ./scripts/reporting-db.sh prices   create the price tables, their loader and the sweeps, then do `views`
+#   ./scripts/reporting-db.sh app      do `views`, then install or update the reporting app
 #   ./scripts/reporting-db.sh check    read as that login, and prove it can do nothing else
 #
 # Run it from your admin account after `oci session authenticate`. All but `check` change the
 # database, so they ask for its ADMIN password, which is in Bitwarden as `oci-reporting-admin`.
+# `app` also asks for the password its one reader, `reader`, will sign in with (save it in Bitwarden
+# as `oci-reporting-app`); press Return to keep the one it has.
 # `check` asks for nothing: it reads the read-only login from Vault. No password goes on a
 # command line or in a file. The database only answers through the watchman's proxy (B38).
 # Needs: oci CLI, jq, tofu, curl, openssl.
@@ -18,8 +21,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 command="${1:-}"
 case "$command" in
-  setup | load | reader | views | prices | check) ;;
-  *) echo "usage: scripts/reporting-db.sh setup|load|reader|views|prices|check" >&2; exit 2 ;;
+  setup | load | reader | views | prices | app | check) ;;
+  *) echo "usage: scripts/reporting-db.sh setup|load|reader|views|prices|app|check" >&2; exit 2 ;;
 esac
 
 ask() {  # login, its path, SQL; prints Oracle's answer. Reads $password.
@@ -97,18 +100,40 @@ IFS= read -rs password || true
 printf '\n' >&2
 [ -n "$password" ] || { echo "No password entered. Nothing was sent." >&2; exit 1; }
 
+if [ "$command" = app ]; then
+  printf 'Password for the report (save it in Bitwarden as oci-reporting-app; Return keeps the present one): ' >&2
+  IFS= read -rs app_password || true
+  printf '\n' >&2
+  if [ -n "$app_password" ] && [[ ! "$app_password" =~ ^[[:print:]]{12,100}$ ]]; then
+    echo "The report's password needs 12 to 100 ordinary characters. Nothing was sent." >&2; exit 1
+  fi
+  # The app is APEX 26.1 source, so an older APEX must be left alone.
+  answer=$(ask ADMIN admin "SELECT CASE WHEN TO_NUMBER(REGEXP_SUBSTR(version_no, '^[0-9]+')) * 100
+    + TO_NUMBER(REGEXP_SUBSTR(version_no, '[0-9]+', 1, 2)) >= 2601 THEN 'ready' ELSE 'APEX 26.1 or later is needed' END AS status,
+    version_no AS apex_version FROM apex_release")
+  pass_if_ready "$answer" >/dev/null
+fi
+
 sql=$(<"$root/infra/oci/reporting/$command.sql")
 case "$command" in
-  setup | prices)
+  setup | prices | app)
     namespace=$(oci os ns get --query data --raw-output)
     [[ "$namespace" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "could not read the Object Storage namespace" >&2; exit 1; }
     feed="https://objectstorage.uk-london-1.oraclecloud.com/n/$namespace/b/platform-reporting-feed/o"
     sql=${sql//__FEED_URI__/$feed/journal/}
     sql=${sql//__PRICES_URI__/$feed/prices/}
+    sql=${sql//__FACTS_URI__/$feed/facts/}
     # Together, so ADMIN's password is typed once.
     if [ "$command" = prices ]; then
       sweeps=$(<"$root/infra/oci/reporting/sweeps.sql")
       sql+=$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'${sweeps//__QUESTIONS_URI__/$feed/questions/}
+    elif [ "$command" = app ]; then
+      workspace=$(<"$root/infra/oci/reporting/workspace.sql")
+      quote="'"
+      app_password=${app_password//$quote/$quote$quote}
+      # `set define off` first: without it an & in the app or the password would be read as a variable.
+      sql="set define off"$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'$sql$'\n'
+      sql+=${workspace//__APP_PASSWORD__/"$app_password"}$'\n'$(<"$root/infra/oci/reporting/app-pages.sql")
     fi ;;
   reader)
     # 104 random bits, with the capital letter and digit Oracle insists on.
@@ -116,7 +141,7 @@ case "$command" in
     sql=${sql//__READER_PASSWORD__/$reader_password}$'\n'$(<"$root/infra/oci/reporting/views.sql") ;;
 esac
 answer=$(ask ADMIN admin "$sql")
-unset password sql
+unset password sql app_password workspace
 pass_if_ready "$answer"
 
 if [ "$command" = reader ]; then

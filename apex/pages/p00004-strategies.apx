@@ -1,0 +1,65 @@
+page 4 (
+    name: Strategies
+    alias: STRATEGIES
+    title: Strategies
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    css {
+        inline:
+            ```css
+            .a-CardView-mainContent { white-space: pre-line; }
+            ```
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region strategies (
+        name: Strategies
+        type: cards
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select name, status || ' since ' || to_char(since, 'DD Mon YYYY') as status_since, description, change_note
+                  from reporting.app_strategies
+                 order by decode(status, 'Live', 1, 'Paper', 2, 'Testing', 3, 4), name
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/cards-container
+            templateOptions: #DEFAULT#
+        }
+        componentAppearance {
+            layout: grid
+            gridColumns: 2
+        }
+        title {
+            column: NAME
+        }
+        subtitle {
+            column: STATUS_SINCE
+        }
+        body {
+            column: DESCRIPTION
+        }
+        secondaryBody {
+            column: CHANGE_NOTE
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+    )
+
+)
