@@ -39,6 +39,7 @@ JOBS = ("triage", "digest", "drift")
 MOST_WORDS = {"digest": 150, "drift": 120}  # as their prompts say
 MOST_FILL = 0.8  # of the context budget: B118's warning level
 QUERIES = {label: query for label, query, _ in (*evidence.HEALTH, *evidence.WEEK)}
+MOST_ANSWER = 1000  # characters kept, so a run fits in the reporting copy's 32 KB per event
 HISTORY = 30  # runs looked back on to tell a slip from a case that never passed
 
 _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
@@ -246,7 +247,7 @@ def run_case(case: Case, route: str, backend: Backend, limits: context.Limits, b
         raise
     except Exception as exc:  # noqa: BLE001 - an agent that crashes fails the case, not the run
         failed, answer = [f"crashed: {type(exc).__name__}: {exc}"], ""
-    return Result(case.id, case.sha256, tuple(failed), answer[:1500], round(clock() - start, 1))
+    return Result(case.id, case.sha256, tuple(failed), answer[:MOST_ANSWER], round(clock() - start, 1))
 
 
 # --- a whole run -------------------------------------------------------------------------------------------

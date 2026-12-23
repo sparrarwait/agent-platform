@@ -18,6 +18,7 @@ from agent_platform.agents.ops import evidence, jobs
 from agent_platform.evals import ops as evals
 from agent_platform.evals.replay import LocalModel, ModelGone, Replay
 from agent_platform.journal import Journal
+from agent_platform.reporting.export import MAX_PAYLOAD_BYTES
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "config" / "ops-eval.yaml"
@@ -310,6 +311,12 @@ def test_a_nightly_run_is_scored_and_recorded(tmp_path, nightly, capsys):
     assert 'platform_agent_eval_passed{agent="ops",model="local"} 1' in prom
     # The log goes to Loki, where the ops agent would take these words for a fault.
     assert not re.search(evidence.ERRORS.removeprefix('|~ "').removesuffix('"'), capsys.readouterr().out)
+
+
+def test_a_whole_run_fits_in_the_reporting_copy():
+    """A longer event would reach the database as nothing but its size (B111)."""
+    worst = [evals.Result(c.id, c.sha256, ("x" * 300,), "y" * evals.MOST_ANSWER, 99.9) for c in CASES]
+    assert len(json.dumps(evals.payload(worst, "local", "w", PROMPTS, []))) < MAX_PAYLOAD_BYTES
 
 
 def test_without_a_journal_it_records_nothing_and_says_why(tmp_path, nightly, capsys):
