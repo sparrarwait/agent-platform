@@ -87,6 +87,17 @@ The [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owa
 | Hugging Face (`mlx-community`) | Supplies the local model | The copy on disk carries on |
 | Homebrew and Docker Hub | Supply the software | What is installed carries on |
 
+## Attack testing and outgoing traffic
+
+Both questions came from the old project, which had no Mac. The answers are B156 and B157.
+
+- **We attack our own gateway, never Oracle.** Scripts try what should be refused after every
+  change. Oracle's rules rule out scheduled tests: a form five working days before testing our own
+  resources, approval before testing its services, and one test a year per service
+  ([Oracle's policy](https://www.oracle.com/corporate/security-practices/testing/cloud/)).
+- **We watch where agents leave, not everything the Mac does.** Agents have a short list of places
+  to go, so a refusal means something. A Mac that a person also uses talks to hundreds of places.
+
 ## Accepted risks
 
 | Risk | Why it is accepted | What limits it |
@@ -102,7 +113,7 @@ Found while writing this. None blocks a read-only agent; each says when it start
 
 | # | What | Matters from |
 |---|---|---|
-| 1 | **Refusals leave no lasting record.** Envoy and OPA log every refusal, with the agent and the reason, only inside their containers. Those logs don't reach Grafana and go when a container is replaced. Only a count is kept | Now, for working out what a misbehaving agent tried |
+| 1 | **Refusals leave no lasting record.** Envoy and OPA log every refusal, with the agent and the reason, only inside their containers. Those logs don't reach Grafana and go when a container is replaced. Only a count is kept | Now. Fixed by B157, once that is installed on the Mac |
 | 2 | **Journal access is all or nothing.** An agent with the `journal` service can add its own events and also read everyone's, orders included | The first agent that reads the web and needs to write events |
 | 3 | **An agent's words can reach `ops`.** `platformd` logs each event's text, and `ops` reads log lines that contain words such as "error". Code still limits what `ops` can do about it | The first agent that reads the web |
 | 4 | **The trading agent will hold its own key.** The check before each trade (X4) will run in the same container as the key, so code that took over the container could skip it. Decide where the key lives before it may place orders | Paper orders on the demo account (6c) |
