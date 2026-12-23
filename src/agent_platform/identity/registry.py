@@ -13,6 +13,9 @@ DEFAULT_PATH = Path(__file__).resolve().parents[3] / "config" / "agents.yaml"
 # The platform services an agent may be allowed to use (B150). The routes behind each one are
 # in agent_platform.appliance.render.SERVICE_ROUTES.
 SERVICES = frozenset({"metrics", "logs", "alerts", "journal", "notes", "killswitch-engage"})
+# The agent register's columns (B175). They describe an agent and grant it nothing.
+AREAS = ("reporting", "investment", "platform", "personal-data", "shopping")
+LEVELS = {0: "analyse", 1: "advise", 2: "act on approval", 3: "act within caps", 4: "break on purpose"}
 BROKER_HOSTS = {"demo.trading212.com", "live.trading212.com"}
 
 
@@ -27,11 +30,23 @@ class Agent:
     egress: tuple[str, ...]
     claude_budget_usd_month: float
     broker: bool
-    services: tuple[str, ...] = ()
-    live: bool = False
+    services: tuple[str, ...]
+    live: bool
+    area: str
+    permission_level: int
 
     def spiffe_id(self, trust_domain: str) -> str:
         return f"spiffe://{trust_domain}/agent/{self.name}"
+
+
+@dataclass(frozen=True)
+class Planned:
+    """An idea for an agent. It is not an Agent, so nothing can give it a certificate or access."""
+
+    name: str
+    description: str
+    area: str
+    permission_level: int
 
 
 @dataclass(frozen=True)
@@ -39,6 +54,7 @@ class Registry:
     trust_domain: str
     certificate_lifetime_minutes: int
     agents: dict[str, Agent]
+    planned: tuple[Planned, ...] = ()
 
     def get(self, name: str) -> Agent | None:
         """An agent that is switched on (B165). `agents` holds every agent, on or off."""
@@ -63,9 +79,26 @@ def load(path: Path = DEFAULT_PATH) -> Registry:
     return parse(yaml.safe_load(path.read_text()))
 
 
+def _describe(entry: dict, seen: set[str]) -> tuple[str, str, int]:
+    """The name, area and level that agents and ideas share, checked."""
+    name, area, level = entry["name"], entry["area"], entry["permission_level"]
+    if not isinstance(name, str) or not NAME.match(name):
+        raise RegistryError(f"bad agent name {name!r}")
+    if name in seen:
+        raise RegistryError(f"duplicate agent {name!r}")
+    if area not in AREAS:
+        raise RegistryError(f"{name}: area must be one of {list(AREAS)}")
+    if not isinstance(level, int) or isinstance(level, bool) or level not in LEVELS:
+        raise RegistryError(f"{name}: permission_level must be 0 to 4")
+    seen.add(name)
+    return name, area, level
+
+
 def parse(data: object) -> Registry:
-    if not isinstance(data, dict) or set(data) != {"trust_domain", "certificate_lifetime_minutes", "agents"}:
-        raise RegistryError("expected exactly trust_domain, certificate_lifetime_minutes, agents")
+    if not isinstance(data, dict) or set(data) != {
+        "trust_domain", "certificate_lifetime_minutes", "agents", "planned"
+    }:
+        raise RegistryError("expected exactly trust_domain, certificate_lifetime_minutes, agents, planned")
     domain = data["trust_domain"]
     if not isinstance(domain, str) or not NAME.match(domain):
         raise RegistryError("trust_domain must be a short lower-case name")
@@ -76,16 +109,14 @@ def parse(data: object) -> Registry:
         raise RegistryError("agents must be a non-empty list")
 
     agents: dict[str, Agent] = {}
+    seen: set[str] = set()
     for entry in data["agents"]:
         if not isinstance(entry, dict) or set(entry) != {
-            "name", "description", "egress", "claude_budget_usd_month", "broker", "services", "live"
+            "name", "description", "egress", "claude_budget_usd_month", "broker", "services", "live",
+            "area", "permission_level",
         }:
             raise RegistryError(f"agent entry has wrong keys: {entry!r}")
-        name = entry["name"]
-        if not isinstance(name, str) or not NAME.match(name):
-            raise RegistryError(f"bad agent name {name!r}")
-        if name in agents:
-            raise RegistryError(f"duplicate agent {name!r}")
+        name, area, level = _describe(entry, seen)
         egress = entry["egress"]
         if not isinstance(egress, list) or not all(isinstance(h, str) and HOST.match(h) for h in egress):
             raise RegistryError(f"{name}: egress must be a list of exact hostnames (no wildcards)")
@@ -103,9 +134,29 @@ def parse(data: object) -> Registry:
         services = entry["services"]
         if not isinstance(services, list) or not all(isinstance(s, str) and s in SERVICES for s in services):
             raise RegistryError(f"{name}: services must be a list from {sorted(SERVICES)}")
-        agents[name] = Agent(name, str(entry["description"]), tuple(egress), float(budget), broker, tuple(services), live)
+        agents[name] = Agent(name, str(entry["description"]), tuple(egress), float(budget), broker,
+                             tuple(services), live, area, level)
 
     brokers = [a.name for a in agents.values() if a.broker]
     if len(brokers) > 1:
         raise RegistryError(f"only one agent may have broker access, found {brokers}")
-    return Registry(domain, lifetime, agents)
+    # What a level says must be what the access allows (B175). Trading is the only way to act, and
+    # nothing yet can hold an action until Chris approves it, so no real agent can be level 2.
+    # Level 4 waits for limits of its own.
+    for a in agents.values():
+        if a.broker != (a.permission_level == 3):
+            raise RegistryError(f"{a.name}: broker access and permission_level 3 go together")
+        if a.permission_level == 2:
+            raise RegistryError(f"{a.name}: permission_level 2 needs an approval step, which isn't built")
+        if a.permission_level == 4:
+            raise RegistryError(f"{a.name}: permission_level 4 needs limits of its own, which aren't agreed")
+
+    if not isinstance(data["planned"], list):
+        raise RegistryError("planned must be a list")
+    planned = []
+    for entry in data["planned"]:
+        if not isinstance(entry, dict) or set(entry) != {"name", "description", "area", "permission_level"}:
+            raise RegistryError(f"a planned agent has only a name, description, area and level: {entry!r}")
+        name, area, level = _describe(entry, seen)
+        planned.append(Planned(name, str(entry["description"]), area, level))
+    return Registry(domain, lifetime, agents, tuple(planned))

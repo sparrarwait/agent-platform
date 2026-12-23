@@ -119,7 +119,7 @@ def test_an_agent_that_loses_broker_access_loses_its_secret(settings, reg, capsy
     t212 = settings.agents_dir / "execution" / "secrets" / "t212.json"
     assert t212.exists()
     demoted = registry.parse({**yaml.safe_load((ROOT / "config" / "agents.yaml").read_text()), "agents": [
-        dict(a, broker=False, egress=[]) for a in yaml.safe_load((ROOT / "config" / "agents.yaml").read_text())["agents"]
+        dict(a, broker=False, egress=[], permission_level=0) for a in yaml.safe_load((ROOT / "config" / "agents.yaml").read_text())["agents"]
     ]})
     # Revocation doesn't wait on Vault: it happens even when every fetch fails.
     fetch.run(settings, demoted, lambda cmd: Proc(1, b"", b"ConnectTimeout"))

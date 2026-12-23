@@ -13,12 +13,24 @@
 # certificate and the appliance and platformd treat it as unknown, so its container can run but can
 # reach nothing. A new agent starts with false; turning one on or off is a pull request and a
 # playbook run. To stop everything at once, use the kill switch.
+#
+# `area` and `permission_level` are the agent register's columns (B175), for people to read.
+# They grant nothing, but a level that doesn't match the access below is refused.
+#   area:             reporting, investment, platform, personal-data or shopping
+#   permission_level: 0 analyse (reads, and writes only to the platform's own records)
+#                     1 advise (drafts or recommends, and Chris acts)
+#                     2 act on approval (Chris approves each action first)
+#                     3 act within caps (acts alone, inside hard limits it can't change)
+#                     4 break on purpose (attacks our own systems to find what gives way; never
+#                       has broker access, and stays an idea until its limits are agreed)
 
 trust_domain: platform
 certificate_lifetime_minutes: 60
 
 agents:
   - name: news
+    area: reporting
+    permission_level: 0
     description: Looks up topics of interest and writes a digest to the journal.
     egress: []            # filled in when the news agent is built
     claude_budget_usd_month: 0
@@ -27,6 +39,8 @@ agents:
     live: false
 
   - name: newsletter
+    area: reporting
+    permission_level: 1
     description: Consolidates the other agents' output into a weekly email.
     egress: []
     claude_budget_usd_month: 0
@@ -35,6 +49,8 @@ agents:
     live: false
 
   - name: research
+    area: investment
+    permission_level: 0
     description: Runs overnight backtests. No broker access, ever.
     egress: []
     claude_budget_usd_month: 0
@@ -43,6 +59,8 @@ agents:
     live: false
 
   - name: execution
+    area: investment
+    permission_level: 3
     description: The only agent that may reach Trading 212, through the watchman's broker proxy.
     egress: ["demo.trading212.com"]
     claude_budget_usd_month: 0
@@ -51,6 +69,8 @@ agents:
     live: false
 
   - name: ops
+    area: platform
+    permission_level: 0
     description: >-
       Reads metrics, logs, alerts and the journal, writes the daily health digest, a note on
       each urgent alert and a weekly drift check. Its only lever is engaging the kill switch.
@@ -59,3 +79,41 @@ agents:
     broker: false
     services: [metrics, logs, alerts, journal, notes, killswitch-engage]
     live: true
+
+# Ideas, so the register shows what may be coming (B175). Nothing here has an identity, access or
+# a budget: the code that grants those never reads this list. An idea that is agreed moves up.
+planned:
+  - name: crazy-dave
+    area: investment
+    permission_level: 0
+    description: Hunts for unusual strategies to feed the overnight strategy tests.
+
+  - name: chaos
+    area: platform
+    permission_level: 4
+    description: Tries to break the platform, so that what gives way can be fixed.
+
+  - name: architecture-scout
+    area: platform
+    permission_level: 1
+    description: Researches better designs for the platform and proposes them.
+
+  - name: spend-recommender
+    area: investment
+    permission_level: 1
+    description: Recommends what to do with spare money each month.
+
+  - name: dark-web-checker
+    area: personal-data
+    permission_level: 0
+    description: Checks whether personal details have turned up in known data leaks.
+
+  - name: data-removal
+    area: personal-data
+    permission_level: 2
+    description: Asks companies to delete personal data, once each request is approved.
+
+  - name: shopping
+    area: shopping
+    permission_level: 1
+    description: Checks sellers and listings before a purchase, and never buys.
