@@ -34,6 +34,8 @@ services:
 
   opa:
     image: openpolicyagent/opa:1.23.0-envoy-static@sha256:b6eb5f80d5328728838cda58083b72a144fe8782ca6d6b7d55d7436987a53a9b
+    labels:
+      config-sha256: "${OPA_CONFIG_SHA:-}"  # set by the playbook, so new rules recreate it
     command:
       - run
       - --server
