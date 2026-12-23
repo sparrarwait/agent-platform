@@ -1,0 +1,68 @@
+id: architecture-scout
+name: architecture-scout
+title: architecture-scout, the one that watches the field
+what: Works out once a month who matters in this field and what they have published, and suggests at most three changes to the platform.
+about: [websites, local-model, claude, journal]
+short:
+  - heading: Think of it as
+    text: A colleague who goes to the conferences and reads the papers, then comes back with three ideas instead of thirty.
+  - heading: What goes wrong without it
+    text: You would hear about new ideas from whoever shouts loudest, and either chase all of them or none.
+  - heading: The idea to take away
+    text: New and popular is not a reason to change. A suggestion is worth reading only if it names the decision it would change, and what that would cost.
+card: "2026-12-23"  # the threat card this was written from; read it again when the two dates differ
+reads: Papers, talks, blogs and release notes. The sites are well known, but anyone can publish a paper and companies write about what they sell.
+worst: You read a suggestion that someone planted, or that is really an advert, and ask for it to be looked at. Someone who doesn't belong could also get a place on the map. It can't change the platform, message you or read anything private.
+steps_heading: What it does once a month
+steps:
+  - name: It reads nine sites
+    decision: B211
+    text: Each one offers itself to programs, and none forbids it. Labs that say no are followed only through their people's papers and talks.
+  - name: Code draws the map of people
+    decision: B212
+    text: Points come from being found in several kinds of source, being cited by others on the map, and having done recent work. No model has a say in who is on it.
+  - name: The local model reads what is new
+    decision: B213
+    text: Up to 60 things, each alone. It says which part of the platform each one touches.
+  - name: Claude judges the closest few
+    decision: B213
+    text: One question, about the 12 best matches. It answers with what to add, what to replace, what you already do and what can wait.
+  - name: Code checks every suggestion
+    decision: B213
+    text: One that names no decision of yours, or has a number that isn't in the source, is dropped.
+  - name: You decide
+    decision: B213
+    text: Nothing acts on a suggestion. You can copy it into the project as a question, and any change then follows the usual route.
+decisions:
+  - id: B210
+    question: How often should it look?
+    chose: Once a month, with advice only.
+    gave_up: Hearing about something in the week it happens.
+    otherwise: A weekly look would mostly find the same people and tempt you to keep changing things.
+  - id: B211
+    question: Which sources may it read?
+    chose: Nine that welcome programs.
+    gave_up: Reading some of the big labs' own blogs, because their terms say no.
+    otherwise: Ignoring a site's terms would mean building your research on something you would have to hide.
+  - id: B212
+    question: Who decides who matters?
+    chose: A written rule that code follows.
+    gave_up: Judgement. Someone brilliant and little known can be missed.
+    otherwise: Counting followers rewards the loudest, and nobody can check a model's opinion of who is important.
+  - id: B213
+    question: Who judges what is worth changing?
+    chose: The local model does the reading, and Claude is asked once at the end.
+    gave_up: Up to a dollar a month.
+    otherwise: The local model alone would cost nothing and give weaker advice. Claude reading everything would use up money the other agents need.
+  - id: B214
+    question: How will you know it reads the right things?
+    chose: After 30 days its sources are reviewed, using counts of what each one gave.
+    gave_up: Letting it find its own sources.
+    otherwise: If it could add sites itself, a page it read could open a new door in the gateway.
+what_if:
+  - q: It suggests replacing a part of the platform with something everyone is talking about. What do you ask first?
+    a: What problem you have today that it would solve. Then look at the decision it names, and why you made it. If those reasons still hold, popularity doesn't change them.
+  - q: A group of researchers all cite each other. Do they fill the map?
+    a: No. People who have written together don't count for each other, and a newcomer needs two separate kinds of source.
+  - q: It has suggested nothing useful for three months. Should you switch it off?
+    a: Perhaps. First check whether it is saying "you already do this", which is useful to know. If it is only quiet, the counts will show whether its sources are the problem.

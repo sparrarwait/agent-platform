@@ -1,0 +1,60 @@
+id: crazy-dave
+name: Crazy Dave
+title: Crazy Dave, the strategy hunter
+what: Reads what traders, bloggers and researchers have posted, and lists unusual ideas that could be turned into a test. It only makes a list.
+about: [websites, local-model, journal]
+short:
+  - heading: Think of it as
+    text: The regular in the pub who always has a system. Occasionally there is something in it. You would never hand over your wallet.
+  - heading: What goes wrong without it
+    text: You would test only the ideas you already had.
+  - heading: The idea to take away
+    text: You can listen to unreliable sources, as long as what they say can't act by itself. The distance between hearing and doing is the safety.
+card: "2026-12-23"  # the threat card this was written from; read it again when the two dates differ
+reads: Posts from strangers, some of whom gain money if others believe them.
+worst: You read a bad or planted idea, or follow a link to a poor page. It can't test an idea, trade, spend money or message you.
+steps_heading: What it does on Saturday morning
+steps:
+  - name: It visits four places
+    decision: B201
+    text: A traders' forum, a round-up of strategy blogs, Hacker News and a library of research papers. Each one offers its posts to programs, and none forbids this use.
+  - name: It reads each post alone
+    decision: B202
+    text: The local model says whether the post holds a rule that could be tested. One post can't influence how the next is read.
+  - name: Code throws most of them out
+    decision: B202
+    text: Anything about a single company goes, because pushing one share is how people profit from fooling others. So does any number that isn't in the post.
+  - name: Code marks what could be tested
+    decision: B202
+    text: It checks the idea against the prices we have. The model isn't asked how good the idea is, because the tests will answer that better.
+  - name: The list waits for you
+    decision: B203
+    text: Nothing else reads it. An idea goes further only if a person picks it.
+decisions:
+  - id: B200
+    question: Why have an agent for this at all?
+    chose: A weekly hunt that can only suggest.
+    gave_up: Speed. An idea can wait a week to be noticed.
+    otherwise: "`news` could have done it, but it reads for a different purpose, and these posts are written by strangers with something to sell."
+  - id: B201
+    question: Which sites may it read?
+    chose: Only those that offer their posts to programs and don't forbid it.
+    gave_up: Reddit and others that say no, however good the ideas are there.
+    otherwise: Getting round a site's wishes means pretending to be a person, and this platform doesn't pretend.
+  - id: B202
+    question: What counts as an idea?
+    chose: A rule that would work for any share, with a link to where it came from.
+    gave_up: Tips about particular companies.
+    otherwise: The list would fill with whatever people were trying to sell that week.
+  - id: B203
+    question: Should good ideas go straight into testing?
+    chose: No. A person picks each one.
+    gave_up: A machine that improves itself overnight.
+    otherwise: A stranger on a forum would be choosing what the platform works on. Every extra idea tried also makes luck harder to rule out.
+what_if:
+  - q: An idea on the list says it returned 40% a year. What is that number worth?
+    a: Almost nothing. It is what the author claims. You don't know how many rules they tried first, or whether they counted the costs.
+  - q: You love an idea on the list. Can you just buy the shares yourself?
+    a: Nothing here can stop you, and please don't. Nothing on the list has been tested. The list exists to feed the tests.
+  - q: It finds nothing worth listing for a month. Is it broken?
+    a: Probably not. Its log shows how many posts it read. Most weeks should produce little, and a hunter that always finds something has stopped being fussy.
