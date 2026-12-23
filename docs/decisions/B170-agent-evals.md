@@ -1,4 +1,4 @@
-# B170 to B173: Testing the agents, `ops` first
+# B170 to B174: Testing the agents, `ops` first
 
 - **Status:** Agreed (signed off 2026-12-23)
 - **Date:** 2026-12-23
@@ -20,6 +20,7 @@ switch for runaway spend.
 - **B171:** code does the marking, never another model.
 - **B172:** pull requests run the cases without a model; the Mac runs them with one every night.
 - **B173:** code picks up to three real runs a week as new cases, and Chris approves them.
+- **B174:** Claude is tested only on a change, for at most 25 cents a month.
 
 ### What is tested where
 
@@ -29,7 +30,7 @@ switch for runaway spend.
 | Which alerts may engage the kill switch, and in what order | Yes | Yes |
 | The marking passes good answers and catches bad ones | Yes | No |
 | The local model's answers | No | Yes |
-| Claude's answers | No | No, see below |
+| Claude's answers | No | No: inside `ops`, when something changed (B174) |
 
 So a new prompt is only tested against the local model on the night after it is installed. To
 try the cases by hand on the Mac, without recording anything, run `python -m
@@ -55,10 +56,13 @@ replayed through the agent's queries.
 
 ### Not in this step
 
-- **Claude's answers.** Claude writes most notes on urgent alerts, so this matters. It costs
-  about 1 cent a case and needs its own spending limit.
 - **A held-out set.** The investment agents need cases that whoever tunes them never sees. `ops`
   has no score worth gaming, so its cases are all in the open.
+
+## What B174 costs in time
+
+A real alert that fires while Claude is answering a test case waits for that answer, usually
+seconds and never more than five minutes. The alert itself has already gone to Telegram.
 
 ## Alternatives rejected
 

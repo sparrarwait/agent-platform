@@ -10,6 +10,8 @@ from pathlib import Path
 from agent_platform import context
 from agent_platform.agents.appliance import Appliance, ApplianceError, Identity
 from agent_platform.agents.ops.jobs import Ops
+from agent_platform.evals import claude
+from agent_platform.evals import ops as evals
 from agent_platform.identity import registry
 
 EVERY = 60.0
@@ -17,6 +19,14 @@ EVERY = 60.0
 
 def say(line: str) -> None:
     print(f"{datetime.now(UTC).isoformat(timespec='seconds')} {line}", flush=True)
+
+
+def cases(path: Path) -> list[evals.Case]:
+    try:
+        return evals.load(path)
+    except (OSError, ValueError) as exc:  # a bad test must not keep the agent from starting
+        say(f"no test cases: {type(exc).__name__}: {exc}")
+        return []
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -33,6 +43,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     appliance = Appliance(Identity(args.identity))
     ops = Ops(appliance, context.load(args.config / "context.yaml"), me.claude_budget_usd_month, args.prompts, log=say)
+    exam = claude.Exam(ops, cases(args.config / "ops-eval.yaml"))
     last = None
     while True:
         try:
@@ -44,6 +55,11 @@ def main(argv: list[str] | None = None) -> int:
             state = "refused: the kill switch is probably on" if exc.status == 403 else f"failed: {exc}"
         except Exception as exc:  # noqa: BLE001 - try again next minute; the alerts don't depend on this
             state = f"failed: {type(exc).__name__}: {exc}"
+        if state == "working":
+            try:
+                exam.tick()  # after the agent's own work, and never able to stop it (B174)
+            except Exception as exc:  # noqa: BLE001
+                say(f"Claude's test stopped for a day: {type(exc).__name__}: {exc}")
         if state != last:  # once per change, not once a minute
             say(state)
             last = state
