@@ -18,6 +18,16 @@
     daemon_template: "{{ playbook_dir }}/roles/reporting/templates/reporting-check.plist.j2"
   when: oci_configured
 
+- name: The strategy sweeps' questions as JSON (B138), sent to the database by the job below
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../config/sweep-questions.yaml') | from_yaml | to_nice_json }}"
+    dest: "{{ deploy_root }}/config/sweep-questions.json"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+  when: oci_configured
+
 - name: Fetch daily share prices for the strategy sweeps (B146)
   ansible.builtin.include_role:
     name: common

@@ -582,17 +582,30 @@ B133:
   tests: [test_oci_network.py::test_every_root_keeps_its_state_in_the_bucket_under_its_own_name]
   review: No terraform.tfstate with resources in it is left under infra/ on the Mac.
 B134:
-  state: planned
-  review: Not built yet. When built, add a promtool test that a day under 80% CPU raises a digest alert and never an urgent one, and a check that a sweep job which saves no result is recorded as failed.
+  state: built
+  tests:
+    - test_alerting.py::test_rule_unit_tests_pass
+    - test_sweeps.py::test_every_variant_is_recorded_or_the_piece_fails
+  review: The dashboard shows a full day at 80% or more on the real database. The question list has to grow to keep it there.
 B135:
-  state: planned
-  review: Not built yet. When built, add a test that every sweep job uses the LOW class, a test that the database's rules match the Python backtest on the fixed sample, and an OpenTofu test that there are at most two databases and both are on the free tier.
+  state: built
+  tests:
+    - test_sweeps.py::test_the_database_checks_itself_against_these_answers
+    - test_sweeps.py::test_every_sweep_job_gives_way_to_other_work
+  review: When the second database is added, add an OpenTofu test that there are at most two and both are on the free tier.
 B137:
-  state: planned
-  review: Not built yet. When built, add tests that a sweep records every variant it tries, and that a result which fails the shuffled-history check cannot enter paper trading.
+  state: built
+  tests:
+    - test_sweeps.py::test_every_variant_is_recorded_or_the_piece_fails
+    - test_sweeps.py::test_a_variant_must_beat_everything_tried_on_95_of_100_shuffles
+    - test_sweeps.py::test_a_shuffled_history_keeps_the_market_and_loses_the_order
+  review: When paper trading is built (6c), add a test that a variant which fails the shuffled-history check cannot enter it.
 B138:
-  state: planned
-  review: Not built yet. When built, add a test that every entry in config/sweep-questions.yaml names what it could change and the result that would change it, and that a sweep without a question is refused.
+  state: built
+  tests:
+    - test_sweeps.py::test_every_question_says_what_it_could_change
+    - test_sweeps.py::test_a_question_without_a_use_or_outside_the_limits_is_refused
+    - test_sweeps.py::test_questions_are_sent_only_when_they_change
 B139:
   state: planned
   review: Not built yet. When built, add tests that a replacement needs three months of forward results and passes every part of the bar, that settings outside the allowed list or range are refused, that no code path moves a rule to a live venue, and that each change writes its evidence to the journal.
@@ -648,6 +661,15 @@ B146:
     - test_prices.py::test_the_key_is_only_ever_in_the_header
     - test_prices.py::test_the_loader_replaces_all_or_nothing
   review: The first load of prices into the real database. A person re-reads Tiingo's terms before the prices are used for anything but our own research.
+B147:
+  state: built
+  tests:
+    - test_sweeps.py::test_the_database_checks_itself_against_these_answers
+    - test_sweeps.py::test_the_sample_covers_every_setting_and_awkward_case
+    - test_sweeps.py::test_today_never_depends_on_tomorrow
+    - test_sweeps.py::test_a_stop_never_moves_down_and_a_gap_sells_at_the_open
+    - test_sweeps.py::test_the_database_has_the_same_limits_in_the_same_order
+  review: A person reads the first real answers for prices that look wrong. When 6c builds the live screen and sizing, its answers must match backtest.py too.
 B150:
   state: built
   tests:

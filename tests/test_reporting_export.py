@@ -224,6 +224,17 @@ def test_the_setup_script_shows_why_oracle_refused(tmp_path):
     assert "secret-password" not in done.stdout + done.stderr
 
 
+@needs_jq
+def test_prices_views_and_sweeps_go_in_one_signed_in_request(tmp_path):
+    done, calls = reporting_db(tmp_path, "prices", [READY], "admin-password\n")
+    assert done.returncode == 0, done.stderr
+    [sent] = [c["data"] for c in calls if c["tool"] == "curl"]
+    order = [sent.index(x) for x in ("PROCEDURE reporting.load_prices", "VIEW reporting.database_use",
+                                     "PACKAGE BODY reporting.sweeps")]
+    assert order == sorted(order) and not re.search(r"__[A-Z]+_URI__", sent)
+    assert "/b/platform-reporting-feed/o/questions/'" in sent and "/b/platform-reporting-feed/o/prices/'" in sent
+
+
 # --- the read-only login (B144) ------------------------------------------------------
 
 def test_the_reader_sees_views_only_and_can_change_nothing():
@@ -284,6 +295,7 @@ def test_the_check_records_the_load_and_how_busy_the_database_is(tmp_path, capsy
 
     load = result({"status": "ready", "events": 2, "loaded_at_epoch": 1797965225})
     use = result({"cpu_seconds": 24.59, "cpus": 2, "storage_bytes": 718602240})
+    sweeps = result({"pieces_left": 707, "passing": 0, "variants_tried": 12, "last_result_epoch": 1797965000})
     (no,) = refused(942)["items"]
 
     def go(items, vault_exit=0):
@@ -296,12 +308,14 @@ def test_the_check_records_the_load_and_how_busy_the_database_is(tmp_path, capsy
         return code, asked, sorted(p.name for p in out.glob("*.prom"))
 
     assert go([load, use], vault_exit=1) == (1, [], []), "no secret, so the database is never asked"
-    for bad in ([], [load], [no, no], [result({}), result({})]):
+    for bad in ([], [load, use], [no] * 3, [result({})] * 3):
         assert go(bad)[::2] == (1, [])
     # Each stands alone: one that fails says so and doesn't hide the other.
-    assert go([load, no])[::2] == (1, ["reporting_load.prom"])
-    assert go([result({"status": "not ready"}), use])[::2] == (1, ["reporting_use.prom"])
-    assert go([load, use]) == (0, [(HOST, READER_PASSWORD)], ["reporting_load.prom", "reporting_use.prom"])
+    assert go([load, no, no])[::2] == (1, ["reporting_load.prom"])
+    assert go([result({"status": "not ready"}), use, sweeps])[::2] == (1, ["reporting_sweeps.prom", "reporting_use.prom"])
+    assert go([load, use, sweeps]) == (
+        0, [(HOST, READER_PASSWORD)], ["reporting_load.prom", "reporting_sweeps.prom", "reporting_use.prom"])
+    assert "platform_sweeps_pieces_left 707" in (out / "reporting_sweeps.prom").read_text()
     assert "platform_reporting_load_timestamp_seconds 1797965225" in (out / "reporting_load.prom").read_text()
     assert "platform_reporting_cpu_seconds 24.59" in (out / "reporting_use.prom").read_text()
     seen = capsys.readouterr()

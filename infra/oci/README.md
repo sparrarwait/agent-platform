@@ -219,7 +219,7 @@ cd ~/agent-platform && ./scripts/reporting-db.sh setup
 ./scripts/reporting-db.sh load     # loads the newest file now and shows what is held
 ./scripts/reporting-db.sh reader   # makes the read-only login, or replaces its password
 ./scripts/reporting-db.sh views    # updates what that login may see
-./scripts/reporting-db.sh prices   # adds the share price tables and loader (B146), and does `views`
+./scripts/reporting-db.sh prices   # adds share prices (B146) and the sweeps (B135), and does `views`
 ./scripts/reporting-db.sh check    # reads as that login and proves it can't do more
 ```
 
@@ -229,6 +229,12 @@ to two hours to reach the database, so if `load` is refused straight after the a
 again later. If the journal is ever restored from a backup and no longer matches the copy,
 the load fails on purpose: empty `reporting.journal_events` and `reporting.feed_loads` as
 ADMIN, then run `load` again.
+
+The sweeps then run by themselves, a piece at a time, at the lowest priority. Their questions are
+in `config/sweep-questions.yaml`: change the file, and the Mac sends the new list within an hour
+of the next playbook run. The read-only login sees the answers in `reporting.sweep_answers`. If
+the rules in `investment/backtest.py` change, change `sweeps.sql` to match, paste in the new answers
+from `python -m agent_platform.investment.backtest`, and run `prices` again.
 
 ## Things to confirm on the first apply
 

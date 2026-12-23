@@ -184,3 +184,4 @@ def test_the_mac_fetches_prices_hourly():
     args = plist["ProgramArguments"]
     assert args[args.index("-m") + 1] == "agent_platform.reporting.prices"
     assert "/data/marketdata/" in args[args.index("--folder") + 1]
+    assert args[args.index("--questions") + 1].endswith("/config/sweep-questions.json")
