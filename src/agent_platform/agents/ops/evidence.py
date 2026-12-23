@@ -6,6 +6,7 @@ dated block, short by construction, and says how much it left out.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
@@ -16,6 +17,7 @@ from agent_platform.agents.model import Block
 MAX_LOG_LINES = 25
 MAX_LINE = 160
 MAX_ROWS = 25
+MAX_KINDS = 12  # of error in the digest
 
 # Alloy names each stream by the file inside its container (config.alloy).
 LOGS = "/host/log"
@@ -148,11 +150,26 @@ def waiting(alerts: list[dict[str, Any]], now: datetime) -> Block:
     return Block("Alerts firing now", now, _rows(lines, "None."))
 
 
+_LINE_TIME = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)\s*")
+
+
 def error_counts(appliance: Appliance, now: datetime) -> Block:
     lines = appliance.logs(f'{{host="mac"}} {ERRORS} {NOT_OURS}', now - timedelta(hours=24), now, 500)
-    recent = [f"{at:%H:%M} {line.strip()[:MAX_LINE]}" for at, line in lines[-12:]]
+    # Lines that differ only in their numbers are one kind. Listed one by one, a job failing every
+    # five minutes filled the list, and the model took the oldest line shown for the start.
+    kinds: dict[str, tuple[int, datetime, datetime, str]] = {}
+    for at, line in lines:
+        line = _LINE_TIME.sub("", line.strip())
+        key = re.sub(r"[0-9a-f]*[0-9][0-9a-f]*", "#", line)
+        count, first, _, _ = kinds.get(key, (0, at, at, ""))
+        kinds[key] = (count + 1, first, at, line[:MAX_LINE])
+    newest = sorted(kinds.values(), key=lambda k: k[2], reverse=True)
+    shown = [(f"- {count} times, first {first:%d %b %H:%M}, last {last:%d %b %H:%M}: " if count > 1
+              else f"- once, {last:%d %b %H:%M}: ") + line for count, first, last, line in newest[:MAX_KINDS]]
+    if len(newest) > MAX_KINDS:
+        shown.append(f"[{len(newest) - MAX_KINDS} older kinds left out]")
     many = "500 or more" if len(lines) >= 500 else str(len(lines))
-    text = f"{many} log lines mention an error or a refusal. The newest {len(recent)}:\n" + "\n".join(recent)
+    text = f"{many} log lines mention an error or a refusal, of {len(newest)} kinds:\n" + "\n".join(shown)
     return Block("Errors in the logs, last 24 hours", now, text if lines else "None.")
 
 
