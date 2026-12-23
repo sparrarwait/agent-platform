@@ -976,3 +976,8 @@ B203:
   state: built
   tests:
     - test_crazy_dave.py::test_an_idea_only_ever_reaches_its_own_list
+B205:
+  state: built
+  tests:
+    - test_alerting.py::test_rule_unit_tests_pass
+    - test_dashboards.py::test_appliance_dashboard_counts_the_platforms_tokens

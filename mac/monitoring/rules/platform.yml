@@ -32,6 +32,27 @@ groups:
             )
           )
 
+      # Tokens the platform read and wrote over 30 days (B205). The local model counts its own,
+      # so its nightly tests are in here. Claude's come from the gateway, which Claude Code never
+      # uses, so building the platform isn't counted. The Claude half is written as for spend, above.
+      - record: platform:tokens:30d
+        expr: |
+          sum(increase(vllm:prompt_tokens_total[30d])) + sum(increase(vllm:generation_tokens_total[30d]))
+        labels:
+          where: local
+      - record: platform:tokens:30d
+        expr: |
+          sum(
+            increase(litellm_total_tokens_metric_total{requested_model!="local"}[30d])
+            + (
+              (min_over_time(litellm_total_tokens_metric_total{requested_model!="local"}[30d])
+                unless last_over_time(litellm_total_tokens_metric_total{requested_model!="local"}[1h] offset 30d))
+              or 0 * min_over_time(litellm_total_tokens_metric_total{requested_model!="local"}[30d])
+            )
+          )
+        labels:
+          where: claude
+
       # The Mac's data volume: macOS keeps everything written to it under this mount point.
       - record: platform:mac_data_volume_used:ratio
         expr: |

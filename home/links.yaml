@@ -56,7 +56,7 @@ sections:
   - title: Monitoring
     note: Live, from this Mac. Sign in to Grafana as admin.
     links:
-      - {name: Gateway and spending, what: "Claude spending against the limit, the kill switch, and what was refused.", to: "grafana:appliance"}
+      - {name: Gateway and spending, what: "Claude spending against the limit, tokens used, the kill switch, and what was refused.", to: "grafana:appliance"}
       - {name: The Mac, what: "Processor, memory, disk, the last backup and the logs.", to: "grafana:mac-host"}
       - {name: Local model, what: "How busy the Mac's own model is, and how fast it answers.", to: "grafana:models"}
       - {name: Watchman and database, what: "The small computer in Oracle, the reporting database and the strategy sweeps.", to: "grafana:watchman"}

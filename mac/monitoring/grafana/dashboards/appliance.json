@@ -531,6 +531,278 @@
       }
     },
     {
+      "type": "stat",
+      "title": "Local model tokens, 30 days",
+      "description": "Everything the Mac's own model read and wrote, its nightly tests included (B205).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "platform:tokens:30d{where=\"local\"}",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      },
+      "id": 17,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 7
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Claude tokens, 30 days",
+      "description": "What the platform's agents sent to Claude and got back, through the gateway. Claude Code, which builds the platform, never goes through it, so it isn't counted (B205).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "platform:tokens:30d{where=\"claude\"}",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      },
+      "id": 18,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 11
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens each day",
+      "description": "Read and written, by UTC day. The last bar is today so far.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(vllm:prompt_tokens_total[1d] offset -1d)) + sum(increase(vllm:generation_tokens_total[1d] offset -1d))",
+          "legendFormat": "Local model"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(litellm_total_tokens_metric_total{requested_model!=\"local\"}[1d] offset -1d) + ((min_over_time(litellm_total_tokens_metric_total{requested_model!=\"local\"}[1d] offset -1d) unless last_over_time(litellm_total_tokens_metric_total{requested_model!=\"local\"}[1h])) or 0 * min_over_time(litellm_total_tokens_metric_total{requested_model!=\"local\"}[1d] offset -1d)))",
+          "legendFormat": "Claude"
+        }
+      ],
+      "interval": "1d",
+      "timeFrom": "30d",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 1,
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 19,
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 6,
+        "y": 7
+      }
+    },
+    {
+      "type": "table",
+      "title": "Tokens by agent, 30 days",
+      "description": "From what each agent writes down after a call. The local model's nightly tests aren't an agent's calls, so they are only in the totals.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent, model) (sum_over_time({filename=\"/host/log/platformd.log\"} | json agent, kind, model, tokens_in | kind =~ \".+[.](model|local)_call\" | unwrap tokens_in | __error__=\"\" [30d])) + sum by (agent, model) (sum_over_time({filename=\"/host/log/platformd.log\"} | json agent, kind, model, tokens_out | kind =~ \".+[.](model|local)_call\" | unwrap tokens_out | __error__=\"\" [30d]))",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Agent"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Model"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Tokens",
+            "desc": true
+          }
+        ]
+      },
+      "id": 20,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 7
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "agent": 0,
+              "model": 1,
+              "Value #A": 2
+            },
+            "renameByName": {
+              "agent": "Agent",
+              "model": "Model",
+              "Value #A": "Tokens"
+            }
+          }
+        }
+      ]
+    },
+    {
       "type": "timeseries",
       "title": "Claude spend by model, per hour",
       "description": "Cost LiteLLM counted in each hour.",
@@ -577,7 +849,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 7
+        "y": 15
       }
     },
     {
@@ -627,7 +899,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 7
+        "y": 15
       }
     },
     {
@@ -677,7 +949,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 15
+        "y": 23
       }
     },
     {
@@ -727,7 +999,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 15
+        "y": 23
       }
     },
     {
@@ -758,7 +1030,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 31
       },
       "description": "Written by the ops agent (B103). The facts it was given are under its words."
     },
@@ -790,7 +1062,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 43
       },
       "description": "The ops agent's notes on urgent alerts, and why it engaged the kill switch."
     },
@@ -822,7 +1094,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 45
+        "y": 53
       },
       "description": "Everything the gateway refused, and which agent asked (B157). While the kill switch is on, everything is refused."
     },
@@ -887,7 +1159,7 @@
         "h": 4,
         "w": 12,
         "x": 0,
-        "y": 55
+        "y": 63
       }
     },
     {
@@ -956,7 +1228,7 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 55
+        "y": 63
       }
     }
   ],

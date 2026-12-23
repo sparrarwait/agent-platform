@@ -92,3 +92,14 @@ def test_appliance_dashboard_shows_spend_and_certificate_age():
 def test_appliance_dashboard_shows_who_was_refused():
     [panel] = [p for p in load(GRAFANA / "dashboards" / "appliance.json")["panels"] if p["title"] == "Refused requests"]
     assert '{job="gateway"}' in panel["targets"][0]["expr"] and "attributes_agent" in panel["targets"][0]["expr"]
+
+
+def test_appliance_dashboard_counts_the_platforms_tokens():
+    """B205: local and Claude apart, and the local model's calls never in both."""
+    panels = {p["title"]: p["targets"] for p in load(GRAFANA / "dashboards" / "appliance.json")["panels"]}
+    assert 'where="local"' in panels["Local model tokens, 30 days"][0]["expr"]
+    assert 'where="claude"' in panels["Claude tokens, 30 days"][0]["expr"]
+    local, claude = (t["expr"] for t in panels["Tokens each day"])
+    assert "litellm" not in local and "vllm" not in claude
+    assert claude.count("litellm_") == claude.count('{requested_model!="local"}')
+    assert "tokens_in" in panels["Tokens by agent, 30 days"][0]["expr"]
