@@ -55,15 +55,24 @@ def _gigabytes(v: float) -> str:
     return f"{v / 1e9:.1f} GB"
 
 
+def _counted(metric: str, days: int, ago: int = 0) -> str:
+    """How much a LiteLLM counter grew. increase() misses what a series already held when it first
+    appeared, which is its first call, so that is added (as in rules/platform.yml)."""
+    span = f"{metric}[{days}d]" + (f" offset {ago}d" if ago else "")
+    first = f"min_over_time({span})"
+    return (f"sum(increase({span}) + (({first} unless last_over_time({metric}[1h] offset {days + ago}d)) "
+            f"or 0 * {first}))")
+
+
 Row = tuple[str, str, Callable[[float], str]]
 
 HEALTH: tuple[Row, ...] = (
     ("Mac disk used", "platform:mac_data_volume_used:ratio", _percent),
     ("Mac swap used", 'sum(node_memory_swap_used_bytes{job="mac"})', _gigabytes),
     ("Scrape targets down now", "count(up == 0) or vector(0)", _number),
-    ("Claude spend, last 24 hours", "sum(increase(litellm_spend_metric_total[24h]))", _dollars),
+    ("Claude spend, last 24 hours", _counted("litellm_spend_metric_total", 1), _dollars),
     ("Claude spend, last 30 days (cap $5)", "platform:claude_spend_usd:30d", _dollars),
-    ("Model requests, last 24 hours", "sum(increase(litellm_requests_metric_total[24h]))", _number),
+    ("Model requests, last 24 hours", _counted("litellm_requests_metric_total", 1), _number),
     ("Requests the gateway refused, last 24 hours", "sum(increase(envoy_http_ext_authz_denied[24h]))", _number),
     ("Time since the last journal backup", "time() - max(platform_backup_last_success_timestamp_seconds)", _hours),
     ("Time since the last reporting copy", "time() - max(platform_reporting_push_last_success_timestamp_seconds)", _hours),
@@ -76,8 +85,8 @@ HEALTH: tuple[Row, ...] = (
 WEEK: tuple[Row, ...] = (
     ("Disk used now", "platform:mac_data_volume_used:ratio", _percent),
     ("Disk used a week ago", "platform:mac_data_volume_used:ratio offset 7d", _percent),
-    ("Claude spend, last 7 days", "sum(increase(litellm_spend_metric_total[7d]))", _dollars),
-    ("Claude spend, the 7 days before", "sum(increase(litellm_spend_metric_total[7d] offset 7d))", _dollars),
+    ("Claude spend, last 7 days", _counted("litellm_spend_metric_total", 7), _dollars),
+    ("Claude spend, the 7 days before", _counted("litellm_spend_metric_total", 7, ago=7), _dollars),
     ("Longest the gateway's certificate went without renewal (20 to 30 minutes is normal, 60 is too long)",
      'max_over_time((time() - max(platform_certificate_newest_issued_timestamp_seconds{kind="appliance"}))[7d:5m])', _hours),
     ("Most swap used at once", 'max_over_time(sum(node_memory_swap_used_bytes{job="mac"})[7d:5m])', _gigabytes),

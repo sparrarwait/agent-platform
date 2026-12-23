@@ -1,0 +1,15 @@
+# The 30-day spend window. Apart from platform.test.yml because the rules would otherwise be
+# evaluated once a minute for a month of test time.
+rule_files: [../platform.yml]
+evaluation_interval: 6h
+
+tests:
+  - name: spend from before the window is not counted again
+    interval: 1h
+    input_series:
+      - series: 'litellm_spend_metric_total{job="litellm", model="claude-sonnet"}'
+        values: '4+0x800'
+    promql_expr_test:
+      - expr: platform:claude_spend_usd:30d
+        eval_time: 780h
+        exp_samples: [{labels: 'platform:claude_spend_usd:30d', value: 0}]
