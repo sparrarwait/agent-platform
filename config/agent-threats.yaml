@@ -554,5 +554,4 @@ agents:
         tests:
           - test_architecture_scout.py::test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
-    before_live:
-      - Chris says yes to switching it on.
+    before_live: []
