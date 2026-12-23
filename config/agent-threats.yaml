@@ -124,8 +124,8 @@ agents:
     untrusted_input: >-
       Trading 212's answers. No text from the web, and no model call, in the do-nothing strategy.
     worst_case: >-
-      Today, nothing: the key is for the demo account and the adapter refuses to place orders.
-      With an order-placing key, any order the key allows.
+      Practice trades, with no real money. The key can place them, the code doesn't until M2, and
+      code that took over the container could (B162).
     risks:
       ASI01:
         not_applicable: No model takes part until wave 6d. Look again then.
@@ -135,7 +135,7 @@ agents:
           adapter refuses orders until M2.
         tests:
           - test_investment.py::test_no_code_path_can_reach_live_trading212
-          - test_investment.py::test_trading212_key_is_read_only_until_m2
+          - test_investment.py::test_no_order_is_placed_on_trading212_until_m2
           - test_oci_watchman.py::test_broker_proxy_reaches_only_trading212
       ASI03:
         defence: >-
@@ -147,7 +147,9 @@ agents:
           - test_secrets_fetch.py::test_there_is_no_live_trading_secret
         accepted: >-
           It holds the demo key itself, because the tunnel to the broker is encrypted end to end
-          and the gateway can't add it.
+          and the gateway can't add it. The key can place practice orders, which the gateway can't
+          tell from reads. Chris accepted that on 23 December 2026. It is restricted to the
+          watchman's fixed address.
       ASI04:
         defence: >-
           A pinned image, hash-checked packages, and code only from reviewed pull requests, all
@@ -187,7 +189,4 @@ agents:
         defence: An open order that our own log didn't place halts the run.
         tests:
           - test_investment.py::test_an_order_the_guard_never_placed_halts
-    before_live:
-      - >-
-        Create the Practice key with account, history, orders and portfolio reading only, no
-        order placing, restricted to the watchman's fixed address (X7, X8).
+    before_live: []

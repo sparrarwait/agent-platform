@@ -66,7 +66,7 @@ agents:
     claude_budget_usd_month: 0
     broker: true
     services: [journal]
-    live: false
+    live: true
 
   - name: ops
     area: platform

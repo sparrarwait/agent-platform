@@ -134,7 +134,7 @@ build.
 | | 4.7 Test cases for `ops` | B170 to B174 | built |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59, B155 | built |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
-| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160, B161 | built |
+| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160 to B162 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
@@ -251,7 +251,8 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
   implementations (A4); the `OrderGuard` write-ahead log (C1); reconcile or halt (A2,
   A3); a journal entry for every run (B39). `execution` registered with
   `demo.trading212.com` only.
-- **Account link:** Trading 212 Practice key, **read-only**, no withdrawal permission
+- **Account link:** Trading 212 Practice key, which may place practice orders although the
+  platform places none until M2 (B162), no withdrawal permission
   ever (X7), restricted to the watchman's NAT address (X8), stored once in Vault (X6).
 - **Test:** seven clean reconciliations in a row against demo; a deliberately broken
   local state halts the run; the 3.1 backup holds every reconciliation.
@@ -277,7 +278,7 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
   sizing (X4); `tax_check` before every action (B98); ServiceNow (NOW) excluded from the
   universe; many paper portfolios side by side (B106); `research` running the nightly
   backtests (B110).
-- **Account link:** the Trading 212 demo key gains order placement, demo only.
+- **Account link:** the platform starts placing orders with the demo key (B162), demo only.
 - **Test:** baseline backtest with costs; property tests prove the gate refuses an
   over-cap order and a lowered stop; paper trades reconcile with demo.
 
