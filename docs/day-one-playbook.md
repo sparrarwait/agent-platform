@@ -355,12 +355,12 @@ Each is a single increment through the same loop, added when it serves the frame
 - **`architecture-scout`** (B210 to B214): maps who matters in this field on the 1st of each month,
   and suggests up to three changes to the platform. Nine sites change the gateway's settings, so the
   install follows the usual order: kill switch on, playbook, `scripts/gateway-test.sh`, kill switch
-  off. It is switched off until Chris agrees. The first run after that starts with the playbook, or
-  up to an hour later, and takes up to an hour. **Pass:** `/var/log/agent-platform/architecture-scout.log`
+  off. The first run starts with the playbook, or up to an hour later because the kill switch is on
+  for the install, and takes up to an hour. **Pass:** `/var/log/agent-platform/architecture-scout.log`
   says how many people are on the map and that the page is built, and the "AI field map" link on the
   home page opens it. Check that few or no problems are counted: four of the sites could only be
   tested with made-up pages.
-  Thirty days after switching it on, review its sources (B214).
+  Thirty days after that install, review its sources (B214).
 - **The model registry** (B215 to B219): what every model scored, which job each does, and a monthly look
   for better ones. Two new sites for `model-scout` change the gateway's settings, so the install
   follows the usual order: kill switch on, playbook, `scripts/gateway-test.sh`, kill switch off. Then

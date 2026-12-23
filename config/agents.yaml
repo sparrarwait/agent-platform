@@ -119,7 +119,7 @@ agents:
     claude_budget_usd_month: 1
     broker: false
     services: [journal-own]
-    live: false
+    live: true
 
   - name: model-scout
     area: platform
