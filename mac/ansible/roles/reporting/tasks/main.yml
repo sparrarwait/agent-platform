@@ -28,6 +28,16 @@
   become: true
   when: oci_configured
 
+- name: The paper portfolios' switch as JSON (B190)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../config/paper-portfolios.yaml') | from_yaml | to_nice_json }}"
+    dest: "{{ deploy_root }}/config/paper-portfolios.json"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+  when: oci_configured
+
 - name: Fetch daily share prices for the strategy sweeps (B146)
   ansible.builtin.include_role:
     name: common
@@ -35,6 +45,15 @@
   vars:
     daemon_name: prices
     daemon_template: "{{ playbook_dir }}/roles/reporting/templates/prices.plist.j2"
+  when: oci_configured
+
+- name: Carry the paper portfolios forward each trading day (B190)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: paper
+    daemon_template: "{{ playbook_dir }}/roles/reporting/templates/paper.plist.j2"
   when: oci_configured
 
 # What the reporting app shows from the repository: the agent register, the strategy cards and the

@@ -913,3 +913,31 @@ B188:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
     - test_appliance.py::test_platformd_is_told_who_is_calling_and_uses_it_only_for_its_log
+B190:
+  state: built
+  tests:
+    - test_paper.py::test_a_portfolio_carried_forward_ends_where_the_backtest_does
+    - test_paper.py::test_a_year_of_prices_decides_the_same_as_all_of_them
+    - test_paper.py::test_each_day_is_worked_through_once_and_a_missed_one_later
+    - test_paper.py::test_only_a_finished_question_that_beat_luck_counts
+    - test_paper.py::test_the_trading_212_count_never_sees_a_paper_portfolio
+    - test_paper.py::test_the_portfolios_ship_switched_off
+  review: After the first review day on real prices, a person looks at what it picked and whether the prices are right.
+B191:
+  state: built
+  tests:
+    - test_paper.py::test_an_unsound_order_is_refused
+    - test_paper.py::test_no_random_order_gets_past_the_limits
+    - test_paper.py::test_one_bad_order_stops_every_purchase_but_no_sound_sale
+    - test_paper.py::test_the_check_shares_nothing_with_the_sizing
+    - test_paper.py::test_a_mistake_in_the_sizing_is_caught
+  review: Before practice orders, a person checks that the execution agent uses it too, and decides about the sector limit.
+B192:
+  state: built
+  tests:
+    - test_paper.py::test_the_newest_days_are_fetched_once_market_first
+    - test_paper.py::test_it_stays_inside_the_hours_allowance
+    - test_paper.py::test_a_holiday_costs_only_the_markets_request
+    - test_paper.py::test_new_days_join_the_old_across_a_dividend_or_split
+    - test_paper.py::test_nothing_is_decided_on_half_a_day
+  review: The first night on the Mac shows whether every share is in before New York opens.

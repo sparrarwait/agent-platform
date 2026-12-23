@@ -271,3 +271,30 @@ tests:
         exp_alerts:
           - exp_labels: {tier: digest, decision: B188}
             exp_annotations: *locks
+
+  - name: paper portfolios that stop, or an order the pre-trade check refuses
+    interval: 5m
+    input_series:
+      - series: 'platform_paper_last_day_timestamp_seconds{job="mac"}'
+        values: '0x1800'
+      - series: 'platform_paper_refused_orders{job="mac"}'
+        values: '0x120 1x120 0x1600'
+    alert_rule_test:
+      - eval_time: 5h
+        alertname: PaperPortfoliosNeedALook
+        exp_alerts: []
+      - eval_time: 15h
+        alertname: PaperPortfoliosNeedALook
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B190}
+            exp_annotations: &paper
+              summary: The paper portfolios need a look
+              description: Either no trading day has been worked through for 6 days, and the reason is in /var/log/agent-platform/paper.log, or the pre-trade check refused an order, which means the sizing is wrong. The refusal is in the journal's newest paper.day events.
+      - eval_time: 143h
+        alertname: PaperPortfoliosNeedALook
+        exp_alerts: []
+      - eval_time: 146h
+        alertname: PaperPortfoliosNeedALook
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B190}
+            exp_annotations: *paper

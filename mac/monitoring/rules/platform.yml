@@ -371,6 +371,25 @@ groups:
             The practice account differs from the journal, or no check has succeeded for 30
             hours. The reason is in /var/log/agent-platform/investment-check.log.
 
+      # --- the paper portfolios (B190, B191) ----------------------------------------------
+      - alert: PaperPortfoliosNeedALook
+        # Six days covers a long weekend and a late price. Quiet while they are switched off,
+        # because then the numbers don't exist.
+        expr: |
+          (time() - max(platform_paper_last_day_timestamp_seconds) > 6 * 86400)
+          or
+          (max(platform_paper_refused_orders) > 0)
+        for: 10m
+        labels:
+          tier: digest
+          decision: B190
+        annotations:
+          summary: The paper portfolios need a look
+          description: >-
+            Either no trading day has been worked through for 6 days, and the reason is in
+            /var/log/agent-platform/paper.log, or the pre-trade check refused an order, which
+            means the sizing is wrong. The refusal is in the journal's newest paper.day events.
+
       # --- the appliance's refusals (B7) ----------------------------------------------------
       - alert: EnvoyRefusalsHigh
         # More than 20 refusals in the last hour, and over three times the weekly rate.

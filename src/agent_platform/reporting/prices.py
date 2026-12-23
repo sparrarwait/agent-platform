@@ -11,6 +11,9 @@ questions, if they have changed (B138), then:
 3. If a price we already held has changed, keep the old file beside the new one and count it.
 4. When every other history is fresh, send them all to the reporting bucket as one Parquet file.
 
+Once the paper portfolios are switched on, it spends the rest of the same allowance on each
+share's newest days (daily_prices.py, B192).
+
 Once a day it also leaves the latest closing prices of the shares in Chris's weekly digest in a
 small file, which is all the news agent can see (B168).
 
@@ -252,8 +255,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--questions", type=Path, required=True)
     parser.add_argument("--digest-file", type=Path, required=True)
+    parser.add_argument("--paper", type=Path, required=True)
     parser.add_argument("--textfile-dir", type=Path, required=True)
     args = parser.parse_args(argv)
+    from agent_platform.investment import paper  # noqa: PLC0415 - both import this module
+    from agent_platform.reporting import daily_prices  # noqa: PLC0415
+
+    asked = 0
+
+    def counted(url: str, key: str | None) -> bytes:
+        nonlocal asked
+        asked += 1
+        return get(url, key)
 
     os.umask(0o077)
     now = datetime.now(UTC)
@@ -262,8 +275,8 @@ def main(argv: list[str] | None = None) -> int:
         settings = fetch.load_settings(args.settings)
         bucket = Bucket(settings.oci_bin, settings.oci_config, bucket=BUCKET)
         args.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if asked := questions.send(args.questions, args.folder / "questions-sent.txt", bucket, now):
-            print(f"{at} PASS  sent {asked}")
+        if sent := questions.send(args.questions, args.folder / "questions-sent.txt", bucket, now):
+            print(f"{at} PASS  sent {sent}")
         key = fetch.fetch_secret(fetch.TIINGO, settings).decode("ascii", "replace").strip()
         if not KEY.fullmatch(key):
             raise PriceError(f"{fetch.TIINGO} does not look like a Tiingo key")
@@ -272,13 +285,16 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{at} PASS  prices for the weekly digest")
         except PriceError as exc:  # the sweeps' prices matter more, so carry on
             print(f"{at} FAIL  prices for the weekly digest: {exc}", file=sys.stderr)
-        left, revised, bad, name = run(args.folder, bucket, key, now)
+        left, revised, bad, name = run(args.folder, bucket, key, now, counted)
+        # The allowance is shared, and a history that is due comes first.
+        waiting = daily_prices.fetch(args.folder, key, now, PER_RUN - asked, get) if paper.live(args.paper) else 0
         textfile.write(args.textfile_dir, "prices.prom", [
             textfile.Gauge("platform_prices_last_run_timestamp_seconds", "Last run that worked.", now.timestamp()),
             textfile.Gauge("platform_prices_due", "Histories missing or over four weeks old.", left),
+            textfile.Gauge("platform_prices_daily_waiting", "Shares whose newest day is still to be fetched.", waiting),
             textfile.Gauge("platform_prices_set_aside", "Shares whose history can't be used.", len(bad)),
         ])
-    except (PriceError, BackupError, fetch.SecretError, OSError, ValueError, duckdb.Error, zipfile.BadZipFile) as exc:
+    except (PriceError, paper.PaperError, BackupError, fetch.SecretError, OSError, ValueError, duckdb.Error, zipfile.BadZipFile) as exc:
         print(f"{at} FAIL  {exc}", file=sys.stderr)
         return 1
     print(f"{at} PASS  {left} histories due, {revised} days revised, set aside: {' '.join(bad) or 'none'}, "
@@ -287,4 +303,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Run the imported copy, so its exceptions are the same ones daily_prices.py knows.
+    from agent_platform.reporting import prices
+
+    sys.exit(prices.main())
