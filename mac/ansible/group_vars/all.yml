@@ -21,6 +21,8 @@ log_dir: /var/log/agent-platform
 learning_page_path: /Users/Shared/How the platform works.html
 # The home page (B195), in the same folder, because it links to the learning area by name.
 home_page_path: /Users/Shared/Platform home.html
+# Where the Mac leaves Trading 212's names for our shares, to be reviewed (B193).
+practice_shares_path: /Users/Shared/practice-shares.yaml
 # The architecture scout's map (B212), under the same folder for the same reason. The scout's monthly
 # job writes it, not the playbook, so it isn't there until the scout has run.
 field_map_path: /Users/Shared/AI field map/AI field map.html

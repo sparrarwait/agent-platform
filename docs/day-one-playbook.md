@@ -289,8 +289,9 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
 - **Second half, practice orders (B193, B194):** built and switched off. The switch is
   `broker_gateway` in `config/agents.yaml`. It waits for 6a's seven clean days, the list of names
   and the key's move below, and Chris's word.
-- **Before the key moves, make the list of names.** Run `./scripts/practice-names.sh` on the Mac,
-  away from 06:30. It only reads, from inside the `execution` container. What it prints goes in
+- **Before the key moves, review the list of names.** The Mac makes it by itself, about an hour
+  after an install, and leaves it in `/Users/Shared/practice-shares.yaml`; `practice-orders.log`
+  says `PASS`. Delete the file to have it made again. Once reviewed, it goes in
   `config/practice-shares.yaml`, in a pull request.
 - **Account link:** the platform starts placing orders with the demo key (B162), demo only.
 - **First, move the key to the gateway (B163).** Do it while the platform still places no orders:

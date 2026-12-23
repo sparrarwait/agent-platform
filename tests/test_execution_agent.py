@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import io
 import json
-import plistlib
-import re
 import socket
 import ssl
 import threading
@@ -453,46 +451,70 @@ def test_the_kill_switch_stops_the_list_too(world, monkeypatch):
     assert world.broker.seen == []
 
 
-def test_the_script_uses_the_daily_checks_own_way_in():
-    """scripts/practice-names.sh spells out the paths that Ansible fills in, so the two could drift apart."""
-    known = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
+@pytest.fixture
+def mac(tmp_path, monkeypatch):
+    """The Mac's side at noon: a pretend docker-compose that answers with `answer`, and the job's arguments."""
+    class Noon(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 
-    def fill(text):
-        while "{{" in text:
-            text = re.sub(r"\{\{ ([a-z_]+)(?:\.([A-Z_]+))? \}\}",
-                          lambda m: str(known[m[1]][m[2]] if m[2] else known[m[1]]), text)
-        return text
-
-    template = ROOT / "mac/ansible/roles/agents/templates/investment-check.plist.j2"
-    want = plistlib.loads(fill(template.read_text()).encode())["ProgramArguments"]
-    script = (ROOT / "scripts" / "practice-names.sh").read_text()
-    words = script.replace("$P", fill(known["platform_home"])).replace("\\\n", " ").split()
-    words = words[words.index(want[0]):]
-    at = words.index("--names")
-    assert words[at + 1].endswith("/data/marketdata/tiingo/shares.txt")
-    assert words[:at] + words[at + 2:] == want
-
-
-def test_runs_of_the_agent_wait_for_each_other(tmp_path):
-    """Two at once could both act on one plan, and they share one certificate request."""
+    monkeypatch.setattr(daily, "datetime", Noon)
     (tmp_path / "execution" / "identity" / "request").mkdir(parents=True)
     fake = tmp_path / "docker-compose"
-    fake.write_text(f'#!/bin/sh\necho start >> {tmp_path}/log\ncat >> {tmp_path}/log\nsleep 0.3\necho "end $*" >> {tmp_path}/log\n')
+    fake.write_text(f'#!/bin/sh\necho start >> {tmp_path}/log\ncat >> {tmp_path}/log\nsleep 0.2\necho "end $*" >> {tmp_path}/log\n'
+                    f'cat {tmp_path}/answer\nexit $(cat {tmp_path}/code)\n')
     fake.chmod(0o755)
-    (tmp_path / "shares.txt").write_text("META\n")
-    args = [f"--{n}={tmp_path / n}" for n in ("journal", "killswitch", "textfile-dir")]
-    args += ["--registry", str(ROOT / "config" / "agents.yaml"), "--agents-dir", str(tmp_path), "--docker-compose", str(fake),
-             "--names", str(tmp_path / "shares.txt")]
-    runs = [threading.Thread(target=daily.main, args=(args,)) for _ in range(2)]
+    for name, text in (("shares.txt", "META\n"), ("answer", '# Made up\n"META": FB_US_EQ\n'), ("code", "0"),
+                       ("ks.json", '{"engaged": false}'), ("names.json", "{}\n")):
+        (tmp_path / name).write_text(text)
+    return [f"--{n}={tmp_path / f}" for n, f in (
+        ("journal", "j.db"), ("killswitch", "ks.json"), ("textfile-dir", "m"), ("agents-dir", ""),
+        ("docker-compose", "docker-compose"), ("shares", "shares.txt"), ("names", "names.json"),
+        ("found", "found.yaml"))] + ["--registry", str(ROOT / "config" / "agents.yaml"), "--orders"]
+
+
+def test_the_mac_makes_the_list_of_names_once_by_itself(mac, tmp_path, capsys):
+    assert daily.main(mac) == 0
+    assert "practice orders are switched off; PASS  1 names found" in capsys.readouterr().out
+    assert yaml.safe_load((tmp_path / "found.yaml").read_text()) == {"META": "FB_US_EQ"}
+    assert (tmp_path / "found.yaml").stat().st_mode & 0o777 == 0o644
+    assert not (tmp_path / "j.db").exists() and not (tmp_path / "m").exists(), "the seven-day count can't notice it"
+    assert daily.main(mac) == 0 and "waits for review" in capsys.readouterr().out
+    (tmp_path / "found.yaml").unlink()
+    (tmp_path / "names.json").write_text('{"META": "FB_US_EQ"}')
+    assert daily.main(mac) == 0 and "in place" in capsys.readouterr().out
+    log = (tmp_path / "log").read_text().splitlines()
+    assert log[:2] == ["start", "META"] and len(log) == 3, "asked once"
+    command = yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())["services"]["execution"]["command"]
+    assert log[2].endswith("-T execution " + " ".join(command) + " --names")
+
+
+@pytest.mark.parametrize(("name", "text"), [
+    ("code", "3"), ("answer", ""), ("answer", "{}"), ("answer", "META: ["), ("answer", "META: nonsense"),
+    ("ks.json", '{"engaged": true}')])
+def test_a_list_that_went_wrong_is_never_left_behind(mac, tmp_path, name, text):
+    (tmp_path / name).write_text(text)
+    assert daily.main(mac) == 1
+    assert not (tmp_path / "found.yaml").exists()
+
+
+def test_the_list_keeps_away_from_the_daily_check(tmp_path):
+    (tmp_path / "names.json").write_text("{}")
+    code, line = daily.find_names(tmp_path / "shares.txt", tmp_path / "names.json", tmp_path / "found.yaml",
+                                  lambda: False, lambda *_: pytest.fail("started"), datetime(2026, 12, 24, 6, 20, tzinfo=UTC))
+    assert code == 0 and "07:00" in line
+
+
+def test_runs_of_the_agent_wait_for_each_other(mac, tmp_path):
+    """Two at once could both act on one plan, and they share one certificate request."""
+    (tmp_path / "code").write_text("1")  # so that the second has something to do as well
+    runs = [threading.Thread(target=daily.main, args=(mac,)) for _ in range(2)]
     for r in runs:
         r.start()
     for r in runs:
         r.join()
-    log = (tmp_path / "log").read_text().splitlines()
-    assert [w.split()[0] for w in log] == ["start", "META", "end"] * 2
-    assert log[2].endswith("-T execution python -s -m agent_platform.agents.execution --names")
-    command = yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())["services"]["execution"]["command"]
-    assert log[2].endswith(" ".join(command) + " --names")
+    assert [w.split()[0] for w in (tmp_path / "log").read_text().splitlines()] == ["start", "META", "end"] * 2
 
 
 @pytest.mark.parametrize("option", [[], ["--orders"]])
