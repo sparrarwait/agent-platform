@@ -221,10 +221,10 @@ def test_trading212_spaces_calls_to_each_endpoint():
     assert slept == [pytest.approx(t212.MIN_INTERVAL["orders"] - 1.0)]
 
 
-def test_trading212_key_is_read_only_until_m2():
+def test_no_order_is_placed_on_trading212_until_m2():
     venue, fake = _demo({})
     assert venue.capabilities().places_orders is False
-    with pytest.raises(OrderRejected, match="read-only"):
+    with pytest.raises(OrderRejected, match="until M2"):
         venue.place_order(BUY)
     assert fake.requests == []
 

@@ -60,8 +60,8 @@ MAX_REASON = 500
 NOTE_LIFE = timedelta(minutes=10)
 # Per agent, so a looping agent can't fill the journal or flood the phone (B120).
 LIMITS = {"requests": (300, 60.0), "events": (60, 60.0), "notes": (10, 3600.0)}
-# What an agent may write besides its own kinds (B161). No order.* kinds: the Trading 212 key is
-# read-only until M2, so an order in the journal before then could only be a mistake or a lie.
+# What an agent may write besides its own kinds (B161). No order.* kinds: no order
+# is placed until M2 (B162), so one in the journal before then could only be a mistake or a lie.
 EXTRA_KINDS = {"execution": frozenset({"investment.run", "reconcile.clean", "reconcile.halted"})}
 ALERT_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 

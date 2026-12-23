@@ -2,7 +2,7 @@
 
 Demo only: the base URL is fixed to `demo.trading212.com` and there is no way to pass
 another. No live key exists before M4 (B95, section 3 of the investment reference), so no
-live code path exists either. The key is read-only until M2, so `place_order` is refused
+live code path exists either. The key could place practice orders, but none are until M2 (B162): `place_order` is refused
 unless the caller says the key may place orders.
 
 Facts this adapter is built on (Trading 212 public API v0, checked 14 Dec 2026):
@@ -272,7 +272,7 @@ class Trading212Demo:
 
     def place_order(self, request: OrderRequest) -> VenueOrder:
         if not self._orders_enabled:
-            raise OrderRejected("the Trading 212 demo key is read-only until M2")
+            raise OrderRejected("no orders are placed on Trading 212 demo until M2 (B162)")
         if request.type is not OrderType.MARKET:
             raise OrderRejected(f"{request.type} orders are not supported here")
         quantity = request.quantity if request.side is Side.BUY else -request.quantity

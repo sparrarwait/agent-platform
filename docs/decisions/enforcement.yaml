@@ -555,7 +555,7 @@ B128:
     - test_investment.py::test_no_code_path_can_reach_live_trading212
     - test_investment.py::test_the_real_transport_only_speaks_tls_to_the_demo_host
     - test_investment.py::test_trading212_reads_the_account_exactly_in_decimal
-    - test_investment.py::test_trading212_key_is_read_only_until_m2
+    - test_investment.py::test_no_order_is_placed_on_trading212_until_m2
     - test_investment.py::test_trading212_sell_sends_an_exact_negative_quantity
     - test_investment.py::test_trading212_malformed_answers_fail_closed
   review: The adapter's field names come from Trading 212's published API (beta); the first demo run in wave 6a is the contract test.
@@ -789,6 +789,12 @@ B161:
     - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
     - test_platformd.py::test_paging_from_the_oldest_event_misses_none
     - test_execution_agent.py::test_the_remote_journal_reads_everything_and_writes_as_itself_only
+B162:
+  state: built
+  tests:
+    - test_investment.py::test_no_order_is_placed_on_trading212_until_m2
+    - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
+  review: Before M2 starts, a person checks that the pre-trade check and where the key lives (open item 4 in docs/threat-model.md) are settled.
 B175:
   state: built
   tests:

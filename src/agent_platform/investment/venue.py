@@ -70,7 +70,7 @@ class Capabilities:
     supported_order_types: frozenset[OrderType]
     supports_resting_stops: bool
     fractional_quantities: bool
-    places_orders: bool  # False while the key is read-only (Trading 212 until M2)
+    places_orders: bool  # False for Trading 212 until M2 (B162)
 
 
 @dataclass(frozen=True)

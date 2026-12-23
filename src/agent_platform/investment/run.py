@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.venue == "demo":
                 from .trading212 import Trading212Demo  # noqa: PLC0415
 
-                venue = Trading212Demo.from_secret_file(args.secret)  # read-only until M2
+                venue = Trading212Demo.from_secret_file(args.secret)  # places nothing until M2 (B162)
             else:
                 if args.paper_state is None:
                     parser.error("--paper-state is required for --venue paper")
