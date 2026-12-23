@@ -15,7 +15,7 @@
 # test that doesn't exist, or an entry points at a decision that doesn't exist.
 
 B1:
-  state: built
+  state: deployed
   tests: [test_oci_watchman.py::test_arm_instances_fit_the_always_free_allowance]
   review: The Mac is primary compute and OCI stays the watchman, backup site and secret store.
 B2:
@@ -105,7 +105,7 @@ B25:
     - test_oci_network.py::test_no_internet_gateway
     - test_oci_network.py::test_every_subnet_forbids_public_ips
 B26:
-  state: built
+  state: deployed
   tests: [test_repo_hygiene.py::test_no_cloud_identifiers_or_ip_addresses]
 B27:
   state: deployed
@@ -196,6 +196,14 @@ B47:
     - test_identity.py::test_registry_mistakes_are_refused
     - test_identity.py::test_only_execution_can_reach_the_broker
     - test_identity.py::test_revoked_agent_is_locked_out
+B155:
+  state: deployed
+  tests:
+    - test_threats.py::test_every_agent_with_access_has_a_complete_threat_card
+    - test_threats.py::test_an_agent_given_any_access_needs_a_card
+    - test_threats.py::test_new_access_means_going_through_the_card_again
+    - test_threats.py::test_an_agent_cannot_be_live_with_work_left_on_its_card
+  review: A test can't judge an answer. When a card changes, a person reads whether its worst case and accepted risks are still true.
 B48:
   state: deployed
   tests:
@@ -236,7 +244,7 @@ B55:
     - test_models_compare.py::test_remote_endpoints_are_refused
     - test_models_compare.py::test_run_scores_records_and_reports
 B56:
-  state: built
+  state: deployed
   tests:
     - test_host_attest.py::test_remote_login_or_screen_sharing_listening_is_drift
     - test_tailscale_policy.py::test_nothing_can_ssh_to_any_server
@@ -283,7 +291,7 @@ B80:
     - test_secrets_fetch.py::test_a_failed_fetch_keeps_the_last_good_copy
     - test_secrets_fetch.py::test_an_agent_that_loses_broker_access_loses_its_secret
 B81:
-  state: built
+  state: deployed
   tests:
     - test_runtime_requirements.py::test_runtime_requirements_cover_exactly_the_runtime_dependencies
     - test_runtime_requirements.py::test_every_pin_carries_hashes
@@ -458,7 +466,7 @@ B112:
     - test_oci_network.py::test_the_reporting_feed_only_flows_one_way
   review: Proved by the first live load on 22 December 2026, which used the database's resource principal and held the 2 events the Mac sent. ReportingLoadMissed (B144) watches it from then on.
 B113:
-  state: built
+  state: deployed
   tests:
     - test_context.py::test_every_registered_agent_has_a_context_budget
     - test_context.py::test_local_budget_fits_the_served_window
@@ -468,7 +476,7 @@ B113:
     - test_ops_agent.py::test_over_budget_calls_are_not_sent
   review: Every agent must make its model calls through agents/model.py; check this when the next agent is built.
 B114:
-  state: built
+  state: deployed
   tests:
     - test_context.py::test_tool_loops_have_a_turn_cap
     - test_ops_agent.py::test_the_turn_cap_holds_whatever_the_answers_were
@@ -477,14 +485,14 @@ B115:
   state: planned
   review: Not built yet. When the news agent and veto pass are built, add schema tests for claim records and a test that the veto prompt holds no record for a symbol outside the shortlist.
 B116:
-  state: built
+  state: deployed
   tests:
     - test_context.py::test_tool_results_are_bounded
     - test_ops_agent.py::test_every_block_stays_under_the_tool_result_cap
     - test_platformd.py::test_reading_is_bounded_and_says_what_it_left_out
   review: When web fetch is built, add a test with an oversized page.
 B117:
-  state: built
+  state: deployed
   tests:
     - test_context.py::test_stale_and_undated_items_are_left_out
     - test_ops_agent.py::test_the_prompt_is_dated_ordered_and_ends_with_the_question
@@ -494,7 +502,7 @@ B118:
     - test_ops_agent.py::test_a_call_is_recorded_with_its_tokens_cost_and_hash
   review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. Still to build are the long-context cases in config/model-eval.yaml and the budget-fill digest alert.
 B119:
-  state: built
+  state: deployed
   tests:
     - test_ops_agent.py::test_every_prompt_the_agent_uses_exists
     - test_ops_agent.py::test_the_prompt_is_dated_ordered_and_ends_with_the_question

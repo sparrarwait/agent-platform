@@ -139,3 +139,12 @@ def test_a_control_is_deployed_only_when_every_decision_it_cites_is():
     ]}
     cs = compliance.controls(data, {}, {"B1": "deployed", "B2": "built"})
     assert [c.deployed for c in cs] == [False, True, False]
+    assert [compliance._running(c) for c in cs] == ["waiting for B2", "yes", ""]
+
+
+def test_a_met_control_cannot_rest_on_something_not_built():
+    """Six did until 23 Dec 2026, so the report counted trading limits that don't exist as met."""
+    control = {"id": "X:1", "title": "t", "status": "met", "decisions": ["B1"]}
+    for state, wrong in (("planned", True), ("built", False), ("deployed", False)):
+        found = compliance.validate(_map(control), LIVE, ENFORCED, TESTS, today=TODAY, states={"B1": state})
+        assert any("isn't built yet" in p for p in found) is wrong

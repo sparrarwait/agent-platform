@@ -109,9 +109,9 @@ controls:
     note: The README principles and DECISIONS.md are the policy; enforcement.yaml ties each rule to a test.
   - id: CSF:GV.SC-07
     title: Supplier risks are understood, recorded and prioritised
-    status: partial
+    status: review
     decisions: [B20, B42, B52, B81]
-    gap: Dependencies and images are pinned, but there is no single list of suppliers (Oracle, Tailscale, Anthropic, Trading 212, GitHub) with what each can see and what happens if it fails.
+    note: docs/threat-model.md lists each supplier, what it can see and what happens if it fails. Check the list at each yearly standards check, and when a supplier is added.
   - id: CSF:GV.OV-01
     title: Strategy outcomes are reviewed to inform adjustments
     status: review
@@ -146,8 +146,9 @@ controls:
     decisions: [B12, B21]
   - id: CSF:ID.RA-05
     title: Threats, vulnerabilities, likelihoods and impacts are used to prioritise risk responses
-    status: review
-    note: Decisions record threats informally in their reasons. No written threat model exists yet; see AICOP:3.
+    status: met
+    decisions: [B155]
+    note: docs/threat-model.md for the platform, and a card for each agent with access.
   - id: CSF:ID.RA-09
     title: The authenticity and integrity of hardware and software are assessed before use
     status: met
@@ -202,7 +203,7 @@ controls:
     title: Log records are generated and made available for continuous monitoring
     status: partial
     decisions: [B8, B39]
-    gap: Loki and the journal exist; no test proves Envoy or OPA decision logs reach Loki, and OCI audit logs are not pulled anywhere.
+    gap: The Mac's own logs reach Loki. The gateway's refusals stay inside its containers and are lost when those are replaced (docs/threat-model.md, open item 1), and Oracle's audit logs are not pulled anywhere.
   - id: CSF:PR.PS-05
     title: Installation and execution of unauthorised software are prevented
     status: met
@@ -232,18 +233,21 @@ controls:
     decisions: [B30, B41, B45]
   - id: CSF:DE.AE-02
     title: Potentially adverse events are analysed
-    status: partial
-    decisions: [B45]
-    gap: Alerts fire on silence, failed attestation and journal rollback. Nothing yet alerts on policy denials, spend spikes or repeated certificate failures.
+    status: met
+    decisions: [B45, B99, B103]
+    note: Rules cover silence, failed attestation, refusals, spend and certificates that stop rotating; the ops agent looks into urgent ones.
   - id: CSF:DE.AE-06
     title: Information on adverse events is provided to authorised staff and tools
     status: met
     decisions: [B17, B45]
   - id: CSF:RS.MA-01
     title: The incident response plan is executed once an incident is declared
-    status: partial
-    tests: [test_compliance.py::test_security_policy_offers_private_reporting]
-    gap: SECURITY.md covers a leaked credential only. There is no playbook for a compromised agent, the Mac being stolen, or a rogue trade.
+    status: met
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_incident_plan.py::test_the_plan_says_where_to_revoke_every_secret
+      - test_compliance.py::test_security_policy_offers_private_reporting
+    note: docs/incident-plan.md. It has not been used or practised yet.
   - id: CSF:RS.MI-01
     title: Incidents are contained
     status: met
@@ -253,7 +257,7 @@ controls:
     title: The recovery portion of the incident response plan is executed
     status: partial
     decisions: [B58]
-    gap: The watchman rebuilds from cloud-init; the Mac has no written rebuild-and-restore runbook beyond setup day.
+    gap: The watchman rebuilds from cloud-init, and docs/incident-plan.md gives the order for a lost Mac, but rebuilding a whole Mac has never been tried.
   - id: CSF:RC.RP-03
     title: The integrity of backups and other restoration assets is verified
     status: met
@@ -389,8 +393,8 @@ controls:
   - id: SP800-53:AU-6
     title: Audit record review, analysis and reporting
     status: partial
-    decisions: [B45]
-    gap: Same as CSF DE.AE-02; no alert on policy denials or Vault read anomalies.
+    decisions: [B45, B99]
+    gap: Nothing reviews Oracle's audit records, so an unusual Vault read or permission change would go unnoticed.
   - id: SP800-53:AU-9
     title: Protection of audit information
     status: met
@@ -424,7 +428,7 @@ controls:
     title: System recovery and reconstitution
     status: partial
     decisions: [B57, B58]
-    gap: The journal's restore is tested (B132); there is no written rebuild of the whole Mac beyond setup day (see CSF RC.RP-01).
+    gap: The journal's restore is tested (B132); rebuilding the whole Mac has never been tried (see CSF RC.RP-01).
   - id: SP800-53:IA-2
     title: Identification and authentication (organisational users)
     status: review
@@ -439,18 +443,24 @@ controls:
     decisions: [B6, B46, B59, B96]
   - id: SP800-53:IR-4
     title: Incident handling
-    status: partial
+    status: met
     decisions: [B49]
-    tests: [test_compliance.py::test_security_policy_offers_private_reporting]
-    gap: Same as CSF RS.MA-01.
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_compliance.py::test_security_policy_offers_private_reporting
   - id: SP800-53:IR-8
     title: Incident response plan
-    status: gap
-    gap: Write a one-page plan covering a leaked credential, a compromised agent, a stolen Mac and a rogue order, with the kill switch as step one.
+    status: met
+    tests:
+      - test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents
+      - test_incident_plan.py::test_the_plan_says_where_to_revoke_every_secret
+      - test_incident_plan.py::test_the_kill_switch_command_is_the_real_one
+    note: docs/incident-plan.md, practised once a quarter with the restore drill.
   - id: SP800-53:RA-3
     title: Risk assessment
-    status: review
-    note: Decisions carry the risk reasoning; no standalone assessment. See AICOP:3 for the threat model gap.
+    status: met
+    decisions: [B155]
+    note: docs/threat-model.md is the assessment. A card is looked at again whenever its agent's access changes.
   - id: SP800-53:RA-5
     title: Vulnerability monitoring and scanning
     status: met
@@ -518,7 +528,7 @@ controls:
   - id: AIRMF:GV.1
     title: Policies, processes and practices for AI risk are in place and transparent
     status: met
-    decisions: [B62, B90]
+    decisions: [B62, B155]
   - id: AIRMF:GV.2
     title: Accountability structures are in place
     status: met
@@ -544,7 +554,8 @@ controls:
   - id: AIRMF:MP.1
     title: Context is established and understood
     status: met
-    decisions: [B95, B93, B90]
+    decisions: [B62, B155]
+    note: README and DECISIONS.md say what the platform is for and its limits; the threat model says who could be harmed and how.
   - id: AIRMF:MP.2
     title: Categorisation of the AI system is performed
     status: review
@@ -555,9 +566,9 @@ controls:
     decisions: [B50, B53]
   - id: AIRMF:MP.4
     title: Risks and benefits are mapped for all components, including third-party software and data
-    status: partial
-    decisions: [B47, B94]
-    gap: No per-agent note of what can go wrong if its model is wrong or manipulated.
+    status: met
+    decisions: [B47, B155]
+    note: Each agent's card says what goes wrong if its model is wrong or manipulated; the threat model lists the suppliers.
   - id: AIRMF:MP.5
     title: Impacts to individuals, groups, communities, organisations and society are characterised
     status: not_applicable
@@ -584,11 +595,13 @@ controls:
   - id: AIRMF:MG.1
     title: AI risks are prioritised, responded to and managed
     status: met
-    decisions: [B90, B92, B49]
+    decisions: [B49, B50, B155]
+    note: The trading limits (B90, B92) join this when they are built.
   - id: AIRMF:MG.2
     title: Strategies to maximise benefits and minimise negative impacts are planned
     status: met
-    decisions: [B50, B95]
+    decisions: [B50, B84]
+    note: The live account's small stake (B95) joins this when there is one.
   - id: AIRMF:MG.3
     title: Risks and benefits from third-party entities are managed
     status: partial
@@ -596,9 +609,10 @@ controls:
     gap: Same as GV.6 (model weights not pinned by hash).
   - id: AIRMF:MG.4
     title: Risk treatments, including response and recovery, are documented and monitored
-    status: partial
-    decisions: [B49]
-    gap: The kill switch exists; no written AI incident playbook (see SP800-53 IR-8).
+    status: met
+    decisions: [B49, B155]
+    tests: [test_incident_plan.py::test_every_incident_starts_by_stopping_the_agents]
+    note: The threat model lists the treatments and the accepted risks; docs/incident-plan.md is the response.
 
   # --- NIST AI 600-1 Generative AI Profile risks ----------------------------------------
   - id: GENAI:InformationSecurity
@@ -623,7 +637,8 @@ controls:
   - id: GENAI:HumanAIConfiguration
     title: Human-AI configuration (over-reliance, automation bias)
     status: met
-    decisions: [B92, B50, B84]
+    decisions: [B50, B84, B104]
+    note: No agent can act with money yet, and only Chris can turn the kill switch off.
 
   # --- NCSC Cyber Essentials v3.3 -------------------------------------------------------
   - id: CE:FW
@@ -733,17 +748,17 @@ controls:
     decisions: [B7, B49, B48]
   - id: AICOP:3
     title: Evaluate the threats and manage the risks to your AI system
-    status: gap
-    gap: No written threat model for the agents (prompt injection through news and email, a manipulated model, a stolen certificate). Write one before the news and email agents are built.
+    status: met
+    decisions: [B155]
   - id: AICOP:4
     title: Enable human responsibility for AI systems
     status: met
-    decisions: [B92, B84, B50]
+    decisions: [B50, B84, B104]
   - id: AICOP:5
     title: Identify, track and protect your assets
     status: partial
-    decisions: [B47, B53]
-    gap: Model weights and prompts are not inventoried with versions and hashes.
+    decisions: [B47, B53, B119]
+    gap: Each prompt's hash is journalled with every call, but the model weights have no recorded version or hash.
   - id: AICOP:6
     title: Secure your infrastructure
     status: met
@@ -756,8 +771,8 @@ controls:
   - id: AICOP:8
     title: Document your data, models and prompts
     status: partial
-    decisions: [B54, B55]
-    gap: Models are documented; prompts and training-free data sources (news, email) are not yet, as those agents aren't built.
+    decisions: [B54, B55, B119]
+    gap: Models and the ops agent's prompts are documented. Data sources (news, email) follow with the agents that read them.
   - id: AICOP:9
     title: Conduct appropriate testing and evaluation
     status: met
@@ -774,8 +789,8 @@ controls:
   - id: AICOP:12
     title: Monitor your system's behaviour
     status: partial
-    decisions: [B50, B45]
-    gap: Spend is capped, but nothing alerts on an agent's unusual call rate, denials or spend.
+    decisions: [B50, B45, B99]
+    gap: Alerts cover the platform's total spend and refusals, not each agent's own. That starts to matter with a second live agent.
   - id: AICOP:13
     title: Ensure proper data and model disposal
     status: gap

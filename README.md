@@ -44,14 +44,14 @@ controls are running rather than only designed.
 | # | Increment | Status |
 |---|---|---|
 | 0 | Repo foundation: CI security pipeline, decision log, hygiene tests | Done; repository settings applied by hand on 13 Dec 2026, adopted by `infra/github` on setup day |
-| 1 | Mac base: Brewfile, Ansible, hardening, attestation tests ([setup day](docs/mac-setup.md)) | Ready for the Mac |
+| 1 | Mac base: Brewfile, Ansible, hardening, attestation tests ([setup day](docs/mac-setup.md)) | Deployed 22 Dec 2026 |
 | 2 | Private network: Tailscale with ACL tests ([infra/tailscale](infra/tailscale)) | Deployed 22 Dec 2026 |
 | 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Deployed 22 Dec 2026 |
 | 4 | Secrets: Vault as store of record, rotation drill | The Mac reads its secrets from the Vault; rotation drill not started |
-| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Grafana stack, dashboards and Telegram alerts from both hosts running; the ops agent (B103, B104) built, not yet live |
-| 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Code and tests ready; root key created on setup day |
-| 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed by Ansible with rotating certificates; starts on setup day |
-| 8 | Local models: vllm-metal, quantisation comparison | Service, eval cases and harness ready; run on setup day |
+| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Deployed 22 Dec 2026; the ops agent (B103, B104) live since 23 Dec 2026 |
+| 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Deployed 22 Dec 2026 |
+| 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed 22 Dec 2026; carries the ops agent's traffic since 23 Dec 2026 |
+| 8 | Local models: vllm-metal, quantisation comparison | Deployed 22 Dec 2026; 4-bit kept after the comparison |
 | 9 | Backups and restore drill ([restoring](docs/restore.md)) | Deployed 22 Dec 2026; restore drill passed |
 | — | Analytics: DuckDB on the Mac, Parquet snapshots, reporting feed (B85, B110, B111) | DuckDB limits, journal copy and the nightly reporting feed built (B112); strategy sweeps in the reporting database built (B135, B147); snapshots planned |
 | 10 | ServiceNow: traces and evals to the employee instance | Not started |
