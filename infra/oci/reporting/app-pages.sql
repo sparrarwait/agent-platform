@@ -2786,14 +2786,14 @@ p_escape_on_http_output => 'Y' );
 
 l_source := 'pages/p00007-models.apx:442:4:region';
 wwv_flow_imp_page.create_page_plug( p_id=>wwv_imp_util.create_id(5110,wwv_flow_t_varchar2('scores'),null,wwv_flow_imp_page.current_page_id,null),p_page_id=>wwv_flow_imp_page.current_page_id,
-p_plug_name => 'Scores', 
+p_plug_name => 'Scores, best first. Equal scores are settled by the time to answer, then by size', 
 p_plug_source_type => 'NATIVE_SQL_REPORT', 
 p_apexlang_location => 'LOCAL', 
 p_query_type => 'SQL', 
 p_plug_source => wwv_flow_string.join(wwv_flow_t_varchar2(
-'select test, model, score, tokens_a_second, ran_at, note',
+'select test, model, score, seconds_to_answer, tokens_a_second, ran_at, note',
 '  from reporting.app_model_scores',
-' order by test_place, model_place, seq desc')), 
+' order by test_place, test, best')), 
 p_plug_display_sequence => 40, 
 p_plug_display_point => 'BODY', 
 p_plug_new_grid => false, 
@@ -2874,12 +2874,12 @@ p_sum_column => 'N',
 p_escape_on_http_output => 'Y' );
 
 l_source := 'pages/p00007-models.apx:539:8:column';
-wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('TOKENS_A_SECOND','scores'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('scores'),null,wwv_flow_imp_page.current_page_id,null),
-p_column_alias => 'TOKENS_A_SECOND', 
+wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('SECONDS_TO_ANSWER','scores'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('scores'),null,wwv_flow_imp_page.current_page_id,null),
+p_column_alias => 'SECONDS_TO_ANSWER', 
 p_query_column_id => 4, 
 p_derived_column => 'N', 
 p_display_as => 'PLAIN', 
-p_column_heading => 'Tokens a second', 
+p_column_heading => 'Seconds to answer', 
 p_heading_alignment => 'RIGHT', 
 p_column_display_sequence => 4, 
 p_column_alignment => 'RIGHT', 
@@ -2890,15 +2890,15 @@ p_sum_column => 'N',
 p_escape_on_http_output => 'Y' );
 
 l_source := 'pages/p00007-models.apx:555:8:column';
-wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('RAN_AT','scores'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('scores'),null,wwv_flow_imp_page.current_page_id,null),
-p_column_alias => 'RAN_AT', 
+wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('TOKENS_A_SECOND','scores'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('scores'),null,wwv_flow_imp_page.current_page_id,null),
+p_column_alias => 'TOKENS_A_SECOND', 
 p_query_column_id => 5, 
 p_derived_column => 'N', 
 p_display_as => 'PLAIN', 
-p_column_heading => 'Ran', 
-p_heading_alignment => 'LEFT', 
+p_column_heading => 'Tokens a second', 
+p_heading_alignment => 'RIGHT', 
 p_column_display_sequence => 5, 
-p_column_alignment => 'LEFT', 
+p_column_alignment => 'RIGHT', 
 p_use_as_row_header => 'N', 
 p_disable_sort_column => 'Y', 
 p_include_in_export => 'Y', 
@@ -2906,12 +2906,12 @@ p_sum_column => 'N',
 p_escape_on_http_output => 'Y' );
 
 l_source := 'pages/p00007-models.apx:571:8:column';
-wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('NOTE','scores'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('scores'),null,wwv_flow_imp_page.current_page_id,null),
-p_column_alias => 'NOTE', 
+wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('RAN_AT','scores'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('scores'),null,wwv_flow_imp_page.current_page_id,null),
+p_column_alias => 'RAN_AT', 
 p_query_column_id => 6, 
 p_derived_column => 'N', 
 p_display_as => 'PLAIN', 
-p_column_heading => 'Note', 
+p_column_heading => 'Ran', 
 p_heading_alignment => 'LEFT', 
 p_column_display_sequence => 6, 
 p_column_alignment => 'LEFT', 
@@ -2921,7 +2921,23 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:589:4:region';
+l_source := 'pages/p00007-models.apx:587:8:column';
+wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('NOTE','scores'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('scores'),null,wwv_flow_imp_page.current_page_id,null),
+p_column_alias => 'NOTE', 
+p_query_column_id => 7, 
+p_derived_column => 'N', 
+p_display_as => 'PLAIN', 
+p_column_heading => 'Note', 
+p_heading_alignment => 'LEFT', 
+p_column_display_sequence => 7, 
+p_column_alignment => 'LEFT', 
+p_use_as_row_header => 'N', 
+p_disable_sort_column => 'Y', 
+p_include_in_export => 'Y', 
+p_sum_column => 'N', 
+p_escape_on_http_output => 'Y' );
+
+l_source := 'pages/p00007-models.apx:605:4:region';
 wwv_flow_imp_page.create_page_plug( p_id=>wwv_imp_util.create_id(5110,wwv_flow_t_varchar2('tests'),null,wwv_flow_imp_page.current_page_id,null),p_page_id=>wwv_flow_imp_page.current_page_id,
 p_plug_name => 'Where the tests come from', 
 p_plug_source_type => 'NATIVE_SQL_REPORT', 
@@ -2945,7 +2961,7 @@ p_translate_title => case when 'N' = 'Y' then 'N' else 'Y' end,
 p_plug_caching => 'NOCACHE', 
 p_plug_customized => '0' );
 
-l_source := 'pages/p00007-models.apx:589:4:attributes';
+l_source := 'pages/p00007-models.apx:605:4:attributes';
 wwv_flow_imp_page.set_classic_tabform_attributes( p_page_id=>wwv_flow_imp_page.current_page_id,p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('tests'),null,wwv_flow_imp_page.current_page_id,null),
 p_plug_query_num_rows => 50, 
 p_plug_query_row_template => wwv_imp_util.get_reference_id(2580,wwv_flow_t_varchar2('standard'),null,null,'universal-theme',null,8842.261), 
@@ -2962,7 +2978,7 @@ p_plug_query_headings_type => 'COLON_DELMITED_LIST',
 p_csv_output => false, 
 p_prn_output => false );
 
-l_source := 'pages/p00007-models.apx:638:8:column';
+l_source := 'pages/p00007-models.apx:654:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('TEST','tests'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('tests'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'TEST', 
 p_query_column_id => 1, 
@@ -2978,7 +2994,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:654:8:column';
+l_source := 'pages/p00007-models.apx:670:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('MADE','tests'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('tests'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'MADE', 
 p_query_column_id => 2, 
@@ -2994,7 +3010,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:670:8:column';
+l_source := 'pages/p00007-models.apx:686:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('USE','tests'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('tests'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'USE', 
 p_query_column_id => 3, 
@@ -3010,7 +3026,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:686:8:column';
+l_source := 'pages/p00007-models.apx:702:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('WHAT','tests'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('tests'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'WHAT', 
 p_query_column_id => 4, 
@@ -3026,7 +3042,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:702:8:column';
+l_source := 'pages/p00007-models.apx:718:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('ORIGIN','tests'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('tests'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'ORIGIN', 
 p_query_column_id => 5, 
@@ -3042,7 +3058,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:718:8:column';
+l_source := 'pages/p00007-models.apx:734:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('GAP','tests'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('tests'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'GAP', 
 p_query_column_id => 6, 
@@ -3058,7 +3074,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:736:4:region';
+l_source := 'pages/p00007-models.apx:752:4:region';
 wwv_flow_imp_page.create_page_plug( p_id=>wwv_imp_util.create_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),p_page_id=>wwv_flow_imp_page.current_page_id,
 p_plug_name => 'What the model scout found last. Nothing here is tried without a yes from you', 
 p_plug_source_type => 'NATIVE_SQL_REPORT', 
@@ -3082,7 +3098,7 @@ p_translate_title => case when 'N' = 'Y' then 'N' else 'Y' end,
 p_plug_caching => 'NOCACHE', 
 p_plug_customized => '0' );
 
-l_source := 'pages/p00007-models.apx:736:4:attributes';
+l_source := 'pages/p00007-models.apx:752:4:attributes';
 wwv_flow_imp_page.set_classic_tabform_attributes( p_page_id=>wwv_flow_imp_page.current_page_id,p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),
 p_plug_query_num_rows => 50, 
 p_plug_query_row_template => wwv_imp_util.get_reference_id(2580,wwv_flow_t_varchar2('standard'),null,null,'universal-theme',null,8842.261), 
@@ -3099,7 +3115,7 @@ p_plug_query_headings_type => 'COLON_DELMITED_LIST',
 p_csv_output => false, 
 p_prn_output => false );
 
-l_source := 'pages/p00007-models.apx:785:8:column';
+l_source := 'pages/p00007-models.apx:801:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('FOUND','found'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'FOUND', 
 p_query_column_id => 1, 
@@ -3115,7 +3131,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:801:8:column';
+l_source := 'pages/p00007-models.apx:817:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('KIND','found'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'KIND', 
 p_query_column_id => 2, 
@@ -3131,7 +3147,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:817:8:column';
+l_source := 'pages/p00007-models.apx:833:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('SUGGESTED','found'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'SUGGESTED', 
 p_query_column_id => 3, 
@@ -3147,7 +3163,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:833:8:column';
+l_source := 'pages/p00007-models.apx:849:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('FACTS','found'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'FACTS', 
 p_query_column_id => 4, 
@@ -3163,7 +3179,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:849:8:column';
+l_source := 'pages/p00007-models.apx:865:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('ABOUT','found'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'ABOUT', 
 p_query_column_id => 5, 
@@ -3179,7 +3195,7 @@ p_include_in_export => 'Y',
 p_sum_column => 'N', 
 p_escape_on_http_output => 'Y' );
 
-l_source := 'pages/p00007-models.apx:865:8:column';
+l_source := 'pages/p00007-models.apx:881:8:column';
 wwv_flow_imp_page.create_apexlang_report_col( p_id=>wwv_imp_util.create_id(7320,wwv_flow_t_varchar2('LOOKED_ON','found'),null,wwv_flow_imp_page.current_page_id,null),p_region_id=>wwv_imp_util.get_reference_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),
 p_column_alias => 'LOOKED_ON', 
 p_query_column_id => 6, 

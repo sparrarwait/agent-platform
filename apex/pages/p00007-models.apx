@@ -440,16 +440,16 @@ page 7 (
     )
 
     region scores (
-        name: Scores
+        name: Scores, best first. Equal scores are settled by the time to answer, then by size
         type: classicReport
         source {
             location: localDatabase
             type: sqlQuery
             sqlQuery:
                 ```sql
-                select test, model, score, tokens_a_second, ran_at, note
+                select test, model, score, seconds_to_answer, tokens_a_second, ran_at, note
                   from reporting.app_model_scores
-                 order by test_place, model_place, seq desc
+                 order by test_place, test, best
                 ```
         }
         layout {
@@ -536,11 +536,11 @@ page 7 (
             }
         )
 
-        column TOKENS_A_SECOND (
+        column SECONDS_TO_ANSWER (
             reportColumnQueryId: 4
             derivedColumn: N
             heading {
-                heading: Tokens a second
+                heading: Seconds to answer
                 alignment: end
             }
             layout {
@@ -552,15 +552,31 @@ page 7 (
             }
         )
 
-        column RAN_AT (
+        column TOKENS_A_SECOND (
             reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Tokens a second
+                alignment: end
+            }
+            layout {
+                sequence: 5
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column RAN_AT (
+            reportColumnQueryId: 6
             derivedColumn: N
             heading {
                 heading: Ran
                 alignment: start
             }
             layout {
-                sequence: 5
+                sequence: 6
                 columnAlignment: start
             }
             sorting {
@@ -569,14 +585,14 @@ page 7 (
         )
 
         column NOTE (
-            reportColumnQueryId: 6
+            reportColumnQueryId: 7
             derivedColumn: N
             heading {
                 heading: Note
                 alignment: start
             }
             layout {
-                sequence: 6
+                sequence: 7
                 columnAlignment: start
             }
             sorting {

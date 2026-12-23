@@ -310,16 +310,19 @@ CREATE OR REPLACE VIEW reporting.app_model_scores AS
 WITH runs AS (
   SELECT NVL(JSON_VALUE(payload, '$.test'), 'short-questions') AS test, JSON_VALUE(payload, '$.model') AS weights, JSON_VALUE(payload, '$.suite_sha256') AS questions,
          JSON_VALUE(payload, '$.summary.passed' RETURNING NUMBER) AS passed, JSON_VALUE(payload, '$.summary.total' RETURNING NUMBER) AS total,
-         JSON_VALUE(payload, '$.summary.tokens_per_s' RETURNING NUMBER) AS speed, seq, event_at
+         JSON_VALUE(payload, '$.summary.tokens_per_s' RETURNING NUMBER) AS speed,
+         JSON_VALUE(payload, '$.summary.latency_p50_s' RETURNING NUMBER) AS seconds, seq, event_at
     FROM reporting.journal_events WHERE kind = 'model.eval'
   UNION ALL
   SELECT JSON_VALUE(payload, '$.agent') || '-days', JSON_VALUE(payload, '$.model'), NULL,
-         JSON_VALUE(payload, '$.passed' RETURNING NUMBER), JSON_VALUE(payload, '$.total' RETURNING NUMBER), NULL, seq, event_at
+         JSON_VALUE(payload, '$.passed' RETURNING NUMBER), JSON_VALUE(payload, '$.total' RETURNING NUMBER), NULL,
+         (SELECT MEDIAN(c.seconds) FROM JSON_TABLE(payload, '$.cases[*]' COLUMNS (seconds NUMBER PATH '$.seconds')) c), seq, event_at
     FROM reporting.journal_events WHERE kind = 'agent.eval'
   UNION ALL
   -- Claude is asked one case at a time (B174), so its score is its newest answer to each.
-  SELECT 'ops-days', weights, NULL, COUNT(CASE WHEN wrong = 0 THEN 1 END), COUNT(*), NULL, MAX(seq), MAX(event_at)
-    FROM (SELECT JSON_VALUE(payload, '$.model') AS weights, JSON_VALUE(payload, '$.failed.size()' RETURNING NUMBER) AS wrong, seq, event_at,
+  SELECT 'ops-days', weights, NULL, COUNT(CASE WHEN wrong = 0 THEN 1 END), COUNT(*), NULL, MEDIAN(seconds), MAX(seq), MAX(event_at)
+    FROM (SELECT JSON_VALUE(payload, '$.model') AS weights, JSON_VALUE(payload, '$.failed.size()' RETURNING NUMBER) AS wrong,
+                 JSON_VALUE(payload, '$.seconds' RETURNING NUMBER) AS seconds, seq, event_at,
                  ROW_NUMBER() OVER (PARTITION BY JSON_VALUE(payload, '$.model'), JSON_VALUE(payload, '$.case') ORDER BY seq DESC) AS newest
             FROM reporting.journal_events WHERE kind = 'ops.eval')
    WHERE newest = 1
@@ -327,7 +330,10 @@ WITH runs AS (
 newest AS (
   SELECT r.*, ROW_NUMBER() OVER (PARTITION BY test, weights, questions ORDER BY seq DESC) AS place FROM runs r)
 SELECT NVL(m.name, n.weights) AS model, NVL(t.name, n.test) AS test, n.passed || ' of ' || n.total AS score,
-       n.speed AS tokens_a_second, m.id AS model_id, NVL(m.place, 999) AS model_place, NVL(t.place, 999) AS test_place, n.seq,
+       ROUND(n.seconds, 1) AS seconds_to_answer, n.speed AS tokens_a_second, m.size_gb, m.id AS model_id, NVL(t.place, 999) AS test_place, n.seq,
+       -- Best first (B219): the score, then the time to answer, then the size. Scores on older questions don't compare, so they go last.
+       ROW_NUMBER() OVER (PARTITION BY n.test ORDER BY CASE WHEN n.questions != t.questions THEN 1 ELSE 0 END,
+                          n.passed / NULLIF(n.total, 0) DESC NULLS LAST, n.seconds NULLS LAST, m.size_gb NULLS LAST, n.seq DESC) AS best,
        TO_CHAR(TO_TIMESTAMP_TZ(n.event_at, 'YYYY-MM-DD"T"HH24:MI:SS.FFTZH:TZM') AT TIME ZONE 'Europe/London', 'DD Mon YYYY, HH24:MI') AS ran_at,
        CASE WHEN n.questions != t.questions THEN 'Older questions, so it doesn''t compare with later scores' END AS note
   FROM newest n

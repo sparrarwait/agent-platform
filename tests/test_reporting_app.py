@@ -49,6 +49,9 @@ def test_the_model_registry_reaches_the_app_without_typed_scores():
         assert f"$.{name}[*]" in SQL
     scores = SQL.split("VIEW reporting.app_model_scores", 1)[1].split(";", 1)[0]
     assert all(f"kind = '{kind}'" in scores for kind in ("model.eval", "agent.eval", "ops.eval"))
+    # Equal scores are settled by the time to answer, then by size (B219).
+    assert re.search(r"n\.passed / .*?DESC.*?n\.seconds.*?m\.size_gb.*?AS best", scores, re.S)
+    assert "order by test_place, test, best" in (ROOT / "apex/pages/p00007-models.apx").read_text()
 
 
 def test_every_strategy_card_is_complete_and_names_real_decisions():
