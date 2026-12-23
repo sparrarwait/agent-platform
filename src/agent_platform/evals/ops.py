@@ -238,17 +238,24 @@ def mark(case: Case, world: Replay, limits: context.Limits) -> list[str]:
     return wrong
 
 
-def run_case(case: Case, route: str, backend: Backend, limits: context.Limits, budget_usd: float, prompts: Path,
-             clock: Callable[[], float] = time.monotonic) -> Result:
-    start = clock()
+def run_with_calls(case: Case, route: str, backend: Backend, limits: context.Limits, budget_usd: float, prompts: Path,
+                   clock: Callable[[], float] = time.monotonic) -> tuple[Result, list[dict[str, Any]]]:
+    """The result, and what each model call used."""
+    start, calls = clock(), []
     try:
         world = play(case, route, backend, limits, budget_usd, prompts)
+        calls = world.recorded("ops.model_call")
         failed, answer = mark(case, world, limits), (world.answers or [""])[-1]
     except ModelGone:
         raise
     except Exception as exc:  # noqa: BLE001 - an agent that crashes fails the case, not the run
         failed, answer = [f"crashed: {type(exc).__name__}: {exc}"], ""
-    return Result(case.id, case.sha256, tuple(failed), answer[:MOST_ANSWER], round(clock() - start, 1))
+    return Result(case.id, case.sha256, tuple(failed), answer[:MOST_ANSWER], round(clock() - start, 1)), calls
+
+
+def run_case(case: Case, route: str, backend: Backend, limits: context.Limits, budget_usd: float,
+             prompts: Path) -> Result:
+    return run_with_calls(case, route, backend, limits, budget_usd, prompts)[0]
 
 
 # --- a whole run -------------------------------------------------------------------------------------------
@@ -283,9 +290,16 @@ def gauges(event: dict[str, Any], now: datetime) -> list[textfile.Gauge]:
         textfile.Gauge("platform_agent_eval_cases", "Test cases in the last run.", event["total"], labels),
         textfile.Gauge("platform_agent_eval_slipped", "Cases that used to pass and failed twice running.",
                        len(event["slipped"]), labels),
-        textfile.Gauge("platform_agent_eval_last_run_timestamp_seconds", "Last run that was scored.",
-                       now.timestamp(), labels),
+        # Only for a test that runs every night: Claude's age would raise AgentEvalMissed (B174).
+        *([textfile.Gauge("platform_agent_eval_last_run_timestamp_seconds", "Last run that was scored.",
+                          now.timestamp(), labels)] if event["route"] == "local" else []),
     ]
+
+
+def all_gauges(event: dict[str, Any], claude: dict[str, Any] | None, now: datetime) -> list[textfile.Gauge]:
+    """Both models' scores, with each metric's series together as the text format wants."""
+    both = [g for e in (event, claude) if e for g in gauges(e, now)]
+    return sorted(both, key=lambda g: g.name)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -297,6 +311,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--journal", type=Path, help="record the run here")
     parser.add_argument("--textfile-dir", type=Path, help="leave the score here for Prometheus")
     args = parser.parse_args(argv)
+    from agent_platform.evals import claude  # noqa: PLC0415 - it needs this module first
+
     now = datetime.now(UTC)
     at = now.isoformat(timespec="seconds")
     try:
@@ -315,12 +331,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.journal:
             with Journal(args.journal) as journal:
                 slips = slipped(results, "local", [e.payload for e in journal.events(kind=KIND) if e.actor == ACTOR])
+                asked = [e.payload for e in journal.events(kind="ops.eval") if e.actor == propose.OPS]
                 event = payload(results, "local", weights, args.prompts, slips)
                 journal.append(ACTOR, KIND, event)
                 if picked := propose.propose(journal, now):
                     print(f"{at} picked {picked} real runs that would make good test cases (B173)")
             if args.textfile_dir:
-                textfile.write(args.textfile_dir, "agent_eval_ops.prom", gauges(event, now))
+                textfile.write(args.textfile_dir, "agent_eval_ops.prom", all_gauges(event, claude.score(cases, asked), now))
     except (CaseError, ModelGone, JournalError, OSError, KeyError, ValueError) as exc:
         print(f"{at} FAIL  not scored: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

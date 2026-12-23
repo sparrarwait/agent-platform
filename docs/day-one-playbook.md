@@ -131,7 +131,7 @@ build.
 | | 4.4 Dashboards and appliance metrics | B100, B101 | deployed |
 | | 4.5 `ops` agent | B47, B103, B104, B150, B151 | deployed |
 | | 4.6 Hourly log check and causes for smaller alerts | B152, B153 | planned |
-| | 4.7 Test cases for `ops` | B170 to B173 | built |
+| | 4.7 Test cases for `ops` | B170 to B174 | built |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59, B155 | built |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131 | built |

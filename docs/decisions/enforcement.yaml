@@ -738,6 +738,16 @@ B173:
     - test_eval_propose.py::test_a_pick_is_made_once_a_week_and_never_repeats_a_run
     - test_eval_propose.py::test_a_real_run_becomes_a_case_the_test_can_load_and_replay
   review: A person checks that no private detail is in a new case before it is merged.
+B174:
+  state: built
+  tests:
+    - test_eval_claude.py::test_each_urgent_alert_case_is_asked_once_one_at_a_time
+    - test_eval_claude.py::test_a_changed_case_prompt_or_model_is_asked_again
+    - test_eval_claude.py::test_it_stops_at_25_cents_in_30_days_whatever_the_calls_cost
+    - test_eval_claude.py::test_its_spend_counts_towards_ops_own_dollar
+    - test_eval_claude.py::test_a_real_urgent_alert_comes_first
+    - test_eval_claude.py::test_the_test_can_reach_nothing_but_claude
+  review: The first run on the Mac proves it with the real Claude and shows what it really costs.
 B154:
   state: deployed
   review: A person checks, at each weekly decision review, that no merged pull request changed a live system or held a decision Chris hadn't agreed.

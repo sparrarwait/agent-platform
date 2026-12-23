@@ -424,6 +424,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
 # LiteLLM's bundled price list is older than these models. Without a price it counts a call as
 # free, so the monthly cap would never trip. It normally downloads a newer list when it starts;
 # these make the cap work even when that download fails. Update them with the model names.
+CLAUDE_SONNET = "anthropic/claude-sonnet-5-5"
 CLAUDE_SONNET_PRICES = {
     "input_cost_per_token": 2e-06,
     "output_cost_per_token": 1e-05,
@@ -457,7 +458,7 @@ def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str
             {
                 "model_name": "claude-sonnet",
                 "litellm_params": {
-                    "model": "anthropic/claude-sonnet-5-5", "api_key": "os.environ/ANTHROPIC_API_KEY",
+                    "model": CLAUDE_SONNET, "api_key": "os.environ/ANTHROPIC_API_KEY",
                     **CLAUDE_SONNET_PRICES,
                 },
             },

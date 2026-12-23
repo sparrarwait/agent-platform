@@ -384,8 +384,8 @@ groups:
         annotations:
           summary: "The {{ $labels.agent }} agent gets answers wrong that it used to get right"
           description: >-
-            {{ $value }} test cases that the {{ $labels.model }} model usually passes went wrong on
-            the last two nights. The reasons are in the journal's newest agent.eval event.
+            {{ $value }} test cases that the {{ $labels.model }} model used to pass now go wrong. The
+            reasons are in the journal's newest agent.eval event, or ops.eval for Claude.
 
       - alert: AgentEvalMissed
         expr: time() - platform_agent_eval_last_run_timestamp_seconds > 3 * 86400

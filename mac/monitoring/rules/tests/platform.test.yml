@@ -390,4 +390,4 @@ tests:
           - exp_labels: {tier: digest, decision: B172, job: mac, agent: ops, model: local}
             exp_annotations:
               summary: The ops agent gets answers wrong that it used to get right
-              description: 2 test cases that the local model usually passes went wrong on the last two nights. The reasons are in the journal's newest agent.eval event.
+              description: 2 test cases that the local model used to pass now go wrong. The reasons are in the journal's newest agent.eval event, or ops.eval for Claude.

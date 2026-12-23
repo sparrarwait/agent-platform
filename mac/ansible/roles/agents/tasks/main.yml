@@ -32,6 +32,7 @@
     - { src: src/agent_platform, dest: runtime/lib/ }
     - { src: prompts, dest: runtime/ }
     - { src: config/context.yaml, dest: runtime/config/ }
+    - { src: config/ops-eval.yaml, dest: runtime/config/ }
     - { src: mac/agents/compose.yaml, dest: ./ }
   become: true
 
