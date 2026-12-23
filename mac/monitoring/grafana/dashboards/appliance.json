@@ -545,7 +545,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (model) (increase(litellm_spend_metric_total[1h]))",
+          "expr": "sum by (model) (increase(litellm_spend_metric_total[1h]) + ((min_over_time(litellm_spend_metric_total[1h]) unless last_over_time(litellm_spend_metric_total[1h] offset 1h)) or 0 * min_over_time(litellm_spend_metric_total[1h])))",
           "legendFormat": "{{model}}"
         }
       ],
@@ -582,8 +582,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Model requests",
-      "description": "Requests through LiteLLM, by model.",
+      "title": "Model requests, per hour",
+      "description": "Requests through LiteLLM in each hour, by model.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -595,13 +595,13 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (model) (rate(litellm_requests_metric_total[5m]))",
+          "expr": "sum by (model) (increase(litellm_requests_metric_total[1h]) + ((min_over_time(litellm_requests_metric_total[1h]) unless last_over_time(litellm_requests_metric_total[1h] offset 1h)) or 0 * min_over_time(litellm_requests_metric_total[1h])))",
           "legendFormat": "{{model}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "short",
           "min": 0,
           "custom": {
             "lineWidth": 2,

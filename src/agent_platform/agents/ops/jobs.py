@@ -21,6 +21,7 @@ from agent_platform.agents.model import Block, ModelRefused, Models
 from agent_platform.agents.ops import evidence
 
 UK = ZoneInfo("Europe/London")
+ALL_NORMAL = "The measurements look normal."  # what prompts/ops/digest.md has it say on a quiet day
 DIGEST_HOUR = 7
 DRIFT_WEEKDAY = 0  # Monday
 TRIAGE_MODEL = "claude-sonnet"
@@ -217,6 +218,8 @@ class Ops:
             text, model = self.models().ask("local", job, blocks, question, now), "local"
         except (ModelRefused, ApplianceError) as exc:
             text, model = f"The local model couldn't write this ({exc}). The facts are below.", None
+        if text != ALL_NORMAL:  # its first real digest listed faults, and still ended with this
+            text = text.replace(ALL_NORMAL, "").strip()
         self.appliance.record(f"ops.{job}", {
             "text": (opening + text)[:4000], "model": model, "facts": "\n\n".join(b.render() for b in blocks)[:12000]})
         self.log(f"wrote the {job}")

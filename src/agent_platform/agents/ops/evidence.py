@@ -6,6 +6,7 @@ dated block, short by construction, and says how much it left out.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
@@ -16,6 +17,7 @@ from agent_platform.agents.model import Block
 MAX_LOG_LINES = 25
 MAX_LINE = 160
 MAX_ROWS = 25
+MAX_KINDS = 12  # of error in the digest
 
 # Alloy names each stream by the file inside its container (config.alloy).
 LOGS = "/host/log"
@@ -55,15 +57,24 @@ def _gigabytes(v: float) -> str:
     return f"{v / 1e9:.1f} GB"
 
 
+def _counted(metric: str, days: int, ago: int = 0) -> str:
+    """How much a LiteLLM counter grew. increase() misses what a series already held when it first
+    appeared, which is its first call, so that is added (as in rules/platform.yml)."""
+    span = f"{metric}[{days}d]" + (f" offset {ago}d" if ago else "")
+    first = f"min_over_time({span})"
+    return (f"sum(increase({span}) + (({first} unless last_over_time({metric}[1h] offset {days + ago}d)) "
+            f"or 0 * {first}))")
+
+
 Row = tuple[str, str, Callable[[float], str]]
 
 HEALTH: tuple[Row, ...] = (
     ("Mac disk used", "platform:mac_data_volume_used:ratio", _percent),
     ("Mac swap used", 'sum(node_memory_swap_used_bytes{job="mac"})', _gigabytes),
     ("Scrape targets down now", "count(up == 0) or vector(0)", _number),
-    ("Claude spend, last 24 hours", "sum(increase(litellm_spend_metric_total[24h]))", _dollars),
+    ("Claude spend, last 24 hours", _counted("litellm_spend_metric_total", 1), _dollars),
     ("Claude spend, last 30 days (cap $5)", "platform:claude_spend_usd:30d", _dollars),
-    ("Model requests, last 24 hours", "sum(increase(litellm_requests_metric_total[24h]))", _number),
+    ("Model requests, last 24 hours", _counted("litellm_requests_metric_total", 1), _number),
     ("Requests the gateway refused, last 24 hours", "sum(increase(envoy_http_ext_authz_denied[24h]))", _number),
     ("Time since the last journal backup", "time() - max(platform_backup_last_success_timestamp_seconds)", _hours),
     ("Time since the last reporting copy", "time() - max(platform_reporting_push_last_success_timestamp_seconds)", _hours),
@@ -76,8 +87,8 @@ HEALTH: tuple[Row, ...] = (
 WEEK: tuple[Row, ...] = (
     ("Disk used now", "platform:mac_data_volume_used:ratio", _percent),
     ("Disk used a week ago", "platform:mac_data_volume_used:ratio offset 7d", _percent),
-    ("Claude spend, last 7 days", "sum(increase(litellm_spend_metric_total[7d]))", _dollars),
-    ("Claude spend, the 7 days before", "sum(increase(litellm_spend_metric_total[7d] offset 7d))", _dollars),
+    ("Claude spend, last 7 days", _counted("litellm_spend_metric_total", 7), _dollars),
+    ("Claude spend, the 7 days before", _counted("litellm_spend_metric_total", 7, ago=7), _dollars),
     ("Longest the gateway's certificate went without renewal (20 to 30 minutes is normal, 60 is too long)",
      'max_over_time((time() - max(platform_certificate_newest_issued_timestamp_seconds{kind="appliance"}))[7d:5m])', _hours),
     ("Most swap used at once", 'max_over_time(sum(node_memory_swap_used_bytes{job="mac"})[7d:5m])', _gigabytes),
@@ -139,11 +150,26 @@ def waiting(alerts: list[dict[str, Any]], now: datetime) -> Block:
     return Block("Alerts firing now", now, _rows(lines, "None."))
 
 
+_LINE_TIME = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)\s*")
+
+
 def error_counts(appliance: Appliance, now: datetime) -> Block:
     lines = appliance.logs(f'{{host="mac"}} {ERRORS} {NOT_OURS}', now - timedelta(hours=24), now, 500)
-    recent = [f"{at:%H:%M} {line.strip()[:MAX_LINE]}" for at, line in lines[-12:]]
+    # Lines that differ only in their numbers are one kind. Listed one by one, a job failing every
+    # five minutes filled the list, and the model took the oldest line shown for the start.
+    kinds: dict[str, tuple[int, datetime, datetime, str]] = {}
+    for at, line in lines:
+        line = _LINE_TIME.sub("", line.strip())
+        key = re.sub(r"[0-9a-f]*[0-9][0-9a-f]*", "#", line)
+        count, first, _, _ = kinds.get(key, (0, at, at, ""))
+        kinds[key] = (count + 1, first, at, line[:MAX_LINE])
+    newest = sorted(kinds.values(), key=lambda k: k[2], reverse=True)
+    shown = [(f"- {count} times, first {first:%d %b %H:%M}, last {last:%d %b %H:%M}: " if count > 1
+              else f"- once, {last:%d %b %H:%M}: ") + line for count, first, last, line in newest[:MAX_KINDS]]
+    if len(newest) > MAX_KINDS:
+        shown.append(f"[{len(newest) - MAX_KINDS} older kinds left out]")
     many = "500 or more" if len(lines) >= 500 else str(len(lines))
-    text = f"{many} log lines mention an error or a refusal. The newest {len(recent)}:\n" + "\n".join(recent)
+    text = f"{many} log lines mention an error or a refusal, of {len(newest)} kinds:\n" + "\n".join(shown)
     return Block("Errors in the logs, last 24 hours", now, text if lines else "None.")
 
 

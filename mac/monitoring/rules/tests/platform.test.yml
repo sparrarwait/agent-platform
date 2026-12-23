@@ -184,6 +184,42 @@ tests:
               summary: Claude spend over 75% of the $5 cap
               description: Claude spend counted by LiteLLM over 30 days has passed $3.75 of the $5 monthly cap (B50). The amount is on the Appliance and spend dashboard.
 
+  - name: a series that first appears holding a call's cost counts in full
+    interval: 1m
+    input_series:
+      # The first call cost $4, and LiteLLM had no series before it. Another client then adds $1.
+      - series: 'litellm_spend_metric_total{job="litellm", model="claude-sonnet", client_ip="a"}'
+        values: '_x10 4+0x50'
+      - series: 'litellm_spend_metric_total{job="litellm", model="claude-sonnet", client_ip="b"}'
+        values: '_x20 1+0x40'
+    promql_expr_test:
+      - expr: platform:claude_spend_usd:30d
+        eval_time: 55m
+        exp_samples: [{labels: 'platform:claude_spend_usd:30d', value: 5}]
+
+  - name: refusals count, but not while the kill switch is on or in the hour after
+    interval: 1m
+    input_series:
+      # Nothing for an hour, then one refusal a minute.
+      - series: 'envoy_http_ext_authz_denied{job="envoy"}'
+        values: '0x60 1+1x300'
+      - series: 'platform_killswitch_engaged{job="mac", by="unknown"}'
+        values: '0x60 1x120 0x180'
+    alert_rule_test:
+      - eval_time: 170m
+        alertname: EnvoyRefusalsHigh
+        exp_alerts: []
+      - eval_time: 230m
+        alertname: EnvoyRefusalsHigh
+        exp_alerts: []
+      - eval_time: 270m
+        alertname: EnvoyRefusalsHigh
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99}
+            exp_annotations:
+              summary: OPA refusals well above their weekly baseline
+              description: OPA has refused over 20 requests in the last hour, more than three times its weekly rate. An agent may be trying routes it is not allowed.
+
   # --- B99/B122: certificates ---------------------------------------------------------------
   - name: a stale appliance certificate is urgent at any time
     interval: 1m

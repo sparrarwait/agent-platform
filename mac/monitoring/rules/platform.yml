@@ -17,9 +17,20 @@ groups:
   - name: platform-recording
     rules:
       # Claude spend over the same 30 days LiteLLM's own budget uses (B50, budget_duration
-      # 30d). increase() copes with the counter resetting when LiteLLM restarts.
+      # 30d). increase() copes with the counter resetting when LiteLLM restarts, but it only
+      # counts rises after a series' first sample, and LiteLLM's series first appear already
+      # holding the cost of their first call. So a series that wasn't there when the window
+      # began also counts for the value it started with.
       - record: platform:claude_spend_usd:30d
-        expr: sum(increase(litellm_spend_metric_total[30d]))
+        expr: |
+          sum(
+            increase(litellm_spend_metric_total[30d])
+            + (
+              (min_over_time(litellm_spend_metric_total[30d])
+                unless last_over_time(litellm_spend_metric_total[1h] offset 30d))
+              or 0 * min_over_time(litellm_spend_metric_total[30d])
+            )
+          )
 
       # The Mac's data volume: macOS keeps everything written to it under this mount point.
       - record: platform:mac_data_volume_used:ratio
@@ -343,11 +354,15 @@ groups:
       # --- the appliance's refusals (B7) ----------------------------------------------------
       - alert: EnvoyRefusalsHigh
         # More than 20 refusals in the last hour, and over three times the weekly rate.
-        # Held back while the kill switch is engaged, when every request is refused.
+        # Not while the kill switch is engaged, when every request is refused (the ops agent
+        # alone asks once a minute), nor in the hour after, which still counts those refusals.
         expr: |
-          sum(increase(envoy_http_ext_authz_denied[1h])) > 20
-          and
-          sum(rate(envoy_http_ext_authz_denied[1h])) > 3 * sum(rate(envoy_http_ext_authz_denied[1w]))
+          (
+            sum(increase(envoy_http_ext_authz_denied[1h])) > 20
+            and
+            sum(rate(envoy_http_ext_authz_denied[1h])) > 3 * sum(rate(envoy_http_ext_authz_denied[1w]))
+          )
+          unless on () max(max_over_time(platform_killswitch_engaged[1h])) == 1
         for: 15m
         labels:
           tier: digest

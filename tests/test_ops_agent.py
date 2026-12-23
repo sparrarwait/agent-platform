@@ -383,6 +383,26 @@ def test_the_digest_opens_with_the_alerts_whatever_the_model_says(world):
     assert "DiskNearlyFull (urgent): fired for about 30 minutes in all, still firing" in digest["facts"]
 
 
+def test_the_digest_never_calls_faults_normal(world):
+    world.answers["local"] = "634 requests were refused.\n\nThe measurements look normal."
+    ops(world).digest([], NOW)
+    world.answers["local"] = "The measurements look normal."
+    ops(world).digest([], NOW)
+    first, quiet = (d["text"].split("\n\n", 1)[1] for d in world.kinds("ops.digest"))
+    assert first == "634 requests were refused." and quiet == "The measurements look normal."
+
+
+def test_a_repeating_error_is_one_line_with_its_true_start(world):
+    start = NOW - timedelta(hours=10)
+    lines = [(at := start + timedelta(minutes=5 * i), f"{at.isoformat()} FAIL  use: refused: 00942. table does not exist")
+             for i in range(100)]
+    world.logs = lambda *_: [*lines, (NOW, "Traceback: something else")]
+    block = evidence.error_counts(world, NOW).text
+    assert "101 log lines mention an error or a refusal, of 2 kinds" in block
+    assert "- 100 times, first 22 Dec 23:00, last 23 Dec 07:15: FAIL  use: refused: 00942." in block
+    assert "- once, 23 Dec 09:00: Traceback" in block
+
+
 def test_a_failed_model_still_leaves_a_digest(world):
     world.down.add("local")
     ops(world).tick()
