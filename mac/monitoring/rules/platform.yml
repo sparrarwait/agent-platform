@@ -372,3 +372,28 @@ groups:
           description: >-
             OPA has refused over 20 requests in the last hour, more than three times its
             weekly rate. An agent may be trying routes it is not allowed.
+
+      # --- the agents' own tests (B172) -----------------------------------------------------
+      # Scored by plain code each night. Neither rule needs a model or an agent to be running.
+      - alert: AgentEvalSlipped
+        expr: platform_agent_eval_slipped > 0
+        labels:
+          tier: digest
+          decision: B172
+        annotations:
+          summary: "The {{ $labels.agent }} agent gets answers wrong that it used to get right"
+          description: >-
+            {{ $value }} test cases that the {{ $labels.model }} model usually passes went wrong on
+            the last two nights. The reasons are in the journal's newest agent.eval event.
+
+      - alert: AgentEvalMissed
+        expr: time() - platform_agent_eval_last_run_timestamp_seconds > 3 * 86400
+        for: 10m
+        labels:
+          tier: digest
+          decision: B172
+        annotations:
+          summary: "The {{ $labels.agent }} agent has not been tested for 3 days"
+          description: >-
+            The nightly test has not been scored. The reason is in
+            /var/log/agent-platform/eval-ops.log.

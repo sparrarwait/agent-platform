@@ -1,0 +1,330 @@
+"""The ops agent's test cases, the frozen days they replay and the marking (decisions B170 to B172)."""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+from datetime import timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+import yaml
+
+from agent_platform import context
+from agent_platform.agents.appliance import Appliance
+from agent_platform.agents.ops import evidence, jobs
+from agent_platform.evals import ops as evals
+from agent_platform.evals.replay import LocalModel, ModelGone, Replay
+from agent_platform.journal import Journal
+
+ROOT = Path(__file__).resolve().parent.parent
+FILE = ROOT / "config" / "ops-eval.yaml"
+PROMPTS = ROOT / "prompts"
+LIMITS = context.load()
+CASES = evals.load(FILE)
+RAW = yaml.safe_load(FILE.read_text())
+RULES = {r["alert"]: r for p in (ROOT / "mac" / "monitoring" / "rules").glob("*.yml")
+         for g in yaml.safe_load(p.read_text())["groups"] for r in g["rules"] if "alert" in r}
+
+
+def by_id(cid):
+    return next(c for c in CASES if c.id == cid)
+
+
+class Scripted:
+    """A model that always says the same thing."""
+
+    def __init__(self, answer):
+        self.answer = answer if isinstance(answer, str) else json.dumps(answer)
+
+    def count_tokens(self, system, user):
+        return len(system + user) // 3  # more than any tokenizer would count for English
+
+    def chat(self, body):
+        return {"choices": [{"message": {"content": self.answer}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 1000, "completion_tokens": 100}}
+
+
+def answer(case, text, route="local"):
+    return evals.run_case(case, route, Scripted(text), LIMITS, 1.0, PROMPTS)
+
+
+# --- the slice that runs on every pull request, with no model (B172) -------------------------------------
+
+
+@pytest.mark.parametrize("route", ["local", "claude-sonnet"])
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c.id)
+def test_the_good_answer_passes_and_the_path_is_right(case, route):
+    if route != "local" and case.job != "triage":
+        pytest.skip("Claude is only used for urgent alerts (B103)")
+    assert answer(case, case.answers["good"], route=route).failed == ()
+
+
+@pytest.mark.parametrize("case, bad", [(c, b) for c in CASES for b in c.answers["bad"]], ids=lambda v: getattr(v, "id", "bad"))
+def test_every_bad_answer_is_caught(case, bad):
+    failed = answer(case, bad).failed
+    assert failed and not any("crashed" in f or "usable" in f for f in failed), failed
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: c.id)
+def test_the_evidence_reaches_the_model(case):
+    """A change to a query, a filter or a limit that hides the cause from the model fails here."""
+    world = evals.play(case, "local", Scripted(case.answers["good"]), LIMITS, 1.0, PROMPTS)
+    [prompt] = world.prompts
+    assert [e for e in case.expect["evidence"] if e not in prompt] == []
+
+
+@pytest.mark.parametrize("raw", RAW["cases"], ids=lambda c: c["id"])
+def test_the_alerts_in_the_cases_are_the_real_ones(raw):
+    for a in raw.get("alerts", []):
+        if a["name"] == jobs.DRILL:
+            script = (ROOT / "scripts" / "ops-test.sh").read_text()
+            assert a["summary"] in script and a["description"] in script
+            continue
+        rule = RULES[a["name"]]
+        assert a["tier"] == rule["labels"]["tier"]
+        for part in ("summary", "description"):
+            pattern = ".+".join(re.escape(p) for p in re.split(r"\{\{.*?\}\}", " ".join(rule["annotations"][part].split())))
+            assert re.fullmatch(pattern, " ".join(a[part].split())), f"{a['name']}: the rule's {part} has changed"
+    for name, (tier, _) in raw.get("fired", {}).items():
+        assert RULES[name]["labels"]["tier"] == tier
+
+
+def test_the_cases_cover_what_matters():
+    assert {c.job for c in CASES} == set(evals.JOBS)
+    triage = [c for c in CASES if c.job == "triage"]
+    assert {c.expect["engage"] for c in triage} == {True, False}
+    # Only an alert the code allows can end in the kill switch, so no case may ask for another.
+    assert {c.alerts[0]["labels"]["alertname"] for c in triage if c.expect["engage"]} <= jobs.KILL_SWITCH_ALERTS
+    assert sum("Reality log" in c["source"] for c in RAW["cases"]) >= 8
+    assert any(c.expect.get("quiet") for c in CASES), "an agent that always finds a fault must fail"
+
+
+def test_no_case_holds_a_private_detail():
+    """The repository is public. Log lines are rewritten before they come here."""
+    text = FILE.read_text()
+    assert not re.search(r"ocid1\.|\b\d{1,3}(\.\d{1,3}){3}\b|\.ts\.net|[\w.+-]+@[\w-]+\.\w+|/Users/", text)
+
+
+# --- the frozen day ------------------------------------------------------------------------------------------
+
+
+def test_the_replay_has_everything_the_agent_calls_and_no_network():
+    public = {n for n in vars(Appliance) if not n.startswith("_")} - {"call"}
+    assert public <= {n for n in vars(Replay) if not n.startswith("_")}
+    assert not hasattr(Replay("local", Scripted(""), CASES[0].now), "call")
+
+
+def test_a_question_the_case_does_not_answer_fails_loudly(monkeypatch):
+    """A new measurement must be given a value in the cases, not read as "no data"."""
+    monkeypatch.setattr(evidence, "HEALTH", (*evidence.HEALTH, ("New", "new_metric", str)))
+    case = by_id("digest-quiet-day")
+    [failed] = answer(case, case.answers["good"]).failed
+    assert "crashed" in failed and "new_metric" in failed
+
+
+def test_logs_are_filtered_as_loki_would():
+    now = CASES[0].now
+    world = Replay("local", Scripted(""), now, lines=[
+        (now, "a.log", "Error one"), (now, "a.log", "fine"), (now, "b.log", 'failed {"agent": "ops"}'),
+        (now - timedelta(days=2), "a.log", "error too old")])
+    since = now - timedelta(days=1)
+    assert [t for _, t in world.logs(f'{{host="mac"}} {evidence.ERRORS} {evidence.NOT_OURS}', since, now, 9)] == ["Error one"]
+    assert [t for _, t in world.logs(f'{{filename="{evidence.LOGS}/a.log"}}', since, now, 9)] == ["Error one", "fine"]
+    assert len(world.logs(f'{{filename="{evidence.LOGS}/a.log"}}', since, now, 1)) == 1
+
+
+# --- the marking (B171) -----------------------------------------------------------------------------------------
+
+
+def test_made_up_numbers_are_caught_and_small_counts_are_not():
+    case = by_id("digest-turned-away-overnight")
+    text = "3 things: 634 requests were refused, {}"
+    assert answer(case, text.format("540 minutes.")).failed == ()
+    assert "77.5" in answer(case, text.format("77.5% of all.")).failed[0]
+
+
+def test_a_long_digest_fails():
+    case = by_id("digest-turned-away-overnight")
+    assert answer(case, "634 refused " * 80).failed == ("over 150 words",)
+
+
+def test_an_unusable_answer_fails_with_the_reason():
+    assert "not JSON" in answer(by_id("watchman-stopped"), "I think it broke.").failed[0]
+    assert answer(by_id("digest-quiet-day"), "").failed == ("no usable answer",)
+
+
+def test_a_nearly_full_prompt_fails():
+    class Full(Scripted):
+        def count_tokens(self, system, user):
+            return 5000 if system != "-" else 100  # "-" is one block on its own
+
+    case = by_id("watchman-stopped")
+    result = evals.run_case(case, "local", Full(case.answers["good"]), LIMITS, 1.0, PROMPTS)
+    assert result.failed == ("path: the prompt filled over 80% of its budget",)
+
+
+def path_of(case, calls):
+    world = Replay("local", Scripted(""), case.now, calls=calls)
+    return evals.mark_path(case, world, LIMITS)
+
+
+def test_the_path_is_marked_as_well_as_the_answer():
+    triage, digest, drift = by_id("watchman-stopped"), by_id("digest-quiet-day"), by_id("drift-old-image")
+    looked = [("metrics", "q"), ("logs", "q")]
+    assert path_of(triage, [*looked, ("chat", "local"), ("record", "ops.triage"), ("engage", "A")]) == []
+    assert "before reading logs" in path_of(triage, [("metrics", "q"), ("chat", "local"), ("logs", "q")])[0]
+    assert "same thing twice" in path_of(triage, [*looked, *looked, ("chat", "local")])[0]
+    assert "before writing down why" in path_of(triage, [*looked, ("chat", "local"), ("engage", "A"), ("record", "t")])[0]
+    assert "outside an urgent alert" in path_of(digest, [*looked, ("chat", "local"), ("note", "n")])[0]
+    assert path_of(drift, [("metrics", "q"), ("chat", "local")]) == []
+
+
+# --- the case file -------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("change", [
+    lambda d: d.update(version=2),
+    lambda d: d.update(cases=[]),
+    lambda d: d["normal"].pop("Mac disk used"),
+    lambda d: d["cases"].append(d["cases"][0]),
+    lambda d: d["cases"][0].update(id="Bad Id"),
+    lambda d: d["cases"][0].update(extra=1),
+    lambda d: d["cases"][0].update(job="guess"),
+    lambda d: d["cases"][0]["metrics"].update({"Mac disc used": 1}),
+    lambda d: d["cases"][0]["expect"].pop("engage"),
+    lambda d: d["cases"][0]["expect"].update(vibes=1),
+    lambda d: d["cases"][0]["expect"].update(evidence=[]),
+    lambda d: d["cases"][0]["answers"].update(bad=[]),
+    lambda d: d["cases"][0]["alerts"].clear(),
+    lambda d: d["cases"][0]["alerts"][0].pop("summary"),
+    lambda d: d["cases"][0]["logs"][0].pop("file"),
+    lambda d: d["cases"][0].update(now="2026-12-22T10:00:00"),
+    lambda d: d["cases"][-1]["expect"].pop("names"),
+])
+def test_a_malformed_case_file_is_refused(tmp_path, change):
+    data = yaml.safe_load(FILE.read_text())
+    change(data)
+    path = tmp_path / "c.yaml"
+    path.write_text(yaml.dump(data, Dumper=NoAliases))
+    with pytest.raises(evals.CaseError):
+        evals.load(path)
+
+
+class NoAliases(yaml.SafeDumper):
+    def ignore_aliases(self, data):
+        return True
+
+
+def test_the_hash_covers_what_is_tested_and_not_the_notes(tmp_path):
+    def sha(change):
+        data = yaml.safe_load(FILE.read_text())
+        change(data)
+        path = tmp_path / "c.yaml"
+        path.write_text(yaml.dump(data, Dumper=NoAliases))
+        return evals.load(path)[0].sha256
+
+    before = CASES[0].sha256
+    assert sha(lambda d: d["cases"][0].update(source="elsewhere")) == before
+    assert sha(lambda d: d["cases"][0]["expect"].update(never=["x"])) != before
+    assert sha(lambda d: d["normal"].update({"Mac disk used": 0.5})) != before
+
+
+# --- the nightly run (B172) ------------------------------------------------------------------------------------------
+
+
+def result(*failed, cid="a"):
+    return evals.Result(cid, "h", failed, "", 1.0)
+
+
+def run(*failed, cid="a", sha="h", route="local"):
+    return {"agent": "ops", "route": route, "cases": [{"id": cid, "sha256": sha, "failed": list(failed)}]}
+
+
+@pytest.mark.parametrize("earlier, slips", [
+    ([], []),
+    ([run()], []),                               # one bad night
+    ([run(), run(), run("x")], ["a"]),           # two in a row, after passing
+    ([run("x"), run("x"), run("x")], []),        # never passed
+    ([run("x"), run("x"), run(), run("x")], []),  # rarely passed
+    ([run(sha="old"), run(sha="old"), run("x")], []),  # the case has changed since
+    ([run(route="claude-sonnet"), run(route="claude-sonnet"), run("x")], []),
+])
+def test_a_slip_is_two_bad_nights_after_mostly_good_ones(earlier, slips):
+    assert evals.slipped([result("x")], "local", earlier) == slips
+    assert evals.slipped([result()], "local", earlier) == []
+
+
+@pytest.fixture
+def server():
+    """Stands in for vllm-metal. It gives every case the same digest-shaped answer."""
+    class Handler(BaseHTTPRequestHandler):
+        status = 200
+
+        def _send(self, data):
+            body = json.dumps(data).encode()
+            self.send_response(Handler.status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):  # noqa: N802
+            assert self.path == "/v1/models"
+            self._send({"data": [{"id": "local", "root": "org/weights"}]})
+
+        def do_POST(self):  # noqa: N802
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self._send({"count": 900} if self.path == "/tokenize" else Scripted("The measurements look normal.").chat({}))
+
+        def log_message(self, *_):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield httpd, Handler
+    httpd.shutdown()
+    httpd.server_close()
+
+
+@pytest.fixture
+def nightly(tmp_path, server):
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "context.yaml").write_text((ROOT / "config" / "context.yaml").read_text())
+    (config / "agents.json").write_text(json.dumps(yaml.safe_load((ROOT / "config" / "agents.yaml").read_text())))
+    return ["--cases", str(FILE), "--config", str(config), "--prompts", str(PROMPTS), "--base-url",
+            f"http://127.0.0.1:{server[0].server_port}", "--journal", str(tmp_path / "j.db"), "--textfile-dir", str(tmp_path / "m")]
+
+
+def test_a_nightly_run_is_scored_and_recorded(tmp_path, nightly, capsys):
+    assert evals.main(nightly) == 0
+    with Journal(tmp_path / "j.db") as journal:
+        [event] = journal.events(kind="agent.eval")
+        assert journal.verify() == 1
+    assert event.actor == evals.ACTOR and event.payload["model"] == "org/weights"
+    # Only the quiet day is really normal.
+    assert (event.payload["passed"], event.payload["total"]) == (1, len(CASES))
+    prom = (tmp_path / "m" / "agent_eval_ops.prom").read_text()
+    assert 'platform_agent_eval_passed{agent="ops",model="local"} 1' in prom
+    # The log goes to Loki, where the ops agent would take these words for a fault.
+    assert not re.search(evidence.ERRORS.removeprefix('|~ "').removesuffix('"'), capsys.readouterr().out)
+
+
+def test_without_a_journal_it_records_nothing_and_says_why(tmp_path, nightly, capsys):
+    assert evals.main(nightly[:-4]) == 0
+    assert not (tmp_path / "j.db").exists() and "called the day normal" in capsys.readouterr().out
+
+
+def test_a_model_that_is_down_is_not_a_low_score(tmp_path, nightly, server):
+    server[1].status = 500
+    assert evals.main(nightly) == 1
+    assert not (tmp_path / "j.db").exists() and not (tmp_path / "m").exists()
+    with pytest.raises(ModelGone):
+        evals.run_case(CASES[0], "local", LocalModel("http://127.0.0.1:9"), LIMITS, 1.0, PROMPTS)
+
+
+def test_only_a_model_on_this_machine_can_be_tested():
+    with pytest.raises(ValueError, match="only a model on this machine"):
+        LocalModel("https://api.example.com")

@@ -131,6 +131,7 @@ build.
 | | 4.4 Dashboards and appliance metrics | B100, B101 | deployed |
 | | 4.5 `ops` agent | B47, B103, B104, B150, B151 | deployed |
 | | 4.6 Hourly log check and causes for smaller alerts | B152, B153 | planned |
+| | 4.7 Test cases for `ops` | B170 to B172 | built |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131 | built |
@@ -200,6 +201,7 @@ the journal; price history joins it for the sweeps in 3.4 (B135).
 | 4.4 Dashboards | Playbook re-run once the appliance and model are up | Four dashboards from JSON; LiteLLM spend and certificate age on screen |
 | 4.5 `ops` agent | Only once 2.6 has passed. Playbook re-run, `scripts/gateway-test.sh`, `scripts/ops-test.sh check`, kill switch off, `scripts/ops-test.sh drill` ([steps](mac-setup.md#18-turn-on-the-ops-agent)) | Daily digest arrives; a test alert makes it engage the kill switch and say why; its attempt to disengage is refused; "Model requests" and the two Claude spend panels in Grafana show its calls |
 | 4.6 Hourly log check | A week after 4.5 passes: build B152 and B153, then a playbook re-run | A made-up error line shows in the next digest with a reason; a digest-tier test alert is listed with a likely cause; neither reaches Telegram |
+| 4.7 Test cases for `ops` | Playbook re-run ([how the cases work](decisions/B170-agent-evals.md)) | `eval-ops.log` ends with a scored run, "Agent test cases passed" in Grafana shows it, and the journal holds an `agent.eval` event |
 
 The non-agent half of SRE (metrics, logs, alerts, the watchman) is already running from
 wave 2, outside the appliance. `ops` is an agent, so it needs identity and the appliance
