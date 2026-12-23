@@ -53,11 +53,11 @@ def login(value: bytes) -> tuple[str, str]:
     raise CheckError(f"{fetch.REPORTING_READER} must hold exactly the database's host and password")
 
 
-def ask(host: str, password: str) -> bytes:
-    """Run QUERIES as the read-only login."""
+def ask(host: str, password: str, queries: str = QUERIES) -> bytes:
+    """Run QUERIES, or the paper portfolios' own (B190), as the read-only login."""
     token = base64.b64encode(f"REPORTING_READER:{password}".encode()).decode()
     request = urllib.request.Request(  # noqa: S310 - always https, to a checked Oracle host
-        f"https://{host}/ords/reader/_/sql", data=QUERIES.encode(),
+        f"https://{host}/ords/reader/_/sql", data=queries.encode(),
         headers={"Content-Type": "application/sql", "Authorization": f"Basic {token}"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({"https": PROXY}))
     try:

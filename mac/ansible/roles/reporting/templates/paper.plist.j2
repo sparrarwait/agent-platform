@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/reporting). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.paper</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>PATH</key>
+    <string>{{ homebrew_prefix }}/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ venv_python }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.investment.paper</string>
+    <string>--config</string>
+    <string>{{ deploy_root }}/config/paper-portfolios.json</string>
+    <string>--folder</string>
+    <string>{{ platform_home }}/data/marketdata/tiingo</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--killswitch</string>
+    <string>{{ appliance_dir }}/state/killswitch/data.json</string>
+    <string>--settings</string>
+    <string>{{ oci_dir }}/platform-secrets.json</string>
+    <string>--textfile-dir</string>
+    <string>{{ textfile_dir }}</string>
+  </array>
+  <!-- Every hour. It does nothing until a new trading day's prices are complete, which is usually
+       mid-morning, before New York opens. -->
+  <key>StartInterval</key>
+  <integer>3600</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/paper.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/paper.log</string>
+</dict>
+</plist>

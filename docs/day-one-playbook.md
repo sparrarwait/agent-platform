@@ -136,7 +136,7 @@ build.
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160 to B163 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
-| | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
+| | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, B190 to B192, S1 to S15, X4 | partly built |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
 | 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
 | | `newsletter`, more SRE agents | none agreed yet | planned |
@@ -279,6 +279,14 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
   sizing (X4); `tax_check` before every action (B98); ServiceNow (NOW) excluded from the
   universe; many paper portfolios side by side (B106); `research` running the nightly
   backtests (B110).
+- **First half, no broker (B190 to B192):** simulated portfolios, the pre-trade check and daily
+  prices are built and switched off. To start them, once the first full price history has loaded,
+  set `live: true` in `config/paper-portfolios.yaml` and run the playbook. The first portfolio
+  starts on the next complete trading day; `/var/log/agent-platform/paper.log` says so.
+- **Second half, practice orders,** still to build: matching our share names to Trading 212's,
+  dollars to pounds, `tax_check` before each order, how a stop works at the broker, and the
+  `order.*` events for `execution` (B161). It starts after 6a's seven clean days, the key's move
+  below, and Chris's word.
 - **Account link:** the platform starts placing orders with the demo key (B162), demo only.
 - **First, move the key to the gateway (B163).** Do it while the platform still places no orders:
   1. In one pull request, set `broker_gateway.live: true` in `config/agents.yaml` with no orders
