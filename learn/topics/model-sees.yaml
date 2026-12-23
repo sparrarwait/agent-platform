@@ -1,0 +1,122 @@
+id: model-sees
+order: 4
+name: What a model sees, and what it costs
+title: What a model sees, and what it costs
+what: A model knows nothing about your platform except the page of text it is handed. Choosing what goes on that page is most of the work.
+about: [agents, local-model, claude, journal, gateway]
+demo: budget
+budget:
+  - {name: "The agent's instructions", tokens: 700, ticked: true}
+  - {name: "Today's measurements", tokens: 600, ticked: true}
+  - {name: "The alert that fired", tokens: 200, ticked: true}
+  - {name: "Log lines from the last hour, cut to size", tokens: 1500, ticked: true}
+  - {name: "Log lines from three other services, cut to size", tokens: 4500}
+  - {name: "The last seven daily digests", tokens: 2100}
+  - {name: "The whole of today's log", tokens: 48000}
+short:
+  - heading: Think of it as
+    text: Briefing a brilliant stranger who forgets you the moment they have answered. You get one sheet of paper. What you leave off, they will never know, and what you cram on, they will skim.
+  - heading: What goes wrong without it
+    text: Every agent would be shown everything, just in case. Answers would get worse, cost more, and be impossible to explain afterwards.
+  - heading: The idea to take away
+    text: More information is not better information. A short, dated, relevant page beats a full one, even when the full one would fit.
+steps:
+  - name: Start from an empty page
+    decision: B114
+    text: Every run begins with nothing carried over. What the agent knows is only what was put in front of it this time.
+  - name: Put the fixed instructions first
+    decision: B119
+    text: Each agent's brief is kept in a file and reviewed like code. The order never changes, with the instructions first, then the facts, then the question. Keeping it the same makes repeat questions cheaper.
+  - name: Add only what this question needs
+    decision: B116
+    text: Anything looked up comes back cut to size, and says how much was left out. One long log file can't push everything else off the page.
+  - name: Date everything
+    decision: B117
+    text: Each fact says where it came from and how old it is. News is dropped after {news_days} days, and an agent's own notes after {note_days}. An old fact without a date looks just as true as a new one.
+  - name: Count it before sending
+    decision: B113
+    text: The page is measured, and if it is over budget the question isn't asked. Nothing is ever cut off to make it fit, because nobody would know what had been lost.
+  - name: Hand over results, not conversations
+    decision: B115
+    text: When one agent's work feeds another, it passes a short record with a source and a date. It never passes the raw article, which might have orders hidden in it.
+  - name: Add up the bill
+    decision: B205
+    text: Tokens are counted for each agent, with the local model and Claude kept apart. You can see them on the spending dashboard.
+fails:
+  - part: The page is too full
+    then: The question isn't asked. The agent misses that turn and the journal says why.
+  - part: A fact is out of date
+    then: It is left out by code. The model isn't asked to judge how fresh it is, because models are poor at that.
+  - part: An answer comes back in the wrong form
+    then: It is refused, and never tidied up and used.
+  - part: The month's money for Claude runs out
+    then: Agents fall back to the local model, or do without, and say so.
+fails_note: The failure to watch for is quieter. A page can be within budget and still hold the wrong facts. That is what testing the whole agent is for.
+decisions:
+  - id: B113
+    question: What should happen when there is too much to say?
+    chose: Refuse to ask, and record it.
+    gave_up: Getting some sort of answer every time.
+    otherwise: Cutting the end off to make it fit might remove the instruction, or the one fact that mattered. The answer would look perfectly normal.
+  - id: B115
+    question: How should agents pass work to each other?
+    chose: As short, dated records in the journal.
+    gave_up: Detail. The second agent can't go back to the original.
+    otherwise: Passing on whole articles would also pass on whatever was hidden in them, one step closer to your money.
+  - id: B116
+    question: How much may a single lookup return?
+    chose: A fixed maximum, with a note of what was left out.
+    gave_up: Seeing everything at once.
+    otherwise: One noisy log could fill the page by itself on the very day the logs matter.
+  - id: B117
+    question: How long does a fact stay true?
+    chose: Each kind has an age limit, and then it is dropped.
+    gave_up: Some old notes that were still right.
+    otherwise: Last month's worry would keep turning up as today's news.
+  - id: B119
+    question: Where do an agent's instructions live?
+    chose: In reviewed files, with a fingerprint recorded each time one is used.
+    gave_up: Quick tweaks.
+    otherwise: When an agent changed its behaviour, nobody could say which instructions it had been following.
+  - id: B120
+    question: Is it enough to write a limit down?
+    chose: No. Every limit is enforced in code, proved by a test and measured.
+    gave_up: Speed. Each new rule takes more work.
+    otherwise: A limit that exists only in a document lasts until the first busy week.
+  - id: B205
+    question: Whose tokens should be counted?
+    chose: The platform's own, with the local model and Claude shown separately.
+    gave_up: One simple total. The cost of building the platform isn't in it.
+    otherwise: Mixing in the building work would hide what the platform itself costs to run.
+what_if:
+  - q: A new model can read a whole book at once. Do the budgets still matter?
+    a: Yes. Being able to take in a book isn't the same as using all of it well. You also pay for every page, every time. The budget would be tested again and might rise, but it wouldn't go.
+  - q: An agent gave an odd answer last Tuesday. How do you find out why?
+    a: Look in the journal at what it recorded for that run, and at which version of its instructions it used. Because it started from an empty page, nothing else could have influenced it. That is the reward for having no memory.
+  - q: The digest would be better if the model could see the last six months of digests. Should it?
+    a: It would fill the page and crowd out this week. Give it the one thing it needs from the past instead. `news` is shown only the list of links it has already recommended.
+  - q: You want to halve the Claude bill. Where do you look first?
+    a: At what is being sent, not at what comes back. Most of the text is usually the question. Then ask whether the local model could do the first part of the job.
+deeper:
+  - heading: Why a full page makes a model worse
+    text: Researchers who tested 18 models found that all of them became less reliable as the text got longer, even on simple tasks. The effect is often called context rot. It starts well before the space runs out, which is why the budget here is set below the limit.
+  - heading: The space for the answer
+    text: The question and the answer share the same space. Fill it all with the question and there is no room left to reply. So part of it is always kept free.
+  - heading: Why the order saves money
+    text: If the start of the page is the same as last time, the model can reuse the work it has already done on it. Put today's date on the first line and that saving is lost every day.
+reading:
+  - title: Context rot
+    by: Chroma
+    url: https://trychroma.com/research/context-rot
+    minutes: 3
+    why: Read the summary at the top and look at the first few charts. The rest is the detailed evidence.
+  - title: Effective context engineering for AI agents
+    by: Anthropic
+    url: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+    minutes: 15
+    why: The craft of choosing what to put on the page. Skip it if you have read it from another page here.
+words:
+  - {word: Token, means: "A piece of a word, a little shorter than a word on average. Models read, write and charge in tokens."}
+  - {word: Context window, means: "The most a model can take in at once, with the question and the answer together."}
+  - {word: Context rot, means: "The way answers get worse as a model is given more to read."}
+  - {word: Caching, means: "Keeping work that has already been done, so that it needn't be paid for twice."}

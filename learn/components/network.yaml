@@ -39,6 +39,16 @@ decisions:
     chose: In the code, and tested twice before they apply.
     gave_up: Quick edits on Tailscale's website.
     otherwise: A small slip on a web page could open more than you meant, with no record of who did it or why.
+  - id: B25
+    question: Should anything in Oracle be reachable from the internet?
+    chose: Nothing. The machines there can call out, and nobody can call in.
+    gave_up: Easy access for repairs. You go through the private network instead.
+    otherwise: A public address is found by automated scans within minutes, and then every fault in that machine matters.
+  - id: B40
+    question: Who may talk to the programs on the Mac?
+    chose: Only the Mac itself, apart from Grafana and the basic measurements, which the private network lets through.
+    gave_up: Reaching other services from your phone.
+    otherwise: If each program opened its own door and relied on the firewall, one wrong setting would show them all to everyone on the home Wi-Fi.
 what_if:
   - q: Someone scans your home address from the internet. What do they find?
     a: Nothing that belongs to the platform. They can only see your router, because the Mac never accepts a connection from outside.
