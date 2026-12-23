@@ -28,6 +28,10 @@
     - crazy-dave/identity
     - crazy-dave/identity/request
     - crazy-dave/identity/issued
+    - architecture-scout
+    - architecture-scout/identity
+    - architecture-scout/identity/request
+    - architecture-scout/identity/issued
     - execution
     - execution/identity
     - execution/identity/request
@@ -52,6 +56,7 @@
     - { src: config/ops-eval.yaml, dest: runtime/config/ }
     - { src: config/news.yaml, dest: runtime/config/ }
     - { src: config/crazy-dave.yaml, dest: runtime/config/ }
+    - { src: config/architecture-scout.yaml, dest: runtime/config/ }
     - { src: mac/agents/compose.yaml, dest: ./ }
   become: true
 
@@ -205,4 +210,13 @@
   vars:
     daemon_name: crazy-dave
     daemon_template: "{{ playbook_dir }}/roles/agents/templates/crazy-dave.plist.j2"
+  when: appliance_missing | length == 0
+
+- name: Monthly look at who and what matters in the field (B210)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: architecture-scout
+    daemon_template: "{{ playbook_dir }}/roles/agents/templates/architecture-scout.plist.j2"
   when: appliance_missing | length == 0

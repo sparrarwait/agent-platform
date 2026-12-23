@@ -75,9 +75,9 @@ def address(link: dict[str, Any], report_host: str | None) -> str | None:
         return grafana(rest, link)
     if kind == "local":
         return f"http://localhost:{rest}"
-    if to == "learning":  # in the same folder, so only its name is needed
+    if to in ("learning", "field-map"):  # in the same folder, so only its name is needed
         mac = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
-        return quote(Path(mac["learning_page_path"]).name)
+        return quote(Path(mac["learning_page_path" if to == "learning" else "field_map_path"]).name)
     if kind == "repo":
         target = ROOT / rest
         if not target.exists():
