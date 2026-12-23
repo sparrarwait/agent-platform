@@ -28,6 +28,7 @@ class Agent:
     claude_budget_usd_month: float
     broker: bool
     services: tuple[str, ...] = ()
+    live: bool = False
 
     def spiffe_id(self, trust_domain: str) -> str:
         return f"spiffe://{trust_domain}/agent/{self.name}"
@@ -40,13 +41,15 @@ class Registry:
     agents: dict[str, Agent]
 
     def get(self, name: str) -> Agent | None:
-        return self.agents.get(name)
+        """An agent that is switched on (B165). `agents` holds every agent, on or off."""
+        agent = self.agents.get(name)
+        return agent if agent and agent.live else None
 
     def by_spiffe_id(self, spiffe_id: str) -> Agent | None:
         prefix = f"spiffe://{self.trust_domain}/agent/"
         if not spiffe_id.startswith(prefix):
             return None
-        return self.agents.get(spiffe_id[len(prefix):])
+        return self.get(spiffe_id[len(prefix):])
 
 
 def load(path: Path = DEFAULT_PATH) -> Registry:
@@ -75,7 +78,7 @@ def parse(data: object) -> Registry:
     agents: dict[str, Agent] = {}
     for entry in data["agents"]:
         if not isinstance(entry, dict) or set(entry) != {
-            "name", "description", "egress", "claude_budget_usd_month", "broker", "services"
+            "name", "description", "egress", "claude_budget_usd_month", "broker", "services", "live"
         }:
             raise RegistryError(f"agent entry has wrong keys: {entry!r}")
         name = entry["name"]
@@ -91,13 +94,16 @@ def parse(data: object) -> Registry:
             raise RegistryError(f"{name}: broker must be true or false")
         if not broker and BROKER_HOSTS & set(egress):
             raise RegistryError(f"{name}: only an agent with broker: true may reach Trading 212")
+        live = entry["live"]
+        if not isinstance(live, bool):
+            raise RegistryError(f"{name}: live must be true or false")
         budget = entry["claude_budget_usd_month"]
         if not isinstance(budget, int | float) or isinstance(budget, bool) or not 0 <= budget <= 5:
             raise RegistryError(f"{name}: claude_budget_usd_month must be 0 to 5")
         services = entry["services"]
         if not isinstance(services, list) or not all(isinstance(s, str) and s in SERVICES for s in services):
             raise RegistryError(f"{name}: services must be a list from {sorted(SERVICES)}")
-        agents[name] = Agent(name, str(entry["description"]), tuple(egress), float(budget), broker, tuple(services))
+        agents[name] = Agent(name, str(entry["description"]), tuple(egress), float(budget), broker, tuple(services), live)
 
     brokers = [a.name for a in agents.values() if a.broker]
     if len(brokers) > 1:

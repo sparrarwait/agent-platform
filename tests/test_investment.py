@@ -620,8 +620,8 @@ def test_the_command_line_runs_paper_and_halts_on_a_missing_demo_key(tmp_path, c
 
 def test_execution_is_registered_for_trading212_demo_only():
     registry = reg.load()
-    assert registry.get("execution").egress == ("demo.trading212.com",)
-    assert registry.get("execution").broker is True
+    assert registry.agents["execution"].egress == ("demo.trading212.com",)
+    assert registry.agents["execution"].broker is True
     # Exact hostnames, compared as a set: the registry refuses wildcards (B47).
     broker_hosts = {host for agent in registry.agents.values() for host in agent.egress if host.endswith(".trading212.com")}
     assert broker_hosts == {"demo.trading212.com"}

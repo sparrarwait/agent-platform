@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import subprocess
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -27,7 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 APPLIANCE = ROOT / "mac" / "appliance"
 COMPOSE = yaml.safe_load((APPLIANCE / "compose.yaml").read_text())
 SERVICES = COMPOSE["services"]
-REGISTRY = load()
+_loaded = load()
+REGISTRY = replace(_loaded, agents={n: replace(a, live=True) for n, a in _loaded.agents.items()})  # all switched on
 WATCHMAN = "10.20.1.10"  # a private test address; the real one is passed in at deploy time
 NOW = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
 IN_CI = os.environ.get("CI") == "true"
@@ -51,6 +53,11 @@ def hcm(listener):
 
 
 # --- OPA data ------------------------------------------------------------------------------
+
+
+def test_an_agent_that_is_switched_off_is_unknown_to_opa():
+    """B165. The rules refuse any agent that isn't in this data."""
+    assert set(render.opa_data(_loaded)["agents"]) == {n for n, a in _loaded.agents.items() if a.live}
 
 
 def test_opa_data_mirrors_the_registry():
@@ -223,8 +230,6 @@ def test_litellm_has_room_to_load_and_a_health_check():
 
 
 def test_agent_budgets_cannot_exceed_the_cap():
-    from dataclasses import replace
-
     agents = {n: replace(a, claude_budget_usd_month=3.0) for n, a in REGISTRY.agents.items()}
     with pytest.raises(ValueError, match="over the"):
         render.litellm_config(replace(REGISTRY, agents=agents))
