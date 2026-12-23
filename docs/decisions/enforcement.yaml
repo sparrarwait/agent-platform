@@ -1158,3 +1158,6 @@ B237:
 B238:
   state: built
   tests: [test_update.py::test_a_flawed_package_is_listed_then_updated_before_the_playbook, test_update.py::test_without_a_yes_homebrew_is_left_alone, test_update.py::test_a_job_that_will_not_stop_keeps_its_old_version, test_update.py::test_an_odd_package_name_never_reaches_brew]
+B239:
+  state: built
+  tests: [test_appliance.py::test_litellm_has_a_global_spend_cap_and_no_inline_keys, test_alerting.py::test_spend_thresholds_match_the_cap]
