@@ -1,7 +1,7 @@
-# The paper portfolios' switch (decision B190). While this is false the Mac fetches no daily prices
+# The paper portfolios' switch (decision B190). While `live` is false the Mac fetches no daily prices
 # for them and runs none. Turning it on is a pull request and a playbook run.
 #
 # There is nothing else to set. The first portfolio follows the current rules, and any rules that
 # pass the luck check (B137) get one of their own without being added here.
 
-live: false
+live: true
