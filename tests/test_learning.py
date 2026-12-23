@@ -43,7 +43,26 @@ def test_every_link_and_step_points_at_a_real_part():
         for step in journey["steps"]:
             assert step["at"] in IDS
             assert set(step["links"]) <= set(links)
-    assert {p["page"] for p in PARTS if "page" in p} == set(DATA["pages"])
+
+
+def test_every_part_has_a_full_page():
+    """learn/components/<id>.yaml, in the same shape as the others."""
+    assert set(DATA["pages"]) == IDS
+    for name, page in DATA["pages"].items():
+        assert page["id"] == name
+        for section in ("title", "short", "inside", "fails", "fails_note", "decisions", "what_if", "deeper", "reading", "words"):
+            assert page.get(section), f"{name} has no {section}"
+        assert len(page["short"]) == 2 and len(page["what_if"]) >= 3
+        questions = [w["q"] for w in page["what_if"]]
+        assert len(set(questions)) == len(questions)  # marks are kept by question
+        assert all(r["url"].startswith("https://") for r in page["reading"])
+
+
+def test_the_readme_says_the_same_as_the_learning_area():
+    """Run `python -m agent_platform.learning.build --readme` after changing learn/map.yaml."""
+    readme = build.README.read_text()
+    assert build.with_block(readme) == readme
+    assert all(p["what"] in readme for p in PARTS if p["id"] != "you")
 
 
 def test_only_live_decisions_are_explained():

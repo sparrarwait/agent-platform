@@ -1,0 +1,64 @@
+id: journal
+title: The journal
+demo: chain
+short:
+  - heading: Think of it as
+    text: A ship's log written in ink, where each entry begins by copying a fingerprint of the entry before it. Tear out or alter a page and every page after it stops matching.
+  - heading: The idea to take away
+    text: Keep one record of what happened, only ever add to it, and make tampering obvious. Every other view, whether a dashboard, a report or an agent's memory, is a copy that can be thrown away and rebuilt.
+inside:
+  - name: The entries
+    role: What happened
+    text: Each says when, which agent, what kind of event and the details. An agent can't sign an entry with another agent's name.
+  - name: The chain
+    role: The seal
+    text: Each entry holds a fingerprint of its own contents and of the entry before. A checker can walk the chain and find the first one that doesn't fit.
+  - name: The file
+    role: The book
+    text: It is one ordinary file on the Mac, in a widely used format called SQLite. There is no database server to run, and backing it up means copying one file.
+fails:
+  - part: Someone changes an old entry
+    then: The database refuses it. If they get past that by editing the file itself, the chain no longer matches and the next backup is refused.
+  - part: The power goes off
+    then: Every entry already confirmed is safely on the disk. At most, the one being written is lost.
+  - part: Someone replaces the whole journal
+    then: A complete fake could have a perfect chain. The backup catches it, because the new file doesn't contain the last entry of the older copy in Oracle.
+fails_note: The chain shows that something was altered, not what the original said. That is what the backups are for.
+decisions:
+  - id: B39
+    question: Where should the record live?
+    chose: In one local file that can only be added to, with every entry chained to the last.
+    gave_up: Sharing. Only one program on the Mac writes to it directly, and everything else has to ask.
+    otherwise: A full database server would allow many writers at once, and would need running, patching and backing up. An ordinary table would be simpler, but a quiet edit would go unnoticed.
+  - id: B166
+    question: Should every agent be able to read everything in it?
+    chose: No. An agent that reads the web sees only its own entries.
+    gave_up: Some teamwork. `news` can't learn from what the other agents found.
+    otherwise: A hostile article could have planted words in the record for another agent to read and act on.
+  - id: B132
+    question: How do you know a backup works?
+    chose: Every nightly backup is restored and checked before it is trusted.
+    gave_up: A little time each night.
+    otherwise: You would find out on the day you needed it.
+what_if:
+  - q: Someone changes entry 50 out of 200 and works out a new fingerprint for it. Are they safe?
+    a: No. Entry 51 holds the old fingerprint of entry 50, so it no longer fits. They would have to redo every entry after it, and even then the copies in Oracle would disagree.
+  - q: An agent writes something untrue in the journal. Does the chain catch it?
+    a: No. The chain proves that nothing was changed after it was written. It doesn't prove that it was true to begin with. That is why entries say who wrote them.
+  - q: The reporting database shows a different number from the journal. Which one is right?
+    a: The journal. The database is a copy and can be rebuilt from it. Having one agreed record means that this question always has an answer.
+deeper:
+  - heading: How this differs from a blockchain
+    text: The chain is the same trick. A blockchain adds many parties who don't trust each other and must agree on the next entry. Here there is one writer, so none of that cost is needed.
+  - heading: Why trading depends on it
+    text: Before an order is sent, the intention is written down. If the Mac died at that moment, the next run would find an intention with no outcome and stop for a person, so it could never guess and send the order twice.
+reading:
+  - title: How CT works
+    by: Certificate Transparency
+    url: https://certificate.transparency.dev/howctworks/
+    minutes: 3
+    why: The same idea, used to keep the whole web's certificates honest. It is very short.
+words:
+  - {word: Append-only, means: "You can add to it, and never change or remove what is there."}
+  - {word: Hash, means: "A short fingerprint of some content. Change one letter and the fingerprint is completely different."}
+  - {word: System of record, means: "The copy that counts when two copies disagree."}

@@ -1,0 +1,73 @@
+id: identity
+title: Identity
+short:
+  - heading: Think of it as
+    text: The pass office at a secure site. It prints a badge with a name on it that stops working within the hour. The machine that proves the badges are real is bolted to the floor.
+  - heading: The idea to take away
+    text: Decide what something may do by who it is, not by where it is or which password it knows. Then make the proof of identity short-lived, so that a stolen one soon stops working.
+inside:
+  - name: The root key
+    role: Bolted to the floor
+    text: Lives inside the Secure Enclave, a separate part of the Mac's chip. The chip will sign things with it but will never hand it over, even to the Mac itself.
+  - name: The issuer
+    role: The pass office
+    text: A small program that makes a working key each day, has the root key vouch for it, and signs passes with it. That working key is kept only in memory.
+  - name: The certificate
+    role: The pass
+    text: Carries the agent's name and an expiry time {minutes} minutes away. The agent keeps the matching private key to itself, which is what stops someone using a copied pass.
+fails:
+  - part: The issuer stops
+    then: Passes run out within {minutes} minutes and the agents are refused. An urgent alert says that passes have stopped being renewed.
+  - part: The Mac restarts
+    then: The day's working key is gone, so the issuer makes a new one and the root key vouches for it. Nothing has to be typed.
+  - part: Someone swaps the root key
+    then: The issuer compares it with a copy of the public half that only an administrator can change, and refuses to go on.
+  - part: The Mac is lost
+    then: The root key is lost with it and can't be recovered. A new Mac makes its own, and nothing signed by the old one is trusted.
+fails_note: A root key that can't be copied can't be backed up either. That is the point of it, and it is why rebuilding has to be easy.
+decisions:
+  - id: B6
+    question: What should prove who an agent is?
+    chose: A certificate that lasts {minutes} minutes, traced back to a key sealed in the Mac's chip.
+    gave_up: Simplicity. A password for each agent would have been far less work.
+    otherwise: Passwords and fixed keys work until someone notices they have leaked. You would need a way to find and cancel each one.
+  - id: B46
+    question: Why have a working key as well as the root key?
+    chose: The root key vouches for a new working key every day, and the working key signs the passes.
+    gave_up: A shorter chain. There is one more link to understand and check.
+    otherwise: The chip can only do simple signing. Using it for every pass would have needed special software that nobody else tests.
+  - id: B83
+    question: Which account should run the pass office?
+    chose: The same limited account that runs the platform.
+    gave_up: Separation. Whoever controls that account could issue passes.
+    otherwise: Running it as administrator would look safer. But anyone who controls that account already controls the gateway too, and the administrator would then be working in folders the account can change.
+what_if:
+  - q: Someone copies an agent's certificate but not its private key. What can they do with it?
+    a: Nothing. The certificate is the public half. Using it means proving that you hold the matching private key, which never leaves the agent's memory.
+  - q: Passes lasted a year instead of {minutes} minutes. What would you have to build?
+    a: A way to cancel them early, and a check of that list on every request. Short lives do away with that whole system, because waiting an hour has the same effect.
+  - q: Why does it matter that the root key is in the chip and not in a file?
+    a: A file can be copied without anyone knowing, and then used from anywhere. A thief would need this particular Mac, unlocked, to use a key in the chip.
+deeper:
+  - heading: A chain of trust
+    text: The gateway doesn't know each agent. It trusts the day's working key, which is trusted because the root key vouched for it. The padlock in a web browser works the same way, with a company's root key at the top in place of your Mac's chip.
+  - heading: Where this standard comes from
+    text: Names such as `spiffe://platform/agent/ops` follow SPIFFE, an open standard for giving software an identity. Large companies use it with a server called SPIRE. The names here follow the standard, so that could be added later without renaming anything.
+  - heading: The keys and quantum computers
+    text: Today's signatures could in theory be broken by a large quantum computer. Passes that last an hour are a small risk, because an attacker can't go back and use an old one. The threat model still notes that a decision on newer signatures is due before 2028.
+reading:
+  - title: SPIFFE overview
+    by: SPIFFE
+    url: https://spiffe.io/docs/latest/spiffe-about/overview/
+    minutes: 5
+    why: The problem this solves, in the words of the people who wrote the standard. Stop when it turns to setup.
+  - title: Introduction to zero trust
+    by: National Cyber Security Centre
+    url: https://www.ncsc.gov.uk/collection/zero-trust/introduction
+    minutes: 6
+    why: The wider idea, which is that being inside the network shouldn't earn any trust.
+words:
+  - {word: Private key, means: "A secret number that proves you are you. It is never shared."}
+  - {word: Public key, means: "The matching half that anyone may have. It checks a signature but can't make one."}
+  - {word: Signature, means: "Proof that the holder of a private key approved exactly this content."}
+  - {word: Root of trust, means: "The one thing you decide to trust. Everything else is checked back to it."}

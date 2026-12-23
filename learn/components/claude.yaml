@@ -1,0 +1,63 @@
+id: claude
+title: Claude
+short:
+  - heading: Think of it as
+    text: The expensive consultant. You prepare the question well, ask it once, and don't send them the filing.
+  - heading: The idea to take away
+    text: Pay for judgement, not for volume. Know exactly which decision you are buying each time.
+inside:
+  - name: The key
+    role: Kept from the agents
+    text: The paid key sits in the gateway's switchboard. Agents ask their question and never see it.
+  - name: The limit
+    role: ${cap} a month
+    text: The gateway stops at the limit, and Anthropic stops at the same limit on its side.
+  - name: The jobs it does
+    role: Two today
+    text: It judges urgent alerts for `ops`, and chooses what is worth your time for `news`.
+fails:
+  - part: Claude can't be reached
+    then: For an alert, `ops` asks the local model. For the digest, it lists the newest articles and says that Claude wasn't used.
+  - part: The money runs out
+    then: The same happens until the next month. A warning is sent well before that.
+  - part: It gives an answer in the wrong form
+    then: The answer is refused. It isn't tidied up and used.
+fails_note: Nothing essential depends on Claude. The platform gets less clever without it, and no less safe.
+decisions:
+  - id: B107
+    question: Which work should go where?
+    chose: The cheapest place that can do it well. That means free capacity first, then the Mac, then Claude.
+    gave_up: The best possible answer to every question.
+    otherwise: Sending everything to Claude would be simpler and better written, and the budget would be gone in days.
+  - id: B50
+    question: How do you stop a runaway bill?
+    chose: Two limits in two places, and credit paid in advance with no automatic top-up.
+    gave_up: Continuity. When it runs out, it stops.
+    otherwise: One limit would do until the day it had a fault. An agent caught in a loop can spend quickly.
+  - id: B169
+    question: Who should choose what you read?
+    chose: Claude chooses, once a week, and the local model does the writing.
+    gave_up: A free digest. It costs a few pence a week.
+    otherwise: The local model could choose for nothing, but choosing is where it was weakest.
+what_if:
+  - q: What does Anthropic see of your platform?
+    a: Only what the agents send, which is alerts with nearby log lines and summaries of public articles. It doesn't see the journal, your keys or your account. Before giving Claude a new job, ask what it would need to be shown.
+  - q: A new, better model comes out. Should you switch the same day?
+    a: No. Run the test cases against it first. A model that is better in general can still be worse at your particular question.
+  - q: You double the budget. What improves?
+    a: Possibly nothing. The budget isn't what limits the platform today. More money helps only if there is a judgement that is now being made badly, or not at all.
+deeper:
+  - heading: What a question costs
+    text: You pay for the text you send as well as the text that comes back, counted in tokens. So a short, well-chosen question is cheaper, and it usually gets a better answer too.
+  - heading: Depending on a supplier
+    text: Every outside service is a dependency. The questions to ask are what happens if it stops, if its price goes up or if it changes. Here, agents ask for a model by a plain name and the gateway decides what is behind it, so a change of supplier would be made in one place.
+reading:
+  - title: Effective context engineering for AI agents
+    by: Anthropic
+    url: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+    minutes: 15
+    why: How to prepare a good question. The agents page suggests it too, so skip it if you have read it.
+words:
+  - {word: API, means: "A way for one program to ask another for something."}
+  - {word: API key, means: "The password a program uses, and the thing the bill is charged to."}
+  - {word: Graceful degradation, means: "Carrying on with less when something is missing, and saying so."}

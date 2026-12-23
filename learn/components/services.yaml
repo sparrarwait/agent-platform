@@ -1,0 +1,66 @@
+id: services
+title: The front desk
+short:
+  - heading: Think of it as
+    text: Reception in an office. You can hand over a note or ask for a file, and you don't walk into the back room yourself.
+  - heading: The idea to take away
+    text: Don't give a program access to a thing. Give it a short list of things it may ask for.
+inside:
+  - name: Write in the journal
+    role: Under your own name
+    text: An agent can add entries only under its own name and only of its own kinds. It can't write an entry that looks like another agent's.
+  - name: Read the journal
+    role: All of it, or your own
+    text: Some agents may read everything. An agent that reads the web may read only what it wrote itself.
+  - name: Send a note
+    role: To your phone
+    text: A short message through Telegram. The agent never holds the Telegram key.
+  - name: Turn the kill switch on
+    role: One way only
+    text: There is a way to turn it on and none to turn it off. That second button was never made.
+fails:
+  - part: The front desk stops
+    then: Agents can't record, send notes or press the switch. Alerts still reach you, because they don't come through here.
+  - part: A request isn't signed properly
+    then: It is refused, even though it came through the gateway.
+  - part: The same request arrives twice
+    then: The second is refused. Each signed request can be used only once, and only within a minute.
+fails_note: The gateway has already checked each request. This checks again, because another program on the Mac could try to reach the front desk directly.
+decisions:
+  - id: B150
+    question: How should agents reach the platform's own services?
+    chose: Through a small program with a fixed list of requests, checked three times on the way.
+    gave_up: Flexibility. Every new kind of request has to be built.
+    otherwise: Letting agents open the journal file themselves would be quicker to build, and any agent could then read or damage all of it.
+  - id: B104
+    question: What may an agent do about a problem?
+    chose: Only stop things. It can press the kill switch and can never release it.
+    gave_up: Automatic repair. A fault at night may wait for you.
+    otherwise: An agent that could restart or change things would be the most powerful thing on the Mac, and the most useful one to attack.
+  - id: B48
+    question: Is a pass enough at this door?
+    chose: No. Each request is also signed, so it can't be altered or replayed.
+    gave_up: Some simplicity.
+    otherwise: Anything on the Mac that could reach the door could pretend to be an agent.
+what_if:
+  - q: A model is tricked into wanting to turn the kill switch off. What happens?
+    a: It can't. The gateway has no rule for it and the front desk has no such request. The strongest control is the one where the button doesn't exist.
+  - q: Why can an agent press the switch without asking you?
+    a: Because of which way it fails. A wrong press costs a few hours of quiet. Waiting for you while money was being spent could cost more. Code also limits which alerts it may do it for.
+  - q: You want agents to be able to delete old journal entries to save space. What is wrong with that?
+    a: The record would stop being a record. Any agent that was taken over could remove the evidence. If space ever mattered, the answer would be to archive, done by a job and not an agent.
+deeper:
+  - heading: Safe directions
+    text: Many actions have a safe direction and a risky one. Stopping, refusing and adding are usually safe. Starting, allowing and deleting are usually not. A useful habit is to automate the safe direction and keep a person on the other.
+  - heading: Three checks for one request
+    text: Envoy accepts only exact addresses, the rule keeper checks the agent's rights, and the front desk checks the signature and the name. Each was built separately, so one mistake shouldn't open all three. This is called defence in depth.
+reading:
+  - title: The protection of information in computer systems
+    by: Saltzer and Schroeder, 1975
+    url: https://web.mit.edu/saltzer/www/publications/protection/
+    minutes: 15
+    why: Optional. The design principles near the start are fifty years old and still describe this page. Read those and leave the rest.
+words:
+  - {word: Interface, means: "The fixed list of things one part will do for another."}
+  - {word: Least privilege, means: "Giving something only the rights its job needs."}
+  - {word: Replay, means: "Capturing a genuine request and sending it again later."}

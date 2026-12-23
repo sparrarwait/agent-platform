@@ -1,11 +1,15 @@
 """Build the learning area: one page, from learn/ and the platform's real settings (B180).
 
     python -m agent_platform.learning.build --out learning.html
+    python -m agent_platform.learning.build --readme    rewrite the README's part of it
 
 The words are written by hand in learn/. Everything that could go out of date comes from the
 settings instead: which agents exist and what each may do, the spending limit, how long a pass
 lasts, and whether each decision is running yet. The page is a single file with no server and no
 network requests. It shows no live data, and links to Grafana for that.
+
+The README's description of the parts is written from the same map, between two markers, and a
+test fails when the two differ, so they can't drift apart.
 """
 
 from __future__ import annotations
@@ -26,6 +30,9 @@ from agent_platform.identity.registry import Registry
 from agent_platform.learning import gateway
 
 LEARN = ROOT / "learn"
+README = ROOT / "README.md"
+MARKERS = ("<!-- learn:start (made from learn/map.yaml by agent_platform.learning.build) -->", "<!-- learn:end -->")
+ZONES = {"mac": "On the Mac", "oracle": "In Oracle's data centre", "outside": "Outside", "base": "What it all rests on"}
 FIELD = re.compile(r"\{([a-z_]+)\}")
 STATES = {"planned": "Agreed, not built", "built": "Built, not running yet", "deployed": "Running"}
 SERVICES = {
@@ -37,10 +44,12 @@ SERVICES = {
 
 def facts(registry: Registry) -> dict[str, str]:
     """What {name} in the text turns into."""
+    mac = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
     cap = inspect.signature(render.litellm_config).parameters["monthly_cap_usd"].default
     return {
         "cap": f"{cap:g}",
         "minutes": str(registry.certificate_lifetime_minutes),
+        "variant": mac["local_model_variant"].replace("bit", "-bit"),
         "news_sites": str(len(registry.agents["news"].egress)),
         "broker_gateway": "on" if registry.broker_gateway.live else "off",
     }
@@ -77,6 +86,30 @@ def policies(registry: Registry) -> list[dict[str, Any]]:
     } for a in registry.agents.values() if a.live]
 
 
+def register(registry: Registry) -> list[dict[str, Any]]:
+    """Every agent there is, on or off, and then the ideas."""
+    real = [(a, "On" if a.live else "Off") for a in registry.agents.values()]
+    return [{"name": a.name, "does": a.description, "level": a.permission_level, "state": state}
+            for a, state in [*real, *((p, "Idea") for p in registry.planned)]]
+
+
+def readme_block() -> str:
+    """The map's one-sentence answers, for the README. `you` is about the person, so it is left out."""
+    parts = fill(yaml.safe_load((LEARN / "map.yaml").read_text()), facts(registry_mod.load()))["parts"]
+    lines = [MARKERS[0], ""]
+    for zone, title in ZONES.items():
+        lines += [f"**{title}**", "", "| Part | What it does | Without it |", "|---|---|---|"]
+        lines += [f"| [{p['name']}](learn/components/{p['id']}.yaml) | {p['what']} | {p['without']} |"
+                  for p in parts if p["zone"] == zone]
+        lines.append("")
+    return "\n".join([*lines, MARKERS[1]])
+
+
+def with_block(readme: str) -> str:
+    before, rest = readme.split(MARKERS[0])
+    return before + readme_block() + rest.split(MARKERS[1])[1]
+
+
 def content(registry: Registry | None = None) -> dict[str, Any]:
     registry = registry or registry_mod.load()
     values = facts(registry)
@@ -87,6 +120,7 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "states": decision_states(),
         "policies": policies(registry),
         "off": [a.name for a in registry.agents.values() if not a.live],
+        "register": register(registry),
         "simulator": gateway.simulator(registry),
     }
 
@@ -99,10 +133,16 @@ def page(data: dict[str, Any]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", type=Path, required=True)
-    out = parser.parse_args().out
-    out.write_text(page(content()))
-    print(f"wrote {out}")
+    what = parser.add_mutually_exclusive_group(required=True)
+    what.add_argument("--out", type=Path, help="write the learning page here")
+    what.add_argument("--readme", action="store_true", help="rewrite the README's part of it")
+    args = parser.parse_args()
+    if args.readme:
+        README.write_text(with_block(README.read_text()))
+        print(f"wrote {README}")
+    else:
+        args.out.write_text(page(content()))
+        print(f"wrote {args.out}")
 
 
 if __name__ == "__main__":
