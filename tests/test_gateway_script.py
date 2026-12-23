@@ -12,6 +12,8 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "gateway-test.sh"
 REFUSED = [f"envoy {port} {cert} certificate: refused" for port in (10000, 10001, 10002) for cert in ("no", "forged")]
 BLOCKED = [f"direct to somewhere {n} blocked" for n in range(8)]
 SWITCH = "kill switch on: True | valid request allowed: False"
+LOADED = "OPA has the installed rules and agent list: yes"
+STALE = "OPA has the installed rules and agent list: PROBLEM, NO: restart appliance-opa-1"
 
 STUB = """#!/bin/bash
 case "$*" in
@@ -32,16 +34,18 @@ def run(tmp_path, agents: list[str], opa: str) -> subprocess.CompletedProcess[st
 
 
 def test_passes_only_when_everything_is_refused(tmp_path):
-    out = run(tmp_path, REFUSED + BLOCKED, SWITCH)
+    out = run(tmp_path, REFUSED + BLOCKED, f"{SWITCH}\n{LOADED}")
     assert out.returncode == 0, out.stdout + out.stderr
     assert "PASSED" in out.stdout
 
 
 @pytest.mark.parametrize(("agents", "opa"), [
     ([], ""),  # the containers never ran
-    (REFUSED[1:] + BLOCKED, SWITCH),
-    (REFUSED + BLOCKED + ["direct to internet 443 PROBLEM, CONNECTED"], SWITCH),
-    (REFUSED + BLOCKED, "kill switch on: False | valid request allowed: True"),
+    (REFUSED[1:] + BLOCKED, f"{SWITCH}\n{LOADED}"),
+    (REFUSED + BLOCKED + ["direct to internet 443 PROBLEM, CONNECTED"], f"{SWITCH}\n{LOADED}"),
+    (REFUSED + BLOCKED, f"kill switch on: False | valid request allowed: True\n{LOADED}"),
+    (REFUSED + BLOCKED, f"{SWITCH}\n{STALE}"),  # OPA missed a change to its files
+    (REFUSED + BLOCKED, SWITCH),
 ])
 def test_anything_else_fails(tmp_path, agents, opa):
     out = run(tmp_path, agents, opa)

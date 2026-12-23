@@ -28,6 +28,10 @@
     - execution/identity
     - execution/identity/request
     - execution/identity/issued
+    - chaos
+    - chaos/identity
+    - chaos/identity/request
+    - chaos/identity/issued
   become: true
 
 - name: Copy the agents' code, prompts and context budgets
@@ -178,4 +182,13 @@
   vars:
     daemon_name: investment-check
     daemon_template: "{{ playbook_dir }}/roles/agents/templates/investment-check.plist.j2"
+  when: appliance_missing | length == 0
+
+- name: Nightly test that the locks hold (B187)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: chaos
+    daemon_template: "{{ playbook_dir }}/roles/agents/templates/chaos.plist.j2"
   when: appliance_missing | length == 0

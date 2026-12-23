@@ -95,6 +95,9 @@ Both questions came from the old project, which had no Mac. The answers are B156
   change. Oracle's rules rule out scheduled tests: a form five working days before testing our own
   resources, approval before testing its services, and one test a year per service
   ([Oracle's policy](https://www.oracle.com/corporate/security-practices/testing/cloud/)).
+- **The chaos agent does it every night** (B185 to B188), once it is live, from inside a container
+  like any other agent's. It proves these doors are shut to an agent with no access. It doesn't show
+  that an agent with more access keeps to it, which the policy's own tests in CI cover.
 - **We watch where agents leave, not everything the Mac does.** Agents have a short list of places
   to go, so a refusal means something. A Mac that a person also uses talks to hundreds of places.
 

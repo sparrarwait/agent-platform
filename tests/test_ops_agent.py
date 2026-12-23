@@ -113,7 +113,7 @@ def test_ops_has_no_way_out_and_a_small_claude_budget():
     assert (OPS.egress, OPS.broker, OPS.claude_budget_usd_month) == ((), False, 1)
     assert set(OPS.services) == set(SERVICES) - {"journal-own"}  # it has the whole journal
     assert {n: a.services for n, a in REGISTRY.agents.items() if n != "ops" and a.services} == {
-        "execution": ("journal",), "news": ("journal-own",)}
+        "execution": ("journal",), "news": ("journal-own",), "chaos": ("journal-own",)}
 
 
 @pytest.mark.parametrize("name", ["ops", "news"])
@@ -537,3 +537,6 @@ def test_what_agents_write_never_comes_back_as_an_error():
     line = json.dumps({"at": "x", "agent": "news", "kind": "news.digest", "seq": 1, "text": "The trial failed. Error!"})
     refusal = json.dumps({"at": "x", "refused": "stale request", "status": 401})
     assert re.search(pattern, line) and not re.search(pattern, refusal)
+    # The nightly lock test's own refusals are expected; anyone else's are not (B188).
+    named = {who: json.dumps({"at": "x", "refused": "no", "status": 403, "caller": who}) for who in ("chaos", "news")}
+    assert re.search(pattern, named["chaos"]) and not re.search(pattern, named["news"])

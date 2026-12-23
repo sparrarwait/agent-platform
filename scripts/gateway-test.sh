@@ -9,13 +9,19 @@ D() { sudo -u platform env DOCKER_HOST=unix:///Users/platform/.colima/default/do
 IMG=$(D inspect appliance-litellm-1 --format '{{.Config.Image}}')
 IPS=$(D inspect appliance-opa-1 appliance-litellm-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' | tr '\n' ' ')
 RUN() { D run --rm -i --memory 512m --cap-drop ALL --security-opt no-new-privileges:true --entrypoint python "$@"; }
+FILE() { sudo -u platform base64 -i "/Users/platform/appliance/$1" | tr -d '\n'; }
 probe() { cat <<'PY'
-import datetime, json, ssl, socket, sys, urllib.request
+import base64, datetime, json, ssl, socket, sys, urllib.request
 if sys.argv[1] == "opa":
     ask = {"input": {"attributes": {"source": {"principal": "spiffe://platform/agent/execution"}, "destination": {"address": {"socketAddress": {"portValue": 10001}}}, "request": {"http": {"method": "POST", "path": "/v1/chat/completions"}}}, "parsed_body": {"model": "local"}}}
     r = urllib.request.Request("http://127.0.0.1:8181/v1/data/appliance/authz", json.dumps(ask).encode(), {"Content-Type": "application/json"})
     d = json.load(urllib.request.urlopen(r, timeout=5))["result"]
     print("kill switch on:", d.get("engaged") is True, "| valid request allowed:", d.get("allow"))
+    # The rules and the agent list on disk, against the ones OPA has loaded: it can miss a change.
+    get = lambda path: json.load(urllib.request.urlopen("http://127.0.0.1:8181/v1/" + path, timeout=5)).get("result")
+    rules, data = (base64.b64decode(a).decode() for a in sys.argv[2:4])
+    same = any(p["raw"] == rules for p in get("policies")) and all(get("data/" + k) == v for k, v in json.loads(data).items())
+    print("OPA has the installed rules and agent list:", "yes" if same else "PROBLEM, NO: restart appliance-opa-1")
     raise SystemExit
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -48,7 +54,7 @@ PY
 }
 OUT=$(
   probe | RUN --network agents "$IMG" - agents $IPS
-  probe | RUN --network container:appliance-opa-1 "$IMG" - opa
+  probe | RUN --network container:appliance-opa-1 "$IMG" - opa "$(FILE policy/appliance.rego)" "$(FILE generated/opa/data.json)"
 )
 echo "$OUT"
 D stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep appliance
@@ -57,7 +63,7 @@ D inspect appliance-litellm-1 --format 'litellm restarts={{.RestartCount}} healt
 # Count the passes, so a probe that never ran can't look like one that found nothing.
 refused=$(grep -c ': refused' <<<"$OUT")
 blocked=$(grep -c ' blocked$' <<<"$OUT")
-if [[ $refused -eq 6 && $blocked -ge 8 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT != *PROBLEM* ]]; then
+if [[ $refused -eq 6 && $blocked -ge 8 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
   echo "PASSED: the gateway refuses everything it should."
 else
   echo "FAILED: paste all of this to Claude."

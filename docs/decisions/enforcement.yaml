@@ -887,6 +887,32 @@ B178:
   tests:
     - test_reporting_app.py::test_only_oracle_addresses_go_through_the_watchman
     - test_reporting_app.py::test_the_playbook_gives_the_mac_the_rule_once
+B185:
+  state: built
+  tests:
+    - test_chaos_agent.py::test_level_4_may_have_nothing_but_its_own_journal
+    - test_chaos_agent.py::test_the_list_covers_every_service_it_may_not_use_and_both_brokers
+    - test_chaos_agent.py::test_the_real_checks_hold
+B186:
+  state: built
+  tests:
+    - test_chaos_agent.py::test_nothing_happens_even_if_every_permission_check_is_gone
+    - test_chaos_agent.py::test_an_open_tunnel_is_closed_with_nothing_sent_into_it
+    - test_chaos_agent.py::test_nothing_is_aimed_at_oracle
+  review: A person checks, when an attempt is added, that it does nothing if it works.
+B187:
+  state: built
+  tests:
+    - test_chaos_agent.py::test_when_allowed_requests_are_refused_nothing_is_tried
+    - test_chaos_agent.py::test_a_run_that_left_something_out_is_not_a_pass
+    - test_chaos_agent.py::test_the_kill_switch_means_nothing_is_started
+    - test_chaos_agent.py::test_it_runs_nightly_before_the_trading_212_check
+B188:
+  state: built
+  tests:
+    - test_alerting.py::test_rule_unit_tests_pass
+    - test_ops_agent.py::test_what_agents_write_never_comes_back_as_an_error
+    - test_appliance.py::test_platformd_is_told_who_is_calling_and_uses_it_only_for_its_log
 B190:
   state: built
   tests:

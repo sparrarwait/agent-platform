@@ -219,6 +219,16 @@
   become: true
   when: appliance_missing | length == 0
 
+# OPA watches its files, but a change made on the Mac doesn't always reach a watcher in the VM.
+# It would then keep the old rules, and an agent that was switched off could stay allowed.
+- name: Fingerprint the rules and data OPA decides from
+  ansible.builtin.find:
+    paths: ["{{ appliance_dir }}/policy", "{{ appliance_dir }}/generated/opa"]
+    get_checksum: true
+  register: opa_files
+  become: true
+  when: appliance_missing | length == 0
+
 - name: Start the appliance
   ansible.builtin.command:
     argv: [docker-compose, --project-directory, "{{ appliance_dir }}", up, --detach, --remove-orphans, --wait, --wait-timeout, "300"]
@@ -226,6 +236,7 @@
   environment: >-
     {{ platform_docker_env | combine({
       'ENVOY_CONFIG_SHA': appliance_config.results[0].stat.checksum,
+      'OPA_CONFIG_SHA': opa_files.files | sort(attribute='path') | map(attribute='checksum') | join | hash('sha256'),
       'LITELLM_CONFIG_SHA': appliance_config.results[1].stat.checksum}) }}
   changed_when: true
   become: true

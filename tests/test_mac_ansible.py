@@ -465,6 +465,19 @@ def test_new_code_and_config_reach_the_running_appliance():
         assert var in services[name]["labels"]["config-sha256"]
 
 
+def test_opa_is_recreated_when_its_rules_or_the_registry_change():
+    """Its own watching missed the change that let `execution` in, on 23 December 2026."""
+    tasks = _role_tasks("appliance")
+    files = tasks["Fingerprint the rules and data OPA decides from"]
+    assert files["ansible.builtin.find"]["get_checksum"] is True
+    opa = yaml.safe_load((ROOT / "mac" / "appliance" / "compose.yaml").read_text())["services"]["opa"]
+    mounted = {v.split(":")[0].removeprefix("./") for v in opa["volumes"]}
+    assert {p.removeprefix("{{ appliance_dir }}/") for p in files["ansible.builtin.find"]["paths"]} == mounted
+    env = tasks["Start the appliance"]["environment"]
+    assert "'OPA_CONFIG_SHA': opa_files.files | sort(attribute='path')" in env
+    assert "OPA_CONFIG_SHA" in opa["labels"]["config-sha256"]
+
+
 def test_issuer_runs_as_platform_user_from_the_root_owned_venv():
     plist = _plist("appliance", "issuer.plist.j2")
     assert plist["UserName"] == VARS["platform_user"]
