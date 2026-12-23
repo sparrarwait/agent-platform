@@ -42,11 +42,11 @@ steps:
     decision: B154
     text: If everything passes and nothing live changes, Claude merges it without asking. If there is a clash, or a decision you haven't made, it stops and asks.
   - name: You choose when to install
-    decision: B2
-    text: The playbook compares the Mac with the code and changes only what is different. It runs when you run it, and usually brings several changes together.
+    decision: B220
+    text: One command shows you what is new since the last install, and points out anything that touches the locks. Your Mac password is your yes, and it covers exactly that list. The playbook then changes only what is different.
   - name: It starts safely
-    decision: B84
-    text: The gateway starts only when everything it needs is there. On a new Mac the kill switch is already on, so the first thing that happens is nothing.
+    decision: B221
+    text: The kill switch goes on first, so no agent works while things are changing. It goes off again only if every check passes.
   - name: It is checked on the real machine
     decision: B156
     text: Scripts try what should work and what should be refused. Only then is the decision marked as running, which is the label you see on these pages.
@@ -54,7 +54,7 @@ fails:
   - part: A test fails
     then: The change can't be merged. The test is never switched off to get it through.
   - part: The install stops halfway
-    then: It can be run again. What is already right is left alone, and it carries on from there.
+    then: The kill switch stays on, so the agents are stopped and not half working. Once the fault is fixed it can be run again, and what is already right is left alone.
   - part: The change was a mistake
     then: Another change puts it back, by the same route. The history shows both.
   - part: Someone changes the Mac by hand
@@ -76,6 +76,16 @@ decisions:
     chose: No. You approve decisions and installs. Passing changes that touch nothing live are merged for you.
     gave_up: Seeing each one before it goes in.
     otherwise: You would approve dozens a week without reading them, and an approval given by habit protects nobody.
+  - id: B220
+    question: Why not install by itself after a merge?
+    chose: One command, and your password, for each install.
+    gave_up: Never having to think about it.
+    otherwise: A bad merge would reach the Mac with full control of it and nobody looking. Claude merges through your GitHub account, so a merge alone doesn't show that you agreed.
+  - id: B221
+    question: Who turns the agents back on after an install?
+    chose: The installer, if every check passed and they were running before.
+    gave_up: You turning them back on yourself each time.
+    otherwise: It would be one more step to forget. If something else stopped them during the install, they stay stopped until you decide.
   - id: B12
     question: Who checks the work for security mistakes?
     chose: Several free scanners, on every change.

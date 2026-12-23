@@ -29,6 +29,7 @@ groups:
       B177: How the reporting app is installed
       B178: How Safari finds the reporting app
       B192: When each day's share prices are collected
+      B222: Where the installer looks up the settings that only your Mac has
   - why: They are agreed but not built, and will be explained when they are.
     items:
       B121: One calendar of market days for every agent
