@@ -48,7 +48,7 @@ def test_config_mistakes_fail_closed():
         lambda d: d["agents"]["news"].pop("max_turns"),
         lambda d: d["agents"]["news"].__setitem__("max_turns", 0),
         lambda d: d["agents"]["news"]["input_tokens"].pop("claude"),
-        lambda d: d["agents"]["news"].__setitem__("max_tool_result_tokens", 5000),
+        lambda d: d["agents"]["newsletter"].__setitem__("max_tool_result_tokens", 5000),
     ):
         bad = copy.deepcopy(RAW)
         mutate(bad)
@@ -66,7 +66,7 @@ def test_an_agent_without_a_budget_or_route_cannot_call_a_model():
     with pytest.raises(ContextBudgetError, match="no context budget"):
         check_call(LIMITS, "stranger", "local", prompt_tokens=10, turn=1)
     with pytest.raises(ContextBudgetError, match="may not use"):
-        check_call(LIMITS, "news", "claude", prompt_tokens=10, turn=1)
+        check_call(LIMITS, "research", "claude", prompt_tokens=10, turn=1)
 
 
 def test_tool_loops_have_a_turn_cap():

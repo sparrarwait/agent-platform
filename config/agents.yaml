@@ -32,11 +32,13 @@ agents:
   - name: news
     area: reporting
     permission_level: 0
-    description: Looks up topics of interest and writes a digest to the journal.
-    egress: []            # filled in when the news agent is built
-    claude_budget_usd_month: 0
+    description: >-
+      Writes Chris's weekly digest: what to read, what to know and two share prices. It reads the
+      Latent Space and LangChain blogs, arXiv and Wikipedia's list of world events.
+    egress: [latent.space, www.langchain.com, export.arxiv.org, en.wikipedia.org]
+    claude_budget_usd_month: 1
     broker: false
-    services: []
+    services: [journal-own]
     live: false
 
   - name: newsletter

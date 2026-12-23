@@ -19,6 +19,11 @@
     - ops/identity
     - ops/identity/request
     - ops/identity/issued
+    - news
+    - news/identity
+    - news/identity/request
+    - news/identity/issued
+    - news/prices
     - execution
     - execution/identity
     - execution/identity/request
@@ -37,6 +42,7 @@
     - { src: prompts, dest: runtime/ }
     - { src: config/context.yaml, dest: runtime/config/ }
     - { src: config/ops-eval.yaml, dest: runtime/config/ }
+    - { src: config/news.yaml, dest: runtime/config/ }
     - { src: mac/agents/compose.yaml, dest: ./ }
   become: true
 

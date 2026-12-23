@@ -112,16 +112,18 @@ BLOCK = [Block("Facts", NOW, "- one")]
 def test_ops_has_no_way_out_and_a_small_claude_budget():
     assert (OPS.egress, OPS.broker, OPS.claude_budget_usd_month) == ((), False, 1)
     assert set(OPS.services) == set(SERVICES) - {"journal-own"}  # it has the whole journal
-    assert {n: a.services for n, a in REGISTRY.agents.items() if n != "ops" and a.services} == {"execution": ("journal",)}
+    assert {n: a.services for n, a in REGISTRY.agents.items() if n != "ops" and a.services} == {
+        "execution": ("journal",), "news": ("journal-own",)}
 
 
-def test_the_container_can_reach_only_envoy_and_write_only_its_public_key():
-    service = yaml.safe_load((ROOT / "mac" / "agents" / "compose.yaml").read_text())["services"]["ops"]
+@pytest.mark.parametrize("name", ["ops", "news"])
+def test_the_container_can_reach_only_envoy_and_write_only_its_public_key(name):
+    service = yaml.safe_load((ROOT / "mac" / "agents" / "compose.yaml").read_text())["services"][name]
     assert service["networks"] == ["agents"] and "ports" not in service and "env_file" not in service
     assert service["read_only"] is True and service["cap_drop"] == ["ALL"]
     assert "no-new-privileges:true" in service["security_opt"] and "@sha256:" in service["image"]
     writable = [v for v in service["volumes"] if not v.endswith(":ro")]
-    assert writable == ["./ops/identity/request:/identity/request"]
+    assert writable == [f"./{name}/identity/request:/identity/request"]
     assert "docker.sock" not in str(service)
 
 
