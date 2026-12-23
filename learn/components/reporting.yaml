@@ -50,7 +50,7 @@ deeper:
   - heading: Two kinds of database work
     text: Recording events means many tiny writes that must never be lost. Analysis means a few huge questions over everything. A system tuned for one is poor at the other, so most organisations keep two and copy between them, as this one does.
   - heading: Why keep it busy?
-    text: The free database includes a fixed amount of computing that is lost if it isn't used, so it has a target of 80% through the day. Only work with a saved, useful result counts towards it.
+    text: The free database includes a fixed amount of computing that is lost if it isn't used, so it has a target of 80% through the day. The gap below it is free time to fill, and only work with a saved, useful result counts.
 reading:
   - title: The difference between OLAP and OLTP
     by: Amazon Web Services

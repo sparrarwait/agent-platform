@@ -88,41 +88,79 @@ tests:
               summary: Share prices have never been fetched
               description: The hourly job has not worked once. Check that the Tiingo key is in Vault (scripts/new-secret.sh tiingo-api). The reason is in /var/log/agent-platform/prices.log.
 
-  - name: a quiet day for the database is a digest item once the sweeps have begun
+  - name: a quiet database is a digest item only while strategy tests are waiting
     interval: 5m
     input_series:
-      # Two CPUs, half of one used.
       - series: 'platform_reporting_cpu_seconds{job="mac"}'
         values: '0+150x900'
       - series: 'platform_reporting_cpus{job="mac"}'
         values: '2x900'
+      - series: 'platform_sweeps_pieces_left{job="mac"}'
+        values: '40x900'
       # The first result comes on the third day.
       - series: 'platform_sweeps_last_result_timestamp_seconds{job="mac"}'
         values: '0x575 172800x325'
     alert_rule_test:
       - eval_time: 71h
-        alertname: ReportingDatabaseUnderTarget
+        alertname: ReportingDatabaseWorkWaiting
         exp_alerts: []
       - eval_time: 74h
-        alertname: ReportingDatabaseUnderTarget
+        alertname: ReportingDatabaseWorkWaiting
         exp_alerts:
-          - exp_labels: {tier: digest, decision: B134}
+          - exp_labels: {tier: digest, decision: B230}
             exp_annotations:
-              summary: The free database used under 80% of its CPU over the last day
-              description: Either the sweeps have answered every question in config/sweep-questions.yaml and need the next one, or their jobs are failing. The watchman dashboard shows which.
+              summary: The free database was quiet for a day while strategy tests were waiting
+              description: It used under 80% of its CPU although questions in config/sweep-questions.yaml still had pieces to run, so their jobs are probably failing. The watchman dashboard shows which.
 
-  - name: a busy day for the database is no alert
+  - name: a quiet database with every question answered is free time, not an alert
+    interval: 5m
+    input_series:
+      - series: 'platform_reporting_cpu_seconds{job="mac"}'
+        values: '0+150x900'
+      - series: 'platform_reporting_cpus{job="mac"}'
+        values: '2x900'
+      - series: 'platform_sweeps_pieces_left{job="mac"}'
+        values: '0x900'
+      # The first result comes on the third day.
+      - series: 'platform_sweeps_last_result_timestamp_seconds{job="mac"}'
+        values: '0x575 172800x325'
+    alert_rule_test:
+      - eval_time: 74h
+        alertname: ReportingDatabaseWorkWaiting
+        exp_alerts: []
+
+  - name: new questions that arrived within the day are not stuck yet
+    interval: 5m
+    input_series:
+      - series: 'platform_reporting_cpu_seconds{job="mac"}'
+        values: '0+150x900'
+      - series: 'platform_reporting_cpus{job="mac"}'
+        values: '2x900'
+      - series: 'platform_sweeps_pieces_left{job="mac"}'
+        values: '0x800 40x100'
+      # The first result comes on the third day.
+      - series: 'platform_sweeps_last_result_timestamp_seconds{job="mac"}'
+        values: '0x575 172800x325'
+    alert_rule_test:
+      - eval_time: 74h
+        alertname: ReportingDatabaseWorkWaiting
+        exp_alerts: []
+
+  - name: a busy database is no alert
     interval: 5m
     input_series:
       - series: 'platform_reporting_cpu_seconds{job="mac"}'
         values: '0+540x900'
       - series: 'platform_reporting_cpus{job="mac"}'
         values: '2x900'
+      - series: 'platform_sweeps_pieces_left{job="mac"}'
+        values: '40x900'
+      # The first result comes on the third day.
       - series: 'platform_sweeps_last_result_timestamp_seconds{job="mac"}'
-        values: '3600x900'
+        values: '0x575 172800x325'
     alert_rule_test:
       - eval_time: 74h
-        alertname: ReportingDatabaseUnderTarget
+        alertname: ReportingDatabaseWorkWaiting
         exp_alerts: []
 
   - name: OPA refusals jumping above a week's baseline is a digest item
