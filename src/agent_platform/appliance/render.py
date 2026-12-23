@@ -90,7 +90,7 @@ def opa_data(registry: Registry) -> dict[str, Any]:
                 "broker": a.broker,
                 "services": list(a.services),
             }
-            for a in registry.agents.values()
+            for a in registry.agents.values() if a.live  # to OPA, one that is off is unknown (B165)
         },
         "broker_hosts": sorted(BROKER_HOSTS),
         "service_routes": [

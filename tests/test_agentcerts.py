@@ -120,6 +120,20 @@ def test_removing_an_agent_stops_its_next_certificate(home):
     assert d.serve_agents(NOW + timedelta(minutes=30)) == ([], [])
 
 
+def test_an_agent_switched_off_is_not_served_until_it_is_on_again(home):
+    """B165. Silently: an agent waiting with its switch off is not a problem to log."""
+    Identity(home / "ops" / "identity", scratch=home)
+    off = dataclasses.replace(REGISTRY, agents={
+        **REGISTRY.agents, "ops": dataclasses.replace(REGISTRY.agents["ops"], live=False)})
+    registry = [REGISTRY]
+    d = _daemon(home, registry)
+    d.step(NOW)
+    served = []
+    for minute, registry[0] in enumerate((REGISTRY, off, REGISTRY)):
+        served.append(d.serve_agents(NOW + timedelta(minutes=minute)))
+    assert served == [(["ops"], []), ([], []), (["ops"], [])]
+
+
 def test_agent_trouble_never_stops_envoys_certificates(home):
     lines, naps = [], []
     d = _daemon(home, [REGISTRY])

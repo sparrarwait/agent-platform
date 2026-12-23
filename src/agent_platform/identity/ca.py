@@ -199,7 +199,7 @@ class Issuer:
     def issue(self, agent_name: str, agent_key: ec.EllipticCurvePublicKey, now: datetime) -> x509.Certificate:
         agent = self.registry.get(agent_name)
         if agent is None:
-            raise IdentityError(f"{agent_name!r} is not in the registry")
+            raise IdentityError(f"{agent_name!r} is not in the registry, or is switched off")
         if not isinstance(agent_key, ec.EllipticCurvePublicKey) or agent_key.curve.name != "secp384r1":
             raise IdentityError("agent keys must be P-384")
         lifetime = timedelta(minutes=self.registry.certificate_lifetime_minutes)

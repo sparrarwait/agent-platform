@@ -69,6 +69,9 @@ class AgentCertificates:
         """Issue what is due. Returns the agents served and the problems, one agent never stopping another."""
         served, problems = [], []
         for name in sorted(issuer.registry.agents):
+            if issuer.registry.get(name) is None:  # switched off (B165)
+                self.issued.pop(name, None)  # so that switching it on again is answered at once
+                continue
             request = self.agents_dir / name / "identity" / "request" / REQUEST
             if not os.path.lexists(request):
                 continue
