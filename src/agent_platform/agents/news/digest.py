@@ -1,8 +1,8 @@
 """Claude's choices, checked, and the digest written from them (decision B169).
 
-Claude answers with IDs and short comments. Code looks up every title, link, date and reading
-time, keeps the reading inside its limit, and drops a comment holding a number that isn't in what
-Claude was shown. The share prices are never shown to a model at all.
+Claude answers with IDs only, and the Mac's own model writes the sentences. Code looks up every
+title, link, date and reading time, keeps the reading inside its limit, and drops a sentence
+holding a number that isn't in its source. The share prices are never shown to a model at all.
 """
 
 from __future__ import annotations
@@ -13,13 +13,11 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 from agent_platform.agents.model import ModelRefused
 from agent_platform.agents.news.sources import Event, Item
 
 MOST = {"read": 12, "listen": 2, "aware": 5, "world": 8}
-KEYS = {"week", *MOST}
 MAX_COMMENT = 450
 STALE = timedelta(days=5)  # a long weekend, and a day for the prices to arrive
 
@@ -40,93 +38,82 @@ def _digits(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3})", "", text)))
 
 
+def checked(words: str, source: str) -> str:
+    """A model's sentence, or nothing if it is too long, holds a link or a number that `source` doesn't."""
+    words = re.sub(r"\s+", " ", words).strip().strip('"')
+    if len(words) > MAX_COMMENT or re.search(r"https?://|www\.", words, re.IGNORECASE):
+        return ""
+    return words if _digits(words) <= numbers(source) else ""
+
+
 @dataclass
-class Choice:
-    """What is left of Claude's answer after the checks."""
+class Picks:
+    """The IDs left of Claude's answer after the checks. A world story may join several events."""
+
+    read: list[str] = field(default_factory=list)
+    listen: list[str] = field(default_factory=list)
+    aware: list[str] = field(default_factory=list)
+    world: list[list[str]] = field(default_factory=list)
+    dropped: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Page:
+    """What the digest says: each choice with its sentence."""
 
     week: str = ""
     read: list[tuple[Item, str]] = field(default_factory=list)
     listen: list[tuple[Item, str]] = field(default_factory=list)
     aware: list[tuple[Item, str]] = field(default_factory=list)
     world: list[tuple[list[Event], str]] = field(default_factory=list)
-    dropped: list[str] = field(default_factory=list)
 
 
-def _entries(data: dict[str, Any], name: str, keys: set[str]) -> list[dict[str, Any]]:
-    entries = data[name]
-    if not isinstance(entries, list) or not all(isinstance(e, dict) and set(e) == keys for e in entries):
-        raise ModelRefused(f"`{name}` is not in the agreed form")
-    return entries
-
-
-def _comment(value: Any) -> str:
-    text = re.sub(r"\s+", " ", value).strip() if isinstance(value, str) else ""
-    if not text or len(text) > MAX_COMMENT or re.search(r"https?://|www\.", text, re.IGNORECASE):
-        raise ModelRefused("a comment is empty, too long or holds a link")
-    return text
-
-
-def choose(answer: str, items: dict[str, Item], shown: dict[str, str], events: dict[str, Event],
-           most_minutes: int) -> Choice:
-    """`shown` is the text Claude was given for each ID. A malformed answer is refused, never repaired."""
+def choose(answer: str, items: dict[str, Item], events: dict[str, Event], most_minutes: int) -> Picks:
+    """A malformed answer is refused, never repaired."""
     answer = re.sub(r"^```(?:json)?\s*|\s*```$", "", answer.strip())
     try:
         data = json.loads(answer)
     except ValueError as exc:
         raise ModelRefused("the answer is not JSON") from exc
-    if not isinstance(data, dict) or set(data) != KEYS:
+    if not isinstance(data, dict) or set(data) != set(MOST) or not all(isinstance(v, list) for v in data.values()):
         raise ModelRefused("the answer has the wrong keys")
-    choice, used, minutes = Choice(), set(), 0
+    if not all(isinstance(ids, list) and ids for ids in data["world"]) or not all(
+            isinstance(key, str) for ids in (data["read"], data["listen"], data["aware"], *data["world"]) for key in ids):
+        raise ModelRefused("the answer is not in the agreed form")
+    picks, used, minutes = Picks(), set(), 0
     for name in ("read", "listen", "aware"):
-        kept = getattr(choice, name)
-        for entry in _entries(data, name, {"id", "what" if name == "aware" else "why"}):
-            key, words = str(entry["id"]), _comment(entry["what" if name == "aware" else "why"])
+        kept = getattr(picks, name)
+        for key in data[name]:
             item = items.get(key)
             wrong = item is not None and name != "aware" and (item.kind == "podcast") != (name == "listen")
             if item is None or key in used or wrong or len(kept) == MOST[name]:
-                choice.dropped.append(f"{name} {key[:10]}: unknown, repeated, the wrong kind or one too many")
-                continue
-            if name == "read" and minutes + item.minutes > most_minutes:
-                choice.dropped.append(f"read {key}: over the reading time")
-                continue
-            if not _digits(words) <= numbers(shown[key]):
-                choice.dropped.append(f"{name} {key}: a number that was not in the article")
-                if name == "aware":
-                    continue
-                words = ""  # still worth reading; its own description is used instead
-            minutes += item.minutes if name == "read" else 0
-            used.add(key)
-            kept.append((item, words))
-    for entry in _entries(data, "world", {"ids", "what"}):
-        ids, words = entry["ids"], _comment(entry["what"])
-        if not isinstance(ids, list) or not ids:
-            raise ModelRefused("`world` is not in the agreed form")
-        keys = [k for k in dict.fromkeys(map(str, ids)) if k in events and k not in used]
-        if not keys or len(choice.world) == MOST["world"]:
-            choice.dropped.append(f"world {str(ids)[:40]}: unknown, repeated or one too many")
-        elif not _digits(words) <= numbers(" ".join(shown[k] for k in keys)):
-            choice.dropped.append(f"world {keys[0]}: a number that was not in the events")
+                picks.dropped.append(f"{name} {key[:10]}: unknown, repeated, the wrong kind or one too many")
+            elif name == "read" and minutes + item.minutes > most_minutes:
+                picks.dropped.append(f"read {key}: over the reading time")
+            else:
+                minutes += item.minutes if name == "read" else 0
+                used.add(key)
+                kept.append(key)
+    for ids in data["world"]:
+        keys = [k for k in dict.fromkeys(ids) if k in events and k not in used]
+        if not keys or len(picks.world) == MOST["world"]:
+            picks.dropped.append(f"world {str(ids)[:40]}: unknown, repeated or one too many")
         else:
             used.update(keys)
-            choice.world.append(([events[k] for k in keys], words))
-    week = _comment(data["week"])
-    if _digits(week) <= numbers(" ".join(shown.values())):
-        choice.week = week
-    else:
-        choice.dropped.append("week: a number from nowhere")
-    if not choice.read and not choice.world:
+            picks.world.append(keys)
+    if not picks.read and not picks.world:
         raise ModelRefused("nothing in the answer could be used")
-    return choice
+    return picks
 
 
-def without_claude(items: dict[str, Item], most_minutes: int) -> Choice:
+def without_claude(items: dict[str, Item], most_minutes: int) -> Picks:
     """The week's articles, newest first, when Claude can't be used. Better than nothing."""
-    choice, minutes = Choice(), 0
-    for item in sorted(items.values(), key=lambda i: i.published, reverse=True):
-        if item.kind == "article" and minutes + item.minutes <= most_minutes and len(choice.read) < MOST["read"]:
+    picks, minutes = Picks(), 0
+    for key, item in sorted(items.items(), key=lambda pair: pair[1].published, reverse=True):
+        if item.kind == "article" and minutes + item.minutes <= most_minutes and len(picks.read) < MOST["read"]:
             minutes += item.minutes
-            choice.read.append((item, ""))
-    return choice
+            picks.read.append(key)
+    return picks
 
 
 # --- the share prices ----------------------------------------------------------------------------
@@ -169,28 +156,28 @@ def shares(path: Path, names: dict[str, str], now: datetime) -> list[str]:
 
 def _article(item: Item, words: str, verb: str) -> str:
     about = f"{item.source}, {item.published.day} {item.published:%B}" if item.kind != "paper" else item.source
-    lines = [f"- {item.title}", f"  {about}. About {item.minutes} minutes to {verb}.", f"  {words or item.blurb}", f"  {item.url}"]
+    lines = [f"- {item.title}", f"  {about}. About {item.minutes} minutes to {verb}.", f"  {words}", f"  {item.url}"]
     return "\n".join(line for line in lines if line.strip())
 
 
-def write(now: datetime, choice: Choice, prices: list[str], notes: list[str]) -> str:
+def write(now: datetime, page: Page, prices: list[str], notes: list[str]) -> str:
     """Plain text, because Grafana shows it as it is."""
-    minutes = sum(item.minutes for item, _ in choice.read)
+    minutes = sum(item.minutes for item, _ in page.read)
     parts = [f"YOUR WEEK, {_day(now.date()).upper()} {now.year}"]
-    if choice.week:
-        parts.append(choice.week)
+    if page.week:
+        parts.append(page.week)
     parts.append("SHARE PRICES\n" + "\n".join(prices))
-    if choice.read:
-        parts.append(f"WHAT TO READ, ABOUT {minutes} MINUTES\n\n" + "\n\n".join(_article(i, w, "read") for i, w in choice.read))
+    if page.read:
+        parts.append(f"WHAT TO READ, ABOUT {minutes} MINUTES\n\n" + "\n\n".join(_article(i, w, "read") for i, w in page.read))
     else:
         parts.append("WHAT TO READ\nNothing new this week.")
-    if choice.listen:
-        parts.append("TO LISTEN TO, IF YOU HAVE TIME\n\n" + "\n\n".join(_article(i, w, "hear") for i, w in choice.listen))
-    if choice.aware:
-        parts.append("WORTH KNOWING\n\n" + "\n\n".join(f"- {w}\n  {i.source}: {i.url}" for i, w in choice.aware))
-    if choice.world:
+    if page.listen:
+        parts.append("TO LISTEN TO, IF YOU HAVE TIME\n\n" + "\n\n".join(_article(i, w, "hear") for i, w in page.listen))
+    if page.aware:
+        parts.append("WORTH KNOWING\n\n" + "\n\n".join(f"- {w}\n  {i.source}: {i.url}" for i, w in page.aware))
+    if page.world:
         stories = []
-        for events, words in choice.world:
+        for events, words in page.world:
             links = list(dict.fromkeys(link for event in events for link in event.links))[:3]
             stories.append(f"- {words}\n" + "\n".join(f"  {outlet}: {url}" for url, outlet in links))
         parts.append("IN THE WORLD\n\n" + "\n\n".join(stories))

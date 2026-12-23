@@ -31,7 +31,7 @@ max_age_days:
 # claude_budget_usd_month in config/agents.yaml is 0. When Claude is allowed, start at 30000.
 agents:
   news:
-    # The local model sums up one article at a time; Claude chooses once a week (B169).
+    # The local model sums up and writes, one subject at a time; Claude chooses once a week (B169).
     input_tokens: {local: 6000, claude: 30000}
     max_turns: 4
     max_tool_result_tokens: 1500
