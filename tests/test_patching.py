@@ -168,16 +168,33 @@ def test_every_image_we_run_can_be_asked_about():
 
 def test_flaws_in_the_program_itself_are_asked_for_by_release():
     asked = []
+    bad = [{"score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}]
 
     def fetch(url, body=None, headers=None):
-        asked.append(json.loads(json.dumps(body)))
-        record = {"id": f"CVE-{len(asked)}", "severity": [{"score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}]}
-        return {"vulns": [record, {"id": "gone", "withdrawn": "2026-01-01"}],
+        asked.append((body["package"]["ecosystem"], body["package"]["name"], body["version"], body.get("page_token")))
+        if body["package"]["ecosystem"] == "Go":
+            return {"vulns": [{"id": "GHSA-1", "aliases": ["GHSA-9"], "severity": bad, "affected": spans(("3.0.0", "3.18.0"))},
+                              {"id": "GHSA-2", "severity": bad, "affected": spans(("0", "3.1.0"))}]}, {}
+        return {"vulns": [{"id": f"CVE-{len(asked)}", "severity": bad}, {"id": "gone", "withdrawn": "2026-01-01"}],
                 **({"next_page_token": "more"} if len(asked) == 1 else {})}, {}
 
     scanner = p.Scanner("osv", "docker", run=None, fetch=fetch)
-    assert scanner.project("envoyproxy/envoy", "distroless-v1.40.2") == {"CVE-1": 9.8, "CVE-2": 9.8}
-    assert asked[0]["version"] == "v1.40.2" and asked[1]["page_token"] == "more"
+    assert scanner.project("prom/prometheus", "v3.17.0") == {"CVE-1": 9.8, "CVE-2": 9.8, "GHSA-1": 9.8}
+    home = "github.com/prometheus/prometheus"
+    assert asked == [("GIT", f"https://{home}", "v3.17.0", None), ("GIT", f"https://{home}", "v3.17.0", "more"),
+                     ("Go", home, "v3.17.0", None), ("Go", f"{home}/v3", "v3.17.0", None), ("Go", home, "v0.317.0", None)]
+
+
+def spans(*pairs, end="fixed"):
+    return [{"ranges": [{"events": [e for a, b in pairs for e in ({"introduced": a}, *([{end: b}] if b else []))]}]}]
+
+
+@pytest.mark.parametrize(("affected", "expected"), [
+    (spans(("12.0.0", "12.3.1"), ("13.0.0", "13.4.1")), True), (spans(("0", "13.4.0")), False),
+    (spans(("0", "13.4.0"), end="last_affected"), True), (spans(("0", None)), False),
+    (spans(("0", "1.9.2-0.20250521205822-0ba0b99665a9")), False), (spans(("13.4.1", "13.5.0")), False)])
+def test_a_loose_match_counts_only_when_the_release_is_in_a_stated_range(affected, expected):
+    assert p.covers({"affected": affected}, "13.4.0") is expected
 
 
 # --- the other four parts ---------------------------------------------------------------------

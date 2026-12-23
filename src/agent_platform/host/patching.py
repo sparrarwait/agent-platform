@@ -148,6 +148,46 @@ def split(found: dict[str, float | None]) -> tuple[dict[str, float], int]:
 
 # --- the scanner ----------------------------------------------------------------------------
 
+def go_modules(repo: str, release: str) -> list[tuple[str, str]]:
+    """The names, and versions, under which Go's own list knows a program."""
+    module, (major, minor, patch) = PROJECTS[repo].removeprefix("https://"), release.split(".")
+    names = [(module, release), (f"{module}/v{major}", release)]
+    if repo == "prom/prometheus":  # as a library, 3.17.0 is called 0.317.0
+        names.append((module, f"0.{major}{int(minor):02}.{patch}"))
+    return names
+
+
+def name_of(names: set[str]) -> str:
+    """The CVE where there is one, so the same flaw has one name whoever reports it."""
+    cves = [c[0] for n in sorted(names) if (c := re.search(r"CVE-\d+-\d+", n))]
+    return cves[0] if cves else min(names)
+
+
+def covers(record: dict[str, Any], release: str, library: bool = False) -> bool:
+    """Is the release between a first bad version and a stated end?
+
+    The Go list matches a whole program loosely: to it, Grafana 13 has every flaw whose fix is written
+    as a date. So its ranges are read again here, and one with no plain end is left out.
+    With `library`, the release is numbered 0.x beside the program's own numbers, so only 0.x ends count.
+    """
+    def number(text: str) -> tuple[int, ...] | None:
+        return tuple(map(int, text.split("."))) if re.fullmatch(r"\d+\.\d+\.\d+", text) else (0,) if text == "0" else None
+
+    at = number(release)
+    for entry in record.get("affected", []):
+        for span in entry.get("ranges", []):
+            start = None
+            for event in span["events"]:
+                if "introduced" in event:
+                    start = number(event["introduced"])
+                elif start is not None:
+                    end = number(event.get("fixed") or event.get("last_affected", ""))
+                    if end and not (library and end[0]) and start <= at and (at < end or ("last_affected" in event and at == end)):
+                        return True
+                    start = None
+    return False
+
+
 def read_scan(report: dict[str, Any], own: str | None = None) -> dict[str, dict[str, float | None]]:
     """OSV-Scanner's JSON as package -> flaw -> score.
 
@@ -165,10 +205,7 @@ def read_scan(report: dict[str, Any], own: str | None = None) -> dict[str, dict[
                 if analysis and all(a.get("unimportant") for a in analysis.values()):
                     continue
                 score = float(group["max_severity"]) if group.get("max_severity") else None
-                # The CVE where there is one, so the same flaw has one name whoever reports it.
-                names = sorted({*group["ids"], *group.get("aliases", [])})
-                cves = [c for n in names if (c := re.search(r"CVE-\d+-\d+", n))]
-                out.setdefault(package["name"], {})[cves[0][0] if cves else names[0]] = score
+                out.setdefault(package["name"], {})[name_of({*group["ids"], *group.get("aliases", [])})] = score
     return out
 
 
@@ -218,25 +255,36 @@ class Scanner:
             if repo in SELF_DESCRIBING:
                 return {}
             raise CheckError(f"{repo} has no address in PROJECTS")
-        release = "v" + re.search(r"\d+\.\d+\.\d+", tag)[0]
+        release = re.search(r"\d+\.\d+\.\d+", tag)[0]
         found: dict[str, float | None] = {}
-        query: dict[str, Any] = {"package": {"ecosystem": "GIT", "name": PROJECTS[repo]}, "version": release}
+        # Two lists, because each has flaws that the other lacks.
+        for record in self.query("GIT", PROJECTS[repo], release):
+            found[name_of({record["id"], *record.get("aliases", [])})] = score_of(record)
+        for module, version in go_modules(repo, release):
+            for record in self.query("Go", module, version):
+                name = name_of({record["id"], *record.get("aliases", [])})
+                if covers(record, version, library=version != release) and found.get(name) is None:
+                    found[name] = score_of(record)
+        return found
+
+    def query(self, ecosystem: str, name: str, version: str) -> list[dict[str, Any]]:
+        ask: dict[str, Any] = {"package": {"ecosystem": ecosystem, "name": name}, "version": f"v{version}"}
+        records: list[dict[str, Any]] = []
         while True:
-            answer, _ = self.fetch(f"{OSV}/query", query)
-            for record in answer.get("vulns", []):
-                if not record.get("withdrawn"):
-                    found[record["id"]] = score_of(record)
+            answer, _ = self.fetch(f"{OSV}/query", ask)
+            records += [r for r in answer.get("vulns", []) if not r.get("withdrawn")]
             if not answer.get("next_page_token"):
-                return found
-            query["page_token"] = answer["next_page_token"]
+                return records
+            ask["page_token"] = answer["next_page_token"]
 
     # --- what a newer image is called ---------------------------------------------------
 
     def newer(self, ref: str) -> list[str]:
         """The newest release in the same series, then the newest of all. Empty if this is the newest."""
         repo, tag, digest = parts_of(ref)
-        host, path = ("ghcr.io", repo.removeprefix("ghcr.io/")) if repo.startswith("ghcr.io/") else (
-            "registry-1.docker.io", repo if "/" in repo else f"library/{repo}")
+        first, _, rest = repo.partition("/")
+        host, path = ("ghcr.io", rest) if first == "ghcr.io" else (
+            "registry-1.docker.io", repo if rest else f"library/{repo}")
         sign_in = (f"https://ghcr.io/token?scope=repository:{path}:pull" if host == "ghcr.io" else
                    f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{path}:pull")
         auth = {"Authorization": f"Bearer {self.fetch(sign_in)[0]['token']}"}
