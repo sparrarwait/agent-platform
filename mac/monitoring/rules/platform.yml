@@ -351,6 +351,25 @@ groups:
             is in /var/log/agent-platform/backup.log. If it says the journal no longer
             contains an event, engage the kill switch and read docs/restore.md first.
 
+      # --- the daily Trading 212 demo check (B160) ----------------------------------------
+      - alert: DemoCheckNotClean
+        # Only the practice account, so it waits for the digest. 30 hours is one missed day and
+        # a morning of retries. The last line catches a check that has never once been clean.
+        expr: |
+          max(platform_investment_check_mismatch) == 1
+          or
+          (time() - max(platform_investment_check_last_clean_timestamp_seconds) > 30 * 3600)
+          or
+          (max(platform_investment_check_last_attempt_timestamp_seconds) unless max(platform_investment_check_last_clean_timestamp_seconds))
+        labels:
+          tier: digest
+          decision: B160
+        annotations:
+          summary: The Trading 212 demo check isn't clean
+          description: >-
+            The practice account differs from the journal, or no check has succeeded for 30
+            hours. The reason is in /var/log/agent-platform/investment-check.log.
+
       # --- the appliance's refusals (B7) ----------------------------------------------------
       - alert: EnvoyRefusalsHigh
         # More than 20 refusals in the last hour, and over three times the weekly rate.

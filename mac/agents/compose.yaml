@@ -34,6 +34,32 @@ services:
     pids_limit: 64
     restart: unless-stopped
 
+  # Not a service: one run a day, then gone (B160). `up` skips it because of its profile;
+  # agent_platform.investment.daily starts it with `run --rm`.
+  execution:
+    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    profiles: [daily]
+    command: ["python", "-s", "-m", "agent_platform.agents.execution"]
+    user: "${PLATFORM_UID:?set by the playbook}"
+    working_dir: /agent
+    environment:
+      PYTHONPATH: /agent/lib:/agent/site
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./runtime:/agent:ro
+      - ./execution/identity/request:/identity/request
+      - ./execution/identity/issued:/identity/issued:ro
+      # The Trading 212 demo key, delivered from Vault to this agent alone (B80).
+      - ./execution/secrets:/secrets:ro
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    networks: [agents]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    pids_limit: 64
+    restart: "no"
+
 networks:
   agents:
     # Created, internal, by mac/appliance/compose.yaml.

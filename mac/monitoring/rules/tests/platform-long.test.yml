@@ -185,3 +185,48 @@ tests:
             exp_annotations:
               summary: The journal has not been backed up
               description: No backup of the journal has succeeded for 36 hours, or none ever has. The reason is in /var/log/agent-platform/backup.log. If it says the journal no longer contains an event, engage the kill switch and read docs/restore.md first.
+
+  - name: a demo check that stops being clean waits for the digest
+    interval: 5m
+    input_series:
+      - series: 'platform_investment_check_last_attempt_timestamp_seconds{job="mac"}'
+        values: '0+300x400'
+      - series: 'platform_investment_check_last_clean_timestamp_seconds{job="mac"}'
+        values: '0x400'
+      - series: 'platform_investment_check_mismatch{job="mac"}'
+        values: '0x400'
+    alert_rule_test:
+      - eval_time: 29h
+        alertname: DemoCheckNotClean
+        exp_alerts: []
+      - eval_time: 31h
+        alertname: DemoCheckNotClean
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B160}
+            exp_annotations: &demo_check
+              summary: The Trading 212 demo check isn't clean
+              description: The practice account differs from the journal, or no check has succeeded for 30 hours. The reason is in /var/log/agent-platform/investment-check.log.
+
+  - name: a mismatch shows at once, and so does a check that has never been clean
+    interval: 5m
+    input_series:
+      - series: 'platform_investment_check_mismatch{job="mac"}'
+        values: '0x5 1x20'
+      - series: 'platform_investment_check_last_attempt_timestamp_seconds{job="mac"}'
+        values: '0+300x25'
+      - series: 'platform_investment_check_last_clean_timestamp_seconds{job="mac"}'
+        values: '_x3 900x22'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DemoCheckNotClean
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B160}
+            exp_annotations: *demo_check
+      - eval_time: 25m
+        alertname: DemoCheckNotClean
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: DemoCheckNotClean
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B160}
+            exp_annotations: *demo_check

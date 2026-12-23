@@ -1,0 +1,76 @@
+"""`python -m agent_platform.agents.execution`: one investment run against Trading 212 demo, then stop (B131, B160).
+
+Started once a day by agent_platform.investment.daily. Exit codes: 0 ok, 2 halted and
+journalled, 3 the gateway refused it (the kill switch is probably on), 1 anything else.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+from agent_platform.agents import tunnel
+from agent_platform.agents.appliance import Appliance, ApplianceError, Identity
+from agent_platform.agents.journal import RemoteJournal
+from agent_platform.investment.orderguard import EXECUTION
+from agent_platform.investment.run import RUN, run_once
+from agent_platform.investment.trading212 import HOST, Trading212Demo
+from agent_platform.investment.venue import VenueError
+
+REFUSED = 3
+
+
+def demo_transport(identity: Identity):
+    """Trading 212's adapter, sent through the gateway. The demo host only (B128)."""
+    host = HOST.removeprefix("https://")
+
+    def send(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, bytes]:
+        if not url.startswith(HOST + "/"):
+            raise VenueError(f"refusing a request outside {HOST}")
+        try:
+            return tunnel.request(identity, host, method, url[len(HOST):], headers, body)
+        except ApplianceError as exc:  # the tunnel never opened, so Trading 212 saw nothing
+            raise VenueError(str(exc)) from exc
+
+    return send
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="agent_platform.agents.execution", description=__doc__.splitlines()[0])
+    parser.add_argument("--identity", type=Path, default=Path("/identity"))
+    parser.add_argument("--secret", type=Path, default=Path("/secrets/t212.json"))
+    args = parser.parse_args(argv)
+    appliance = Appliance(Identity(args.identity))
+    journal = RemoteJournal(appliance, EXECUTION)
+
+    def engaged() -> bool:
+        # While the kill switch is on the gateway refuses everything, so an answer proves it is
+        # off. A refusal stops the run here, before Trading 212 is asked anything.
+        appliance.events(RUN, datetime.now(UTC), 1)
+        return False
+
+    try:
+        appliance.identity.wait(60)
+        engaged()
+        try:
+            venue = Trading212Demo.from_secret_file(args.secret, transport=demo_transport(appliance.identity))
+        except VenueError as exc:
+            journal.append(EXECUTION, RUN, {"venue": "demo", "outcome": "halted", "reason": str(exc),
+                                            "steps": [], "orders": []})
+            print(f"HALTED  {exc}", file=sys.stderr)
+            return 2
+        record = run_once(journal, venue, killswitch_engaged=engaged)
+    except ApplianceError as exc:
+        print(f"FAILED  {exc}", file=sys.stderr)
+        return REFUSED if exc.status == 403 else 1
+    if record["outcome"] != "ok":
+        print(f"HALTED  run {record['run_id']}: {record['reason']}", file=sys.stderr)
+        return 2
+    print(f"OK  run {record['run_id']}: {', '.join(record['steps'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

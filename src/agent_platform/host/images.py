@@ -29,6 +29,8 @@ def pinned(compose_files: Sequence[Path]) -> dict[Service, str]:
     for path in compose_files:
         data = yaml.safe_load(path.read_text())
         for name, service in data["services"].items():
+            if service.get("profiles"):
+                continue  # started for one run at a time (B160), so it is normally not there
             out[(data["name"], name)] = service["image"]
     return out
 

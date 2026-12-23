@@ -716,3 +716,21 @@ B165:
     - test_platformd.py::test_an_agent_that_is_switched_off_is_refused_with_a_good_certificate
     - test_appliance.py::test_an_agent_that_is_switched_off_is_unknown_to_opa
     - test_identity.py::test_registry_mistakes_are_refused
+B160:
+  state: built
+  tests:
+    - test_execution_agent.py::test_a_run_reads_the_account_through_the_tunnel_and_journals_it
+    - test_execution_agent.py::test_the_host_itself_must_prove_who_it_is
+    - test_execution_agent.py::test_the_kill_switch_stops_it_before_trading_212_is_asked_anything
+    - test_execution_agent.py::test_the_execution_container_is_locked_down_and_runs_once
+    - test_execution_agent.py::test_seven_clean_days_count_days_not_runs
+    - test_execution_agent.py::test_a_mismatch_waits_for_a_person_and_a_failure_is_tried_again
+    - test_execution_agent.py::test_a_container_that_says_nothing_is_recorded_as_halted
+    - test_mac_ansible.py::test_the_demo_check_runs_before_the_london_open_and_retries_hourly
+  review: The first run on the Mac proves the route to the real practice account. When the B121 scheduler is built, it takes over starting the container.
+B161:
+  state: built
+  tests:
+    - test_platformd.py::test_execution_may_record_runs_and_reconciliations_but_no_orders
+    - test_platformd.py::test_paging_from_the_oldest_event_misses_none
+    - test_execution_agent.py::test_the_remote_journal_reads_everything_and_writes_as_itself_only

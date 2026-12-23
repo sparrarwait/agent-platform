@@ -557,3 +557,18 @@ def test_the_appliance_and_its_services_start_before_the_agents():
     [play] = yaml.safe_load((ANSIBLE / "site.yml").read_text())
     roles = play["roles"]
     assert roles.index("appliance") < roles.index("platformd") < roles.index("agents")
+
+
+def test_the_demo_check_runs_before_the_london_open_and_retries_hourly():
+    """B160. As the platform account, from root-owned code, reading the journal on the Mac."""
+    plist = _plist("agents", "investment-check.plist.j2")
+    assert plist["UserName"] == VARS["platform_user"]
+    args = plist["ProgramArguments"]
+    assert args[0] == f"{VARS['deploy_root']}/venv/bin/python" and args[4] == "agent_platform.investment.daily"
+    home = f"/Users/{VARS['platform_user']}"
+    assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
+    assert args[args.index("--killswitch") + 1] == f"{home}/appliance/state/killswitch/data.json"
+    assert args[args.index("--registry") + 1] == f"{VARS['deploy_root']}/config/agents.json"
+    assert plist["StartCalendarInterval"] == {"Hour": 6, "Minute": 30} and plist["RunAtLoad"] is True
+    assert plist["KeepAlive"] == {"SuccessfulExit": False} and plist["ThrottleInterval"] == 3600
+    assert plist["EnvironmentVariables"]["DOCKER_HOST"].startswith("unix://")

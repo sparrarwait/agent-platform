@@ -108,6 +108,33 @@ def test_reading_is_bounded_and_says_what_it_left_out(service, ops):
     assert refused(service, ops, "GET", f"{EVENTS}?limit=lots") == 400
 
 
+def test_execution_may_record_runs_and_reconciliations_but_no_orders(service):
+    """B161. Its key can't place orders until M2, so nothing may claim that it did."""
+    execution = Caller(service.issuer, "execution")
+    for kind in ("investment.run", "reconcile.clean", "reconcile.halted", "execution.note"):
+        assert ask(service, execution, "POST", EVENTS, {"kind": kind, "payload": {}})["seq"]
+    for kind in ("order.intended", "order.submitted", "order.resolved", "killswitch.engaged", "ops.digest", "investment.runs"):
+        assert refused(service, execution, "POST", EVENTS, {"kind": kind, "payload": {}}) == 403
+    assert refused(service, execution, "POST", "/platform/notes", {"title": "a", "text": "b"}) == 403
+    assert refused(service, Caller(service.issuer, "ops"), "POST", EVENTS, {"kind": "reconcile.clean", "payload": {}}) == 403
+
+
+def test_paging_from_the_oldest_event_misses_none(service, ops, monkeypatch):
+    with Journal(service.journal) as journal:
+        for i in range(30):
+            journal.append("spiffe://platform/agent/ops", "ops.digest", {"n": i, "text": "x" * 100})
+    monkeypatch.setattr(platformd, "MAX_ANSWER", 2_000)  # cuts pages shorter than the limit asked for
+    after, seen = 0, []
+    while True:
+        got = ask(service, ops, "GET", f"{EVENTS}?kind=ops.digest&limit=12&after={after}")
+        seen += [e["payload"]["n"] for e in got["events"]]
+        after = got["events"][-1]["seq"]
+        if not got["left_out"]:
+            break
+    assert seen == list(range(30))
+    assert refused(service, ops, "GET", f"{EVENTS}?after=lots") == 400
+
+
 def test_a_request_needs_a_fresh_signature_from_a_real_agent(service, ops):
     body = b'{"title": "a", "text": "b"}'
     signature = ops.sign("POST", "/platform/notes", body)
@@ -123,7 +150,7 @@ def test_a_request_needs_a_fresh_signature_from_a_real_agent(service, ops):
     assert len(service.notes) == 1
 
 
-@pytest.mark.parametrize("name", ["news", "research", "execution"])
+@pytest.mark.parametrize("name", ["news", "research"])
 def test_agents_without_the_service_are_refused_even_past_opa(service, name):
     caller = Caller(service.issuer, name)
     assert refused(service, caller, "GET", EVENTS) == 403

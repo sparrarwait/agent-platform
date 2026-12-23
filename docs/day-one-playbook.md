@@ -133,7 +133,7 @@ build.
 | | 4.6 Hourly log check and causes for smaller alerts | B152, B153 | planned |
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59 | not started |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | built |
-| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131 | built |
+| 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160, B161 | built |
 | | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, S1 to S15, X4 | planned |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
@@ -253,6 +253,11 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
   ever (X7), restricted to the watchman's NAT address (X8), stored once in Vault (X6).
 - **Test:** seven clean reconciliations in a row against demo; a deliberately broken
   local state halts the run; the 3.1 backup holds every reconciliation.
+- **Daily check (B160):** once `execution` is `live: true` in `config/agents.yaml` and the
+  playbook has run, the Mac checks the account at 06:30 every day. The count is on Grafana's
+  "Appliance and spend" dashboard, and each result is in
+  `/var/log/agent-platform/investment-check.log`. Don't trade by hand in the practice account
+  or reset it: that is a mismatch, and the count starts again.
 
 ### 6b. M1 market data and the backtest venue
 
