@@ -189,8 +189,8 @@ agents:
           - test_news_agent.py::test_the_kill_switch_stops_a_run
       ASI09:
         defence: >-
-          Every item links to its source, a comment with a number that wasn't in the source is
-          dropped, the prices come from code, and the digest says when something is missing.
+          Every item links to its source, a sentence with a number that wasn't in the source is
+          replaced by the source's own words, the prices come from code, and the digest says when something is missing.
         tests:
           - test_news_agent.py::test_a_number_that_was_not_shown_is_never_printed
           - test_news_agent.py::test_old_prices_say_so

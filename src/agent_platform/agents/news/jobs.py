@@ -1,9 +1,10 @@
 """The news agent's weekly run (decisions B114 to B117, B167 to B169).
 
-Once a week: gather the week's articles, papers, podcasts and world events; have the local model
-sum up each article in a context of its own; ask Claude once to choose and comment; check the
-answer; and write the digest to the journal, where Grafana shows it. If Claude can't be used, the
-digest says so and lists the newest articles instead.
+Once a week: gather the week's articles, papers, podcasts and world events; have the Mac's own
+model sum up each article in a context of its own; ask Claude once which to choose; have the
+Mac's model write a sentence about each choice; check every sentence; and write the digest to the
+journal, where Grafana shows it. If Claude can't be used, the digest says so and lists the newest
+articles instead.
 """
 
 from __future__ import annotations
@@ -114,26 +115,27 @@ class News:
         tried, _ = self.appliance.events("news.model_call", due, 200)
         # Answers it gave are in the journal, also from before a restart; refused calls are not.
         self.tries = max(self.tries, sum(e["payload"].get("task") == "pick" for e in tried))
-        notes, choice = [], None
+        notes, picks = [], None
         if self.tries < TRIES:
             self.tries += 1
             try:
-                choice = self.ask_claude(items, events, shown, now)
+                picks = self.ask_claude(items, events, shown, now)
             except ModelRefused as exc:
                 self._stop_if_refused(exc)
                 if self.tries < TRIES and not isinstance(exc.__cause__, context.ContextBudgetError):
                     raise  # tick tries again in half an hour
                 problems.append(f"Claude: {exc}")
-        if choice is None:
-            choice = digest.without_claude(items, self.config.most_minutes)
+        if picks is None:
+            picks = digest.without_claude(items, self.config.most_minutes)
             notes.append("Claude couldn't be used this week, so these are simply the newest articles, and world news is missing.")
         if problems:
             notes.append(f"{len(problems)} thing{'s' * (len(problems) != 1)} couldn't be read, so something may be missing.")
-        text = digest.write(now.astimezone(UK), choice, digest.shares(self.prices, self.config.shares, now), notes)
+        page = self.comment(picks, items, events, shown, now)
+        text = digest.write(now.astimezone(UK), page, digest.shares(self.prices, self.config.shares, now), notes)
         self.appliance.record(DIGEST, {
-            "text": text, "minutes": sum(i.minutes for i, _ in choice.read),
-            "read": [i.url for i, _ in choice.read], "listen": [i.url for i, _ in choice.listen],
-            "items": len(items), "events": len(events), "dropped": [d[:120] for d in choice.dropped[:20]],
+            "text": text, "minutes": sum(i.minutes for i, _ in page.read),
+            "read": [i.url for i, _ in page.read], "listen": [i.url for i, _ in page.listen],
+            "items": len(items), "events": len(events), "dropped": [d[:120] for d in picks.dropped[:20]],
             "problems": [p[:200] for p in problems[:20]]})
         self.log(f"wrote the digest from {len(items)} items and {len(events)} events, {len(problems)} problems")
 
@@ -178,14 +180,44 @@ class News:
     def describe(self, item: Item, now: datetime) -> str:
         """What Claude is shown about one item: the local model's summary, or the site's own words."""
         if item.text and item.url not in self.summaries:
-            try:
-                # A new `Models` each time: one article, one clean context (B115).
-                self.summaries[item.url] = Models("news", self.appliance, self.limits, 0, self.prompts).ask(
-                    "local", "summary", [self._fit(item)], "Sum up this article.", now)[:900]
-            except ModelRefused as exc:
-                self._stop_if_refused(exc)
-        about = self.summaries.get(item.url) or item.blurb or item.text[:600]
-        return f"{item.title}\n{item.kind}, {item.source}, {item.minutes} minutes\n{about}"
+            source = f"{item.title} {item.blurb} {item.text}"
+            self.summaries[item.url] = self.write_locally("summary", lambda: [self._fit(item)], "Sum up this article.", source, now)
+        return f"{item.title}\n{item.kind}, {item.source}, {item.minutes} minutes\n{self._about(item)}"
+
+    def _about(self, item: Item) -> str:
+        return self.summaries.get(item.url) or item.blurb or item.text[:600]
+
+    def write_locally(self, task: str, blocks: Callable[[], list[Block]], question: str, source: str, now: datetime) -> str:
+        """A checked sentence or two from the Mac's own model, or nothing."""
+        try:
+            # A new `Models` each time: one subject, one clean context (B115). Its calls are free,
+            # so they are kept apart from the ones that count towards the budget.
+            answer = Models("news", self.appliance, self.limits, 0, self.prompts, record_as="local_call").ask(
+                "local", task, blocks(), question, now)
+        except ModelRefused as exc:
+            self._stop_if_refused(exc)
+            return ""
+        return digest.checked(answer, source)
+
+    def comment(self, picks: digest.Picks, items: dict[str, Item], events: dict[str, Event], shown: dict[str, str],
+                now: datetime) -> digest.Page:
+        """The sentence beside each choice. Where the model's can't be used, the source's own words are."""
+        page = digest.Page()
+        for keys, kept in ((picks.read, page.read), (picks.listen, page.listen)):
+            for key in keys:
+                blocks = [Block("The reader", now, self.config.reader), Block("The choice", items[key].published, shown[key])]
+                why = self.write_locally("why", lambda b=blocks: b, "Say what this reader would get from it.",
+                                         shown[key], now)
+                kept.append((items[key], why or self._about(items[key])))
+        page.aware = [(items[key], self._about(items[key])) for key in picks.aware]
+        for keys in picks.world:
+            lines = "\n".join(shown[k] for k in keys)
+            what = self.write_locally("what", lambda t=lines: [Block("World events", now, t)], "Tell this story.", lines, now)
+            page.world.append(([events[k] for k in keys], what or " ".join(events[k].text for k in keys[:2])))
+        chosen = "\n".join([*(f"To read: {i.title}. {w}" for i, w in page.read), *(f"World news: {w}" for _, w in page.world)])
+        page.week = self.write_locally("week", lambda: [Block("In this week's digest", now, chosen[:4_000])],
+                                       "Introduce the week.", chosen, now)
+        return page
 
     def _fit(self, item: Item) -> Block:
         """The start of the article, as much as one block may hold, saying what was left out (B116)."""
@@ -207,7 +239,7 @@ class News:
                 raise ModelRefused("the token counts make no sense")
 
     def ask_claude(self, items: dict[str, Item], events: dict[str, Event], shown: dict[str, str],
-                   now: datetime) -> digest.Choice:
+                   now: datetime) -> digest.Picks:
         blocks = [Block("The reader", now, self.config.reader)]
         blocks += [Block(key, item.published, shown[key]) for key, item in items.items()]
         lines: list[str] = []
@@ -220,7 +252,7 @@ class News:
             blocks.append(Block("World events", now, "\n".join(lines)))
         answer = Models("news", self.appliance, self.limits, self.claude_budget_usd, self.prompts, self.unrecorded_usd).ask(
             "claude-sonnet", "pick", blocks, "Choose, and answer with the JSON object only.", now)
-        return digest.choose(answer, items, shown, events, self.config.most_minutes)
+        return digest.choose(answer, items, events, self.config.most_minutes)
 
     @staticmethod
     def _stop_if_refused(exc: ModelRefused) -> None:

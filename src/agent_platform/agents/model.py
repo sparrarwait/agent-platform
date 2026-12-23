@@ -63,6 +63,7 @@ class Models:
     prompts: Path
     unrecorded_usd: list[float] = field(default_factory=list)  # shared between runs by the caller
     turn: int = 0
+    record_as: str = "model_call"  # `spent` adds up `model_call` events only
 
     def spent(self, now: datetime) -> float:
         """This agent's own Claude spend. LiteLLM's cap covers all agents together (B50)."""
@@ -136,7 +137,7 @@ class Models:
                     + tokens_out * PRICES[model]["output_cost_per_token"])
         budget = self.limits.agents[self.agent].input_tokens[route]
         try:
-            self.appliance.record(f"{self.agent}.model_call", {
+            self.appliance.record(f"{self.agent}.{self.record_as}", {
                 "model": model, "task": task, "turn": self.turn, "tokens_counted": tokens, "tokens_in": tokens_in,
                 "tokens_out": tokens_out, "tokens_cached": cached, "budget_fill": round(tokens / budget, 3),
                 "cost_usd": round(cost, 6), "finish": str(choice.get("finish_reason")),
