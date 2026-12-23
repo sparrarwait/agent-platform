@@ -9,6 +9,7 @@ digest says so and lists the newest articles instead.
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -79,6 +80,7 @@ class News:
     prices: Path
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     log: Callable[[str], None] = lambda line: print(line, flush=True)
+    sleep: Callable[[float], None] = time.sleep
     done: datetime | None = None
     not_before: datetime = field(default=datetime.min.replace(tzinfo=UTC))
     tries: int = 0  # with Claude, for the digest that is due
@@ -157,7 +159,7 @@ class News:
             found += sources.papers(self.get, linked, self.config.paper_minutes)
         except SiteError as exc:
             problems.append(str(exc))
-        events, trouble = sources.world_events(self.get, since, now)
+        events, trouble = sources.world_events(self.get, since, now, self.sleep)
         problems += trouble
         if not found and not events:
             raise RuntimeError("no site could be read")

@@ -30,6 +30,7 @@ ARXIV = "https://export.arxiv.org/api/query?max_results={count}&id_list={ids}"
 WORLD = "https://en.wikipedia.org/wiki/Portal:Current_events/{day:%Y_%B}_{day.day}?action=raw"
 USER_AGENT = "agent-platform/1.0"  # says nothing about whose it is
 PAUSE = 3.0  # seconds between requests; Wikipedia refused some that came faster
+SECOND_TRY = 60.0  # seconds before asking again for the days Wikipedia refused
 MAX_PAGES = 45  # LangChain posts opened in a run; its feed re-dates many old posts at once
 MAX_PAPERS = 15
 PAPER_AGE = timedelta(days=365)  # posts also link to the classics
@@ -271,7 +272,7 @@ _LINK = re.compile(r"\[(https?://[^\s\]]+)\s*([^\]]*)\]")
 
 
 def _unwiki(text: str) -> str:
-    text = re.sub(r"<!--.*?-->|<ref[^>]*/>|<ref.*?</ref>", "", text)
+    text = re.sub(r"<!--.*?-->|<ref[^>]*/>|<ref.*?</ref>", "", text, flags=re.DOTALL)
     text = re.sub(r"\{\{(?:cvt|convert)\|([^|}]+)\|([^|}]+)[^}]*\}\}", r"\1 \2", text, flags=re.IGNORECASE)
     text = re.sub(r"\{\{slink\|(?:[^|}]*\|)*([^|}]*)\}\}", r"\1", text, flags=re.IGNORECASE)
     text = re.sub(r"\{\{[^{}]*\}\}", "", text)
@@ -299,14 +300,21 @@ def world(page: str, day: date) -> list[Event]:
     return found
 
 
-def world_events(get: Callable[[str], str], since: datetime, now: datetime) -> tuple[list[Event], list[str]]:
-    found, problems = [], []
-    day = since.date() + timedelta(days=1)
-    while day <= now.date():
-        try:
-            found += world(get(WORLD.format(day=day)), day)
-        except SiteError as exc:
-            if day < now.date():  # today's page may not have been started
-                problems.append(str(exc))
-        day += timedelta(days=1)
-    return found, problems
+def world_events(get: Callable[[str], str], since: datetime, now: datetime,
+                 sleep: Callable[[float], None] = time.sleep) -> tuple[list[Event], list[str]]:
+    """The last seven days, oldest first. A day that fails is asked for once more, after a wait."""
+    found: dict[date, list[Event]] = {}
+    problems: dict[date, str] = {}
+    days = [now.date() - timedelta(days=n) for n in range((now.date() - since.date()).days)]
+    for last in (False, True):
+        for day in days:
+            try:
+                found[day] = world(get(WORLD.format(day=day)), day)
+            except SiteError as exc:
+                problems[day] = str(exc)
+        problems.pop(now.date(), None)  # today's page may not have been started
+        days = [d for d in problems if d not in found]
+        if last or not days:
+            break
+        sleep(SECOND_TRY)
+    return [e for d in sorted(found) for e in found[d]], [problems[d] for d in sorted(days)]

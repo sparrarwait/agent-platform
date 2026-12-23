@@ -64,12 +64,15 @@ class Broker(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     answers: dict[str, object] = {}
     seen: list[tuple[str, str]] = []
+    says_goodbye = False
 
     def do_GET(self):  # noqa: N802
         self.seen.append((self.path, self.headers["Authorization"]))
         body = json.dumps(self.answers[self.path]).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
+        if self.says_goodbye:
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
 
@@ -256,6 +259,13 @@ def test_a_big_answer_arrives_whole(world):
     assert status == 200 and json.loads(body) == world.broker.answers[path]
 
 
+def test_an_answer_that_closes_the_connection_is_still_read(world):
+    """We ask for this, and most real sites say so in their answer."""
+    world.broker.says_goodbye = True
+    status, body = tunnel.request(world.identity(), DEMO, "GET", "/api/v0/equity/positions", {"Authorization": "x"}, None)
+    assert (status, json.loads(body)) == (200, [])
+
+
 def test_the_agents_transport_goes_to_the_demo_host_only(world):
     send = agent.demo_transport(world.identity())
     with pytest.raises(agent.VenueError, match="outside"):
@@ -286,8 +296,9 @@ def test_the_remote_journal_reads_everything_and_writes_as_itself_only(world, mo
 def test_the_execution_container_is_locked_down_and_runs_once():
     services = yaml.safe_load((ROOT / "mac" / "agents" / "compose.yaml").read_text())["services"]
     service, ops = services["execution"], services["ops"]
-    for key in ("image", "user", "networks", "read_only", "security_opt", "cap_drop", "tmpfs", "mem_limit", "pids_limit"):
+    for key in ("image", "user", "networks", "read_only", "security_opt", "cap_drop", "tmpfs", "pids_limit"):
         assert service[key] == ops[key], key
+    assert service["mem_limit"] == "256m"
     assert service["read_only"] is True and service["cap_drop"] == ["ALL"] and service["networks"] == ["agents"]
     assert "ports" not in service and "env_file" not in service and "docker.sock" not in str(service)
     assert [v for v in service["volumes"] if not v.endswith(":ro")] == ["./execution/identity/request:/identity/request"]

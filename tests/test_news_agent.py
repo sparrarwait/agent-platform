@@ -104,7 +104,8 @@ def world(tmp_path):
 
 def news(world, **config):
     return jobs.News(world, world.web, replace(CONFIG, **config), context.load(), NEWS.claude_budget_usd_month,
-                     ROOT / "prompts", world.prices, clock=lambda: world.now, log=lambda _: None)
+                     ROOT / "prompts", world.prices, clock=lambda: world.now, log=lambda _: None,
+                     sleep=lambda _: None)
 
 
 # --- what the agent may do ------------------------------------------------------------------------------
@@ -243,17 +244,19 @@ def test_a_day_of_world_events_becomes_plain_lines_with_their_sources():
     assert (second.topic, second.links) == ("Sports", (("https://c.example/3", "BBC"),))
 
 
-def test_the_week_is_seven_days_and_today_may_be_missing():
-    asked = []
+def test_the_week_is_seven_days_and_a_refused_one_is_asked_for_again():
+    """Wikipedia sometimes answers "too many requests"; today's page may not exist yet."""
+    asked, naps = [], []
 
     def get(url):
         asked.append(url)
-        if "_27?" in url or "_24?" in url:
+        if "_27?" in url or "_24?" in url or ("_22?" in url and asked.count(url) == 1):
             raise SiteError("HTTP 404")
         return day_page(EVENT)
-    events, problems = sources.world_events(get, SINCE, NOW)
-    assert len(asked) == 7 and asked[0].endswith("2026_December_21?action=raw")
-    assert len(events) == 5 and len(problems) == 1, "the 24th is a problem, today isn't"
+    events, problems = sources.world_events(get, SINCE, NOW, naps.append)
+    assert len(set(asked)) == 7 and len(asked) == 9 and any(u.endswith("2026_December_21?action=raw") for u in asked)
+    assert [e.day.day for e in events] == [21, 22, 23, 25, 26] and naps == [sources.SECOND_TRY]
+    assert len(problems) == 1, "the 24th is a problem, today isn't"
 
 
 def test_hidden_text_is_not_read():
