@@ -4,7 +4,7 @@ short:
   - heading: Think of it as
     text: A capable junior in the office, next to an expensive consultant on the phone. The junior does most of the reading and drafting. The consultant is called when judgement matters.
   - heading: The idea to take away
-    text: Use the cheapest thing that does the job well enough, and test whether it does. Don't assume it.
+    text: Push the local model as far as its test results allow. It does the reading, sorting and summarising today, and takes over more each time a better one passes.
 inside:
   - name: The model
     role: The brain

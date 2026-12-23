@@ -4,7 +4,7 @@ short:
   - heading: Think of it as
     text: The expensive consultant. You prepare the question well, ask it once, and don't send them the filing.
   - heading: The idea to take away
-    text: Pay for judgement, not for volume. Know exactly which decision you are buying each time.
+    text: Local models read, sort and summarise. Code does the scoring. Claude makes only the few judgement calls, and fewer of them as local models pass more of the tests.
 inside:
   - name: The key
     role: Kept from the agents
