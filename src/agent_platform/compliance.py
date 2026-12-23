@@ -62,6 +62,7 @@ class Control:
     gap: str = ""
     evidence: list[str] = field(default_factory=list)  # tests resolved via decisions, plus direct
     deployed: bool = False  # every decision it cites is running on the live system
+    waiting: list[str] = field(default_factory=list)  # the decisions it cites that are not
 
 
 def load(path: Path = CONTROLS) -> dict:
@@ -121,7 +122,8 @@ def controls(data: dict, enforced: dict[str, list[str]], states: dict[str, str] 
         for t in c.tests:
             seen.setdefault(t, None)
         c.evidence = list(seen)
-        c.deployed = bool(c.decisions) and all(states.get(d) == "deployed" for d in c.decisions)
+        c.waiting = [d for d in c.decisions if states.get(d) != "deployed"]
+        c.deployed = bool(c.decisions) and not c.waiting
         out.append(c)
     return out
 
@@ -132,6 +134,7 @@ def validate(
     enforced: dict[str, list[str]],
     tests: set[str],
     today: dt.date | None = None,
+    states: dict[str, str] | None = None,
 ) -> list[str]:
     """Every problem with the map, as one line each. An empty list means it is valid."""
     today = today or dt.date.today()
@@ -181,6 +184,9 @@ def validate(
         for did in c.decisions:
             if did not in live:
                 problems.append(f"{where}: decision {did} is missing or superseded")
+        planned = [d for d in c.decisions if (states or {}).get(d) == "planned"]
+        if c.status == "met" and planned:
+            problems.append(f"{where}: `met` can't rest on {', '.join(planned)}, which isn't built yet")
         for t in c.tests:
             if t not in tests:
                 problems.append(f"{where}: test {t} doesn't exist")
@@ -238,7 +244,15 @@ def _cell(text: str) -> str:
     return " ".join(text.split()).replace("|", "\\|")
 
 
+def _running(c: Control) -> str:
+    """Is it in force? Empty when the control cites no decision, so there is nothing to deploy."""
+    if not c.decisions:
+        return ""
+    return "yes" if c.deployed else f"waiting for {', '.join(c.waiting)}"
+
+
 def render(data: dict, cs: list[Control]) -> str:
+    met = [c for c in cs if c.status == "met"]
     out = [
         "# Compliance report",
         "",
@@ -251,11 +265,11 @@ def render(data: dict, cs: list[Control]) -> str:
         "",
         summary(data, cs),
         "",
-        f"Of the {sum(c.status == 'met' for c in cs)} met controls, "
-        f"{sum(c.status == 'met' and c.deployed for c in cs)} rest only on decisions that are deployed "
-        "(running and checked on the live system). The rest are met in code and tests but not yet "
-        "running: see the Deployed column, and `state` in "
-        "[enforcement.yaml](../decisions/enforcement.yaml).",
+        f"Of the {len(met)} met controls, {sum(c.deployed for c in met)} rest only on decisions that are "
+        f"deployed (running and checked on the live system), and {sum(not c.decisions for c in met)} on "
+        f"documents that tests check. The other {sum(bool(c.waiting) for c in met)} are met in code and "
+        "tests, but part of them isn't running yet: the Deployed column names the decisions they wait "
+        "for, from `state` in [enforcement.yaml](../decisions/enforcement.yaml).",
         "",
         "Statuses: " + "; ".join(f"**{s.replace('_', ' ')}**: {m}" for s, m in STATUSES.items()) + ".",
         "",
@@ -284,7 +298,7 @@ def render(data: dict, cs: list[Control]) -> str:
             notes = " ".join(x for x in (c.note, f"Gap: {c.gap}" if c.gap else "") if x)
             tests = "<br>".join(f"`{t}`" for t in c.evidence)
             out.append(
-                f"| {c.id.split(':', 1)[1]} {_cell(c.title)} | {c.status} | {'yes' if c.deployed else 'no'} "
+                f"| {c.id.split(':', 1)[1]} {_cell(c.title)} | {c.status} | {_running(c)} "
                 f"| {', '.join(c.decisions)} | {tests} | {_cell(notes)} |"
             )
     return "\n".join(out) + "\n"
@@ -293,8 +307,9 @@ def render(data: dict, cs: list[Control]) -> str:
 def build() -> tuple[dict, list[Control], list[str]]:
     data = load()
     enforced = decision_tests()
-    problems = validate(data, live_decisions(), enforced, existing_tests())
-    return data, controls(data, enforced, decision_states()), problems
+    states = decision_states()
+    problems = validate(data, live_decisions(), enforced, existing_tests(), states=states)
+    return data, controls(data, enforced, states), problems
 
 
 def main(argv: list[str] | None = None) -> int:
