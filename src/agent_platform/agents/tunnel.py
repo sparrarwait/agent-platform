@@ -69,10 +69,6 @@ class _InnerTLS(io.RawIOBase):
     def makefile(self, *_: object, **__: object) -> io.BufferedReader:
         return io.BufferedReader(self)
 
-    def close(self) -> None:
-        """Nothing: `request` closes the tunnel. When a site answers `Connection: close`,
-        http.client closes this before it reads the body, which a real socket allows for."""
-
 
 def _connect(outer: ssl.SSLSocket, host: str) -> None:
     """Ask Envoy for the tunnel. Raises before anything has been sent to the host."""

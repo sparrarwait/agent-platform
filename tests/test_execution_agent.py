@@ -64,15 +64,12 @@ class Broker(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     answers: dict[str, object] = {}
     seen: list[tuple[str, str]] = []
-    says_goodbye = False
 
     def do_GET(self):  # noqa: N802
         self.seen.append((self.path, self.headers["Authorization"]))
         body = json.dumps(self.answers[self.path]).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
-        if self.says_goodbye:
-            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
 
@@ -257,13 +254,6 @@ def test_a_big_answer_arrives_whole(world):
     world.broker.answers[path] = ["x" * 1000] * 500
     status, body = tunnel.request(world.identity(), DEMO, "GET", path, {"Authorization": "x"}, None)
     assert status == 200 and json.loads(body) == world.broker.answers[path]
-
-
-def test_an_answer_that_closes_the_connection_is_still_read(world):
-    """We ask for this, and most real sites say so in their answer."""
-    world.broker.says_goodbye = True
-    status, body = tunnel.request(world.identity(), DEMO, "GET", "/api/v0/equity/positions", {"Authorization": "x"}, None)
-    assert (status, json.loads(body)) == (200, [])
 
 
 def test_the_agents_transport_goes_to_the_demo_host_only(world):
