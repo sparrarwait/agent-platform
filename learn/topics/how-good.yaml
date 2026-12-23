@@ -86,20 +86,32 @@ decisions:
     chose: Measure it, with the answer hidden at different depths in long texts.
     gave_up: Time. The long tests are slow.
     otherwise: A model that falls apart on long questions would pass every short one and be trusted with both.
+  - id: B217
+    question: Which tests does a new model have to sit?
+    chose: Three general ones, then one for each agent that uses a model. Some questions come from a published test of following exact orders.
+    gave_up: Running whole published benchmarks, which would take hours and mostly test skills no agent here uses.
+    otherwise: Ten short questions can't separate two similar models, so you would be choosing between them by luck.
+  - id: B219
+    question: How do you try a new model without upsetting the live agents?
+    chose: One at a time, with your yes. It takes the usual model's place for a while, where no agent can reach it, and then the usual one is put back.
+    gave_up: Local answers while the trial runs. Agents already cope with the local model being away.
+    otherwise: The Mac can't hold two models at once. Letting the agents use the new one straight away would make them the test.
 what_if:
   - q: A new local model writes far better English than the one you have. Do you switch?
     a: Not on that evidence. Run the same cases on both and compare the scores. Good English is what made the first model's mistake convincing, on the day it wrote that nothing needed attention.
   - q: The local model now passes every case that Claude passes. What changes?
     a: That job can move to the local model, and Claude is freed for something harder. This is the principle working as intended. Keep the tests running, because it now matters more if the score slips.
+  - q: Two models get the same score on the same questions. Which one do you keep?
+    a: The one that answers sooner, and after that the one that needs less memory. Both leave more of the Mac free for other work. Speed never makes up for a lower score.
   - q: An agent passes every case for a month. Is it safe to give it more power?
     a: It is evidence that it does its present job well. More power is a new job, so it needs its own cases and a new look at the worst it could do.
   - q: Why keep a test that the local model has never passed?
     a: It shows where the limit is. The day a new model passes it, you know that something has really changed, and that work may be able to move.
 deeper:
   - heading: Where today's tests came from
-    text: The first cases for `ops` were rebuilt from faults on setup day, such as the watchman stopping and a backup saved to an empty store. A few are made up on purpose, such as the log line that gives the agent orders. Each case says which it is. The questions for the bare model were written for this platform and aren't a published benchmark.
+    text: The first cases for `ops` were rebuilt from faults on setup day, such as the watchman stopping and a backup saved to an empty store. A few are made up on purpose, such as the log line that gives the agent orders. Each case says which it is. The ten short questions and the long documents were written for this platform. The questions on exact orders are a sample of a published test.
   - heading: Why not use a public benchmark
-    text: Published tests compare models in general, and many models have seen the questions in training. They are useful for making a shortlist. They can't tell you whether a model will read your alerts correctly.
+    text: Published tests compare models in general, and many models have seen the questions in training. They are useful for making a shortlist, and a small sample of one is used here to compare models. They can't tell you whether a model will read your alerts correctly.
   - heading: The path is marked as well as the answer
     text: An agent can be right by luck. So the marking also checks that it looked at the measurements and logs before asking the model, asked for nothing twice, and wrote down its reason before touching the kill switch.
 reading:

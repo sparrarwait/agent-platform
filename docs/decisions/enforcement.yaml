@@ -512,7 +512,7 @@ B118:
   state: planned
   tests:
     - test_ops_agent.py::test_a_call_is_recorded_with_its_tokens_cost_and_hash
-  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. Still to build are the long-context cases in config/model-eval.yaml and the budget-fill digest alert.
+  review: Each call's tokens, budget fill and cache reads are in the journal, not yet in OpenTelemetry. The long documents are built (B217). Still to build is the budget-fill digest alert.
 B119:
   state: deployed
   tests:
@@ -1030,3 +1030,41 @@ B214:
   tests:
     - test_architecture_scout.py::test_each_run_records_what_a_review_of_the_sources_needs
   review: Thirty days after the scout is switched on, a person reads the review and decides which sources to add or drop.
+B215:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_every_agent_with_claude_money_names_the_judgement_it_pays_for
+    - test_models_catalogue.py::test_whether_an_agent_keeps_to_the_principle_is_worked_out
+    - test_models_catalogue.py::test_the_live_agents_as_they_stand
+  review: At each monthly model check, a person looks at whether a job Claude does could move to the Mac.
+B216:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_the_registry_names_the_models_that_are_really_running
+    - test_models_catalogue.py::test_a_mistake_in_the_registry_is_refused
+    - test_reporting_app.py::test_the_model_registry_reaches_the_app_without_typed_scores
+B217:
+  state: built
+  tests:
+    - test_models_compare.py::test_exact_instructions_are_a_sample_of_ifeval_with_every_rule_in_use
+    - test_models_compare.py::test_each_rule_is_marked_by_code
+    - test_models_compare.py::test_long_documents_hide_one_fact_at_three_depths_with_and_without_similar_ones
+    - test_readers_eval.py::test_every_bad_answer_is_caught
+    - test_readers_eval.py::test_a_nightly_run_scores_each_agent_apart
+    - test_models_catalogue.py::test_the_agents_that_read_the_web_have_a_test_for_each_of_their_jobs
+B218:
+  state: built
+  tests:
+    - test_model_scout.py::test_code_drops_what_cannot_be_used
+    - test_model_scout.py::test_each_page_is_read_alone_by_the_macs_own_model
+    - test_model_scout.py::test_the_report_holds_the_whole_list_and_the_suggestions
+    - test_model_scout.py::test_it_is_switched_off_until_chris_agrees
+  review: Its reader for Hugging Face is tested on made-up answers only. Check it against the real site before switching it on.
+B219:
+  state: built
+  tests:
+    - test_model_trial.py::test_the_candidate_is_tested_alone_and_the_usual_model_comes_back
+    - test_model_trial.py::test_the_usual_model_comes_back_whatever_goes_wrong
+    - test_model_trial.py::test_the_candidate_gets_the_usual_settings_on_a_port_no_agent_is_sent_to
+    - test_model_trial.py::test_a_trial_is_not_mistaken_for_a_bad_night
+  review: The first trial on the Mac shows whether launchd, the download and the way back work as the tests assume.

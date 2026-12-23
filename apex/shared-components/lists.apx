@@ -152,4 +152,19 @@ list navigation-menu (
         }
     )
 
+    entry models (
+        label: Models
+        icon {
+            imageIconCssClasses: fa-cube
+        }
+        layout {
+            sequence: 70
+        }
+        link {
+            target: {
+                page: 7
+            }
+        }
+    )
+
 )

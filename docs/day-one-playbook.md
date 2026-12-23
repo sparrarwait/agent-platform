@@ -141,6 +141,7 @@ build.
 | 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
 | | `crazy-dave`, the strategy hunter | B200 to B203 | built |
 | | `architecture-scout`, the map of the field | B210 to B214 | built |
+| | The model registry, its tests, `model-scout` and model trials | B215 to B219 | built |
 | | `newsletter`, more SRE agents | none agreed yet | planned |
 | 8 The loop | Fitness functions, optimise, recurse | | not started |
 
@@ -360,6 +361,14 @@ Each is a single increment through the same loop, added when it serves the frame
   home page opens it. Check that few or no problems are counted: four of the sites could only be
   tested with made-up pages.
   Thirty days after that install, review its sources (B214).
+- **The model registry** (B215 to B219): what every model scored, which job each does, and a monthly look
+  for better ones. Two new sites for `model-scout` change the gateway's settings, so the install
+  follows the usual order: kill switch on, playbook, `scripts/gateway-test.sh`, kill switch off. Then
+  `./scripts/reporting-db.sh app` for the Models page. **Pass:** `/var/log/agent-platform/model-scout.log`
+  says it is switched off and nothing was read; the morning after, `eval-readers.log` ends with a scored run,
+  and the Models page shows the models with their scores. `model-scout` stays off until its threat card's
+  `before_live` list is empty. A trial of a new model is
+  `./scripts/model-trial.sh`, one model at a time, each with Chris's yes.
 - **Later ideas**, each through a decision first: signed actions for bank access,
   the spend recommendation engine, ServiceNow.
 

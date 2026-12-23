@@ -1,4 +1,4 @@
-"""Compare local model variants on fixed cases (decisions B54 and B55).
+"""Compare local models on fixed cases (decisions B54, B55, B118 and B217).
 
 vllm-metal serves one model at a time under the name "local" (B52). To compare the 4-bit
 and 8-bit variants of the same model:
@@ -8,12 +8,16 @@ and 8-bit variants of the same model:
     python -m agent_platform.models.compare run --label 8bit --journal J
     python -m agent_platform.models.compare report --journal J
 
-Each run sends every case in config/model-eval.yaml to the OpenAI-compatible endpoint,
-scores the answers with deterministic checks (never another model), measures latency and
-tokens per second, and appends one `model.eval` event to the journal. `report` prints the
-latest run for each label, side by side, for runs made with the same case file.
+Each run sends every case of every test to the OpenAI-compatible endpoint, scores the answers
+with deterministic checks (never another model), measures latency and tokens per second, and
+appends one `model.eval` event to the journal for each test. `report` prints the latest run for
+each label, side by side, for runs made with the same questions. `--test` picks one of:
 
-Standard library only on the Mac: Ansible deploys the case file as JSON next to the code
+    short-questions       config/model-eval.yaml
+    exact-instructions    config/model-eval-instructions.yaml, a sample of IFEval
+    long-documents        made by longtext.py
+
+Standard library only on the Mac: Ansible deploys the case files as JSON next to the code
 (PyYAML is only needed to read the YAML original in the repo). Only talks to a model on
 this machine.
 """
@@ -35,17 +39,18 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from agent_platform.journal import Journal
+from agent_platform.models import follow, longtext
 
 ACTOR = "spiffe://platform/system/model-eval"
 KIND = "model.eval"
-CHECKS = frozenset({"equals", "contains_all", "excludes", "regex", "json"})
+CHECKS = frozenset({"equals", "contains_all", "excludes", "regex", "json", "follows"})
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 DEFAULT_BASE_URL = "http://127.0.0.1:8000/v1"
 # Repo: <repo>/config/model-eval.yaml. Mac: /opt/agent-platform/config/model-eval.json,
 # deployed by the local_models role beside lib/.
-_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_CASES = next((p for p in (_ROOT / "config" / "model-eval.json", _ROOT / "config" / "model-eval.yaml")
-                      if p.exists()), _ROOT / "config" / "model-eval.yaml")
+_CONFIG = Path(__file__).resolve().parents[3] / "config"
+FILES = {"short-questions": "model-eval", "exact-instructions": "model-eval-instructions"}
+TESTS = (*FILES, "long-documents")
 LABEL = re.compile(r"^[a-z0-9][a-z0-9._-]{0,31}$")
 CASE_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 EXCERPT = 200
@@ -74,6 +79,7 @@ class Suite:
     system: str
     cases: tuple[Case, ...]
     sha256: str
+    max_tokens: int = 256
 
 
 @dataclass(frozen=True)
@@ -94,12 +100,27 @@ def load_suite(path: str | Path) -> Suite:
         import yaml  # noqa: PLC0415 - only the repo's YAML original needs it
 
         data = yaml.safe_load(path.read_text())
-    if not isinstance(data, dict) or set(data) != {"version", "system", "cases"}:
-        raise SuiteError("case file needs exactly: version, system, cases")
+    return parse(data)
+
+
+def load_test(test: str, config: Path = _CONFIG) -> Suite:
+    """One of TESTS, from the repo's YAML or the JSON that Ansible made of it."""
+    if test == "long-documents":
+        return parse({"version": 1, "system": longtext.SYSTEM, "cases": longtext.cases()})
+    deployed = config / f"{FILES[test]}.json"
+    return load_suite(deployed if deployed.exists() else deployed.with_suffix(".yaml"))
+
+
+def parse(data: Any) -> Suite:
+    if not isinstance(data, dict) or set(data) - {"max_tokens"} != {"version", "system", "cases"}:
+        raise SuiteError("a test needs exactly: version, system, cases, and may have max_tokens")
     if data["version"] != 1:
         raise SuiteError("unsupported case file version")
     if not isinstance(data["system"], str) or not data["system"].strip():
         raise SuiteError("system must be a non-empty string")
+    most = data.get("max_tokens", 256)
+    if type(most) is not int or not 16 <= most <= 2048:
+        raise SuiteError("max_tokens must be 16 to 2048")
     if not isinstance(data["cases"], list) or not data["cases"]:
         raise SuiteError("cases must be a non-empty list")
     cases, seen = [], set()
@@ -118,7 +139,7 @@ def load_suite(path: str | Path) -> Suite:
         cases.append(Case(cid, prompt.strip(), check, expected))
     # Hash the parsed content, so the YAML original and its deployed JSON match.
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return Suite(1, data["system"].strip(), tuple(cases), hashlib.sha256(canonical.encode()).hexdigest())
+    return Suite(1, data["system"].strip(), tuple(cases), hashlib.sha256(canonical.encode()).hexdigest(), most)
 
 
 def _validate_expected(cid: str, check: str, expected: Any) -> None:
@@ -131,6 +152,8 @@ def _validate_expected(cid: str, check: str, expected: Any) -> None:
                 raise SuiteError(f"{cid}: bad regex: {exc}") from None
     elif check in ("contains_all", "excludes"):
         ok = isinstance(expected, list) and bool(expected) and all(isinstance(s, str) and s for s in expected)
+    elif check == "follows":
+        ok = follow.valid(expected)
     else:  # json
         ok = isinstance(expected, dict) and bool(expected)
     if not ok:
@@ -160,6 +183,8 @@ def score(case: Case, answer: str) -> bool:
             return bool(text) and not any(s.lower() in low for s in case.expected)
         case "regex":
             return re.fullmatch(case.expected, text) is not None
+        case "follows":
+            return not follow.broken(case.expected, text)
         case "json":
             try:
                 got = json.loads(text)
@@ -200,13 +225,13 @@ def served_model(base_url: str, transport: Transport, timeout: float = 10.0) -> 
 
 
 def run_case(case: Case, suite: Suite, base_url: str, transport: Transport, clock: Clock,
-             *, model: str = "local", max_tokens: int = 256, timeout: float = 120.0) -> CaseResult:
+             *, model: str = "local", timeout: float = 120.0) -> CaseResult:
     body = {
         "model": model,
         "messages": [{"role": "system", "content": suite.system}, {"role": "user", "content": case.prompt}],
         "temperature": 0,
         "seed": 0,
-        "max_tokens": max_tokens,
+        "max_tokens": suite.max_tokens,
         # Qwen3 thinks by default; the cases measure direct answers.
         "chat_template_kwargs": {"enable_thinking": False},
     }
@@ -236,7 +261,7 @@ def summarise(results: Sequence[CaseResult]) -> dict[str, Any]:
     }
 
 
-def run(suite: Suite, label: str, *, base_url: str = DEFAULT_BASE_URL, transport: Transport = http_transport,
+def run(suite: Suite, label: str, *, test: str = "short-questions", base_url: str = DEFAULT_BASE_URL, transport: Transport = http_transport,
         clock: Clock = time.monotonic) -> dict[str, Any]:
     if not LABEL.match(label):
         raise ValueError(f"bad label {label!r}")
@@ -245,6 +270,7 @@ def run(suite: Suite, label: str, *, base_url: str = DEFAULT_BASE_URL, transport
     results = [run_case(c, suite, base, transport, clock) for c in suite.cases]
     return {
         "label": label,
+        "test": test,
         "model": model,
         "suite_sha256": suite.sha256,
         "summary": summarise(results),
@@ -267,7 +293,7 @@ def latest_by_label(journal: Journal, suite_sha256: str | None = None) -> dict[s
 
 def report(runs: dict[str, dict[str, Any]]) -> str:
     if not runs:
-        return "No model.eval runs for this case file yet."
+        return "No model.eval runs with these questions yet."
     labels = sorted(runs)
     rows = [("", *labels), ("model", *(runs[l]["model"] for l in labels))]
     for key in ("pass_rate", "passed", "latency_p50_s", "latency_p95_s", "tokens_per_s", "errors"):
@@ -292,17 +318,20 @@ def main(argv: list[str] | None = None) -> int:
     p_rep = sub.add_parser("report", help="compare the latest run per label")
     for p in (p_run, p_rep):
         p.add_argument("--journal", required=True, type=Path)
-        p.add_argument("--cases", default=DEFAULT_CASES, type=Path)
+        p.add_argument("--test", choices=TESTS, help="only this one")
+        p.add_argument("--config", default=_CONFIG, type=Path, help="where the case files are")
     args = parser.parse_args(argv)
-    suite = load_suite(args.cases)
+    suites = {t: load_test(t, args.config) for t in ([args.test] if args.test else TESTS)}
     with Journal(args.journal) as journal:
-        if args.command == "run":
-            result = run(suite, args.label, base_url=args.base_url)
-            seq = record(journal, result)
-            s = result["summary"]
-            print(f"{args.label} ({result['model']}): {s['passed']}/{s['total']} passed, "
-                  f"p50 {s['latency_p50_s']}s, {s['tokens_per_s']} tokens/s; journal event {seq}")
-        print(report(latest_by_label(journal, suite.sha256)))
+        for test, suite in suites.items():
+            print(f"--- {test}")
+            if args.command == "run":
+                result = run(suite, args.label, test=test, base_url=args.base_url)
+                seq = record(journal, result)
+                s = result["summary"]
+                print(f"{args.label} ({result['model']}): {s['passed']}/{s['total']} passed, "
+                      f"p50 {s['latency_p50_s']}s, {s['tokens_per_s']} tokens/s; journal event {seq}", flush=True)
+            print(report(latest_by_label(journal, suite.sha256)))
     return 0
 
 
