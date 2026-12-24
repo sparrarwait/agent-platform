@@ -54,7 +54,7 @@ controls are running rather than only designed.
 | 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed 22 Dec 2026; carries the ops agent's traffic since 23 Dec 2026 |
 | 8 | Local models: vllm-metal, quantisation comparison | Deployed 22 Dec 2026; 4-bit kept after the comparison |
 | 9 | Backups and restore drill ([restoring](docs/restore.md)) | Deployed 22 Dec 2026; restore drill passed |
-| — | Analytics: DuckDB on the Mac, Parquet snapshots, reporting feed (B85, B110, B111) | DuckDB limits, journal copy and the nightly reporting feed built (B112); strategy sweeps in the reporting database built (B135, B147); snapshots planned |
+| — | Analytics: DuckDB on the Mac, Parquet snapshots, reporting feed (B85, B110, B111) | DuckDB limits, journal copy and the nightly reporting feed built (B112); strategy sweeps running in the reporting database (B135, B147); snapshots planned |
 | 10 | ServiceNow: traces and evals to the employee instance | Not started |
 
 ## How it works
@@ -76,7 +76,7 @@ description, edit [learn/map.yaml](learn/map.yaml) and run
 | [Journal](learn/components/journal.yaml) | The permanent record of what every agent did. Entries can be added but never changed, and each one is locked to the one before it, so tampering shows. | You couldn't prove what happened or why, and the agents would have no memory between runs. |
 | [Identity](learn/components/identity.yaml) | Gives each agent a pass (a certificate) that lasts 60 minutes. The key behind every pass is sealed inside the Mac's own chip and can't be copied out. | The gateway couldn't tell one agent from another, so it couldn't give them different rights. |
 | [Local model](learn/components/local-model.yaml) | A smaller AI model running on the Mac itself. It costs nothing per question and nothing leaves the house, so it does most of the reading and writing. | Every question would go to Claude, and the $5 a month would run out quickly. |
-| [Scheduled jobs](learn/components/jobs.yaml) | Plain programs that run at set times, with no AI in them. They make backups, copy data to Oracle, fetch secrets and share prices, and check the Mac's own security. | Backups and checks would depend on someone remembering them. |
+| [Scheduled jobs](learn/components/jobs.yaml) | Plain programs that run at set times, with no AI in them. They make backups, copy data to Oracle, fetch secrets and share prices, check the Mac's own security, and look for known flaws in the software we use. | Backups and checks would depend on someone remembering them. |
 | [Front desk](learn/components/services.yaml) | The few things an agent may ask the Mac itself to do, which are to write in the journal, send you a note, or turn the kill switch on. In the code it is called platformd. | Agents would need direct access to the Mac's files, which is far more than they need. |
 | [The Mac's locks](learn/components/mac-locks.yaml) | The Mac's own protection, which includes an encrypted disk, no remote login, and a separate account that runs the platform with no administrator rights. | Anyone who got into the Mac could walk around every other control. |
 

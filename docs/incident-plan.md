@@ -16,8 +16,19 @@ On the Mac, from the admin account:
 cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.appliance.killswitch on --file /Users/platform/appliance/state/killswitch/data.json
 ```
 
-It refuses every request from every agent at once. It does **not** cancel orders already with the
-broker, stop the Mac's own jobs, or stop someone using a stolen key elsewhere. If the command
+It refuses every new request from every agent at once. Then restart the gateway's front door, which
+ends any connection an agent already had open:
+
+```sh
+sudo -u platform env DOCKER_HOST=unix:///Users/platform/.colima/default/docker.sock /opt/homebrew/bin/docker restart appliance-envoy-1
+```
+
+Once B242 is installed, open connections end by themselves within a few seconds, and the restart is
+only a second way to be sure. It keeps the gateway's logs. The switch stays on whether or not the
+restart works. If it fails before B242 is installed, shut the Mac down.
+
+The kill switch does **not** cancel orders already with the
+broker, stop the Mac's own jobs, or stop someone using a stolen key elsewhere. If the first command
 fails, or you don't trust the Mac, shut the Mac down. If you are away from it, start with the keys
 instead: delete the Trading 212 key, then the Claude key.
 

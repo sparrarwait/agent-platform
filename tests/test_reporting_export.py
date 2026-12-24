@@ -230,8 +230,9 @@ def test_prices_views_and_sweeps_go_in_one_signed_in_request(tmp_path):
     assert done.returncode == 0, done.stderr
     [sent] = [c["data"] for c in calls if c["tool"] == "curl"]
     order = [sent.index(x) for x in ("PROCEDURE reporting.load_prices", "VIEW reporting.database_use",
-                                     "PACKAGE BODY reporting.sweeps")]
-    assert order == sorted(order) and not re.search(r"__[A-Z]+_URI__", sent)
+                                     "PACKAGE BODY reporting.sweeps", "VIEW reporting.sweep_status",
+                                     "'REPORTING.SWEEP_'")]
+    assert order == sorted(order) and not re.search(r"__[A-Z_]+__", sent)
     assert "/b/platform-reporting-feed/o/questions/'" in sent and "/b/platform-reporting-feed/o/prices/'" in sent
 
 

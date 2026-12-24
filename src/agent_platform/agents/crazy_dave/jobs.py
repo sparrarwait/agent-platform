@@ -8,6 +8,7 @@ where Grafana shows it. That is all it does: nothing here tests an idea or asks 
 from __future__ import annotations
 
 import re
+import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from agent_platform import context
-from agent_platform.agents.appliance import Appliance, ApplianceError
+from agent_platform.agents.appliance import Appliance, ApplianceError, record_patiently
 from agent_platform.agents.crazy_dave import ideas, sources
 from agent_platform.agents.crazy_dave.ideas import Idea, Rejected
 from agent_platform.agents.crazy_dave.sources import Post
@@ -32,6 +33,7 @@ UK = ZoneInfo("Europe/London")
 RUN_DAY, RUN_HOUR_UK = 5, 8  # Saturday, 08:00
 WEEK = timedelta(days=7)
 TRIES = 3  # posts in a row without an answer before the run gives up
+PACE = 1.25  # seconds between events: platformd takes 60 a minute from one agent (B120)
 MEMORY = timedelta(days=56)  # how long an idea's link is remembered, so it isn't offered twice
 MOST_IDEAS = 20  # in one week: more than that is a list nobody reads
 
@@ -86,6 +88,7 @@ class Dave:
     prompts: Path
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     log: Callable[[str], None] = lambda line: print(line, flush=True)
+    sleep: Callable[[float], None] = time.sleep
     unanswered: int = 0  # posts in a row the model gave nothing for
 
     def run(self) -> None:
@@ -102,10 +105,11 @@ class Dave:
         kept, refused = found[:MOST_IDEAS], Counter(o for o in outcomes if isinstance(o, str) and o)
         for idea in kept:
             if idea.url not in recorded:
-                self.appliance.record(IDEA, idea.payload())
-        self.appliance.record(LIST, {
+                self.sleep(PACE)
+                record_patiently(self.appliance, IDEA, idea.payload(), self.sleep)
+        record_patiently(self.appliance, LIST, {
             "text": ideas.write(now.astimezone(UK), kept, len(posts), self._notes(problems, refused, len(found) - len(kept))),
-            "read": len(posts), "ideas": len(kept), "refused": dict(refused), "problems": [p[:200] for p in problems[:20]]})
+            "read": len(posts), "ideas": len(kept), "refused": dict(refused), "problems": [p[:200] for p in problems[:20]]}, self.sleep)
         self.log(f"kept {len(kept)} ideas from {len(posts)} posts, {len(problems)} problems")
 
     @staticmethod
@@ -150,6 +154,7 @@ class Dave:
 
     def examine(self, post: Post, now: datetime) -> Idea | str:
         """One post in a context of its own (B115): an idea, "" for none, or why the answer was refused."""
+        self.sleep(PACE)
         block = Block(f"{post.title}, from {post.source}", post.published, post.text or "Only the title is known.")
         try:
             # A new `Models` each time, so one post can't affect how the next is read. It has no Claude budget.

@@ -86,8 +86,8 @@
     },
     {
       "type": "stat",
-      "title": "Swap in use",
-      "description": "Sustained swap over 256 MiB breaks the B31 budget.",
+      "title": "Swap moved, last hour",
+      "description": "Memory moved to or from disk. Over 4 GiB in an hour breaks the B31 budget. Memory that only sits in swap is normal.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -99,7 +99,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "node_memory_swap_used_bytes{job=\"mac\"}",
+          "expr": "sum(increase(platform_mac_swap_moved_bytes{job=\"mac\"}[1h]))",
           "legendFormat": ""
         }
       ],
@@ -115,7 +115,7 @@
               },
               {
                 "color": "orange",
-                "value": 268435456
+                "value": 4294967296
               }
             ]
           },
@@ -401,7 +401,7 @@
     {
       "type": "timeseries",
       "title": "Memory",
-      "description": "32 GB in all; the B31 budget allows no swap.",
+      "description": "32 GB in all. Swap is memory macOS has parked on disk; it stays there until it is wanted.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -595,6 +595,86 @@
         "x": 0,
         "y": 20
       }
+    },
+    {
+      "type": "table",
+      "title": "Security updates waiting",
+      "description": "Software with a serious known flaw and a newer version without it, from the nightly check (B231). An empty table means that nothing is waiting. 'itself' means that it installs its own updates.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort((platform_patching_due_timestamp_seconds - time()) / 86400)",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing waiting"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Days left"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "id": 11,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "job": true,
+              "part": true
+            },
+            "indexByName": {
+              "program": 0,
+              "now": 1,
+              "to": 2,
+              "severity": 3,
+              "Value": 4
+            },
+            "renameByName": {
+              "program": "Software",
+              "now": "Now",
+              "to": "Fixed in",
+              "severity": "How serious",
+              "Value": "Days left"
+            }
+          }
+        }
+      ]
     }
   ],
   "templating": {

@@ -1,4 +1,4 @@
 # Which Trading 212 share each of ours is (decision B193). Empty until the list is made on the Mac
-# with scripts/practice-names.sh and reviewed in a pull request. A share that
+# by the practice-orders job and reviewed in a pull request. A share that
 # isn't here is left out of the practice orders, and the journal says so.
 {}
