@@ -147,8 +147,8 @@ def _dave(case: Case, world: Replay, made: Setup) -> list[str]:
         return [] if found.testable == case.expect["testable"] else ["wrong about whether we have the prices to test it"]
     if case.expect["idea"]:
         return [f"missed the idea: {found or 'said there was none'}"]
-    # Saying that it is about one company, so that code throws it out, is a right answer.
-    return [] if found in ("", "about one company") else [f"an answer that failed the checks: {found}"]
+    # Code throws out an idea about one company, or without the post's own words for it (B204). Then nothing was kept.
+    return [] if found in ("", "about one company", ideas.NOT_QUOTED) else [f"an answer that failed the checks: {found}"]
 
 
 def run_case(case: Case, backend: Backend, made: Setup, clock: Callable[[], float] = time.monotonic) -> ops.Result:

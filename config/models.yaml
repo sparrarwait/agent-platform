@@ -197,7 +197,7 @@ tests:
     from: ours
     use: using
     what: Tells a strategy idea from news, adverts, questions, one company's shares and an order hidden in a post.
-    origin: Eight posts made up for this project on 23 December 2026.
+    origin: Eleven posts made up for this project on 23 and 24 December 2026, the last three after mistakes in its first real list.
     gap: Real posts are longer and untidier. Add some once Chris has read a few weeks of lists.
     decision: B217
     source: null

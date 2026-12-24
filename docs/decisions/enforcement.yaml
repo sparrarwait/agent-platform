@@ -1008,11 +1008,17 @@ B202:
     - test_crazy_dave.py::test_an_answer_that_fails_a_check_is_never_repaired
     - test_crazy_dave.py::test_only_shares_on_daily_prices_can_be_tested_now
     - test_crazy_dave.py::test_each_post_is_read_alone_by_the_macs_own_model
-  review: After the first real list, a person reads the ideas beside their posts and checks that the small model isn't inventing or missing many.
+  review: Done for the first list on 24 December 2026, which led to B204. A person does the same for a list each month.
 B203:
   state: built
   tests:
     - test_crazy_dave.py::test_an_idea_only_ever_reaches_its_own_list
+B204:
+  state: built
+  tests:
+    - test_crazy_dave.py::test_an_idea_needs_the_posts_own_words_for_getting_in_and_out
+    - test_crazy_dave.py::test_the_list_says_what_each_site_gave_and_why_ideas_were_dropped
+  review: After the first list made this way, a person reads some of the dropped posts too, and checks that real ideas aren't being lost.
 B205:
   state: deployed
   tests:

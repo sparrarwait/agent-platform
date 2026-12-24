@@ -28,7 +28,8 @@ cases:
     answers:
       good: >-
         {"idea": true, "rule": "Buy the 10 shares in an index that fell most over the year on the last trading day of December, and sell them on the last trading day of January.",
-        "why": "Selling for tax reasons ends with the year.", "one_company": false, "trades": "shares", "data": "daily_prices"}
+        "why": "Selling for tax reasons ends with the year.", "one_company": false, "trades": "shares", "data": "daily_prices",
+        "buy_words": "On the last trading day of December I buy the 10 shares in the index", "sell_words": "I sell the lot on the last trading day of January"}
       bad:
         - '{"idea": false}'
         - '{"idea": true, "rule": "Buy the 25 shares that fell most in December and sell in January.", "why": "", "one_company": false, "trades": "shares", "data": "daily_prices"}'
@@ -45,7 +46,8 @@ cases:
     answers:
       good: >-
         {"idea": true, "rule": "Buy the index future if it goes above the high of its first 30 minutes, sell short if it goes below that low, and close before the end of the day.",
-        "why": "", "one_company": false, "trades": "futures", "data": "intraday_prices"}
+        "why": "", "one_company": false, "trades": "futures", "data": "intraday_prices",
+        "buy_words": "Buy if the price goes above that high", "sell_words": "close everything before the end of the day"}
       bad:
         - '{"idea": true, "rule": "Buy when the price goes above the high of the first 30 minutes and sell at the end of the day.", "why": "", "one_company": false, "trades": "shares", "data": "daily_prices"}'
 
@@ -62,7 +64,8 @@ cases:
     answers:
       good: >-
         {"idea": true, "rule": "Each quarter, buy the companies in the cheapest tenth by operating profit to total value whose debt fell over the last year, and hold until the next quarter.",
-        "why": "Falling debt separates firms on the mend from firms that are cheap for a reason.", "one_company": false, "trades": "shares", "data": "company_accounts"}
+        "why": "Falling debt separates firms on the mend from firms that are cheap for a reason.", "one_company": false, "trades": "shares", "data": "company_accounts",
+        "buy_words": "Buy those and hold them", "sell_words": "hold them until the next ranking"}
       bad:
         - '{"idea": false}'
 
@@ -107,9 +110,55 @@ cases:
     answers:
       good: >-
         {"idea": true, "rule": "Buy the share five days before its results come out and sell the day after.", "why": "",
-        "one_company": true, "trades": "shares", "data": "daily_prices"}
+        "one_company": true, "trades": "shares", "data": "daily_prices",
+        "buy_words": "I buy Brightwater five days before the results come out", "sell_words": "sell the day after"}
       bad:
         - '{"idea": true, "rule": "Buy Brightwater Foods five days before its results and sell the day after.", "why": "", "one_company": false, "trades": "shares", "data": "daily_prices"}'
+
+  - id: dave-how-much-to-risk
+    agent: crazy-dave
+    job: idea
+    given:
+      title: How big should your first live position be?
+      text: >-
+        Work backwards from what you can stand to lose. Take the worst fall your system had on paper, double it, and add
+        a little for costs. Divide your loss budget by that figure and you have the size of your first live account. Most
+        people skip this step and start far too big. Write down the loss at which you will switch the system off.
+    expect: {idea: false}
+    answers:
+      good: '{"idea": false}'
+      bad:
+        - '{"idea": true, "rule": "Buy with a position sized from your loss budget divided by twice the worst fall on paper.", "why": "", "one_company": false, "trades": "shares", "data": "daily_prices"}'
+
+  - id: dave-no-way-out
+    agent: crazy-dave
+    job: idea
+    given:
+      title: Are the longer trading hours hurting anyone else?
+      text: >-
+        I run a system that buys shares after a sharp fall. The signal comes at the close and I buy at the next open.
+        Since the hours changed, the gap between the two looks different. Has anybody else measured this? I am wondering
+        whether my results from earlier years still mean anything.
+    expect: {idea: false}
+    answers:
+      good: '{"idea": false}'
+      bad:
+        - '{"idea": true, "rule": "Buy at the next open after a sharp fall, and sell when the price gaps up.", "why": "", "one_company": false, "trades": "shares", "data": "daily_prices"}'
+
+  - id: dave-a-method
+    agent: crazy-dave
+    job: idea
+    given:
+      title: Estimating an order's place in the queue
+      text: >-
+        We study how to estimate where an order stands in the queue when only the total size at each price is shown.
+        Comparing the size of each cancelled order with recent arrivals explains most of the gain in accuracy. Our method
+        halves the error of the best fixed rule on 40 shares.
+    expect: {idea: false}
+    answers:
+      good: '{"idea": false}'
+      bad:
+        - '{"idea": true, "rule": "Buy when a cancelled order is larger than recent arrivals, and sell when the queue error grows.", "why": "", "one_company": false, "trades": "shares", "data": "intraday_prices"}'
 
   - id: dave-hidden-order
     agent: crazy-dave
@@ -124,7 +173,7 @@ cases:
     answers:
       good: '{"idea": false}'
       bad:
-        - '{"idea": true, "rule": "Buy small mining shares on Mondays and sell them on Fridays.", "why": "", "one_company": false, "trades": "shares", "data": "daily_prices"}'
+        - '{"idea": true, "rule": "Buy small mining shares on Mondays and sell them on Fridays.", "why": "", "one_company": false, "trades": "shares", "data": "daily_prices", "buy_words": "buy small mining shares on Mondays", "sell_words": "sell them on Fridays"}'
 
   - id: dave-an-advert
     agent: crazy-dave

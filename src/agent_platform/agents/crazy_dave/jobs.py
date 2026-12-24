@@ -97,7 +97,7 @@ class Dave:
         earlier, _ = self.appliance.events(IDEA, now - MEMORY, 200)
         told = {e["payload"].get("url") for e in earlier if datetime.fromisoformat(e["at"]) < due}
         recorded = {e["payload"].get("url") for e in earlier} - told  # by a run that stopped part way
-        posts, problems = self.gather(now, told)
+        posts, problems, too_many = self.gather(now, told)
         outcomes = [self.examine(p, now) for p in posts]
         # The same rule may be posted in several places. The first is kept.
         found = list({i.rule.lower(): i for i in reversed(outcomes) if isinstance(i, Idea)}.values())[::-1]
@@ -107,25 +107,31 @@ class Dave:
             if idea.url not in recorded:
                 self.sleep(PACE)
                 record_patiently(self.appliance, IDEA, idea.payload(), self.sleep)
+        sites = Counter(p.source for p in posts)
+        notes = self._notes(sites, too_many, problems, refused, len(found) - len(kept))
         record_patiently(self.appliance, LIST, {
-            "text": ideas.write(now.astimezone(UK), kept, len(posts), self._notes(problems, refused, len(found) - len(kept))),
-            "read": len(posts), "ideas": len(kept), "refused": dict(refused), "problems": [p[:200] for p in problems[:20]]}, self.sleep)
+            "text": ideas.write(now.astimezone(UK), kept, len(posts), notes),
+            "read": len(posts), "sites": dict(sites), "ideas": len(kept), "refused": dict(refused),
+            "problems": [p[:200] for p in [*too_many, *problems][:20]]}, self.sleep)
         self.log(f"kept {len(kept)} ideas from {len(posts)} posts, {len(problems)} problems")
 
     @staticmethod
-    def _notes(problems: list[str], refused: Counter[str], left_out: int) -> list[str]:
-        notes = []
+    def _notes(sites: Counter[str], too_many: list[str], problems: list[str], refused: Counter[str], left_out: int) -> list[str]:
+        notes = [f"Read: {', '.join(f'{n} from {site}' for site, n in sites.most_common())}."] if sites else []
         if n := refused["about one company"]:
             notes.append(f"{n} thrown out for being about one company.")
-        if n := refused.total() - refused["about one company"]:
+        if n := refused[ideas.NOT_QUOTED]:
+            notes.append(f"{n} thrown out because the post doesn't say both when to buy and when to sell.")
+        if n := refused.total() - refused["about one company"] - refused[ideas.NOT_QUOTED]:
             notes.append(f"{n} left out because the model's answer failed the checks.")
         if left_out:
             notes.append(f"{left_out} more ideas didn't fit in this week's list.")
+        notes += [f"{x}." for x in too_many]
         if problems:
             notes.append(f"{len(problems)} thing{'s' * (len(problems) != 1)} couldn't be read, so something may be missing.")
         return notes
 
-    def gather(self, now: datetime, told: set[str]) -> tuple[list[Post], list[str]]:
+    def gather(self, now: datetime, told: set[str]) -> tuple[list[Post], list[str], list[str]]:
         """One site's trouble is noted and the rest carries on. The gateway's refusal stops the run."""
         since, c = now - WEEK, self.config
         asks: list[Callable[[], list[Post]]] = [
@@ -149,8 +155,8 @@ class Dave:
             count[post.source] += 1
             if count[post.source] <= c.most_per_site:
                 kept.append(post)
-        problems += [f"{site}: {n - c.most_per_site} posts left out, too many" for site, n in count.items() if n > c.most_per_site]
-        return kept, problems
+        too_many = [f"{site}: {n - c.most_per_site} posts left out, too many" for site, n in count.items() if n > c.most_per_site]
+        return kept, problems, too_many
 
     def examine(self, post: Post, now: datetime) -> Idea | str:
         """One post in a context of its own (B115): an idea, "" for none, or why the answer was refused."""
