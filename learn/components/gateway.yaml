@@ -69,6 +69,11 @@ decisions:
     chose: At once for anything new. The rule keeper looks at the switch again for every single request.
     gave_up: A little speed on each request.
     otherwise: Remembering the last answer would be faster, and might go on saying "off" after you had pressed the button.
+  - id: B242
+    question: What about a connection that is already open?
+    chose: The guard checks the switch every second and cuts every open connection to the outside within a few seconds. None may last longer than two minutes anyway.
+    gave_up: A little robustness. If the button can't be read for a few seconds, work in progress is cut off and has to be tried again.
+    otherwise: The rule keeper is only asked when a connection opens. A test found that one opened earlier carried on after the button was pressed, so an agent that had been taken over could have kept talking.
 what_if:
   - q: An article tells the `news` agent to send its notes to a website you have never heard of. What stops it?
     a: The gateway does. The address isn't on that agent's list, so the request is refused and the refusal shows in Grafana. It doesn't matter whether the model believed the article.
