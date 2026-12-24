@@ -3,4 +3,4 @@
 # declared requirements, security.txt must be installed with --no-deps.
 # Remove a line once Semgrep itself allows the fixed version.
 mcp==1.30.0
-wcmatch==11.2
+wcmatch==13.0
