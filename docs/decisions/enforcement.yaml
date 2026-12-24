@@ -1164,6 +1164,9 @@ B238:
 B239:
   state: built
   tests: [test_appliance.py::test_litellm_has_a_global_spend_cap_and_no_inline_keys, test_alerting.py::test_spend_thresholds_match_the_cap]
+B241:
+  state: planned
+  review: Not built yet. When built, add tests that the page listens only on 127.0.0.1, refuses a request without its own sign-in or from another page, shows digest text as plain words, accepts only a story in that edition and a listed answer, that a missing or broken ratings file leaves the digest working, and that ratings never change which world events are offered.
 B242:
   state: built
   tests:
