@@ -20,6 +20,7 @@ import hashlib
 import json
 import re
 import threading
+from html.parser import HTMLParser
 from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -47,10 +48,27 @@ CLOSED = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancesto
 ROADMAP_POLICY = f"{CLOSED}; script-src 'self'; style-src 'self'; connect-src 'self'"
 
 
+class _Scripts(HTMLParser):
+    """The scripts written in a page, exactly as a browser would read them."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.scripts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script":
+            self.scripts.append("")
+
+    def handle_data(self, data: str) -> None:
+        if self.cdata_elem == "script":
+            self.scripts[-1] += data
+
+
 def policy_for(page: str) -> str:
     """Lets a finished page run the script it was built with, and no other."""
-    scripts = re.findall(r"<script>(.*?)</script>", page, re.DOTALL)
-    allowed = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'" for s in scripts)
+    found = _Scripts()
+    found.feed(page)
+    allowed = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'" for s in found.scripts)
     return f"{CLOSED}; style-src 'unsafe-inline'; script-src {allowed or chr(39) + 'none' + chr(39)}"
 
 

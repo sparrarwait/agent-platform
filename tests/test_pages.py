@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import http.client
 import json
 import re
@@ -291,6 +293,13 @@ def test_an_order_from_any_other_page_is_refused(doors, headers):
     assert json.loads(ask(door, "GET", "/api/roadmap", Cookie=cookie).text)["order"][0] == "one"
 
 
+def test_a_finished_page_may_run_its_own_script_and_no_other():
+    page = "<p>a &amp; b</p><SCRIPT>if (1 < 2) { x('&amp;') }</SCRIPT ><style>p{}</style>"
+    inside = base64.b64encode(hashlib.sha256(b"if (1 < 2) { x('&amp;') }").digest()).decode()
+    assert server.policy_for(page).endswith(f"script-src 'sha256-{inside}'")
+    assert server.policy_for("<p>x</p>").endswith("script-src 'none'")
+
+
 def test_the_home_and_learning_pages_take_no_orders(doors):
     door = doors["home"]
     assert "home" in ask(door, "GET", "/").text and "learn" in ask(door, "GET", "/learning").text
@@ -324,7 +333,7 @@ def test_the_roadmap_page_works_under_a_policy_that_refuses_inline_script():
     script = (server.WEB / "roadmap.js").read_text()
     assert "unsafe" not in server.ROADMAP_POLICY
     page = (server.WEB / "roadmap.html").read_text()
-    assert not re.search(r"\son\w+=|\sstyle=|<script>|<style", page), "the policy refuses inline script and style"
+    assert "<script>" not in page and not re.search(r"\son\w+=|\sstyle=|<style", page), "the policy refuses inline script and style"
     assert not re.search(r"\bstyle=\"|eval\(|https?://", script)
 
 
