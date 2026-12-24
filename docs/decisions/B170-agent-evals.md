@@ -74,7 +74,10 @@ Each decision's row in [DECISIONS.md](../../DECISIONS.md) has its own list.
   that account. Real runs should replace them over time.
 - A new measurement in `evidence.py` needs a value in the case file, or every case fails.
 - Matching words can fail a good answer that uses others. The journal keeps each answer, so
-  widen the list when that happens.
+  widen the list when that happens. It happened in the first run: Claude lost three cases for
+  naming a log line only to say it wasn't the cause, or that it had ignored it. Such phrases are
+  now under `aside`, and count as wrong only in a sentence that doesn't set them aside. Minutes
+  said as the same number of hours aren't a made-up number either.
 - The local model will fail some cases from the first night. That is the starting line; only a
   slip from it raises a digest alert.
 
