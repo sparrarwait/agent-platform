@@ -17,7 +17,8 @@ the beat says attest_passed=false rather than staying quiet about it.
 
 With --textfile-dir it also leaves facts for the Mac's own Prometheus (B101, B102): when it
 last tried and last succeeded in reaching the watchman, and whether the kill switch is
-engaged. The Mac alerts when the watchman has been unreachable for 10 minutes.
+engaged. The Mac alerts when the watchman has been unreachable for 10 minutes. And how much
+memory macOS has moved to and from swap, which node exporter gets wrong on a Mac.
 Standard library only.
 """
 
@@ -28,6 +29,7 @@ import http.client
 import json
 import re
 import sqlite3
+import subprocess
 import sys
 import urllib.parse
 from datetime import UTC, datetime, timedelta
@@ -168,6 +170,34 @@ def killswitch_state(path: Path) -> tuple[bool, str]:
     return engaged, by if isinstance(by, str) and ENGAGED_BY.match(by) else "unknown"
 
 
+def swap_moved(vm_stat: str) -> dict[str, int]:
+    """Bytes read from and written to swap since the Mac started, from `vm_stat`'s output.
+
+    Node exporter's node_memory_swapped_{in,out}_bytes_total can't be used: on a Mac they count
+    every page read from disk, ordinary files included.
+    """
+    size = re.search(r"page size of (\d+) bytes", vm_stat)
+    pages = {way: re.search(rf"^{name}:\s+(\d+)\.?$", vm_stat, re.MULTILINE)
+             for way, name in (("in", "Swapins"), ("out", "Swapouts"))}
+    if size is None or None in pages.values():
+        raise ValueError("vm_stat's output has changed")
+    return {way: int(found[1]) * int(size[1]) for way, found in pages.items()}
+
+
+def record_swap(directory: Path, command: str = "/usr/bin/vm_stat") -> None:
+    try:
+        out = subprocess.run([command], capture_output=True, text=True, timeout=10, check=True).stdout  # noqa: S603
+        moved = swap_moved(out)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        # An old figure would look like a Mac that never swaps. With none, MemoryPressure fires.
+        (directory / "swap.prom").unlink(missing_ok=True)
+        print(f"swap not measured: {exc}", file=sys.stderr)
+        return
+    textfile.write(directory, "swap.prom", [textfile.Gauge(
+        "platform_mac_swap_moved_bytes", "Memory moved to or from swap since the Mac started.", float(n), {"way": way})
+        for way, n in moved.items()])
+
+
 def record(directory: Path, now: datetime, delivered: bool, killswitch_path: Path = KILLSWITCH) -> None:
     """Leave the beat's outcome and the kill switch's state for node exporter."""
     ts = now.timestamp()
@@ -206,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.textfile_dir is not None:
         try:
             record(args.textfile_dir, now, delivered, args.killswitch)
+            record_swap(args.textfile_dir)
         except (OSError, ValueError) as exc:
             # A stale textfile is visible to Prometheus; never let it stop the beat.
             print(f"textfile not written: {exc}", file=sys.stderr)

@@ -188,18 +188,25 @@ groups:
             rate, full within a week.
 
       - alert: MemoryPressure
-        # The B31 budget leaves no room for swap. A few hundred MB is macOS housekeeping,
-        # so this counts sustained swap above 256 MiB.
-        expr: node_memory_swap_used_bytes{job="mac"} > 256 * 1024 * 1024
+        # Memory being moved to and from disk, not memory that sits there: macOS parks idle
+        # memory in swap, the local model's most of all, and leaves it until it is wanted. The
+        # most it moved in an hour while doing that was 1.5 GiB (24 December 2026). A Mac that is
+        # really short moves that much in minutes. The figure comes with the heartbeat, and the
+        # last line says so if it stops coming.
+        expr: |
+          sum(increase(platform_mac_swap_moved_bytes{job="mac"}[1h])) > 4 * 1024 * 1024 * 1024
+          or
+          absent(platform_mac_swap_moved_bytes{job="mac"})
         for: 15m
         labels:
           tier: digest
           decision: B99
         annotations:
-          summary: Mac is swapping
+          summary: Mac is short of memory
           description: >-
-            The Mac has used swap for 15 minutes, so the B31 memory budget is being
-            broken. Check the model's memory share and the Colima VM.
+            The Mac moved more than 4 GB between memory and disk in an hour, so the B31 memory
+            budget is being broken, or its swap can't be measured. Check the model's memory share
+            and the Colima VM, then /var/log/agent-platform/heartbeat.log.
 
       # --- spend (B50) ---------------------------------------------------------------------
       - alert: ClaudeSpendHigh

@@ -384,6 +384,8 @@ B99:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_alerting.py::test_every_rule_has_a_tier_and_says_what_to_do
     - test_alerting.py::test_every_starting_rule_from_b99_exists_in_its_tier
+    - test_host_heartbeat.py::test_swap_is_read_from_vm_stat_and_ordinary_file_reads_are_not_counted
+    - test_host_heartbeat.py::test_an_old_swap_figure_is_never_left_behind
     - test_alerting.py::test_urgent_goes_to_telegram_and_digest_does_not
     - test_alerting.py::test_alertmanager_is_pinned_and_on_loopback
     - test_alerting.py::test_expiry_reminder_starts_7_days_before_and_keeps_firing
