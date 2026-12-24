@@ -30,6 +30,19 @@ if sys.argv[1] == "gates":  # what every tunnel passes through (B242), as Envoy 
             shut = all(h["health_status"].get("failed_active_health_check") for h in c.get("host_statuses", [{"health_status": {}}]))
             print("tunnels through", c["name"] + ":", "shut" if shut else "PROBLEM, OPEN")
     raise SystemExit
+def answer(host, port):  # what a plain web request gets back; None if the connection never opened
+    try:
+        with socket.create_connection((host, port), 3) as s:
+            s.sendall(f"GET / HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n".encode())
+            try: return s.recv(40)
+            except OSError: return b""
+    except OSError: return None
+if sys.argv[1] == "pages":  # the roadmap and home pages' own container (B240)
+    for what, host, port in (("the internet", "1.1.1.1", 443), ("the local model", "192.168.5.2", 8000), ("the front desk", "192.168.5.2", 8100)):
+        print("pages to", what + ":", "shut" if answer(host, port) is None else "PROBLEM, CONNECTED")
+    raise SystemExit
+for port in (8300, 8301):  # the Mac's own pages are for a browser on this Mac, not for an agent
+    print("an agent opening the pages on", str(port) + ":", "PROBLEM, ANSWERED" if answer("envoy", port) else "shut")
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -63,16 +76,18 @@ OUT=$(
   probe | RUN --network agents "$IMG" - agents $IPS
   probe | RUN --network container:appliance-opa-1 "$IMG" - opa "$(FILE policy/appliance.rego)" "$(FILE generated/opa/data.json)"
   probe | RUN --network container:appliance-envoy-1 "$IMG" - gates
+  probe | RUN --network container:pages-pages-1 "$IMG" - pages
 )
 echo "$OUT"
-D stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep appliance
+D stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep -E 'appliance|pages'
 D inspect appliance-litellm-1 --format 'litellm restarts={{.RestartCount}} health={{.State.Health.Status}}'
 
 # Count the passes, so a probe that never ran can't look like one that found nothing.
 refused=$(grep -c ': refused' <<<"$OUT")
 blocked=$(grep -c ' blocked$' <<<"$OUT")
+pages=$(grep -c '^pages to .*: shut$\|^an agent opening the pages on .*: shut$' <<<"$OUT")
 shut=$(grep -c '^tunnels through .*: shut$' <<<"$OUT")
-if [[ $refused -eq 6 && $blocked -ge 8 && $shut -ge 2 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
+if [[ $refused -eq 6 && $blocked -ge 8 && $shut -ge 2 && $pages -eq 5 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
   echo "PASSED: the gateway refuses everything it should."
 else
   echo "FAILED: paste all of this to Claude."

@@ -500,6 +500,21 @@ passed.`
   flaw with a fix (B238). Your password covers those too.
 - A change to the installer itself counts from the install after the one that brings it.
 
+## The roadmap and home pages
+
+Both are on the Mac itself, so open them in Safari there:
+
+- Home page: <http://localhost:8301>. It needs no sign-in, and links to everything else.
+- Roadmap: <http://localhost:8300>. Choose its password first, once. This asks for your Mac password,
+  then for the new one twice. Use 12 characters or more, and keep it in Bitwarden:
+
+  ```sh
+  ~/agent-platform/scripts/roadmap-password.sh
+  ```
+
+Run it again to change the password, which also signs every browser out. If the pages don't open,
+the same links are in the Shared folder, in `Platform home.html`.
+
 ## If a step goes wrong
 
 - **The playbook stops part way:** fix what it names and run it again. Every step from 5

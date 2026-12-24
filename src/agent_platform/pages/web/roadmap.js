@@ -1,0 +1,295 @@
+// The roadmap page (B232). It shows what the service sends and asks for one change at a time.
+// Everything a person wrote goes through E(), so it can only ever appear as words.
+'use strict';
+const $ = id => document.getElementById(id);
+const E = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const KINDS = {new: 'New', improve: 'Improve', safe: 'Keep safe'};
+const VERDICTS = {happy: 'Happy with it', change: 'Needs a change', unsure: 'Not sure yet'};
+const day = at => new Date(at).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'});
+
+let V = null;        // the roadmap, as the service last sent it
+let open = null;     // the item shown in full
+let only = null;     // the one kind being shown
+let mode = {};       // what is being done to the open item: plan, review, thought, park, drop, edit
+let drafts = {};     // words typed but not yet kept, by the id of their box, so a redraw can't lose them
+let flash = null, busy = false, timer;
+
+const item = id => V.items[id];
+const gate = id => item(id).kind === 'gate';
+const title = id => `“${item(id).name}”`;
+const list = names => names.map(title).join(names.length > 2 ? ', ' : ' and ');
+const rank = id => V.order.filter(x => !gate(x)).indexOf(id) + 1;
+const shown = () => V.order.filter(id => !only || item(id).kind === only);
+const needs = id => (item(id).needs || []).filter(n => !V.done.includes(n));
+const notes = on => Object.entries(V.notes).filter(([, n]) => n.on === on).sort((a, b) => b[1].at.localeCompare(a[1].at));
+
+// --- talking to the service ---------------------------------------------------------------------
+
+async function ask(path, data) {
+  const answer = await fetch(path, data === undefined ? {} : {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+  const got = await answer.json().catch(() => ({error: 'The roadmap didn’t answer properly. Try again.'}));
+  return {ok: answer.ok, status: answer.status, got};
+}
+
+async function change(what, after) {
+  if (busy) return false;
+  busy = true;
+  try {
+    const {ok, status, got} = await ask('/api/change', {rev: V.rev, ...what});
+    if (status === 401) { signIn(got); return false; }
+    if (got.roadmap) V = got.roadmap;
+    if (ok && after) after();
+    draw();
+    say(ok ? got.said : got.error, ok && what.do !== 'undo');
+    return ok;
+  } catch {
+    say('The roadmap isn’t answering, so nothing was changed. Try again in a minute.', false);
+    return false;
+  } finally { busy = false; }
+}
+
+async function load() {
+  try {
+    const {ok, got} = await ask('/api/roadmap');
+    if (!ok) return signIn(got);
+    V = got;
+    $('wait').hidden = $('enter').hidden = true;
+    $('app').hidden = $('tools').hidden = false;
+    draw();
+  } catch { $('wait').hidden = false; $('wait').textContent = 'The roadmap isn’t answering. Reload this page in a minute.'; }
+}
+
+function signIn(got) {
+  $('wait').hidden = $('app').hidden = $('tools').hidden = true;
+  $('toast').hidden = true;
+  $('enter').hidden = false;
+  $('how').textContent = got.ready === false
+    ? 'No password has been set yet. In Terminal on this Mac, run ~/agent-platform/scripts/roadmap-password.sh and then come back.'
+    : 'The password you set on this Mac.';
+  $('password').focus();
+}
+
+$('enter').onsubmit = async e => {
+  e.preventDefault();
+  $('wrong').textContent = '';
+  try {
+    const {ok, got} = await ask('/api/sign-in', {password: $('password').value});
+    if (ok) { $('password').value = ''; return load(); }
+    $('wrong').textContent = got.error;
+    $('password').select();
+  } catch { $('wrong').textContent = 'The roadmap isn’t answering. Try again in a minute.'; }
+};
+
+$('leave').onclick = async () => { await ask('/api/sign-out', {}); V = null; drafts = {}; location.reload(); };
+
+function say(message, undo = true) {
+  $('tmsg').textContent = message;
+  $('tundo').hidden = !undo;
+  $('toast').hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => { $('toast').hidden = true; }, 7000);
+}
+
+// --- drawing ------------------------------------------------------------------------------------
+
+function request(id) {
+  const x = item(id), waits = needs(id).map(n => item(n).name);
+  const said = notes(id).map(([, n]) => `- ${n.verdict ? VERDICTS[n.verdict] + (n.text ? ': ' : '') : ''}${n.text}`);
+  return [`Please write a plan for this roadmap item: "${x.name}".${x.what ? ' ' + x.what : ''}`,
+    `Kind of work: ${KINDS[x.kind]}. Place on my list: ${rank(id)}.`,
+    ...(waits.length ? [`It waits for: ${waits.join(', ')}.`] : []),
+    ...(said.length ? ['What I have written about it:', ...said] : []),
+    'This is for a plan only. Don’t build anything until I say yes.'].join('\n');
+}
+
+const box = (id, label, rows, most) => `<p><label for="${id}">${label}</label><textarea id="${id}" rows="${rows}" maxlength="${most}">${E(drafts[id])}</textarea></p>`;
+const ends = (id, word) => `<div class="row"><button class="btn main" type="button" data-do="${id}">${word}</button><button class="btn" type="button" data-shut="${id}">Cancel</button></div>`;
+
+function noteHtml([key, n]) {
+  const words = mode.note === key ? box('note-text', 'Your words', 4, 4000) + `<div class="row"><button class="btn main" type="button" data-keep="${key}">Keep it</button><button class="btn" type="button" data-shut="${key}">Cancel</button></div>`
+    : `${n.verdict ? `<p class="verdict v-${n.verdict}">${VERDICTS[n.verdict]}</p>` : ''}${n.text ? `<p class="words">${E(n.text)}</p>` : ''}<p class="soft">${day(n.at)} <button class="link" type="button" data-change="${key}">Change</button> <button class="link" type="button" data-remove="${key}">Remove</button></p>`;
+  return `<div class="note">${words}</div>`;
+}
+
+function doing(id) {
+  const x = item(id);
+  switch (mode.what) {
+    case 'plan': return `<p><label for="plan">Paste this into the project chat</label><textarea id="plan" rows="9" readonly>${E(request(id))}</textarea></p>${ends(id, 'Copy it')}`;
+    case 'review': return `<fieldset><legend>What do you think of it?</legend><div class="pickone">${Object.entries(VERDICTS).map(([v, words]) => `<label><input type="radio" name="verdict" value="${v}" ${drafts.verdict === v ? 'checked' : ''}>${words}</label>`).join('')}</div></fieldset>${box('words', 'Why, if you want to say', 4, 4000)}${ends(id, 'Keep the review')}`;
+    case 'thought': return box('words', 'Your thought', 4, 4000) + ends(id, 'Keep it');
+    case 'park': case 'drop': return box('words', 'Why? It’s kept with the item.', 2, 400) + ends(id, mode.what === 'park' ? 'Park it' : 'Drop it');
+    case 'edit': return `<p><label for="new-name">What is it?</label><input id="new-name" maxlength="90" autocomplete="off" value="${E(drafts['new-name'])}"></p>${box('words', 'Say more, if you like', 3, 400)}${ends(id, 'Keep it')}`;
+  }
+  return `<div class="row">${gate(id)
+    ? `<button class="btn main" type="button" data-gate="${id}">${V.opened[id] ? 'Close this gate' : 'Open this gate'}</button>`
+    : `<button class="btn main" type="button" data-mode="plan">Ask for a plan</button><button class="btn" type="button" data-mode="review">Review it</button>`}
+    <button class="btn" type="button" data-mode="thought">Add a thought</button>
+    ${x.own ? '<button class="btn" type="button" data-mode="edit">Change the words</button>' : ''}
+    <button class="btn" type="button" data-mode="park">Park</button><button class="btn" type="button" data-mode="drop">Drop</button></div>`;
+}
+
+function row(id, i, L, held) {
+  const x = item(id), full = open === id, g = gate(id), opened = V.opened[id];
+  const early = needs(id).filter(n => V.order.indexOf(n) > V.order.indexOf(id));
+  const away = needs(id).filter(n => n in V.parked || n in V.dropped);
+  const said = notes(id);
+  const state = g ? (opened ? `Open since ${day(opened)}` : 'Closed. It holds everything below it.') : V.asked[id] ? 'Plan asked for' : x.own ? 'Your idea' : x.state;
+  return `<li class="it${g ? ' gate' : ''}${opened ? ' open' : ''}${flash === id ? ' flash' : ''}" data-id="${id}"><div class="top">
+    <button class="grip" type="button" data-grip="${id}" aria-hidden="true" tabindex="-1" title="Drag to move"><svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor"><path d="M2 3h3v3H2zM9 3h3v3H9zM2 10h3v3H2zM9 10h3v3H9zM2 17h3v3H2zM9 17h3v3H9z"/></svg></button>
+    ${g ? '' : `<span class="no">${rank(id)}</span>`}
+    <button class="name" type="button" data-open="${id}" aria-expanded="${full}"><b>${E(x.name)}</b><span class="meta">${g ? '' : `<span class="k c-${x.kind}">${KINDS[x.kind]}</span>`}<span>${E(state)}</span>${held && !g ? `<span>Held by ${E(title(held))}</span>` : ''}${said.length ? `<span>${said.length} note${said.length === 1 ? '' : 's'}</span>` : ''}</span></button>
+    <span class="mv"><button type="button" data-up="${id}" aria-label="Move ${E(x.name)} up" ${i ? '' : 'disabled'}>↑</button><button type="button" data-down="${id}" aria-label="Move ${E(x.name)} down" ${i < L.length - 1 ? '' : 'disabled'}>↓</button></span></div>
+    ${early.length ? `<p class="warn">This comes before ${E(list(early))}, which it waits for. <button class="link" type="button" data-fix="${id}">Move it back below</button></p>` : ''}
+    ${away.length ? `<p class="warn">It waits for ${E(list(away))}, which you put aside.</p>` : ''}
+    ${full ? `<div class="body">${x.what ? `<p class="words">${E(x.what)}</p>` : ''}${needs(id).length ? `<p class="soft">Waits for ${E(list(needs(id)))}.</p>` : ''}${doing(id)}${said.length ? `<h3>What you wrote</h3>${said.map(noteHtml).join('')}` : ''}</div>` : ''}</li>`;
+}
+
+function aside(where, names, why, empty, back = true) {
+  $(where).innerHTML = names.map(id => `<div class="pick"><b>${E(item(id).name)}</b><p class="soft">${E(why(id))}</p>${back ? `<button class="btn" type="button" data-back="${id}">Bring back</button>` : ''}</div>`).join('') || `<p class="soft">${empty}</p>`;
+}
+
+function draw() {
+  const focus = document.activeElement, spot = focus?.id ? '#' + CSS.escape(focus.id) : Object.entries(focus?.dataset || {}).slice(0, 1).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`)[0];
+  const caret = focus?.selectionStart;
+  const count = {new: 0, improve: 0, safe: 0};
+  V.order.forEach(id => { if (!gate(id)) count[item(id).kind]++; });
+  $('balance').innerHTML = Object.keys(count).map(k => `<button class="c-${k}" type="button" data-only="${k}" aria-pressed="${!only || only === k}">${KINDS[k]} ${count[k]}</button>`).join('');
+  [...$('balance').children].forEach(b => { b.style.flex = `${count[b.dataset.only] || .4} 1 0`; });
+  const next = V.order.filter(id => !gate(id)).slice(0, 5), upkeep = next.filter(id => item(id).kind !== 'new').length;
+  $('balnote').innerHTML = only ? `Showing only “${KINDS[only]}”. <button class="link" type="button" data-only="${only}">Show everything</button>`
+    : `Of your next ${next.length}, ${upkeep} improve${upkeep === 1 ? 's' : ''} or protect${upkeep === 1 ? 's' : ''} what we have and ${next.length - upkeep} ${next.length - upkeep === 1 ? 'is' : 'are'} new. Press a colour to see one kind.`;
+  const held = {};
+  let closed = null;
+  for (const id of V.order) { held[id] = closed; if (gate(id) && !V.opened[id]) closed = id; }
+  $('list').innerHTML = shown().map((id, i, L) => row(id, i, L, held[id])).join('');
+  $('thoughts').innerHTML = notes(null).map(noteHtml).join('');
+  aside('parked', Object.keys(V.parked), id => V.parked[id] || 'No reason given', 'Nothing is parked.');
+  aside('dropped', Object.keys(V.dropped), id => V.dropped[id] || 'No reason given', 'Nothing has been dropped.');
+  aside('done', V.done, id => day(item(id).done), 'Nothing yet.', false);
+  $('hist').innerHTML = V.log.map(l => `<li>${E(l.said)} <span class="soft">${day(l.at)}</span></li>`).join('') || '<li class="soft">Nothing yet. Every change can be undone.</li>';
+  $('undo').disabled = !V.undo;
+  if (spot) {
+    const again = document.querySelector(spot);
+    if (again && again !== document.activeElement && !again.disabled) {
+      again.focus({preventScroll: true});
+      if (caret != null && again.tagName === 'TEXTAREA') again.setSelectionRange(caret, caret);
+    }
+  }
+}
+
+function reveal(id) {
+  open = null; only = null; flash = id;
+  draw();
+  document.querySelector(`#list [data-id="${CSS.escape(id)}"]`)?.scrollIntoView({block: 'center'});
+  setTimeout(() => { flash = null; document.querySelector('.flash')?.classList.remove('flash'); }, 1800);
+}
+
+// --- what the buttons do ------------------------------------------------------------------------
+
+const after = id => V.order[V.order.indexOf(id) + 1] ?? null;
+const clean = () => { mode = {}; for (const k of ['words', 'verdict', 'new-name', 'note-text']) delete drafts[k]; };
+
+function step(id, by) {
+  const L = shown(), other = L[L.indexOf(id) + by];
+  if (other) change({do: 'move', id, before: by < 0 ? other : after(other)});
+}
+
+async function copy(id) {
+  const words = $('plan');
+  try { await navigator.clipboard.writeText(words.value); }
+  catch { words.focus(); words.select(); return say('Safari wouldn’t copy it. The words are selected, so press Command and C.', false); }
+  if (await change({do: 'asked', id}, clean)) say('Copied. Paste it into the project chat.');
+}
+
+function keep(id) {
+  const words = drafts.words || '';
+  switch (mode.what) {
+    case 'plan': return copy(id);
+    case 'review': return drafts.verdict ? change({do: 'note', on: id, kind: 'review', verdict: drafts.verdict, text: words}, clean) : say('Choose one of the three first.', false);
+    case 'thought': return change({do: 'note', on: id, kind: 'thought', verdict: null, text: words}, clean);
+    case 'edit': return change({do: 'edit', id, name: drafts['new-name'] || '', what: words}, clean);
+    case 'park': case 'drop': return change({do: mode.what, id, why: words}, () => { clean(); open = null; });
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || !V) return;
+  const d = b.dataset;
+  if (b.id === 'undo' || b.id === 'tundo') return change({do: 'undo'});
+  if (d.only) { only = only === d.only ? null : d.only; return draw(); }
+  if (d.open) { open = open === d.open ? null : d.open; clean(); return draw(); }
+  if (d.up) return step(d.up, -1);
+  if (d.down) return step(d.down, 1);
+  if (d.fix) return change({do: 'move', id: d.fix, before: after(needs(d.fix).reduce((a, n) => V.order.indexOf(n) > V.order.indexOf(a) ? n : a))});
+  if (d.gate) return change({do: 'gate', id: d.gate, open: !V.opened[d.gate]});
+  if (d.back) return change({do: 'back', id: d.back}, () => setTimeout(() => reveal(d.back)));
+  if (d.mode) {
+    clean();
+    mode = {what: d.mode};
+    if (d.mode === 'edit') { drafts['new-name'] = item(open).name; drafts.words = item(open).what; }
+    draw();
+    return document.querySelector('.body textarea, .body input')?.focus();
+  }
+  if (d.shut) { clean(); return draw(); }
+  if (d.do) return keep(d.do);
+  if (d.change) { clean(); mode = {note: d.change}; drafts['note-text'] = V.notes[d.change].text; draw(); return $('note-text').focus(); }
+  if (d.keep) return change({do: 'edit-note', id: d.keep, text: drafts['note-text']}, clean);
+  if (d.remove) return change({do: 'remove-note', id: d.remove}, clean);
+});
+
+document.addEventListener('input', e => {
+  if (e.target.name === 'verdict') drafts.verdict = e.target.value;
+  else if (e.target.id && e.target.closest('.body, .note')) drafts[e.target.id] = e.target.value;
+});
+
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const before = new Set(V.order);
+  if (await change({do: 'add', name: $('idea').value, what: $('about').value, kind: $('kind').value, before: null})) {
+    $('idea').value = $('about').value = '';
+    const made = V.order.find(id => !before.has(id));
+    if (made) reveal(made);
+  }
+};
+
+$('think').onsubmit = async e => {
+  e.preventDefault();
+  if (await change({do: 'note', on: null, kind: 'thought', verdict: null, text: $('thought').value})) $('thought').value = '';
+};
+
+document.addEventListener('keydown', e => {
+  if (V && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'z' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && V.undo) {
+    e.preventDefault();
+    change({do: 'undo'});
+  }
+});
+
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('[data-grip]');
+  if (!grip || e.button || busy) return;
+  e.preventDefault();
+  const id = grip.dataset.grip, li = grip.closest('li'), ol = $('list'), start = li.nextElementSibling;
+  li.classList.add('drag');
+  const move = v => {
+    if (v.clientY < 70) scrollBy(0, -14);
+    if (v.clientY > innerHeight - 70) scrollBy(0, 14);
+    for (const other of ol.children) {
+      if (other === li) continue;
+      const r = other.getBoundingClientRect();
+      if (v.clientY >= r.top && v.clientY <= r.bottom) { ol.insertBefore(li, v.clientY < r.top + r.height / 2 ? other : other.nextSibling); break; }
+    }
+  };
+  const stop = async v => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop);
+    li.classList.remove('drag');
+    if (li.nextElementSibling === start) return;
+    if (v.type === 'pointercancel') return draw();
+    const last = li.previousElementSibling, below = li.nextElementSibling;
+    if (!await change({do: 'move', id, before: below ? below.dataset.id : after(last.dataset.id)}) && V) draw();
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+});
+
+load();

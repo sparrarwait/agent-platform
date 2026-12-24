@@ -17,6 +17,7 @@ parts:
     what: You approve what changes, read what the platform produces, and hold the only way to turn the agents back on.
     without: Nothing that spends money or changes the live systems goes ahead without a person.
     decisions: [B154, B104]
+    covers: {containers: [pages], roles: [pages]}
 
   - id: monitoring
     name: Monitoring

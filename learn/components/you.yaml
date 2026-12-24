@@ -15,6 +15,9 @@ inside:
   - name: What only you can do
     role: No other way
     text: Turn the kill switch off, type the passwords, and unlock the Mac after a power cut.
+  - name: Your own pages
+    role: The roadmap, the home page and this learning area
+    text: A small web service on the Mac, in a sealed box like the agents'. The home and learning pages only show things. The roadmap takes your changes, so it asks for a password.
 fails:
   - part: You are away
     then: The platform carries on within its limits. Anything that needs you waits, and nothing takes your silence as a yes.
@@ -39,6 +42,16 @@ decisions:
     chose: In code, with a test that proves it works. Never only in words.
     gave_up: Quick promises. A limit isn't real until it is built.
     otherwise: The document would say one thing and the platform would do another, and you would be relying on the document.
+  - id: B232
+    question: How do you change what gets built next?
+    chose: A page on the Mac holding one list, which you put in your own order. It can change that list and nothing else.
+    gave_up: Pressing a button there and seeing the work start. You copy a request and send it yourself.
+    otherwise: A page that could start work would be worth attacking, because anyone who got into it could give the orders.
+  - id: B240
+    question: Where should your own pages live?
+    chose: In one small sealed box with no way to the internet, reached only from this Mac. The roadmap has a door of its own, apart from the pages that only show things.
+    gave_up: One simple address for everything, and reading them on your phone.
+    otherwise: A fault in any page could have pressed the roadmap's buttons, because a browser treats pages behind one door as one site.
 what_if:
   - q: You are asked to approve something you don't understand. What should you do?
     a: Say so, and ask what it changes, what the worst case is and how it would be undone. If those three can't be answered plainly, it isn't ready.

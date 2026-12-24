@@ -12,6 +12,7 @@ platform_data_dirs:
   - models         # model weights cache for vllm-metal
   - staging        # files waiting for encrypted backup to OCI
   - duckdb-spill   # DuckDB scratch for queries bigger than memory; never backed up (B85)
+  - pages          # the roadmap app and home page: its code, and what Chris writes in it (B240)
   - journal-snapshot # hourly read-only copy of the journal for DuckDB (B85); never backed up
 
 # Root-owned copy of the platform code that root-run jobs execute (never user-writable).
@@ -29,6 +30,8 @@ field_map_path: /Users/Shared/AI field map/AI field map.html
 # The reporting app's address names our database, so it goes in mac/ansible/host_vars/localhost.yml
 # (git-ignored). Without it the home page leaves out the reporting links and says why:
 #   report_host: ...    (the host in `tofu output -raw reporting_apex_url`, from infra/oci)
+# The Mac's own web pages (B240). Under data/, which the containers' VM can already see.
+pages_dir: "{{ platform_home }}/data/pages"
 homebrew_prefix: /opt/homebrew
 python_bin: "{{ homebrew_prefix }}/bin/python3.12"
 # Root-owned virtual environment for code with third-party dependencies (decision B81).
@@ -126,6 +129,9 @@ agents_dir: "{{ platform_home }}/agents"
 
 # Nightly backups to OCI (decision B132). These files are git-ignored, so the Mac holds the
 # only copy; paths are relative to the repo. The directory is outside the VM's mounts.
+# The roadmap as Chris arranged it, which is on no other machine (B232). The app makes this file when
+# it first starts, so a backup before that says it isn't there yet.
+backup_when_there: ["{{ pages_dir }}/state/roadmap.json"]
 backup_settings_dir: "{{ platform_home }}/backup-settings"
 backup_settings_files:
   - mac/ansible/host_vars/localhost.yml

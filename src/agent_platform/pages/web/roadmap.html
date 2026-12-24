@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Platform roadmap</title>
+<link rel="stylesheet" href="/roadmap.css">
+<script src="/roadmap.js" defer></script>
+</head>
+<body>
+<main>
+<header>
+<div><h1>Platform roadmap</h1><p class="soft"><a href="http://localhost:8301/">Platform home</a></p></div> <!-- never leaves this Mac. nosemgrep: html.security.plaintext-http-link.plaintext-http-link -->
+<div class="row" id="tools" hidden><button class="btn" id="undo" type="button">Undo</button><button class="btn" id="leave" type="button">Sign out</button></div>
+</header>
+<p id="wait">Loading.</p>
+<form id="enter" hidden>
+<h2>Sign in</h2>
+<p id="how"></p>
+<input type="text" value="roadmap" autocomplete="username" hidden>
+<p><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" maxlength="200" required></p>
+<p class="wrong" id="wrong" role="alert"></p>
+<button class="btn main">Sign in</button>
+</form>
+<div id="app" hidden>
+<div id="balance" role="group" aria-label="Show one kind of work"></div>
+<p class="soft" id="balnote"></p>
+<div class="cols">
+<ol id="list" aria-label="The roadmap, in order"></ol>
+<aside>
+<section><h2>Add to the roadmap</h2>
+<form id="add">
+<p><label for="idea">What is it?</label><input id="idea" autocomplete="off" maxlength="90" required></p>
+<p><label for="about">Say more, if you like</label><textarea id="about" rows="2" maxlength="400"></textarea></p>
+<p><label for="kind">What kind?</label><select id="kind">
+<option value="new">New: something we don’t have</option>
+<option value="improve">Improve: better, faster or lighter</option>
+<option value="safe">Keep safe: security and upkeep</option>
+<option value="gate">Gate: holds everything below it until you open it</option>
+</select></p>
+<button class="btn main">Add</button>
+</form></section>
+<section><h2>Thoughts</h2>
+<form id="think">
+<p><label for="thought">Anything not about one item</label><textarea id="thought" rows="3" maxlength="4000" required></textarea></p>
+<button class="btn">Keep it</button>
+</form>
+<div id="thoughts"></div></section>
+<section><h2>Parked</h2><div id="parked"></div></section>
+<section><h2>Finished</h2><div id="done"></div></section>
+<section><h2>Dropped</h2><div id="dropped"></div></section>
+<section><h2>What you changed</h2><ol class="hist" id="hist"></ol></section>
+</aside>
+</div>
+</div>
+</main>
+<div id="toast" hidden role="status"><span id="tmsg"></span><button type="button" id="tundo">Undo</button></div>
+</body>
+</html>

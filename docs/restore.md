@@ -5,7 +5,7 @@ What the platform keeps off the Mac, and how to get it back (decision B132).
 | What | Where in the `platform-backups` bucket | How often |
 |---|---|---|
 | The journal | `journal/YYYY/MM/DD/<time>-seq<last event>.db.gz` | 03:30 every night, and at every restart |
-| Settings files that are in no repository | `settings/YYYY/MM/DD/<time>/` | with each journal copy |
+| Settings files that are in no repository, and the roadmap (`roadmap.json`) | `settings/YYYY/MM/DD/<time>/` | with each journal copy |
 
 OpenTofu state for all three roots is in the versioned `platform-tfstate` bucket (B60,
 B133). Everything else is rebuilt: code and configuration from this repository, secrets

@@ -1,0 +1,339 @@
+"""The roadmap: one list in Chris's order, and everything Chris may do to it (decision B232).
+
+What an item is and how far it has got comes from `roadmap/items.yaml`, read at each install. The
+order, and Chris's own ideas, reviews, thoughts and gates, are kept in one file on the Mac, and the
+nightly backup copies it.
+
+Every change goes through `Roadmap.change`, which knows a fixed list of changes and refuses
+anything else. None of them starts a build, reaches an agent or leaves this file (B233).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import re
+import secrets
+import threading
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+KINDS = ("new", "improve", "safe")
+NOTES = ("review", "thought")
+VERDICTS = ("happy", "change", "unsure")
+MOST_NAME, MOST_WHAT, MOST_NOTE = 90, 400, 4000
+MOST_UNDO, MOST_LOG = 100, 500
+MOST_BYTES = 1_000_000  # of the whole file, and it is held in memory
+ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
+ITEM_KEYS = {"id", "kind", "name", "what", "state", "needs", "done", "parked"}
+
+# What undo has to put back. The history is only ever added to.
+PARTS = ("order", "own", "parked", "dropped", "opened", "asked", "notes")
+EMPTY: dict[str, Any] = {"version": 1, "rev": 0, "order": [], "own": {}, "parked": {}, "dropped": {}, "opened": {},
+                         "asked": {}, "notes": {}, "back": [], "log": [], "undo": []}
+
+
+class Refused(ValueError):
+    """A change that isn't allowed. The message is shown to Chris."""
+
+
+class Stale(Refused):
+    """The page was showing an older roadmap than the one kept here."""
+
+
+def catalogue(items: Any) -> list[dict[str, Any]]:
+    """The repository's items, checked, so that a mistake stops an install and not the app."""
+    if not isinstance(items, list) or not items:
+        raise ValueError("the roadmap has no items")
+    ids = [item.get("id") for item in items]
+    for item in items:
+        name = item.get("id")
+        if not isinstance(name, str) or not ID.fullmatch(name) or name.startswith("own-") or ids.count(name) > 1:
+            raise ValueError(f"{name!r}: every item needs an id of its own, in small letters")
+        if set(item) - ITEM_KEYS or item.get("kind") not in (*KINDS, "gate"):
+            raise ValueError(f"{name}: unknown key or kind")
+        for key, most in (("name", MOST_NAME), ("what", MOST_WHAT), ("state", 40), ("done", 10), ("parked", MOST_WHAT)):
+            value = item.get(key, "")
+            if not isinstance(value, str) or len(value) > most or (key == "name" and not value):
+                raise ValueError(f"{name}: {key} must be up to {most} characters")
+        if not set(item.get("needs", [])) <= set(ids) - {name}:
+            raise ValueError(f"{name}: needs something that isn't on the list")
+    return items
+
+
+def _text(value: Any, what: str, most: int, *, needed: bool = True) -> str:
+    if not isinstance(value, str):
+        raise Refused(f"{what} must be words")
+    # No control characters except a new line: nothing here should be able to act on a terminal.
+    value = "".join(c for c in value.replace("\r\n", "\n") if c == "\n" or c.isprintable()).strip()
+    if needed and not value:
+        raise Refused(f"{what} is empty")
+    if len(value) > most:
+        raise Refused(f"{what} is too long: {len(value)} characters, and {most} is the most")
+    return value
+
+
+def _one_of(value: Any, allowed: tuple[str, ...], what: str) -> str:
+    if not isinstance(value, str) or value not in allowed:
+        raise Refused(f"{what} must be one of {', '.join(allowed)}")
+    return value
+
+
+class Roadmap:
+    def __init__(self, items: list[dict[str, Any]], path: Path,
+                 clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+        self.items = {item["id"]: item for item in catalogue(items)}
+        self.path, self.clock, self.lock = path, clock, threading.Lock()
+        self.data = self._load()
+        before = copy.deepcopy(self.data)
+        self._settle(self.data)
+        if self.data != before or not path.exists():
+            self._save(self.data)
+
+    # --- the file ----------------------------------------------------------------------------------
+
+    def _load(self) -> dict[str, Any]:
+        """A file that can't be read stops the app. Starting empty would lose Chris's words at the next save."""
+        if not self.path.exists():
+            return copy.deepcopy(EMPTY)
+        data = json.loads(self.path.read_text())
+        if not isinstance(data, dict) or set(data) != set(EMPTY) or data["version"] != 1:
+            raise ValueError(f"{self.path} isn't a roadmap this version can read")
+        for key, empty in EMPTY.items():
+            if type(data[key]) is not type(empty):
+                raise ValueError(f"{self.path}: {key} has the wrong shape")
+        return data
+
+    def _save(self, data: dict[str, Any]) -> None:
+        def written() -> str:
+            return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+
+        text = written()
+        while len(text.encode()) > MOST_BYTES and data["undo"]:  # the oldest steps make way for new words
+            data["undo"] = data["undo"][len(data["undo"]) // 2 + 1:]
+            text = written()
+        if len(text.encode()) > MOST_BYTES:
+            raise Refused("The roadmap is full. Remove some old reviews or thoughts first.")
+        fresh = self.path.with_suffix(".new")
+        fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as out:
+            out.write(text)
+            out.flush()
+            os.fsync(out.fileno())
+        fresh.replace(self.path)
+
+    def _settle(self, data: dict[str, Any]) -> None:
+        """Give each item one place: in the order, parked, dropped or done."""
+        for name, item in self.items.items():
+            if "parked" in item and name not in {*data["order"], *data["parked"], *data["dropped"], *data["back"]}:
+                data["parked"][name] = item["parked"]
+        away = {*data["parked"], *data["dropped"], *(n for n, i in self.items.items() if "done" in i)}
+        known = {*self.items, *data["own"]}
+        data["order"] = [n for n in dict.fromkeys(data["order"]) if n in known and n not in away]
+        after = None  # a new item goes in after the one it follows in the repository's list
+        for name in self.items:
+            if name in away:
+                continue
+            if name not in data["order"]:
+                data["order"].insert(data["order"].index(after) + 1 if after else 0, name)
+            after = name
+
+    # --- looking -----------------------------------------------------------------------------------
+
+    def item(self, name: str, data: dict[str, Any]) -> dict[str, Any]:
+        own = data["own"].get(name)
+        return {**own, "id": name, "own": True} if own else self.items[name]
+
+    def view(self) -> dict[str, Any]:
+        with self.lock:
+            data = self.data
+            known = {n: self.item(n, data) for n in (*self.items, *data["own"])}
+            return {
+                "rev": data["rev"],
+                "items": known,
+                "order": data["order"],
+                "parked": data["parked"],
+                "dropped": data["dropped"],
+                "done": sorted((n for n, i in self.items.items() if "done" in i),
+                               key=lambda n: self.items[n]["done"], reverse=True),
+                "opened": data["opened"],
+                "asked": data["asked"],
+                "notes": data["notes"],
+                "log": data["log"][:60],
+                "undo": data["undo"][-1]["said"] if data["undo"] else None,
+            }
+
+    # --- changing ----------------------------------------------------------------------------------
+
+    def change(self, asked: Any) -> dict[str, Any]:
+        """Do one change and say what it was. Nothing is kept unless all of it is allowed."""
+        if not isinstance(asked, dict) or not isinstance(asked.get("do"), str) or type(asked.get("rev")) is not int:
+            raise Refused("That isn't a change this page knows")
+        rest = {k: v for k, v in asked.items() if k not in ("do", "rev")}
+        known = self.CHANGES.get(asked["do"])
+        if known is None or set(rest) != known[1]:
+            raise Refused("That isn't a change this page knows")
+        with self.lock:
+            if asked["rev"] != self.data["rev"]:
+                raise Stale("This page was out of date, so nothing was changed. Here is the latest.")
+            data = copy.deepcopy(self.data)
+            said = known[0](self, data, **rest)
+            now = self.clock().isoformat(timespec="seconds")
+            if asked["do"] != "undo":
+                data["undo"] = [*data["undo"], {"said": said, "was": _difference(self.data, data)}][-MOST_UNDO:]
+            data["log"] = [{"at": now, "said": said}, *data["log"]][:MOST_LOG]
+            data["rev"] += 1
+            self._save(data)
+            self.data = data
+        return {"said": said}
+
+    def _name(self, data: dict[str, Any], name: Any, *where: str) -> str:
+        """The item's id, if it is in one of these places."""
+        if not isinstance(name, str) or not any(name in data[place] for place in where):
+            raise Refused("That item isn't there any more")
+        return name
+
+    def _called(self, data: dict[str, Any], name: str) -> str:
+        return f"“{self.item(name, data)['name']}”"
+
+    def _own_id(self) -> str:
+        return f"own-{secrets.token_hex(6)}"
+
+    def _place(self, data: dict[str, Any], name: str, before: Any) -> None:
+        if before is not None:
+            before = self._name(data, before, "order")
+        order = [n for n in data["order"] if n != name]
+        if before == name:
+            raise Refused("An item can't go above itself")
+        order.insert(order.index(before) if before else len(order), name)
+        data["order"] = order
+
+    def _move(self, data: dict[str, Any], id: Any, before: Any) -> str:
+        name = self._name(data, id, "order")
+        self._place(data, name, before)
+        return f"Moved {self._called(data, name)} " + (f"above {self._called(data, before)}" if before else "to the end")
+
+    def _add(self, data: dict[str, Any], name: Any, what: Any, kind: Any, before: Any) -> str:
+        new = self._own_id()
+        data["own"][new] = {"kind": _one_of(kind, (*KINDS, "gate"), "The kind"),
+                            "name": _text(name, "The name", MOST_NAME),
+                            "what": _text(what, "The description", MOST_WHAT, needed=False)}
+        self._place(data, new, before)
+        return f"Added {self._called(data, new)}"
+
+    def _edit(self, data: dict[str, Any], id: Any, name: Any, what: Any) -> str:
+        own = data["own"][self._name(data, id, "own")]
+        own["name"] = _text(name, "The name", MOST_NAME)
+        own["what"] = _text(what, "The description", MOST_WHAT, needed=False)
+        return f"Changed the words of {self._called(data, id)}"
+
+    def _gate(self, data: dict[str, Any], id: Any, open: Any) -> str:
+        name = self._name(data, id, "order")
+        if self.item(name, data)["kind"] != "gate" or type(open) is not bool:
+            raise Refused("Only a gate can be opened or closed")
+        if open:
+            data["opened"][name] = self.clock().isoformat(timespec="seconds")
+        else:
+            data["opened"].pop(name, None)
+        return f"{'Opened' if open else 'Closed'} {self._called(data, name)}"
+
+    def _away(self, data: dict[str, Any], id: Any, why: Any, place: str, did: str) -> str:
+        name = self._name(data, id, "order")
+        data["order"] = [n for n in data["order"] if n != name]
+        data[place][name] = _text(why, "The reason", MOST_WHAT, needed=False)
+        return f"{did} {self._called(data, name)}"
+
+    def _park(self, data: dict[str, Any], id: Any, why: Any) -> str:
+        return self._away(data, id, why, "parked", "Parked")
+
+    def _drop(self, data: dict[str, Any], id: Any, why: Any) -> str:
+        return self._away(data, id, why, "dropped", "Dropped")
+
+    def _back(self, data: dict[str, Any], id: Any) -> str:
+        name = self._name(data, id, "parked", "dropped")
+        data["parked"].pop(name, None)
+        data["dropped"].pop(name, None)
+        # Remembered, or the repository's own reason for parking it would park it again.
+        data["back"] = sorted({*data["back"], name})
+        data["order"] = [*data["order"], name]
+        return f"Brought back {self._called(data, name)}"
+
+    def _asked(self, data: dict[str, Any], id: Any) -> str:
+        name = self._name(data, id, "order")
+        data["asked"][name] = self.clock().isoformat(timespec="seconds")
+        return f"Copied a request for a plan for {self._called(data, name)}"
+
+    def _note(self, data: dict[str, Any], on: Any, kind: Any, verdict: Any, text: Any) -> str:
+        if on is not None and (not isinstance(on, str) or on not in {*self.items, *data["own"]}):
+            raise Refused("That item isn't there any more")
+        kind = _one_of(kind, NOTES, "The kind")
+        if kind == "review":
+            if on is None:
+                raise Refused("A review is about an item")
+            verdict = _one_of(verdict, VERDICTS, "The verdict")
+        elif verdict is not None:
+            raise Refused("Only a review has a verdict")
+        data["notes"][f"note-{secrets.token_hex(6)}"] = {
+            "on": on, "kind": kind, "verdict": verdict, "at": self.clock().isoformat(timespec="seconds"),
+            "text": _text(text, f"The {kind}", MOST_NOTE, needed=kind == "thought")}
+        return f"Wrote a {kind}" + (f" on {self._called(data, on)}" if on else "")
+
+    def _edit_note(self, data: dict[str, Any], id: Any, text: Any) -> str:
+        note = data["notes"][self._name(data, id, "notes")]
+        note["text"] = _text(text, f"The {note['kind']}", MOST_NOTE, needed=note["kind"] == "thought")
+        return f"Changed a {note['kind']}"
+
+    def _remove_note(self, data: dict[str, Any], id: Any) -> str:
+        return f"Removed a {data['notes'].pop(self._name(data, id, 'notes'))['kind']}"
+
+    def _undo(self, data: dict[str, Any]) -> str:
+        if not data["undo"]:
+            raise Refused("There is nothing to undo")
+        last = data["undo"].pop()
+        _put_back(data, last["was"])
+        self._settle(data)  # an install since then may have added or finished something
+        return f"Undid: {last['said']}"
+
+    # What the page may ask for: the change, and exactly the words that come with it.
+    CHANGES: dict[str, tuple[Callable[..., str], set[str]]] = {
+        "move": (_move, {"id", "before"}),
+        "add": (_add, {"name", "what", "kind", "before"}),
+        "edit": (_edit, {"id", "name", "what"}),
+        "gate": (_gate, {"id", "open"}),
+        "park": (_park, {"id", "why"}),
+        "drop": (_drop, {"id", "why"}),
+        "back": (_back, {"id"}),
+        "asked": (_asked, {"id"}),
+        "note": (_note, {"on", "kind", "verdict", "text"}),
+        "edit-note": (_edit_note, {"id", "text"}),
+        "remove-note": (_remove_note, {"id"}),
+        "undo": (_undo, set()),
+    }
+
+
+def _difference(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    """Only what has to be put back, so that a hundred steps of undo stay small."""
+    was: dict[str, Any] = {}
+    for part in (*PARTS, "back"):
+        if old[part] == new[part]:
+            continue
+        if isinstance(old[part], list):
+            was[part] = old[part]
+        else:
+            was[part] = {k: old[part].get(k) for k in {*old[part], *new[part]} if old[part].get(k) != new[part].get(k)}
+    return was
+
+
+def _put_back(data: dict[str, Any], was: dict[str, Any]) -> None:
+    for part, old in was.items():
+        if isinstance(old, list):
+            data[part] = list(old)
+            continue
+        for key, value in old.items():
+            if value is None:
+                data[part].pop(key, None)
+            else:
+                data[part][key] = value

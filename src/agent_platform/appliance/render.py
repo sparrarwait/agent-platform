@@ -16,6 +16,10 @@ which only the monitoring stack's Prometheus shares. It answers three exact GET 
 (Envoy's own stats, LiteLLM's and OPA's metrics) and refuses any caller outside that
 network's subnet, so Prometheus never gets a route to a model or to OPA's API.
 
+The Mac's own pages (B240) come in through Envoy too, on two more plain-HTTP listeners that Docker
+publishes on 127.0.0.1. They pass on a fixed list of requests to the `pages` service, and refuse any
+caller but Docker itself, so an agent can't use them.
+
     python -m agent_platform.appliance.render --out /Users/platform/appliance/generated \\
         --watchman-address <tailnet IP of the watchman>
 
@@ -32,6 +36,7 @@ from typing import Any
 
 import yaml
 
+from agent_platform import pages
 from agent_platform.identity.registry import BROKER_HOSTS, Registry, load
 
 MODEL_PORT = 10001
@@ -103,6 +108,10 @@ CALLER_HEADER = {"header": {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_
 METRICS_PORT = 9902
 METRICS_NETWORK = "appliance-metrics"
 METRICS_SUBNET = "10.250.99.0/28"
+# The Mac's own pages (B240). A request to a published port reaches Envoy from the gateway address of
+# the one network that isn't internal, which mac/appliance/compose.yaml pins so it can be named here.
+EGRESS_SUBNET = "10.250.97.0/28"
+PUBLISHED_FROM = "10.250.97.1"
 ADMIN_PORT = 9901
 OPA_DIAGNOSTIC_PORT = 8282
 KILLSWITCH_PORT = 8090
@@ -375,6 +384,56 @@ def _cluster(name: str, host: str, port: int, http2: bool = False) -> dict:
     return cluster
 
 
+def _callers(name: str, address: str, prefix: int) -> dict[str, Any]:
+    """Close the connection of any caller from outside this range, before reading what it sent."""
+    return {
+        "name": "envoy.filters.network.rbac",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.network.rbac.v3.RBAC",
+            "stat_prefix": f"{name}_rbac",
+            "rules": {"action": "ALLOW", "policies": {name: {
+                "permissions": [{"any": True}],
+                "principals": [{"direct_remote_ip": {"address_prefix": address, "prefix_len": prefix}}],
+            }}},
+        },
+    }
+
+
+def pages_listener(name: str, port: int, allowed: tuple[tuple[str, str], ...]) -> dict[str, Any]:
+    """One door to the Mac's own pages (B240): these requests, to this name, from this Mac.
+
+    No OPA check and no agent certificate, because the caller is a browser and not an agent. It
+    keeps working while the kill switch is on, which is when the incident plan is wanted.
+    """
+    routes: list[dict[str, Any]] = [
+        {"match": {"path": path, "headers": [{"name": ":method", "string_match": {"exact": method}}]},
+         "route": {"cluster": f"pages_{name}", "timeout": "15s"}}
+        for method, path in allowed
+    ]
+    return {
+        "name": f"pages_{name}",
+        "address": {"socket_address": {"address": "0.0.0.0", "port_value": port}},
+        "filter_chains": [{"filters": [_callers(f"pages_{name}", PUBLISHED_FROM, 32), {
+            "name": "envoy.filters.network.http_connection_manager",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
+                "stat_prefix": f"pages_{name}",
+                "request_timeout": "15s",
+                "server_header_transformation": "PASS_THROUGH",
+                # Another website could point its own name at 127.0.0.1. Only ours is answered.
+                "route_config": {"name": f"pages_{name}", "virtual_hosts": [
+                    {"name": f"pages_{name}", "domains": [f"localhost:{port}"], "routes": routes}]},
+                "http_filters": [_router()],
+            },
+        }]}],
+    }
+
+
+def pages_cluster(name: str, port: int) -> dict[str, Any]:
+    few = {"max_connections": 4, "max_pending_requests": 64}  # the service has 64 MB and one user
+    return {**_cluster(f"pages_{name}", "pages", port), "circuit_breakers": {"thresholds": [few]}}
+
+
 def metrics_listener() -> dict[str, Any]:
     """Plain HTTP for Prometheus: three exact GET paths, callers from the metrics subnet only.
 
@@ -393,19 +452,7 @@ def metrics_listener() -> dict[str, Any]:
         "name": "metrics",
         "address": {"socket_address": {"address": "0.0.0.0", "port_value": METRICS_PORT}},
         "filter_chains": [{"filters": [
-            {
-                "name": "envoy.filters.network.rbac",
-                "typed_config": {
-                    "@type": "type.googleapis.com/envoy.extensions.filters.network.rbac.v3.RBAC",
-                    "stat_prefix": "metrics_rbac",
-                    "rules": {"action": "ALLOW", "policies": {"prometheus": {
-                        "permissions": [{"any": True}],
-                        "principals": [{"direct_remote_ip": {
-                            "address_prefix": str(net.network_address), "prefix_len": net.prefixlen,
-                        }}],
-                    }}},
-                },
-            },
+            _callers("metrics", str(net.network_address), net.prefixlen),
             {
                 "name": "envoy.filters.network.http_connection_manager",
                 "typed_config": {
@@ -588,6 +635,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             _router(),
         ]), registry))
     listeners.append(metrics_listener())
+    listeners += [pages_listener(name, port, allowed) for name, (port, allowed) in pages.DOORS.items()]
     # Every tunnel goes through an internal listener, because that is where the kill switch cuts it.
     # The check needs an IP address and the reader has only a name, so it goes by Envoy's loopback.
     listeners.append({
@@ -612,6 +660,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     clusters = [
         _cluster("opa", "opa", 9191, http2=True),
         _cluster("litellm", "litellm", 4000),
+        *(pages_cluster(name, port) for name, (port, _) in pages.DOORS.items()),
         _cluster("envoy_admin", "127.0.0.1", ADMIN_PORT),
         _cluster("killswitch", "killswitch", KILLSWITCH_PORT),
         _cluster("opa_diagnostics", "opa", OPA_DIAGNOSTIC_PORT),

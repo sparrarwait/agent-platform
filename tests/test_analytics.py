@@ -24,7 +24,7 @@ def _gb(limit: str) -> float:
 def resident_containers_gb() -> float:
     """Everything that is always up. One-run containers (B160) use the 0.5 GB kept for agents."""
     total = 0.0
-    for compose in ("monitoring", "appliance", "agents"):
+    for compose in ("monitoring", "appliance", "agents", "pages"):
         services = yaml.safe_load((ROOT / "mac" / compose / "compose.yaml").read_text())["services"]
         total += sum(_gb(s["mem_limit"]) for s in services.values() if not s.get("profiles"))
     return total
@@ -43,7 +43,7 @@ def test_duckdb_leaves_cpu_for_the_rest_of_the_mac():
 def test_settings_sql_applies_every_limit():
     sql = duckdb_config.settings_sql(duckdb_config.load())
     assert sql == [
-        "SET memory_limit = '2GB'",
+        "SET memory_limit = '1.5GB'",
         "SET threads = 4",
         "SET temp_directory = '/data/duckdb-spill'",
         "SET max_temp_directory_size = '20GB'",

@@ -1,0 +1,45 @@
+# The Mac's own web pages (decisions B232, B240): the roadmap app, and the home and learning pages.
+#
+# The plain, pinned Python image, with our code mounted read-only and nothing else in it. It joins
+# one network, `appliance-pages`, where Envoy is the only other thing, and that network has no way
+# out. Envoy passes a browser's requests in from 127.0.0.1. ./state is the one folder it can write to.
+name: pages
+
+services:
+  pages:
+    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    labels:
+      runtime-sha256: "${PAGES_RUNTIME_SHA:-}"  # set by the playbook, so a new page or new code recreates it
+    command: [python, -s, -m, agent_platform.pages.server,
+              --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in]
+    user: "${PLATFORM_UID:?set by the playbook}"
+    working_dir: /pages
+    environment:
+      PYTHONPATH: /pages/lib
+      PYTHONDONTWRITEBYTECODE: "1"
+      # Checking a password takes 16 MB for a moment. Without this each thread keeps its own, and a
+      # few tries at once go over the limit.
+      MALLOC_ARENA_MAX: "1"
+    volumes:
+      - ./runtime:/pages:ro
+      - ./sign-in:/sign-in:ro
+      - ./state:/state
+    networks: [pages]
+    healthcheck:
+      test: [CMD, python, -I, -c, "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8301/', headers={'Host': 'localhost:8301'}), timeout=4)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      start_interval: 1s
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 64m
+    pids_limit: 64
+    restart: unless-stopped
+
+networks:
+  pages:
+    # Created, internal, by mac/appliance/compose.yaml.
+    name: appliance-pages
+    external: true

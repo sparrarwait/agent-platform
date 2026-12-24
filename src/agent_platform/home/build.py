@@ -1,10 +1,14 @@
 """Build the home page: links to everything the platform has to show (B195).
 
-    python -m agent_platform.home.build --out home.html [--report-host HOST]
+    python -m agent_platform.home.build --out home.html [--report-host HOST] [--hosted]
 
 The links are written in home/links.yaml. Each one is looked up in the thing it points to, so a
 dashboard, panel, report page or guide that has been renamed or removed stops the build. The page
-is a single file with no server and no network requests.
+is a single file that makes no network requests.
+
+The playbook builds it twice: `--hosted` for the Mac's own web service (B240), and once as a file for
+when that service is down. A page from a web service can't link to a file, so the hosted one links to
+the hosted learning area, and says where the scout's map is instead of linking to it.
 
 The reporting app's address names our database, so it stays out of this public repository. On the
 Mac it comes from the git-ignored host_vars, like the watchman's address.
@@ -65,8 +69,8 @@ def grafana(uid: str, link: dict[str, Any]) -> str:
     return f"{GRAFANA}/d/{uid}" + (f"?{urlencode(query)}" if query else "")
 
 
-def address(link: dict[str, Any], report_host: str | None) -> str | None:
-    """Where a link goes, or None for a report page when the report's address isn't known."""
+def address(link: dict[str, Any], report_host: str | None, hosted: bool = False) -> str | None:
+    """Where a link goes, or None if there is nowhere to send it: see `section`."""
     to = link["to"]
     kind, _, rest = to.partition(":")
     if kind == "https":
@@ -75,6 +79,8 @@ def address(link: dict[str, Any], report_host: str | None) -> str | None:
         return grafana(rest, link)
     if kind == "local":
         return f"http://localhost:{rest}"
+    if hosted and to in ("learning", "field-map"):
+        return "/learning" if to == "learning" else None
     if to in ("learning", "field-map"):  # in or under the same folder, so the address needs no more than this
         mac = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
         page = Path(mac["learning_page_path" if to == "learning" else "field_map_path"])
@@ -95,19 +101,23 @@ def section(title: str, note: str, shown: list[tuple[dict[str, Any], str | None]
     items = "\n".join(
         f'<li><a href="{escape(url)}"{" class=urgent" if link.get("urgent") else ""}>'
         f"<b>{escape(link['name'])}</b><span>{escape(link['what'])}</span></a></li>"
-        for link, url in shown if url)
-    if any(url is None for _, url in shown):
+        if url else
+        f'<li><p><b>{escape(link["name"])}</b><span>{escape(link["what"])} It is a file: open the Shared folder in Finder, '
+        f"then AI field map.</span></p></li>"
+        for link, url in shown if url or link["to"] == "field-map")
+    if any(url is None and link["to"] != "field-map" for link, url in shown):
         note = "These links are missing, because report_host isn't set in the Mac's own settings file, " \
                "mac/ansible/host_vars/localhost.yml."
     return (f"<section><h2>{escape(title)}</h2>" + (f'<p class="note">{escape(note)}</p>' if note else "")
             + (f"<ul>\n{items}\n</ul>" if items else "") + "</section>")
 
 
-def page(report_host: str | None = None, registry: Registry | None = None, as_of: datetime | None = None) -> str:
+def page(report_host: str | None = None, registry: Registry | None = None, as_of: datetime | None = None,
+         *, hosted: bool = False) -> str:
     agents = (registry or registry_mod.load()).agents
     sections, urgent = [], ""
     for part in links()["sections"]:
-        shown = [(link, address(link, report_host)) for link in part["links"]
+        shown = [(link, address(link, report_host, hosted)) for link in part["links"]
                  if "agent" not in link or agents[link["agent"]].live]
         if shown:
             sections.append(section(part["title"], part.get("note", ""), shown))
@@ -132,10 +142,11 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", required=True, help="write the page here, or - to print it")
     parser.add_argument("--report-host", default="", help="the reporting app's address; leave out if not known")
+    parser.add_argument("--hosted", action="store_true", help="for the Mac's own web service, not a file")
     args = parser.parse_args(argv)
     if args.report_host and not check.HOST.fullmatch(args.report_host):
         parser.error("--report-host must be a database address ending .oraclecloudapps.com")
-    made = page(args.report_host or None, as_of=last_change())
+    made = page(args.report_host or None, as_of=last_change(), hosted=args.hosted)
     if args.out == "-":
         print(made)
     else:

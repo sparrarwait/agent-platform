@@ -36,6 +36,15 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: docker-compose
+    directory: /mac/pages
+    schedule:
+      interval: daily
+    groups:
+      pages:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker-compose
     directory: /mac/agents
     schedule:
       interval: daily
