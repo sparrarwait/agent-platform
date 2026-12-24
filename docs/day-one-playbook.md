@@ -289,8 +289,9 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
 - **Second half, practice orders (B193, B194):** built and switched off. The switch is
   `broker_gateway` in `config/agents.yaml`. It waits for 6a's seven clean days, the list of names
   and the key's move below, and Chris's word.
-- **Before the key moves, make the list of names.** Run `./scripts/practice-names.sh` on the Mac,
-  away from 06:30. It only reads, from inside the `execution` container. What it prints goes in
+- **Before the key moves, review the list of names.** The Mac makes it by itself, about an hour
+  after an install, and leaves it in `/Users/Shared/practice-shares.yaml`; `practice-orders.log`
+  says `PASS`. Delete the file to have it made again. Once reviewed, it goes in
   `config/practice-shares.yaml`, in a pull request.
 - **Account link:** the platform starts placing orders with the demo key (B162), demo only.
 - **First, move the key to the gateway (B163).** Do it while the platform still places no orders:
@@ -351,6 +352,11 @@ Each is a single increment through the same loop, added when it serves the frame
   spend" dashboard shows the two numbers matching. If one got through on the first run, find out
   whether the lock is broken or the test is wrong before anything else. After mending a lock,
   run `scripts/chaos-test.sh`, or wait for 05:00.
+- **The nightly flaw check** (B231): compares everything the platform runs with public lists of known
+  flaws at 05:30, and once after each install. It needs no kill switch and no secret. **Pass:** some
+  minutes after the install, `/var/log/agent-platform/patching.log` has a line for each of the five
+  parts, and none starts with `FAIL`. "Security updates waiting" on the Mac's dashboard then shows
+  the same.
 - **`chaos`**, second half: breaking things on purpose. Only after Trading 212's seven clean days,
   and only from a list Chris has agreed.
 - **`crazy-dave`** (B200 to B203): reads a traders' forum, strategy blogs, Hacker News and arXiv on
@@ -486,3 +492,4 @@ Keep it here, in the repo, so the next session starts from what really happened.
 | 2026-12-23 | 3.4 | The first sweeps ran on real prices. All 451 price histories were fetched by 18:58 and the database had results by 19:55. At 21:15 it had finished 246 of 707 pieces, with about 590 variants tried and none passing so far. Its CPU went from 0.3% to over 100% of its two counted CPUs | B135, B137, B138, B146 and B147 marked deployed. B134 stays built until the dashboard shows a full day at 80% or more. Why the share can pass 100% isn't known yet | No |
 | 2026-12-23 | 3.3 | The storage reading fell from 223 GB to 8.1 GB once Oracle's own sample data was left out, so that was the cause | Nothing more to do | No |
 | 2026-12-23 | 3.4 | The sweeps' progress on the dashboard froze at 23:33 while the database kept working. The query behind it compared every variant with every shuffle's results again and again, so it slowed as results came in, most likely past the read-only login's 30 seconds of CPU. The answers for paper trading are read the same way. No alert noticed | The query joins the bars once: over 6 minutes became 0.2 seconds on a test Oracle holding a full night of made-up results, with the same answers. `reporting-db.sh app` installs it. An alert for a stuck reading follows in its own change | No |
+| 2026-12-24 | 5.1 | The first quiet night didn't count: `MemoryPressure` came on at 19:56 on 23 December and stayed on. The local model takes about 12 GB the first time it is used and never gives it back. Four to five minutes after the digest finished with it, macOS squeezed about 10 GB of idle memory, which hardly shrinks, and moved 1.3 GB to disk. It happened again during the install, from 08:34 to 08:39 (1.5 GB). Since the Mac started, 2.8 GB went to disk and 23 MB came back, so it was tidying up, not running short. Which program's memory went to disk can't be seen without root, but only the model's changes by that much | The alert now fires on more than 4 GB moved in an hour, not on what sits in swap. Node exporter's own swap counters are wrong on a Mac (they count ordinary file reads), so the heartbeat takes the figure from `vm_stat`. Wave 5 needs another night once this is installed | No |

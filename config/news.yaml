@@ -10,6 +10,9 @@ most_minutes: 120
 words_a_minute: 230
 paper_minutes: 30     # to read a paper's main parts, not every page
 
+# The most that may come from LangChain, which posts more in a week than the other sources.
+langchain: {read: 2, aware: 1}
+
 # What Claude is told about who it is choosing for.
 reader: >-
   Someone building a small platform of AI agents at home, in the evenings: a gateway with an

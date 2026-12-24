@@ -95,6 +95,10 @@ def test_alertmanager_config_passes_amtool():
     (["tier=urgent", "alertname=CredentialExpiring"], "telegram"),
     (["tier=digest", "alertname=DiskFilling"], "digest"),
     (["tier=urgent", "alertname=ClaudeCreditCheck"], "telegram"),
+    (["tier=urgent", "alertname=SecurityFixNeeded", "severity=high"], "telegram"),
+    (["tier=urgent", "alertname=SecurityFixNeeded", "severity=critical"], "telegram"),
+    (["tier=urgent", "alertname=SecurityFixLate"], "telegram"),
+    (["tier=digest", "alertname=NewFlawsNoted"], "digest"),
     (["tier=heartbeat", "alertname=Watchdog"], "heartbeat"),
     (["tier=note", "alertname=AgentNote"], "telegram-notes"),
     # A rule that forgot its tier is loud, never lost.
@@ -142,6 +146,17 @@ def test_expiry_reminder_repeats_daily():
     daily = ['alertname=~"CredentialExpiring|ClaudeCreditCheck"']
     first = next(r for r in routes if r["matchers"] in (daily, ['tier="urgent"']))
     assert first == {"matchers": daily, "receiver": "telegram", "repeat_interval": "24h"}
+
+
+def test_security_updates_wait_for_the_day_and_a_critical_one_is_repeated_daily():
+    """B236. The order matters: Alertmanager takes the first route that fits."""
+    high, rest = [r for r in ALERTMANAGER["route"]["routes"] if "SecurityFix" in r["matchers"][0]]
+    assert high["matchers"] == ['alertname="SecurityFixNeeded"', 'severity="high"']
+    assert (high["repeat_interval"], rest["repeat_interval"]) == ("120h", "24h")
+    assert high["active_time_intervals"] == rest["active_time_intervals"] == ["daytime"]
+    [day] = [t for t in ALERTMANAGER["time_intervals"] if t["name"] == "daytime"]
+    assert day["time_intervals"] == [
+        {"times": [{"start_time": "08:00", "end_time": "21:00"}], "location": "Europe/London"}]
 
 
 def test_credit_check_comes_before_the_credit_can_run_out():
@@ -226,7 +241,7 @@ def test_spend_thresholds_match_the_cap():
     from agent_platform.appliance import render
     from agent_platform.identity.registry import load
 
-    cap = render.litellm_config(load())["litellm_settings"]["max_budget"]
+    cap = render.litellm_config(load())["router_settings"]["provider_budget_config"]["anthropic"]["budget_limit"]
     rules = by_name()
     assert rules["ClaudeSpendHigh"]["expr"].endswith(f">= {cap * 0.9}")
     assert rules["ClaudeSpendWarning"]["expr"].endswith(f">= {cap * 0.75}")

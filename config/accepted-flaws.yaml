@@ -1,0 +1,12 @@
+# Security flaws we have looked at and decided to live with for now (decision B237).
+#
+# The nightly check (agent_platform.host.patching) stops reporting a flaw listed here until its end
+# date, which is at most 90 days after it was agreed. Then it is reported again. Adding one is a
+# decision for Chris, in a pull request. Each entry has all five fields:
+#
+#   - program: grafana           # the name in the alert
+#     flaw: CVE-2026-0000        # the name in /var/log/agent-platform/patching.log
+#     why: What it needs, and why that can't happen here.
+#     agreed: 2026-12-24
+#     until: 2027-03-01
+accepted: []

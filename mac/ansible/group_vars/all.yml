@@ -21,6 +21,8 @@ log_dir: /var/log/agent-platform
 learning_page_path: /Users/Shared/How the platform works.html
 # The home page (B195), in the same folder, because it links to the learning area by name.
 home_page_path: /Users/Shared/Platform home.html
+# Where the Mac leaves Trading 212's names for our shares, to be reviewed (B193).
+practice_shares_path: /Users/Shared/practice-shares.yaml
 # The architecture scout's map (B212), under the same folder for the same reason. The scout's monthly
 # job writes it, not the playbook, so it isn't there until the scout has run.
 field_map_path: /Users/Shared/AI field map/AI field map.html
@@ -62,6 +64,12 @@ pmset_settings:
   autorestart: 1
   womp: 1
   tcpkeepalive: 1
+
+# The scanner that looks for known flaws every night (B235). Keep it at the release that
+# .github/workflows/security.yml runs. The checksum is osv-scanner_darwin_arm64's, from the release's
+# own SHA256SUMS file.
+osv_scanner_version: 2.7.1
+osv_scanner_sha256: b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3
 
 # Automatic updates. macOS restarts for updates are authenticated restarts, so FileVault
 # does not block them; an unplanned power cut does (see docs/mac-setup.md).

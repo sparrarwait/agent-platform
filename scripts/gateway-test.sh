@@ -1,8 +1,8 @@
 #!/bin/bash
 # Does the gateway refuse what it should? Run it with the kill switch on (setup step 14, and
 # again after the power cut test). It changes nothing: it uses throwaway containers on the
-# agents' own network, with no key and no real certificate. Every line should say "refused" or
-# "blocked"; anything that says PROBLEM needs fixing before an agent runs.
+# agents' own network, with no key and no real certificate. Every line should say "refused",
+# "blocked" or "shut"; anything that says PROBLEM needs fixing before an agent runs.
 set -u
 cd /
 D() { sudo -u platform env DOCKER_HOST=unix:///Users/platform/.colima/default/docker.sock HOME=/Users/platform /opt/homebrew/bin/docker "$@"; }
@@ -22,6 +22,13 @@ if sys.argv[1] == "opa":
     rules, data = (base64.b64decode(a).decode() for a in sys.argv[2:4])
     same = any(p["raw"] == rules for p in get("policies")) and all(get("data/" + k) == v for k, v in json.loads(data).items())
     print("OPA has the installed rules and agent list:", "yes" if same else "PROBLEM, NO: restart appliance-opa-1")
+    raise SystemExit
+if sys.argv[1] == "gates":  # what every tunnel passes through (B242), as Envoy itself sees it
+    seen = json.load(urllib.request.urlopen("http://127.0.0.1:9901/clusters?format=json", timeout=5))["cluster_statuses"]
+    for c in seen:
+        if c["name"] == "outside" or c["name"].startswith("broker_") and c["name"] != "broker_api":
+            shut = all(h["health_status"].get("failed_active_health_check") for h in c.get("host_statuses", [{"health_status": {}}]))
+            print("tunnels through", c["name"] + ":", "shut" if shut else "PROBLEM, OPEN")
     raise SystemExit
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -55,6 +62,7 @@ PY
 OUT=$(
   probe | RUN --network agents "$IMG" - agents $IPS
   probe | RUN --network container:appliance-opa-1 "$IMG" - opa "$(FILE policy/appliance.rego)" "$(FILE generated/opa/data.json)"
+  probe | RUN --network container:appliance-envoy-1 "$IMG" - gates
 )
 echo "$OUT"
 D stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep appliance
@@ -63,7 +71,8 @@ D inspect appliance-litellm-1 --format 'litellm restarts={{.RestartCount}} healt
 # Count the passes, so a probe that never ran can't look like one that found nothing.
 refused=$(grep -c ': refused' <<<"$OUT")
 blocked=$(grep -c ' blocked$' <<<"$OUT")
-if [[ $refused -eq 6 && $blocked -ge 8 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
+shut=$(grep -c '^tunnels through .*: shut$' <<<"$OUT")
+if [[ $refused -eq 6 && $blocked -ge 8 && $shut -ge 2 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
   echo "PASSED: the gateway refuses everything it should."
 else
   echo "FAILED: paste all of this to Claude."

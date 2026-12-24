@@ -175,6 +175,7 @@ def test_the_sites_trouble_and_the_gateways_are_told_apart(monkeypatch):
 @pytest.mark.parametrize("change", [
     {"run_day": "Sunday"}, {"run_hour_uk": 24}, {"run_hour_uk": True}, {"most_minutes": 0}, {"words_a_minute": 1},
     {"paper_minutes": 500}, {"reader": "x"}, {"shares": {"now": "x"}}, {"shares": {True: "x"}}, {"shares": []},
+    {"langchain": 2}, {"langchain": {"read": 2}}, {"langchain": {"read": -1, "aware": 1}}, {"langchain": {"read": True, "aware": 1}},
     {"version": 2}, {"extra": 1},
 ])
 def test_config_mistakes_are_refused(tmp_path, change):
@@ -461,12 +462,26 @@ SHOWN = {"A1": "One is 1,250 long", "E1": "E1 (21 December; x) Forty-three die. 
 
 
 def choose(**change):
-    return digest.choose(json.dumps({"read": ["A1"], "listen": [], "aware": [], "world": []} | change), ITEMS, EVENTS, 120)
+    return digest.choose(json.dumps({"read": ["A1"], "listen": [], "aware": [], "world": []} | change), ITEMS, EVENTS, 120, CONFIG.langchain)
 
 
 def test_reading_stays_inside_the_limit():
     picks = choose(read=["A1", "A2", "A3"])
     assert picks.read == ["A1", "A2"] and "over the reading time" in picks.dropped[0]
+
+
+def test_langchain_cannot_fill_the_digest(world):
+    """The first full digest had four of its five articles from LangChain, and Chris asked for less."""
+    items = {f"A{n}": Item("article", "LangChain" if n < 7 else "Latent Space", f"T{n}", f"https://e.example/{n}",
+                           NOW - timedelta(hours=n), 5, "t") for n in range(1, 9)}
+    answer = json.dumps({"read": ["A1", "A2", "A3", "A7"], "listen": [], "aware": ["A4", "A5", "A8"], "world": []})
+    picks = digest.choose(answer, items, EVENTS, 120, {"read": 2, "aware": 1})
+    assert (picks.read, picks.aware) == (["A1", "A2", "A7"], ["A4", "A8"])
+    assert sum("too much from LangChain" in d for d in picks.dropped) == 2
+    assert digest.without_claude(items, 120, {"read": 2, "aware": 1}).read == ["A1", "A2", "A7", "A8"]
+    news(world).tick()
+    [claude] = [b for b in world.bodies if b["model"] != "local"]
+    assert "At most 2 in `read` and 1 in `aware` may come from LangChain." in json.dumps(claude["messages"][1])
 
 
 def test_unknown_repeated_and_misplaced_choices_are_dropped():
@@ -501,7 +516,7 @@ def test_a_sentence_that_fails_a_check_is_left_out(words):
 ])
 def test_a_malformed_answer_is_never_repaired(answer):
     with pytest.raises(ModelRefused):
-        digest.choose(answer, ITEMS, EVENTS, 120)
+        digest.choose(answer, ITEMS, EVENTS, 120, CONFIG.langchain)
 
 
 def test_an_article_cannot_add_a_link_or_a_source_of_its_own(world):

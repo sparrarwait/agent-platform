@@ -20,8 +20,8 @@ practice account sells at the next open (B194). How much worse that is will show
 One switch, the gateway's (B163): `broker_gateway` in config/agents.yaml has to be live and list
 shares. Until then no plan is written, and no code path hands over an order.
 
-scripts/practice-names.sh prints config/practice-shares.yaml: which Trading 212 share each of ours
-is. It only reads, from inside the execution container, like everything else that uses the key.
+Which Trading 212 share each of ours is stands in config/practice-shares.yaml. The Mac makes the
+list by itself (daily.py), from inside the execution container, and a person reviews it.
 """
 
 from __future__ import annotations
@@ -255,6 +255,6 @@ def names_file(instruments: Iterable[Mapping[str, Any]], ours: Iterable[str]) ->
     ours = {t for t in ours if t != "SPY"}  # the market itself is never bought
     names = match(instruments, ours)
     return "\n".join([
-        f"# Made {datetime.now(UTC):%Y-%m-%d} by scripts/practice-names.sh (B193).",
+        f"# Made {datetime.now(UTC):%Y-%m-%d} by the Mac (B193). Not used until it is reviewed and merged.",
         f"# {len(names)} of our {len(ours)} shares. The rest have ended, aren't offered, or have an unclear name.",
         *(f"{json.dumps(k)}: {v}" for k, v in names.items())])

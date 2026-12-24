@@ -496,6 +496,8 @@ passed.`
   fixed and an install has passed, turn the switch off yourself with the command in step 18, item 4.
 - It doesn't apply OpenTofu plans or change the reporting database. The list says when either is
   needed.
+- It also lists security updates for Homebrew's software, when the nightly check has found a serious
+  flaw with a fix (B238). Your password covers those too.
 - A change to the installer itself counts from the install after the one that brings it.
 
 ## If a step goes wrong

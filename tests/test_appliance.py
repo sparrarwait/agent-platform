@@ -116,7 +116,7 @@ def test_model_calls_carry_the_verified_agent_id(envoy):
 
 def test_broker_host_goes_through_the_watchman_tunnel_only(envoy):
     routes = hcm(listeners(envoy)["egress"])["route_config"]["virtual_hosts"][0]["routes"]
-    broker = [r for r in routes if r["match"].get("headers")]
+    broker = [r for r in routes if "trading212" in json.dumps(r)]
     assert [r["match"]["headers"][0]["string_match"]["exact"] for r in broker] == ["demo.trading212.com:443"]
     assert broker[0]["route"]["cluster"] == "broker_demo_trading212_com"
     internal = listeners(envoy)["broker_demo_trading212_com"]
@@ -180,10 +180,43 @@ def test_the_gateways_call_is_checked_tls_through_the_watchman():
 def test_the_agents_own_tunnel_to_a_broker_closes_when_the_gateway_takes_over():
     routes = hcm(listeners(render.envoy_config(BROKERED, WATCHMAN))["egress"])["route_config"]["virtual_hosts"][0]["routes"]
     closed = {r["match"]["headers"][0]["string_match"]["prefix"]: r["direct_response"]["status"]
-              for r in routes if "direct_response" in r}
+              for r in routes[:2]}
     assert closed == {"demo.trading212.com": 403, "live.trading212.com": 403}
-    assert [r["route"]["cluster"] for r in routes if "route" in r] == ["egress_forward"], "and it comes last"
-    assert "direct_response" not in routes[-1]
+    assert {r["route"]["cluster"] for r in routes[2:] if "route" in r} == {"outside"}, "and they come first"
+
+
+# --- tunnels that are already open (B242) ------------------------------------------------------
+
+
+@pytest.mark.parametrize("registry", [REGISTRY, BROKERED], ids=["today", "broker_gateway"])
+def test_every_tunnel_passes_a_gate_that_asks_the_kill_switch(registry):
+    """tests/test_open_tunnels.py tries it for real. This one catches a new route that goes round it."""
+    cfg = render.envoy_config(registry, WATCHMAN)
+    connect = hcm(listeners(cfg)["egress"])
+    assert connect["common_http_protocol_options"] == {"max_stream_duration": "120s"}
+    routes = connect["route_config"]["virtual_hosts"][0]["routes"]
+    assert routes[-1] == {"match": {"connect_matcher": {}}, "direct_response": {"status": 403}}
+    gates = {r["route"]["cluster"] for r in routes if "route" in r}
+    assert "outside" in gates
+    for name in gates:
+        gate = clusters(cfg)[name]
+        assert gate["close_connections_on_host_health_failure"] is True
+        assert gate["common_lb_config"]["healthy_panic_threshold"] == {"value": 0}, "never use a shut gate"
+        [check] = gate["health_checks"]
+        assert check["interval"] == check["no_traffic_interval"] == check["unhealthy_interval"] == "1s"
+        assert bytes.fromhex(check["http_health_check"]["receive"][0]["text"]) == b'{"engaged": false}'
+        [endpoint] = gate["load_assignment"]["endpoints"][0]["lb_endpoints"]
+        asked = endpoint["endpoint"]["health_check_config"]["address"]["socket_address"]
+        listener = listeners(cfg)["killswitch_check"]
+        assert listener["address"]["socket_address"] == asked and asked["address"] == "127.0.0.1"
+        assert listener["filter_chains"][0]["filters"][0]["typed_config"]["cluster"] == "killswitch"
+    listed = {h for a in registry.agents.values() for h in a.egress} - render.BROKER_HOSTS
+    for r in routes:
+        if r.get("route", {}).get("cluster") == "outside":
+            host = r["match"]["headers"][0]["string_match"]["exact"].removesuffix(":443")
+            assert f'"inline_string": "{host}"' in json.dumps(r["typed_per_filter_config"])
+            listed.remove(host)
+    assert not listed, "every listed site has a route"
 
 
 def test_a_gateway_route_nobody_may_use_is_a_mistake():
@@ -318,7 +351,11 @@ def test_litellm_reports_spend_to_prometheus():
 
 def test_litellm_has_a_global_spend_cap_and_no_inline_keys():
     cfg = render.litellm_config(REGISTRY)
-    assert cfg["litellm_settings"]["max_budget"] == 5.0
+    # `max_budget` is ignored without a database, so it would only look like a cap (B239).
+    assert "max_budget" not in cfg["litellm_settings"]
+    assert cfg["router_settings"]["provider_budget_config"] == {"anthropic": {"budget_limit": 5.0, "time_period": "30d"}}
+    claude = [m["litellm_params"]["model"] for m in cfg["model_list"] if m["model_name"] != "local"]
+    assert claude and all(m.startswith("anthropic/") for m in claude), "a model from elsewhere needs its own limit"
     for model in cfg["model_list"]:
         key = model["litellm_params"].get("api_key")
         assert key is None or key.startswith("os.environ/"), "keys come from the environment only"

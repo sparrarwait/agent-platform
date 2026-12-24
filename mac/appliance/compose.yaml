@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
 
   opa:
-    image: openpolicyagent/opa:1.23.0-envoy-static@sha256:b6eb5f80d5328728838cda58083b72a144fe8782ca6d6b7d55d7436987a53a9b
+    image: openpolicyagent/opa:1.23.2-envoy-static@sha256:55c83dcb7ad6747b4aa6479895b86eb2f15e2b472f7b5e34db7898383c347376
     labels:
       config-sha256: "${OPA_CONFIG_SHA:-}"  # set by the playbook, so new rules recreate it
     command:
@@ -59,7 +59,8 @@ services:
     restart: unless-stopped
 
   killswitch:
-    # Tells OPA, for every request, what the kill switch file says at that moment (B151).
+    # Tells OPA, for every request, what the kill switch file says at that moment (B151), and
+    # Envoy, every second, whether open tunnels may stay open (B242).
     image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
     command: ["python", "-I", "/app/serve.py"]
     volumes:
@@ -80,7 +81,7 @@ services:
     restart: unless-stopped
 
   litellm:
-    image: ghcr.io/berriai/litellm:main-v1.83.14-stable@sha256:c81eb79cd4333c6cfe374c0ec929110fd23f0ee5f7fd198855a6fbddc77b83ba
+    image: ghcr.io/berriai/litellm:1.108.34-lts@sha256:426fd8b6f3990c1d6a217e0a4f69380976dd4616d46618a39b901ceca8ae9abe
     labels:
       config-sha256: "${LITELLM_CONFIG_SHA:-}"  # set by the playbook, so new config recreates it
     command: ["--config", "/etc/litellm/config.yaml", "--port", "4000"]

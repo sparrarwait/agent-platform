@@ -355,3 +355,105 @@ tests:
         exp_alerts:
           - exp_labels: {tier: digest, decision: B190}
             exp_annotations: *paper
+
+  # --- B236: security updates -------------------------------------------------------------
+  # Time starts at 0, so a due time of 1209600 is 14 days away.
+  - name: a serious flaw with a fix is urgent at once, and late after its 14 days
+    interval: 1h
+    input_series:
+      - series: 'platform_patching_due_timestamp_seconds{part="images", program="grafana", severity="high", now="13.4.0", to="13.4.2"}'
+        values: '1209600x400'
+      - series: 'platform_patching_due_timestamp_seconds{part="software", program="colima", severity="critical", now="0.10", to="0.11"}'
+        values: '1209600x20'
+    alert_rule_test:
+      - eval_time: 12h
+        alertname: SecurityFixNeeded
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B236, part: images, program: grafana, severity: high, now: 13.4.0, to: 13.4.2}
+            exp_annotations: 
+              summary: Security update for grafana (high)
+              description: grafana 13.4.0 has a serious known flaw, and 13.4.2 fixes it. Ask Claude to prepare it, then install it with ~/agent-platform/scripts/update-mac.sh. Days left 14. The flaws are named in /var/log/agent-platform/patching.log.
+          - exp_labels: {tier: urgent, decision: B236, part: software, program: colima, severity: critical, now: "0.10", to: "0.11"}
+            exp_annotations:
+              summary: Security update for colima (critical)
+              description: colima 0.10 has a serious known flaw, and 0.11 fixes it. Install it with ~/agent-platform/scripts/update-mac.sh. Days left 14. The flaws are named in /var/log/agent-platform/patching.log.
+      - eval_time: 335h
+        alertname: SecurityFixLate
+        exp_alerts: []
+      - eval_time: 337h
+        alertname: SecurityFixLate
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B236, part: images, program: grafana, severity: high, now: 13.4.0, to: 13.4.2}
+            exp_annotations:
+              summary: "Security update overdue: grafana"
+              description: grafana still needs 13.4.2. The 14 days are over. Ask Claude where it has got to.
+
+  - name: what updates itself is left to it for 7 days
+    interval: 1h
+    input_series:
+      - series: 'platform_patching_due_timestamp_seconds{part="macos", program="macOS", severity="itself", now="27.2", to="27.2.1"}'
+        values: '1209600x200'
+      - series: 'platform_patching_due_timestamp_seconds{part="watchman", program="Ubuntu", severity="itself", now="2 waiting", to="its updates"}'
+        values: '1209600x200'
+    alert_rule_test:
+      - eval_time: 167h
+        alertname: SecurityFixNeeded
+        exp_alerts: []
+      - eval_time: 167h
+        alertname: SecurityFixLate
+        exp_alerts: []
+      - eval_time: 169h
+        alertname: SecurityFixLate
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B236, part: macos, program: macOS, severity: itself, now: "27.2", to: 27.2.1}
+            exp_annotations:
+              summary: "Security update overdue: macOS"
+              description: macOS still needs 27.2.1. It should have installed itself. Open System Settings, General, Software Update.
+          - exp_labels: {tier: urgent, decision: B236, part: watchman, program: Ubuntu, severity: itself, now: 2 waiting, to: its updates}
+            exp_annotations:
+              summary: "Security update overdue: Ubuntu"
+              description: Ubuntu still needs its updates. It should have happened by itself. Ask Claude how to restart or update the watchman.
+
+  - name: lesser flaws are mentioned for a day when their number goes up
+    interval: 5m
+    input_series:
+      - series: 'platform_patching_other_flaws{part="images", program="alloy"}'
+        values: '3x576 5x576 4x576'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: NewFlawsNoted
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B236, part: images, program: alloy}
+            exp_annotations: 
+              summary: New known flaws in alloy, none urgent
+              description: They are lower, unrated, or have no fix to install yet. alloy now has 3. They are in /var/log/agent-platform/patching.log.
+      - eval_time: 40h
+        alertname: NewFlawsNoted
+        exp_alerts: []
+      - eval_time: 51h
+        alertname: NewFlawsNoted
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B236, part: images, program: alloy}
+            exp_annotations:
+              summary: New known flaws in alloy, none urgent
+              description: They are lower, unrated, or have no fix to install yet. alloy now has 5. They are in /var/log/agent-platform/patching.log.
+      - eval_time: 120h
+        alertname: NewFlawsNoted
+        exp_alerts: []
+
+  - name: a part that hasn't been checked for 2 nights
+    interval: 5m
+    input_series:
+      - series: 'platform_patching_checked_timestamp_seconds{part="software"}'
+        values: '0x800'
+    alert_rule_test:
+      - eval_time: 58h
+        alertname: FlawsNotChecked
+        exp_alerts: []
+      - eval_time: 62h
+        alertname: FlawsNotChecked
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B235, part: software}
+            exp_annotations:
+              summary: "Not checked for known flaws for 2 days: software"
+              description: The nightly check couldn't finish this part. The reason is in /var/log/agent-platform/patching.log.
