@@ -207,6 +207,38 @@ def test_textfile_output_is_valid_for_prometheus(tmp_path):
         assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+# --- swap that is moving, for MemoryPressure (B99) --------------------------------------------
+
+VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               20000.
+Pageins:                                9000000.
+Pageouts:                                  2468.
+Swapins:                                   1472.
+Swapouts:                                181128.
+"""
+
+
+def _vm_stat(tmp_path, output, code=0):
+    script = tmp_path / "vm_stat"
+    script.write_text(f"#!/bin/sh\ncat <<'EOF'\n{output}\nEOF\nexit {code}\n")
+    script.chmod(0o755)
+    return str(script)
+
+
+def test_swap_is_read_from_vm_stat_and_ordinary_file_reads_are_not_counted(tmp_path):
+    heartbeat.record_swap(tmp_path / "m", _vm_stat(tmp_path, VM_STAT))
+    facts = _facts(tmp_path / "m")
+    assert facts['platform_mac_swap_moved_bytes{way="in"}'] == 1472 * 16384
+    assert facts['platform_mac_swap_moved_bytes{way="out"}'] == 181128 * 16384
+
+
+@pytest.mark.parametrize("output, code", [("nothing we know", 0), (VM_STAT.replace("Swapouts", "Swapped"), 0), (VM_STAT, 1)])
+def test_an_old_swap_figure_is_never_left_behind(tmp_path, output, code):
+    heartbeat.record_swap(tmp_path / "m", _vm_stat(tmp_path, VM_STAT))
+    heartbeat.record_swap(tmp_path / "m", _vm_stat(tmp_path, output, code))
+    assert not (tmp_path / "m" / "swap.prom").exists()
+
+
 # --- is the Mac's own alerting working? (B142) ------------------------------------------------
 
 

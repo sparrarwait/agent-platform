@@ -75,10 +75,10 @@ parts:
     name: Scheduled jobs
     zone: mac
     at: [45, 332]
-    what: Plain programs that run at set times, with no AI in them. They make backups, copy data to Oracle, fetch secrets and share prices, and check the Mac's own security.
+    what: Plain programs that run at set times, with no AI in them. They make backups, copy data to Oracle, fetch secrets and share prices, check the Mac's own security, and look for known flaws in the software we use.
     without: Backups and checks would depend on someone remembering them.
-    decisions: [B30, B80, B112, B132]
-    covers: {roles: [backup, reporting, analytics, secrets, attestation]}
+    decisions: [B30, B80, B112, B132, B231]
+    covers: {roles: [backup, reporting, analytics, secrets, attestation, patching]}
 
   - id: services
     name: Front desk

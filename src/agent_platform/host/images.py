@@ -35,6 +35,11 @@ def pinned(compose_files: Sequence[Path]) -> dict[Service, str]:
     return out
 
 
+def every(path: Path) -> list[str]:
+    """Every image a compose file names, with those started for one run at a time."""
+    return [service["image"] for service in yaml.safe_load(path.read_text())["services"].values()]
+
+
 def running(docker: str) -> dict[Service, str]:
     """The image each compose container was started from, as Docker recorded it."""
     def run(*args: str) -> str:

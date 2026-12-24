@@ -1,4 +1,6 @@
 version: 2
+# The images are looked at daily (B236), so a fixed one is proposed as soon as it is 7 days old. The wait
+# is there because a poisoned release is usually found within days. A critical fix doesn't wait for this.
 updates:
   - package-ecosystem: github-actions
     directory: /
@@ -18,7 +20,7 @@ updates:
   - package-ecosystem: docker-compose
     directory: /mac/monitoring
     schedule:
-      interval: weekly
+      interval: daily
     groups:
       monitoring:
         patterns: ["*"]
@@ -27,7 +29,7 @@ updates:
   - package-ecosystem: docker-compose
     directory: /mac/appliance
     schedule:
-      interval: weekly
+      interval: daily
     groups:
       appliance:
         patterns: ["*"]
@@ -36,7 +38,7 @@ updates:
   - package-ecosystem: docker-compose
     directory: /mac/agents
     schedule:
-      interval: weekly
+      interval: daily
     groups:
       agents:
         patterns: ["*"]

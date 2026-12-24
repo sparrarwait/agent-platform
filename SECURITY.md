@@ -17,7 +17,7 @@ Follow [the incident plan](docs/incident-plan.md). For a credential:
 
 - Secret scanning: gitleaks in pre-commit and CI, plus GitHub secret scanning and push protection.
 - Static analysis: CodeQL and Semgrep.
-- Dependencies: Dependabot, OSV-Scanner.
+- Dependencies: Dependabot, OSV-Scanner. The Mac also checks what it runs every night, and serious flaws are fixed within 14 days (B231).
 - Configuration: Trivy (infrastructure as code, containers), zizmor and actionlint (workflows).
 - Supply chain: actions pinned to commit SHAs (enforced by a test), OpenSSF Scorecard.
 - A canary test proves the secret scanner still fires.

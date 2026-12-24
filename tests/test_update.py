@@ -35,11 +35,14 @@ class Mac(u.Shell):
         self.attest = {"at": NOW.isoformat(), "passed": True, "checks": []}
         self.recorded = None
         self.accepts = PASSWORD
+        self.flawed, self.outdated, self.loaded = [], [], set()
 
     def flip(self, on):
         self.on, self.writes = on, self.writes + 1
 
     def fetch(self, url):
+        if url == u.FLAWED:
+            return {"data": {"result": [{"metric": {"program": p}} for p in self.flawed]}}
         assert NEW in url  # the commit in the list, not whatever main is by then
         return {"check_runs": self.checks}
 
@@ -71,6 +74,13 @@ class Mac(u.Shell):
             return (0 if stdin == self.accepts + "\n" else 1), ""
         if str(u.ATTEST) in line:
             return 0, json.dumps(self.attest)
+        if line.startswith(f"{u.BREW} outdated"):
+            return 0, json.dumps({"formulae": [
+                {"name": n, "installed_versions": ["1.0"], "current_version": "1.1"} for n in self.outdated]})
+        if "launchctl bootout" in line:
+            self.loaded.discard(argv[-1])
+        if "launchctl print" in line:
+            return (0 if argv[-1] in self.loaded else 113), ""
         if "tee" in line:
             self.recorded = stdin.strip()
         if "tofu" in line:
@@ -232,6 +242,68 @@ def test_nothing_new_installs_nothing_unless_asked(go, tmp_path):
     assert "Nothing new" in said
     assert go(mac, again=True)[0] == 0
     assert mac.recorded == NEW
+
+
+# --- security updates for Homebrew's software (B238) -------------------------------------------
+
+def test_a_flawed_package_is_listed_then_updated_before_the_playbook(go, tmp_path):
+    """Even when nothing new was merged. Its job is stopped first, and only flawed packages are touched."""
+    (tmp_path / "installed").write_text(NEW + "\n")
+    mac = Mac(tmp_path)
+    mac.flawed, mac.outdated = ["colima", "jq"], ["colima", "gh"]
+    mac.loaded = {"system/dev.agent-platform.colima"}
+    result, said = go(mac)
+    assert result == 0
+    assert "  - colima 1.0 -> 1.1" in said and "gh" not in said.split() and "jq" not in said.split()
+    order = mac.order("sudo -S", "killswitch on", "bootout", "brew upgrade", "ansible-playbook", "killswitch off")
+    assert list(dict.fromkeys(order)) == ["sudo -S", "killswitch on", "bootout", "brew upgrade", "ansible-playbook",
+                                          "killswitch off"]
+    [upgrade] = [line for line, _ in mac.calls if "brew upgrade" in line]
+    assert upgrade.endswith("upgrade --formula colima") and "HOMEBREW_NO_AUTO_UPDATE=1" in upgrade
+
+
+def test_without_a_yes_homebrew_is_left_alone(go, tmp_path):
+    mac = Mac(tmp_path)
+    mac.flawed = mac.outdated = ["colima"]
+    assert go(mac, answer="")[0] == 0 and go(mac, list_only=True)[0] == 0
+    assert mac.order("brew upgrade", "bootout") == []
+
+
+@pytest.mark.parametrize("breaks", ["brew upgrade", "ansible-playbook"])
+def test_a_failed_update_says_how_to_start_things_again(go, tmp_path, breaks):
+    mac = Mac(tmp_path, breaks=breaks)
+    mac.flawed = mac.outdated = ["colima"]
+    result, said = go(mac)
+    assert result != 0 and mac.on and "--again" in said
+
+
+def test_a_job_that_will_not_stop_keeps_its_old_version(go, tmp_path, monkeypatch):
+    mac = Mac(tmp_path)
+    mac.flawed = mac.outdated = ["colima"]
+    monkeypatch.setattr(mac, "loaded", frozenset({"system/dev.agent-platform.colima"}))
+    monkeypatch.setattr(mac, "answer", lambda argv, line, stdin, was=mac.answer: (0, "") if "launchctl" in line
+                        else was(argv, line, stdin))
+    result, _ = go(mac)
+    assert "colima didn't stop" in result and mac.on and not mac.order("brew upgrade")
+
+
+def test_an_install_goes_ahead_when_homebrew_or_prometheus_does_not_answer(go, tmp_path, monkeypatch):
+    mac = Mac(tmp_path)
+    monkeypatch.setattr(mac, "fetch", lambda url, was=mac.fetch: {} if url == u.FLAWED else was(url))
+    result, said = go(mac)
+    assert result == 0 and "left as it is" in said
+
+
+def test_an_odd_package_name_never_reaches_brew(go, tmp_path):
+    mac = Mac(tmp_path)
+    mac.flawed = mac.outdated = ["--force", "a b"]
+    assert go(mac)[0] == 0 and not mac.order("brew upgrade")
+
+
+def test_the_jobs_it_stops_are_ones_the_playbook_starts():
+    daemons = set(re.findall(r"daemon_name: (\S+)", "".join(
+        p.read_text() for p in (ROOT / "mac/ansible/roles").glob("*/tasks/main.yml"))))
+    assert {job for jobs in u.RUN_BY.values() for job in jobs} <= daemons
 
 
 # --- the list, against a real repository ------------------------------------------------------

@@ -700,15 +700,23 @@ def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str
             },
         ],
         "litellm_settings": {
-            "max_budget": monthly_cap_usd,
-            "budget_duration": "30d",
             "drop_params": True,
             "telemetry": False,
             # Spend and request counters on /metrics (B101). They need no database: the
             # spend counter adds each response's cost as it happens.
             "callbacks": ["prometheus"],
         },
-        "general_settings": {"disable_spend_logs": False},
+        # The cap (B50, B239). LiteLLM's `max_budget` is only enforced with a database, so it did nothing
+        # here. This one counts in memory, and starts again from zero when LiteLLM restarts.
+        "router_settings": {
+            "provider_budget_config": {"anthropic": {"budget_limit": monthly_cap_usd, "time_period": "30d"}},
+        },
+        "general_settings": {
+            "disable_spend_logs": False,
+            # Newer versions refuse to start without a password of their own. Envoy is the only way in, and
+            # it has already checked the caller's certificate and asked OPA (B49).
+            "dangerously_permit_weak_or_unset_master_key": True,
+        },
     }
 
 
