@@ -34,6 +34,7 @@ groups:
       B236: Which flaws reach your phone, and when the 14 days start
       B237: How a flaw that doesn't matter here is set aside for a while
       B238: How the installer updates the Mac's other software
+      B239: How the gateway counts what Claude costs without a database
   - why: They are agreed but not built, and will be explained when they are.
     items:
       B121: One calendar of market days for every agent

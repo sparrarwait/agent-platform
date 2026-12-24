@@ -52,7 +52,7 @@ decisions:
   - id: B50
     question: How is Claude's cost limited?
     chose: Two separate limits of ${cap} a month, one here and one at Anthropic. If one fails, the other holds.
-    gave_up: Exact limits for each agent at the gateway. It knows whether an agent may use Claude, but it counts one shared total.
+    gave_up: Exact limits for each agent at the gateway. It knows whether an agent may use Claude, but it counts one shared total. Its count also starts again if it restarts, so the one at Anthropic is the firm stop.
     otherwise: Separate limits for each agent would need another database to run and back up. That becomes worth it when several agents compete for the same money.
   - id: B165
     question: How do you stop just one agent?

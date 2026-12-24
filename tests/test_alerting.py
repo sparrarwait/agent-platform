@@ -241,7 +241,7 @@ def test_spend_thresholds_match_the_cap():
     from agent_platform.appliance import render
     from agent_platform.identity.registry import load
 
-    cap = render.litellm_config(load())["litellm_settings"]["max_budget"]
+    cap = render.litellm_config(load())["router_settings"]["provider_budget_config"]["anthropic"]["budget_limit"]
     rules = by_name()
     assert rules["ClaudeSpendHigh"]["expr"].endswith(f">= {cap * 0.9}")
     assert rules["ClaudeSpendWarning"]["expr"].endswith(f">= {cap * 0.75}")

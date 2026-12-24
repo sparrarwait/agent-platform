@@ -318,7 +318,11 @@ def test_litellm_reports_spend_to_prometheus():
 
 def test_litellm_has_a_global_spend_cap_and_no_inline_keys():
     cfg = render.litellm_config(REGISTRY)
-    assert cfg["litellm_settings"]["max_budget"] == 5.0
+    # `max_budget` is ignored without a database, so it would only look like a cap (B239).
+    assert "max_budget" not in cfg["litellm_settings"]
+    assert cfg["router_settings"]["provider_budget_config"] == {"anthropic": {"budget_limit": 5.0, "time_period": "30d"}}
+    claude = [m["litellm_params"]["model"] for m in cfg["model_list"] if m["model_name"] != "local"]
+    assert claude and all(m.startswith("anthropic/") for m in claude), "a model from elsewhere needs its own limit"
     for model in cfg["model_list"]:
         key = model["litellm_params"].get("api_key")
         assert key is None or key.startswith("os.environ/"), "keys come from the environment only"
