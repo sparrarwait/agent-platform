@@ -22,6 +22,7 @@ from agent_platform.agents.ops import evidence
 
 UK = ZoneInfo("Europe/London")
 ALL_NORMAL = "The measurements look normal."  # what prompts/ops/digest.md has it say on a quiet day
+NOTHING_ADDED = "The local model had nothing to add to this list."
 DIGEST_HOUR = 7
 DRIFT_WEEKDAY = 0  # Monday
 TRIAGE_MODEL = "claude-sonnet"
@@ -206,11 +207,13 @@ class Ops:
 
     def digest(self, alerts: list[dict[str, Any]], now: datetime) -> None:
         recent = evidence.last_day(self.appliance, now)
+        health = evidence.table(self.appliance, "Health", evidence.HEALTH, now)
+        errors = evidence.errors(self.appliance, now)
+        unusual = evidence.unusual(errors, health)
+        opening = "\n\n".join(filter(None, [evidence.headline(alerts, recent), unusual]))
         self._write_up("digest", [
-            evidence.waiting(alerts, now), evidence.fired(alerts, recent, now),
-            evidence.table(self.appliance, "Health", evidence.HEALTH, now),
-            evidence.error_counts(self.appliance, now),
-        ], "Write today's digest.", now, evidence.headline(alerts, recent) + "\n\n")
+            evidence.waiting(alerts, now), evidence.fired(alerts, recent, now), health, evidence.error_counts(errors, now),
+        ], "Write today's digest.", now, opening + "\n\n", quiet=not unusual)
 
     def drift(self, now: datetime) -> None:
         week = evidence.table(self.appliance, "This week", evidence.WEEK, now)
@@ -221,7 +224,7 @@ class Ops:
         self._write_up("drift", [week], "Write this week's drift check.", now, opening)
 
     def _write_up(self, job: str, blocks: list[Block], question: str, now: datetime,
-                  opening: str = "") -> None:
+                  opening: str = "", quiet: bool = True) -> None:
         """The facts are always kept beside the model's words, so a slip in the words can be seen."""
         try:
             text, model = self.models().ask("local", job, blocks, question, now), "local"
@@ -229,6 +232,8 @@ class Ops:
             text, model = f"The local model couldn't write this ({exc}). The facts are below.", None
         if text != ALL_NORMAL:  # its first real digest listed faults, and still ended with this
             text = text.replace(ALL_NORMAL, "").strip()
+        elif not quiet:  # the list above it says otherwise
+            text = NOTHING_ADDED
         self.appliance.record(f"ops.{job}", {
             "text": (opening + text)[:4000], "model": model, "facts": "\n\n".join(b.render() for b in blocks)[:12000]})
         self.log(f"wrote the {job}")
