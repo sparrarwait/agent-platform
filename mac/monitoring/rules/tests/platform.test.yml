@@ -147,21 +147,56 @@ tests:
         alertname: DiskFilling
         exp_alerts: []
 
-  - name: sustained swap is a digest item; a little is not
+  - name: a Mac that keeps moving memory to and from disk is a digest item
     interval: 1m
     input_series:
-      - series: 'node_memory_swap_used_bytes{job="mac", host="mac", instance="host.docker.internal:9100"}'
-        values: '1e9x30'
-      - series: 'node_memory_swap_used_bytes{job="mac", host="mac", instance="other"}'
-        values: '1e8x30'
+      # 50 MB a minute each way.
+      - series: 'platform_mac_swap_moved_bytes{job="mac", host="mac", way="in"}'
+        values: '0+5e7x120'
+      - series: 'platform_mac_swap_moved_bytes{job="mac", host="mac", way="out"}'
+        values: '0+5e7x120'
     alert_rule_test:
-      - eval_time: 16m
+      - eval_time: 90m
         alertname: MemoryPressure
         exp_alerts:
-          - exp_labels: {tier: digest, decision: B99, job: mac, host: mac, instance: "host.docker.internal:9100"}
+          - exp_labels: {tier: digest, decision: B99}
             exp_annotations:
-              summary: Mac is swapping
-              description: The Mac has used swap for 15 minutes, so the B31 memory budget is being broken. Check the model's memory share and the Colima VM.
+              summary: Mac is short of memory
+              description: The Mac moved more than 4 GB between memory and disk in an hour, so the B31 memory budget is being broken, or its swap can't be measured. Check the model's memory share and the Colima VM, then /var/log/agent-platform/heartbeat.log.
+
+  - name: the night of 23 December 2026, when idle memory was parked on disk once, is nothing
+    interval: 1m
+    input_series:
+      - series: 'platform_mac_swap_moved_bytes{job="mac", host="mac", way="in"}'
+        values: '0x240'
+      - series: 'platform_mac_swap_moved_bytes{job="mac", host="mac", way="out"}'
+        values: '2e6x60 7.6e8x18 1.37e9x160'
+      - series: 'node_memory_swap_used_bytes{job="mac", host="mac", instance="host.docker.internal:9100"}'
+        values: '2e6x60 7.6e8x18 1.37e9x160'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: MemoryPressure
+        exp_alerts: []
+      - eval_time: 220m
+        alertname: MemoryPressure
+        exp_alerts: []
+
+  - name: swap that can't be measured is not a Mac that never swaps
+    interval: 1m
+    input_series:
+      - series: 'platform_mac_swap_moved_bytes{job="mac", host="mac", way="out"}'
+        values: '0x20 _x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MemoryPressure
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: MemoryPressure
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99, job: mac}
+            exp_annotations:
+              summary: Mac is short of memory
+              description: The Mac moved more than 4 GB between memory and disk in an hour, so the B31 memory budget is being broken, or its swap can't be measured. Check the model's memory share and the Colima VM, then /var/log/agent-platform/heartbeat.log.
 
   # --- B50: spend --------------------------------------------------------------------------
   - name: spend at 90% of the cap is urgent

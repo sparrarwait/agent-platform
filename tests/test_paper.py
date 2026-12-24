@@ -223,7 +223,7 @@ def test_rules_outside_the_agreed_ranges_never_get_a_portfolio(bad):
 
 def test_only_a_finished_question_that_beat_luck_counts():
     assert "a.status = 'answered' AND a.best_beats >= 95" in paper.PASSED
-    sql = (ROOT / "infra/oci/reporting/sweeps.sql").read_text()
+    sql = (ROOT / "infra/oci/reporting/sweep-views.sql").read_text()
     for view in ("sweep_answers", "sweep_settings"):
         assert f"GRANT READ ON reporting.{view} TO reporting_reader;" in sql
 

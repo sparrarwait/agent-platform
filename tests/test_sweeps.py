@@ -20,7 +20,7 @@ from agent_platform.investment.backtest import RANGES, Day, History, Prices, Set
 from agent_platform.reporting import questions
 
 ROOT = Path(__file__).parent.parent
-SQL = (ROOT / "infra" / "oci" / "reporting" / "sweeps.sql").read_text()
+SQL = "".join((ROOT / "infra" / "oci" / "reporting" / f).read_text() for f in ("sweeps.sql", "sweep-views.sql"))
 QUESTIONS = yaml.safe_load((ROOT / "config" / "sweep-questions.yaml").read_text())
 
 
@@ -127,9 +127,12 @@ def test_a_variant_must_beat_everything_tried_on_95_of_100_shuffles():
     scores = SQL.split("VIEW reporting.sweep_scores AS", 1)[1].split(";", 1)[0]
     # The bar is over every result on that shuffle, not only the same question's.
     assert "MAX(r.score) AS bar" in scores and "GROUP BY r.history" in scores and "question" not in scores
-    assert "r.score > b.bar" in scores
+    # Joined once. Looked up for each variant, it passed the reader's 30 seconds of CPU on 23 December 2026.
+    assert "LEFT JOIN bars b ON r.score > b.bar" in scores and "(SELECT COUNT" not in scores
     answers = SQL.split("VIEW reporting.sweep_answers AS", 1)[1].split(";", 1)[0]
     assert "d.pieces_done = 101 AND t.shuffles_beaten >= 95" in answers
+    status = SQL.split("VIEW reporting.sweep_status AS", 1)[1].split(";", 1)[0]
+    assert status.count("reporting.sweep_answers") == 1, "each read works everything out again"
 
 
 def test_every_variant_is_recorded_or_the_piece_fails():

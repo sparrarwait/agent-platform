@@ -65,6 +65,12 @@ pmset_settings:
   womp: 1
   tcpkeepalive: 1
 
+# The scanner that looks for known flaws every night (B235). Keep it at the release that
+# .github/workflows/security.yml runs. The checksum is osv-scanner_darwin_arm64's, from the release's
+# own SHA256SUMS file.
+osv_scanner_version: 2.7.1
+osv_scanner_sha256: b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3
+
 # Automatic updates. macOS restarts for updates are authenticated restarts, so FileVault
 # does not block them; an unplanned power cut does (see docs/mac-setup.md).
 # Checking for updates is set with `softwareupdate --schedule on` (hardening role).

@@ -1,0 +1,46 @@
+# The nightly check for known security flaws in everything the platform runs (B231, B235).
+# It only looks. Fixes arrive by pull request, or with scripts/update-mac.sh (B238).
+
+- name: Create the directory for the scanner
+  ansible.builtin.file:
+    path: "{{ deploy_root }}/bin"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+  become: true
+
+# The same release that scans every pull request (.github/workflows/security.yml), by its fingerprint.
+- name: Install the scanner
+  ansible.builtin.get_url:
+    url: "https://github.com/google/osv-scanner/releases/download/v{{ osv_scanner_version }}/osv-scanner_darwin_arm64"
+    checksum: "sha256:{{ osv_scanner_sha256 }}"
+    dest: "{{ deploy_root }}/bin/osv-scanner"
+    owner: root
+    group: wheel
+    mode: "0755"
+  become: true
+
+- name: Copy the list of flaws that have been looked at and accepted (B237)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../config/accepted-flaws.yaml"
+    dest: "{{ deploy_root }}/config/accepted-flaws.yaml"
+    owner: root
+    group: wheel
+    mode: "0644"
+  become: true
+
+- name: Nightly check for known security flaws
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: patching
+    daemon_template: "{{ playbook_dir }}/roles/patching/templates/patching.plist.j2"
+
+# Returns at once: the check takes some minutes and nothing waits for it. Without it, an alert about
+# something this install has just fixed would go on until tomorrow.
+- name: Check again now, with what has just been installed
+  ansible.builtin.command: "launchctl kickstart system/{{ launchd_prefix }}.patching"
+  changed_when: false # it reads the Mac and changes nothing
+  become: true

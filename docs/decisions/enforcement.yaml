@@ -384,6 +384,8 @@ B99:
     - test_alerting.py::test_rule_unit_tests_pass
     - test_alerting.py::test_every_rule_has_a_tier_and_says_what_to_do
     - test_alerting.py::test_every_starting_rule_from_b99_exists_in_its_tier
+    - test_host_heartbeat.py::test_swap_is_read_from_vm_stat_and_ordinary_file_reads_are_not_counted
+    - test_host_heartbeat.py::test_an_old_swap_figure_is_never_left_behind
     - test_alerting.py::test_urgent_goes_to_telegram_and_digest_does_not
     - test_alerting.py::test_alertmanager_is_pinned_and_on_loopback
     - test_alerting.py::test_expiry_reminder_starts_7_days_before_and_keeps_firing
@@ -616,20 +618,20 @@ B134:
     - test_sweeps.py::test_every_variant_is_recorded_or_the_piece_fails
   review: The dashboard shows a full day at 80% or more on the real database while questions are waiting (B230).
 B135:
-  state: built
+  state: deployed
   tests:
     - test_sweeps.py::test_the_database_checks_itself_against_these_answers
     - test_sweeps.py::test_every_sweep_job_gives_way_to_other_work
   review: When the second database is added, add an OpenTofu test that there are at most two and both are on the free tier.
 B137:
-  state: built
+  state: deployed
   tests:
     - test_sweeps.py::test_every_variant_is_recorded_or_the_piece_fails
     - test_sweeps.py::test_a_variant_must_beat_everything_tried_on_95_of_100_shuffles
     - test_sweeps.py::test_a_shuffled_history_keeps_the_market_and_loses_the_order
   review: When paper trading is built (6c), add a test that a variant which fails the shuffled-history check cannot enter it.
 B138:
-  state: built
+  state: deployed
   tests:
     - test_sweeps.py::test_every_question_says_what_it_could_change
     - test_sweeps.py::test_a_question_without_a_use_or_outside_the_limits_is_refused
@@ -679,7 +681,7 @@ B145:
     - test_alerting.py::test_rule_unit_tests_pass
   review: When the first sweep runs, a person checks that a database running flat out reads close to 100%, because Oracle doesn't say how many CPUs a free database reports.
 B146:
-  state: built
+  state: deployed
   tests:
     - test_prices.py::test_the_pick_is_repeatable_and_blind_to_failure
     - test_prices.py::test_a_run_stays_inside_the_free_plan_and_sends_only_a_full_set
@@ -690,7 +692,7 @@ B146:
     - test_prices.py::test_the_loader_replaces_all_or_nothing
   review: The first load of prices into the real database. A person re-reads Tiingo's terms before the prices are used for anything but our own research.
 B147:
-  state: built
+  state: deployed
   tests:
     - test_sweeps.py::test_the_database_checks_itself_against_these_answers
     - test_sweeps.py::test_the_sample_covers_every_setting_and_awkward_case
@@ -994,6 +996,7 @@ B200:
     - test_crazy_dave.py::test_the_mac_starts_it_once_a_week_and_believes_only_the_journal
     - test_crazy_dave.py::test_launchd_and_the_container_agree_that_it_runs_once_a_week
     - test_crazy_dave.py::test_the_mac_starts_nothing_while_it_is_switched_off
+    - test_crazy_dave.py::test_a_long_run_stays_under_the_journals_limit
 B201:
   state: built
   tests:
@@ -1133,8 +1136,9 @@ B230:
   tests: [test_alerting.py::test_rule_unit_tests_pass]
   review: No alert fires on a day when the database is under 80% and the watchman dashboard shows no pieces left. The Mac's own target band, and useful results per hour, are not charted yet.
 B231:
-  state: planned
-  review: Not built yet. When built, add tests that all five parts are checked, that a critical or high flaw in something live reaches Telegram and others don't, that a late fix raises an alert, and that nothing is installed without Chris's yes.
+  state: built
+  tests: [test_patching.py::test_a_whole_night_reaches_the_journal_and_prometheus, test_alerting.py::test_rule_unit_tests_pass, test_alerting.py::test_urgent_goes_to_telegram_and_digest_does_not, test_patching.py::test_the_check_runs_nightly_as_the_platform_user_and_can_change_nothing]
+  review: After the first install, /var/log/agent-platform/patching.log has a line for each of the five parts and none starts with FAIL.
 B232:
   state: planned
   review: Not built yet. When built, add tests that the app listens only on 127.0.0.1, refuses a request without a sign-in or from another page, can write only its own files, and shows an item's text as plain words.
@@ -1144,3 +1148,27 @@ B233:
 B234:
   state: planned
   review: Not built yet. When built, add tests that Claude's review never changes a score, that an analysis Chris hasn't agreed with is never proposed as a test, that at most three are proposed a week, and that some of Claude's answers are made without the model's.
+B235:
+  state: built
+  tests: [test_patching.py::test_every_image_we_run_can_be_asked_about, test_patching.py::test_a_part_that_fails_keeps_last_nights_answer_and_grows_old, test_patching.py::test_the_scanner_failing_is_not_a_clean_result, test_patching.py::test_the_mac_and_github_use_the_same_scanner, test_mac_ansible.py::test_the_patching_check_runs_as_platform_user_from_root_owned_code]
+  review: The parts that ask macOS, Homebrew and the watchman were written from their documentation and have not run on the Mac yet. Read the first night's log line by line.
+B236:
+  state: built
+  tests: [test_patching.py::test_an_image_is_worth_a_message_only_when_a_newer_one_is_without_the_flaw, test_patching.py::test_the_14_days_run_from_the_first_night_a_fix_could_be_installed, test_patching.py::test_a_fixed_image_is_proposed_the_day_it_is_old_enough, test_alerting.py::test_security_updates_wait_for_the_day_and_a_critical_one_is_repeated_daily, test_alerting.py::test_rule_unit_tests_pass]
+B237:
+  state: built
+  tests: [test_patching.py::test_an_accepted_flaw_is_quiet_until_its_date, test_patching.py::test_an_exception_needs_a_reason_and_an_end, test_patching.py::test_the_accepted_list_in_the_repository_is_valid]
+B238:
+  state: built
+  tests: [test_update.py::test_a_flawed_package_is_listed_then_updated_before_the_playbook, test_update.py::test_without_a_yes_homebrew_is_left_alone, test_update.py::test_a_job_that_will_not_stop_keeps_its_old_version, test_update.py::test_an_odd_package_name_never_reaches_brew]
+B239:
+  state: built
+  tests: [test_appliance.py::test_litellm_has_a_global_spend_cap_and_no_inline_keys, test_alerting.py::test_spend_thresholds_match_the_cap]
+B242:
+  state: built
+  tests:
+    - test_open_tunnels.py::test_the_switch_ends_open_tunnels_and_so_does_a_silent_reader
+    - test_open_tunnels.py::test_no_tunnel_outlives_its_time_limit
+    - test_appliance.py::test_every_tunnel_passes_a_gate_that_asks_the_kill_switch
+    - test_gateway_script.py::test_anything_else_fails
+  review: Marked deployed once scripts/gateway-test.sh says on the Mac that both gates are shut while the switch is on.

@@ -39,6 +39,11 @@ sections:
         panel: "Nightly lock test: tried and refused"
         days: 7
         agent: chaos
+      - name: Security updates waiting
+        what: Software with a serious known flaw and a fix to install, and how many days are left. Empty is good.
+        to: grafana:mac-host
+        panel: Security updates waiting
+        days: 7
       - name: Strategy ideas
         what: Unusual strategies Crazy Dave found this week, none of them tested. Written on Saturday mornings.
         to: grafana:strategy-ideas

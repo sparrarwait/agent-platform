@@ -15,6 +15,8 @@ explore:
       cells: ["The agent's threat card must be gone through again, or the change is refused.", "Twice. You agree to the new access, and later to the install.", "At the next install. A script then tries what should still be refused."]
     - name: A brand new agent
       cells: ["It needs a place on the map, a threat card and a limit on what it may read.", "To build it, to install it switched off, and again to switch it on.", "Only when it is switched on, which is a change of its own."]
+    - name: A fix for a serious security flaw
+      cells: ["The nightly check has already seen that the newer version is without the flaw. Then the usual tests.", "Yes. The installer names it before it asks for your password.", "At the next install, and within 14 days."]
     - name: Something in Oracle
       cells: ["The tool first writes out exactly what it will add, change or destroy.", "To that exact plan.", "Straight away, once you have said yes."]
     - name: A newer version of software we use

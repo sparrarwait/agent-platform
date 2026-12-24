@@ -45,7 +45,7 @@ whose only write is engaging the kill switch (B104).
 | Scrape target down | urgent | Any appliance or model target down for 5 minutes |
 | Disk nearly full | urgent | Mac data volume over 90% (the SSD is 256 GB) |
 | Disk filling | digest | Over 80%, or on course to fill within 7 days |
-| Memory pressure | digest | Swap in use for 15 minutes (the B31 budget is being broken) |
+| Memory pressure | digest | More than 4 GB moved between memory and disk in an hour (the B31 budget is being broken). Memory that only sits in swap is normal |
 | Claude spend | urgent at 90%, digest at 75% | LiteLLM spend against the $5 monthly cap (B50) |
 | Certificates not rotating | urgent | The newest agent certificate is older than 50 minutes (they last 60) |
 | Kill switch engaged | digest | The kill switch is engaged; urgent only if the ops agent engaged it |

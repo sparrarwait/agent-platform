@@ -34,7 +34,8 @@ DRILL = "OpsDrill"  # raised by scripts/ops-test.sh; may be repeated within the 
 # is recorded and not acted on, whatever a log line talked the model into.
 KILL_SWITCH_ALERTS = frozenset({"ClaudeSpendHigh", "BackupMissed", DRILL})
 # Urgent only so that they reach Telegram: reminders by date, and this agent's own doing.
-NOTHING_TO_TRIAGE = frozenset({"CredentialExpiring", "ClaudeCreditCheck", "KillSwitchEngagedByOps"})
+NOTHING_TO_TRIAGE = frozenset({"CredentialExpiring", "ClaudeCreditCheck", "KillSwitchEngagedByOps",
+                               "SecurityFixNeeded", "SecurityFixLate"})
 VERDICT = {"probably": 700, "checked": 500, "do": 700, "reason": 400}
 
 
