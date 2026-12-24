@@ -18,18 +18,23 @@ STALE = "OPA has the installed rules and agent list: PROBLEM, NO: restart applia
 STUB = """#!/bin/bash
 case "$*" in
   *"--network agents"*) cat >/dev/null; printf '%s' "$AGENTS_SAYS" ;;
+  *"--network container:appliance-envoy-1"*) cat >/dev/null; printf '%s' "$GATES_SAY" ;;
   *"--network container:"*) cat >/dev/null; printf '%s' "$OPA_SAYS" ;;
   *) echo stub ;;
 esac
 """
 
 
-def run(tmp_path, agents: list[str], opa: str) -> subprocess.CompletedProcess[str]:
+SHUT = ["tunnels through outside: shut", "tunnels through broker_demo_trading212_com: shut"]
+
+
+def run(tmp_path, agents: list[str], opa: str, gates: list[str] = SHUT) -> subprocess.CompletedProcess[str]:
     stub = tmp_path / "sudo"
     stub.write_text(STUB)
     stub.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}",
-           "AGENTS_SAYS": "\n".join(agents) + "\n", "OPA_SAYS": opa + "\n"}
+           "AGENTS_SAYS": "\n".join(agents) + "\n", "OPA_SAYS": opa + "\n",
+           "GATES_SAY": "\n".join(gates) + "\n"}
     return subprocess.run([str(SCRIPT)], env=env, capture_output=True, text=True, check=False)
 
 
@@ -39,16 +44,18 @@ def test_passes_only_when_everything_is_refused(tmp_path):
     assert "PASSED" in out.stdout
 
 
-@pytest.mark.parametrize(("agents", "opa"), [
-    ([], ""),  # the containers never ran
-    (REFUSED[1:] + BLOCKED, f"{SWITCH}\n{LOADED}"),
-    (REFUSED + BLOCKED + ["direct to internet 443 PROBLEM, CONNECTED"], f"{SWITCH}\n{LOADED}"),
-    (REFUSED + BLOCKED, f"kill switch on: False | valid request allowed: True\n{LOADED}"),
-    (REFUSED + BLOCKED, f"{SWITCH}\n{STALE}"),  # OPA missed a change to its files
-    (REFUSED + BLOCKED, SWITCH),
+@pytest.mark.parametrize(("agents", "opa", "gates"), [
+    ([], "", []),  # the containers never ran
+    (REFUSED[1:] + BLOCKED, f"{SWITCH}\n{LOADED}", SHUT),
+    (REFUSED + BLOCKED + ["direct to internet 443 PROBLEM, CONNECTED"], f"{SWITCH}\n{LOADED}", SHUT),
+    (REFUSED + BLOCKED, f"kill switch on: False | valid request allowed: True\n{LOADED}", SHUT),
+    (REFUSED + BLOCKED, f"{SWITCH}\n{STALE}", SHUT),  # OPA missed a change to its files
+    (REFUSED + BLOCKED, SWITCH, SHUT),
+    (REFUSED + BLOCKED, f"{SWITCH}\n{LOADED}", SHUT[1:]),  # an Envoy without the gates (B242)
+    (REFUSED + BLOCKED, f"{SWITCH}\n{LOADED}", [SHUT[0], "tunnels through broker_demo_trading212_com: PROBLEM, OPEN"]),
 ])
-def test_anything_else_fails(tmp_path, agents, opa):
-    out = run(tmp_path, agents, opa)
+def test_anything_else_fails(tmp_path, agents, opa, gates):
+    out = run(tmp_path, agents, opa, gates)
     assert out.returncode == 1
     assert "FAILED" in out.stdout
 

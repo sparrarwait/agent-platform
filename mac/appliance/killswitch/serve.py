@@ -5,6 +5,9 @@ VM, and a file event doesn't reliably cross that boundary, so OPA could have gon
 old answer. This reads the file afresh for every request instead. Anything but an explicit
 `false` is engaged, and OPA treats no answer at all as engaged too.
 
+Envoy asks as well, every second, to close tunnels that are already open (B242). It compares the
+answer with render.SWITCH_OFF byte for byte, so change the two together.
+
 Standard library only: it runs in the plain, pinned Python image with nothing installed.
 """
 

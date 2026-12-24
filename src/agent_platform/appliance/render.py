@@ -86,6 +86,14 @@ BROKER_KEY_FILE = "/etc/envoy/broker/key.json"
 BROKER_KEY_NAME = "trading212_demo"
 SDS_POLL = "30s"
 MAX_BODY_BYTES = 65536
+# OPA is asked only when a tunnel opens, so two more things end one (B242). Envoy asks the kill
+# switch's reader every second, and closes every tunnel unless the answer is exactly "off". And no
+# tunnel lasts longer than this, whatever the switch says.
+TUNNEL_LIFE = "120s"
+SWITCH_OFF = b'{"engaged": false}'  # as mac/appliance/killswitch/serve.py writes it
+SWITCH_CHECK = "killswitch_check"
+SWITCH_CHECK_PORT = 9903  # inside Envoy's container only
+OUTSIDE = "outside"
 # Which agent's certificate a request came with, over anything the agent sent under that name.
 CALLER_HEADER = {"header": {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"},
                  "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}
@@ -97,6 +105,7 @@ METRICS_NETWORK = "appliance-metrics"
 METRICS_SUBNET = "10.250.99.0/28"
 ADMIN_PORT = 9901
 OPA_DIAGNOSTIC_PORT = 8282
+KILLSWITCH_PORT = 8090
 # Exact path Prometheus asks for -> (cluster, path upstream).
 METRICS_ROUTES = {
     "/stats/prometheus": ("envoy_admin", "/stats/prometheus"),
@@ -254,6 +263,72 @@ def refusal_log(listener: str) -> dict[str, Any]:
     }
 
 
+def _internal_listener(name: str, *filters: dict[str, Any]) -> dict[str, Any]:
+    return {"name": name, "internal_listener": {}, "filter_chains": [{"filters": list(filters)}]}
+
+
+def _tcp_proxy(name: str, cluster: str, **extra: Any) -> dict[str, Any]:
+    return {
+        "name": "envoy.filters.network.tcp_proxy",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
+            "stat_prefix": name, "cluster": cluster, **extra,
+        },
+    }
+
+
+def _gated_cluster(name: str) -> dict[str, Any]:
+    """The way into an internal listener, open only while the kill switch says "off" (B242).
+
+    Every tunnel passes through one of these. Envoy's health check is pointed at the kill switch
+    instead of the next hop: an answer that isn't "off" closes the tunnels already open at the
+    next check, and three checks with no answer do the same. Nothing outside Envoy has to act, so
+    it works however the switch was turned on.
+    """
+    return {
+        "name": name,
+        "connect_timeout": "5s",
+        "close_connections_on_host_health_failure": True,
+        # Without this, Envoy uses a cluster whose every endpoint is unhealthy as if all were well.
+        "common_lb_config": {"healthy_panic_threshold": {"value": 0}},
+        "health_checks": [{
+            "interval": "1s", "no_traffic_interval": "1s", "unhealthy_interval": "1s", "timeout": "1s",
+            "unhealthy_threshold": 3, "healthy_threshold": 1,
+            "http_health_check": {"host": "killswitch", "path": "/", "receive": [{"text": SWITCH_OFF.hex()}]},
+        }],
+        "load_assignment": {
+            "cluster_name": name,
+            "endpoints": [{"lb_endpoints": [{"endpoint": {
+                "address": {"envoy_internal_address": {"server_listener_name": name}},
+                "health_check_config": {
+                    "address": {"socket_address": {"address": "127.0.0.1", "port_value": SWITCH_CHECK_PORT}}},
+            }}]}],
+        },
+        "transport_socket": {
+            "name": "envoy.transport_sockets.internal_upstream",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.transport_sockets.internal_upstream.v3.InternalUpstreamTransport",
+                "transport_socket": {
+                    "name": "envoy.transport_sockets.raw_buffer",
+                    "typed_config": {"@type": "type.googleapis.com/envoy.extensions.transport_sockets.raw_buffer.v3.RawBuffer"},
+                },
+            },
+        },
+    }
+
+
+def _tunnel_to(host: str) -> dict[str, Any]:
+    """Tell the `outside` listener which host a tunnel is for: the listed name, never the agent's text."""
+    return {"envoy.filters.http.set_filter_state": {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.set_filter_state.v3.Config",
+        "on_request_headers": [{
+            "object_key": "envoy.upstream.dynamic_host",
+            "format_string": {"text_format_source": {"inline_string": host}},
+            "shared_with_upstream": "ONCE",
+        }],
+    }}
+
+
 def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_connect: bool = False) -> dict:
     config: dict[str, Any] = {
         "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
@@ -268,6 +343,7 @@ def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_conn
     if upgrade_connect:
         config["upgrade_configs"] = [{"upgrade_type": "CONNECT"}]
         config["http2_protocol_options"] = {"allow_connect": True}
+        config["common_http_protocol_options"] = {"max_stream_duration": TUNNEL_LIFE}
     return {"name": "envoy.filters.network.http_connection_manager", "typed_config": config}
 
 
@@ -465,10 +541,13 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             "match": {"connect_matcher": {}, "headers": [{"name": ":authority", "string_match": {"prefix": h}}]},
             "direct_response": {"status": 403},
         } for h in sorted(BROKER_HOSTS)]
-    egress_routes.append({
-        "match": {"connect_matcher": {}},
-        "route": {"cluster": "egress_forward", "upgrade_configs": [{"upgrade_type": "CONNECT", "connect_config": {}}]},
-    })
+    egress_routes += [{
+        "match": {"connect_matcher": {}, "headers": [{"name": ":authority", "string_match": {"exact": f"{h}:443"}}]},
+        "route": {"cluster": OUTSIDE, "upgrade_configs": [{"upgrade_type": "CONNECT", "connect_config": {}}]},
+        "typed_per_filter_config": _tunnel_to(h),
+    } for h in egress_hosts if h not in BROKER_HOSTS]
+    # OPA has refused anything else already; this is for the day it doesn't.
+    egress_routes.append({"match": {"connect_matcher": {}}, "direct_response": {"status": 403}})
 
     listeners = [
         _listener(
@@ -489,10 +568,9 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             _hcm("egress", egress_routes, [
                 _ext_authz(read_body=False),
                 {
-                    "name": "envoy.filters.http.dynamic_forward_proxy",
+                    "name": "envoy.filters.http.set_filter_state",
                     "typed_config": {
-                        "@type": "type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.FilterConfig",
-                        "dns_cache_config": dns_cache,
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.set_filter_state.v3.Config",
                     },
                 },
                 _router(),
@@ -510,27 +588,32 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             _router(),
         ]), registry))
     listeners.append(metrics_listener())
-    # One internal listener per broker host: it opens a CONNECT tunnel to that exact host
-    # through the watchman's broker proxy, so the broker sees OCI's fixed address (B32).
+    # Every tunnel goes through an internal listener, because that is where the kill switch cuts it.
+    # The check needs an IP address and the reader has only a name, so it goes by Envoy's loopback.
+    listeners.append({
+        "name": SWITCH_CHECK,
+        "address": {"socket_address": {"address": "127.0.0.1", "port_value": SWITCH_CHECK_PORT}},
+        "filter_chains": [{"filters": [_tcp_proxy(SWITCH_CHECK, "killswitch")]}],
+    })
+    listeners.append(_internal_listener(OUTSIDE, {
+        "name": "envoy.filters.network.sni_dynamic_forward_proxy",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.network.sni_dynamic_forward_proxy.v3.FilterConfig",
+            "port_value": 443,
+            "dns_cache_config": dns_cache,
+        },
+    }, _tcp_proxy(OUTSIDE, "egress_forward")))
+    # One per broker host: it opens a CONNECT tunnel to that exact host through the watchman's
+    # broker proxy, so the broker sees OCI's fixed address (B32).
     for h in broker_hosts:
-        listeners.append({
-            "name": broker_listener_name(h),
-            "internal_listener": {},
-            "filter_chains": [{"filters": [{
-                "name": "envoy.filters.network.tcp_proxy",
-                "typed_config": {
-                    "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
-                    "stat_prefix": broker_listener_name(h),
-                    "cluster": "watchman_broker_proxy",
-                    "tunneling_config": {"hostname": f"{h}:443"},
-                },
-            }]}],
-        })
+        listeners.append(_internal_listener(broker_listener_name(h), _tcp_proxy(
+            broker_listener_name(h), "watchman_broker_proxy", tunneling_config={"hostname": f"{h}:443"})))
 
     clusters = [
         _cluster("opa", "opa", 9191, http2=True),
         _cluster("litellm", "litellm", 4000),
         _cluster("envoy_admin", "127.0.0.1", ADMIN_PORT),
+        _cluster("killswitch", "killswitch", KILLSWITCH_PORT),
         _cluster("opa_diagnostics", "opa", OPA_DIAGNOSTIC_PORT),
         _cluster("local_model", MAC, LOCAL_MODEL_PORT),
         *(_cluster(name, MAC, port) for name, port in SERVICE_CLUSTERS.items()),
@@ -549,26 +632,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             },
         },
     ]
-    for h in broker_hosts:
-        clusters.append({
-            "name": broker_listener_name(h),
-            "load_assignment": {
-                "cluster_name": broker_listener_name(h),
-                "endpoints": [{"lb_endpoints": [{"endpoint": {"address": {
-                    "envoy_internal_address": {"server_listener_name": broker_listener_name(h)}
-                }}}]}],
-            },
-            "transport_socket": {
-                "name": "envoy.transport_sockets.internal_upstream",
-                "typed_config": {
-                    "@type": "type.googleapis.com/envoy.extensions.transport_sockets.internal_upstream.v3.InternalUpstreamTransport",
-                    "transport_socket": {
-                        "name": "envoy.transport_sockets.raw_buffer",
-                        "typed_config": {"@type": "type.googleapis.com/envoy.extensions.transport_sockets.raw_buffer.v3.RawBuffer"},
-                    },
-                },
-            },
-        })
+    clusters += [_gated_cluster(name) for name in (OUTSIDE, *map(broker_listener_name, broker_hosts))]
 
     if gateway.live:
         clusters.append(broker_api_cluster())

@@ -59,7 +59,8 @@ services:
     restart: unless-stopped
 
   killswitch:
-    # Tells OPA, for every request, what the kill switch file says at that moment (B151).
+    # Tells OPA, for every request, what the kill switch file says at that moment (B151), and
+    # Envoy, every second, whether open tunnels may stay open (B242).
     image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
     command: ["python", "-I", "/app/serve.py"]
     volumes:
