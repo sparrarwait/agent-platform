@@ -17,6 +17,9 @@
 sections:
   - title: Latest
     links:
+      - name: Roadmap
+        what: What we are building and in what order. Move things, add ideas, and write reviews and thoughts. It needs your password.
+        to: local:8300/
       - name: Weekly digest
         what: What to know and what to read this week, with two share prices. Written on Sunday mornings, newest first.
         to: grafana:weekly-digest
@@ -111,3 +114,4 @@ no_page:
   3100: Loki, which holds the logs. Grafana shows them.
   4317: where agents send their measurements
   4318: where agents send their measurements
+  8301: this page and the learning area, as the Mac's own web service shows them (B240)

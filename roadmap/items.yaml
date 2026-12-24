@@ -1,0 +1,149 @@
+# What is on the roadmap, and how far each thing has got (decisions B232 and B240).
+#
+# This list is the starting point: a new item takes its place in it, and after that the order is
+# whatever Chris makes it in the app. Chris's own ideas, reviews, thoughts, gates and order stay on
+# the Mac and never come here, because this repository is public. So keep every line here to what is
+# already public.
+#
+# Update `state` in the pull request that changes it. When something is finished, give it
+# `done: <date>` instead of removing it, so that anything written about it still has a home.
+#
+#   kind   new (something we don't have), improve (better, faster or lighter), safe (security and
+#          upkeep), or gate (holds everything below it until Chris opens it)
+#   needs  the items it waits for, by id
+#   parked why it is not being looked at now
+
+items:
+  - id: patching
+    kind: safe
+    name: Security patching with deadlines
+    what: A nightly check of every part for known flaws, with a message when one is serious.
+    done: "2026-12-24"
+  - id: roadmap-app
+    kind: new
+    name: Roadmap app and hosted home page
+    state: Built, waiting for its install
+    what: This page, and the home and learning pages beside it.
+  - id: digest-ratings
+    kind: new
+    name: Rate the stories in the digest
+    state: Next
+    what: Three buttons beside each story, which shape what later digests choose.
+    needs: [roadmap-app]
+  - id: pipeline-security
+    kind: safe
+    name: Security in the pipeline
+    state: Agreed
+    what: Check every container image and package list before a merge, make all the security checks compulsory, and add SonarQube Cloud.
+    needs: [roadmap-app]
+  - id: telemetry
+    kind: improve
+    name: Telemetry for every job
+    state: Agreed
+    what: Record the time, memory and processor use of each job, how busy the graphics chip is, and every request the gateway allowed.
+    needs: [roadmap-app]
+  - id: change-labels
+    kind: improve
+    name: Label the kind of change
+    state: Agreed, needs a place
+    what: Each entry on the reporting app's Changes page says what kind of change it was (B126).
+  - id: strategy-questions
+    kind: new
+    name: More strategy questions
+    state: When there is room
+    what: Add new strategies to test as they are found, while the database has time to spare.
+  - id: full-review
+    kind: safe
+    name: The full review
+    state: Waits for seven clean days
+    what: Go back over every principle and protection, and check that each one is proven and not only written down.
+    needs: [telemetry]
+  - id: security-agent
+    kind: safe
+    name: Security practice agent
+    state: Agreed, plan first
+    what: Compares recommended practice for security and development with what we do. It reads only sources you trust.
+    needs: [telemetry]
+  - id: cleanup
+    kind: improve
+    name: Full repository clean-up
+    state: Wanted
+    what: Bring the decision log up to date, clear old branches, and look for unused and slow code.
+    needs: [full-review]
+  - id: slowest-jobs
+    kind: improve
+    name: List of the slowest jobs
+    state: Idea
+    what: Every job by the time and resources it uses, with the worst at the top.
+    needs: [telemetry]
+  - id: container-memory
+    kind: improve
+    name: Right-size the containers' memory
+    state: Idea
+    what: Set each limit from what is really used, and start the news agent only when it has work.
+    needs: [telemetry]
+  - id: quiet-hours
+    kind: improve
+    name: Fill the quiet hours
+    state: Planned
+    what: A report that finds free time on the Mac and in Oracle, and suggests useful work for it.
+    needs: [slowest-jobs]
+  - id: model-trials
+    kind: improve
+    name: Try a second local model
+    state: Ready when you say
+    what: Test another model against the first one. The model's reserved memory (B53) is trimmed as part of this.
+  - id: serverless
+    kind: improve
+    name: Look at a serverless approach
+    state: Idea
+    what: Whether something such as Fn would run short jobs better than today's one-run containers.
+    needs: [container-memory]
+  - id: analyse
+    kind: new
+    name: Analyse button for the roadmap
+    state: Agreed
+    what: The Mac's model compares an idea with what we have, code checks its facts, and Claude reviews it (B233, B234).
+    needs: [roadmap-app]
+  - id: gate-settled
+    kind: gate
+    name: "Gate: settled"
+    what: Two clean installs, one clean run for every agent, and a quiet night. Then new functions can be discussed.
+  - id: evidence
+    kind: new
+    name: Agent that reads company filings
+    state: Plan agreed
+    what: Reads official filings and can only stop a purchase, never start one (B225).
+    needs: [gate-settled]
+  - id: servicenow
+    kind: new
+    name: ServiceNow view of the platform
+    state: Idea
+    what: The architecture and every agent, shown in ServiceNow with no financial numbers.
+    needs: [gate-settled, cleanup]
+  - id: gate-practice
+    kind: gate
+    name: "Gate: ready to practise"
+    what: Seven clean Trading 212 days, the gateway holding the trading key, and your word.
+    needs: [full-review]
+  - id: practice-orders
+    kind: new
+    name: Practice orders at Trading 212
+    state: Built, switched off
+    what: The investment engine places orders with pretend money.
+    needs: [gate-practice]
+  - id: shortlist
+    kind: new
+    name: Agents choosing from a shortlist
+    state: Planned
+    what: Agents pick between shares that the rules have already allowed.
+    needs: [practice-orders, evidence]
+  - id: real-money
+    kind: new
+    name: Real money
+    parked: It needs months of practice results first, and a decision of its own.
+    needs: [practice-orders]
+  - id: bank-access
+    kind: new
+    name: Bank access
+    parked: It is close to real money, so it needs a decision of its own.

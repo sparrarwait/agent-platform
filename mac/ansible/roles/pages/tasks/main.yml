@@ -1,0 +1,95 @@
+# The Mac's own web pages (decisions B232, B240): the roadmap app on port 8300, and the home and
+# learning pages on 8301. One small container behind Envoy, with no way out. The kill switch
+# doesn't stop it, because it isn't an agent and the incident plan is one of its links.
+
+- name: Create the pages' directories
+  ansible.builtin.file:
+    path: "{{ pages_dir }}/{{ item.path }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: runtime, mode: "0755" }
+    - { path: runtime/lib, mode: "0755" }
+    - { path: runtime/lib/agent_platform, mode: "0755" }
+    - { path: runtime/site, mode: "0755" }
+    - { path: state, mode: "0700" } # what Chris writes. It is on no other machine but the backup
+    - { path: sign-in, mode: "0700" } # scripts/roadmap-password.sh puts the password's hash here
+  become: true
+
+- name: Copy the pages' code and nothing else of ours
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item.src }}"
+    dest: "{{ pages_dir }}/{{ item.dest }}"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: u=rwX,go=rX
+  loop:
+    - { src: src/agent_platform/__init__.py, dest: runtime/lib/agent_platform/ }
+    - { src: src/agent_platform/pages, dest: runtime/lib/agent_platform/ }
+    - { src: mac/pages/compose.yaml, dest: ./ }
+  become: true
+
+- name: Put the roadmap's items where the app reads them
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../roadmap/items.yaml') | from_yaml | to_json }}"
+    dest: "{{ pages_dir }}/runtime/items.json"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+  become: true
+
+- name: Build the home page and the learning area for a web service
+  ansible.builtin.command:
+    argv: "{{ [ansible_playbook_python, '-m'] + item.make + ['--out', '-'] }}"
+  environment:
+    PYTHONPATH: "{{ playbook_dir }}/../../src"
+  loop:
+    - { page: home, make: [agent_platform.home.build, --hosted, --report-host, "{{ report_host | default('') }}"] }
+    - { page: learning, make: [agent_platform.learning.build] }
+  loop_control:
+    label: "{{ item.page }}"
+  register: pages_built
+  changed_when: false
+  check_mode: false
+
+- name: Put them where the service reads them
+  ansible.builtin.copy:
+    content: "{{ item.stdout }}\n"
+    dest: "{{ pages_dir }}/runtime/site/{{ item.item.page }}.html"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+  loop: "{{ pages_built.results }}"
+  loop_control:
+    label: "{{ item.item.page }}"
+  become: true
+
+# The service reads everything once, when it starts. A label with this fingerprint restarts it.
+- name: Fingerprint what the service runs
+  ansible.builtin.find:
+    paths: ["{{ pages_dir }}/runtime"]
+    recurse: true
+    excludes: ["*.pyc"]
+    get_checksum: true
+  register: pages_runtime
+  become: true
+
+- name: Look up the platform account's number
+  ansible.builtin.command: "id -u {{ platform_user }}"
+  register: pages_uid
+  changed_when: false
+
+- name: Start the pages
+  ansible.builtin.command:
+    argv: [docker-compose, --project-directory, "{{ pages_dir }}", up, --detach, --remove-orphans, --wait, --wait-timeout, "120"]
+    chdir: "{{ pages_dir }}"
+  environment: >-
+    {{ platform_docker_env | combine({
+      'PLATFORM_UID': pages_uid.stdout,
+      'PAGES_RUNTIME_SHA': pages_runtime.files | sort(attribute='path') | map(attribute='checksum') | join | hash('sha256')}) }}
+  changed_when: true
+  become: true
+  become_user: "{{ platform_user }}"
+  when: appliance_missing | length == 0

@@ -104,6 +104,19 @@ def test_a_copy_restores_with_its_chain_intact(oci, journal, tmp_path):
         assert (got.events, (got.seq, got.hash)) == (3, live.head())
 
 
+def test_a_file_made_later_joins_once_it_is_there(oci, journal, tmp_path, monkeypatch, capsys):
+    ours = bucket(oci)
+    monkeypatch.setattr(nightly, "Bucket", lambda *a: ours)
+    roadmap = tmp_path / "roadmap.json"
+    run = ["run", "--journal", str(journal), "--textfile-dir", str(tmp_path), "--if-there", str(roadmap)]
+    assert nightly.main(run) == 0
+    assert "roadmap.json isn't there yet" in capsys.readouterr().out
+    roadmap.write_text("{}")
+    oci.objects.clear()  # both runs are in the same second, and a copy can't be replaced
+    assert nightly.main(run) == 0
+    assert any(name.endswith("/roadmap.json") for name in oci.objects)
+
+
 def test_the_next_night_adds_a_new_copy(oci, journal, tmp_path):
     first = backup(oci, journal, tmp_path)
     add(journal, 2)

@@ -25,7 +25,12 @@ services:
     extra_hosts:
       # The platform's own services (B150) and the local model's tokenizer, on the Mac's loopback.
       - "host.docker.internal:host-gateway"
-    networks: [agents, control, egress, metrics]
+    networks: [agents, control, egress, metrics, pages]
+    ports:
+      # The Mac's own pages (B240): the roadmap, then the home and learning pages. Envoy refuses
+      # everyone else on these ports, agents included.
+      - "127.0.0.1:8300:8300"
+      - "127.0.0.1:8301:8301"
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
@@ -117,6 +122,13 @@ networks:
     internal: true
   egress:
     name: appliance-egress
+    # Pinned, so that Envoy can tell a request from this Mac, which arrives from the network's
+    # gateway (.1), from one an agent sent (EGRESS_SUBNET in render.py).
+    ipam:
+      config: [{subnet: 10.250.97.0/28}]
+  pages:
+    name: appliance-pages
+    internal: true
   metrics:
     # Created, internal and with a pinned subnet, by mac/monitoring/compose.yaml.
     name: appliance-metrics

@@ -26,6 +26,7 @@
     - platformd
     - local_models
     - agents
+    - pages # after the appliance, which makes its network and lets the browser in
     - patching # after everything it looks at
     - home # last, so it only links to what is installed
   post_tasks:

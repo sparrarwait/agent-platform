@@ -36,6 +36,10 @@
     <string>--settings</string>
     <string>{{ backup_settings_dir }}/{{ file.split('/')[-1] }}</string>
 {% endfor %}
+{% for file in backup_when_there %}
+    <string>--if-there</string>
+    <string>{{ file }}</string>
+{% endfor %}
   </array>
   <!-- Nightly in the overnight batch (B121), at boot in case the night was missed, and
        every half hour after a failure. -->

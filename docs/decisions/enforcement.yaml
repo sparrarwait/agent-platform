@@ -1144,8 +1144,17 @@ B231:
   tests: [test_patching.py::test_a_whole_night_reaches_the_journal_and_prometheus, test_alerting.py::test_rule_unit_tests_pass, test_alerting.py::test_urgent_goes_to_telegram_and_digest_does_not, test_patching.py::test_the_check_runs_nightly_as_the_platform_user_and_can_change_nothing]
   review: After the first install, /var/log/agent-platform/patching.log has a line for each of the five parts and none starts with FAIL.
 B232:
-  state: planned
-  review: Not built yet. When built, add tests that the app listens only on 127.0.0.1, refuses a request without a sign-in or from another page, can write only its own files, and shows an item's text as plain words.
+  state: built
+  tests:
+    - test_pages.py::test_everything_can_be_done_and_undone_and_is_still_there_after_a_restart
+    - test_pages.py::test_an_install_adds_and_finishes_items_without_touching_chriss_order
+    - test_pages.py::test_anything_else_is_refused_and_changes_nothing
+    - test_pages.py::test_the_roadmap_needs_a_sign_in
+    - test_pages.py::test_signing_in_needs_the_password_and_slows_down_guesses
+    - test_pages.py::test_an_order_from_any_other_page_is_refused
+    - test_pages.py::test_text_is_kept_as_plain_words
+    - test_pages.py::test_the_playbook_starts_it_with_pages_it_has_built_and_backs_up_what_chris_writes
+  review: The Analyse button (B233, B234) and the scout's way to pass an item on are not built yet.
 B233:
   state: planned
   review: Not built yet. When built, add tests that no request can start a build or reach an agent, that an analysis asks Claude at most once, and that the app holds no key that can start Claude.
@@ -1169,8 +1178,19 @@ B239:
   state: built
   tests: [test_appliance.py::test_litellm_has_a_global_spend_cap_and_no_inline_keys, test_alerting.py::test_spend_thresholds_match_the_cap]
 B240:
-  state: planned
-  review: Not built yet. When built, add tests that the service's container is locked down like the agents' and can reach nothing but the gateway, that its pages are published only on 127.0.0.1, that the home and learning pages' port accepts no orders, that the roadmap refuses a request from any other origin or port, and that the playbook still puts both pages on the Mac as files.
+  state: built
+  tests:
+    - test_pages.py::test_the_container_is_locked_down_with_one_folder_to_write_to
+    - test_pages.py::test_the_container_can_reach_nothing_but_the_gateway
+    - test_pages.py::test_the_pages_are_published_to_this_mac_only_and_agents_are_refused
+    - test_pages.py::test_the_home_and_learning_pages_take_no_orders
+    - test_pages.py::test_an_order_from_any_other_page_is_refused
+    - test_pages_gateway.py::test_a_browser_on_this_mac_can_use_both_doors
+    - test_pages_gateway.py::test_envoy_passes_on_nothing_but_the_listed_requests
+    - test_pages_gateway.py::test_nothing_on_another_network_gets_in
+    - test_pages_gateway.py::test_the_service_has_no_way_out_and_can_write_only_its_own_folder
+    - test_home.py::test_the_mac_gets_the_page_built_from_its_own_checkout
+    - test_learning.py::test_the_mac_gets_the_page_built_from_its_own_checkout
 B241:
   state: planned
   review: Not built yet. When built, add tests that the page listens only on 127.0.0.1, refuses a request without its own sign-in or from another page, shows digest text as plain words, accepts only a story in that edition and a listed answer, that a missing or broken ratings file leaves the digest working, and that ratings never change which world events are offered.

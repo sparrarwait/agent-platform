@@ -487,7 +487,8 @@ def test_services_are_pinned_and_locked_down(name):
     svc = SERVICES[name]
     assert DIGEST_PIN.match(svc["image"]), name
     assert svc.get("cap_drop") == ["ALL"] and "no-new-privileges:true" in svc["security_opt"], name
-    assert "ports" not in svc, f"{name}: the appliance publishes nothing to the Mac"
+    if name != "envoy":  # Envoy publishes the Mac's own pages, on 127.0.0.1 (B240, tests/test_pages.py)
+        assert "ports" not in svc, f"{name}: only Envoy publishes anything to the Mac"
     for volume in svc.get("volumes", []):
         assert volume.endswith(":ro") and "docker.sock" not in volume, f"{name}: {volume}"
 

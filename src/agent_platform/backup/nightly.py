@@ -9,7 +9,7 @@
    that a journal was replaced or cut short, but the last copy, which nobody can alter for
    30 days (B37), can. If the check fails nothing is uploaded.
 3. Upload under a new name, read it back and compare it byte for byte.
-4. Upload the few settings files that exist only on the Mac.
+4. Upload the few files that exist only on the Mac: its settings, and the roadmap (B232).
 5. Leave the time for Prometheus. Only a run that got this far counts as a backup.
 
 `restore` fetches the newest copy, or a named one, to a directory and verifies it. It works
@@ -209,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     p_run = sub.add_parser("run", help="copy the journal to the bucket and prove the copy")
     p_run.add_argument("--journal", type=Path, required=True)
     p_run.add_argument("--settings", type=Path, action="append", default=[], help="a small file to copy too")
+    p_run.add_argument("--if-there", type=Path, action="append", default=[],
+                       help="the same, for a file that something else makes later")
     p_run.add_argument("--textfile-dir", type=Path, required=True)
     p_restore = sub.add_parser("restore", help="fetch a copy and verify it")
     p_restore.add_argument("--out", type=Path, required=True, help="the file to restore to; must not exist")
@@ -223,9 +225,11 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory(prefix="backup-") as tmp:
             if args.command == "run":
                 record(args.textfile_dir, "attempt", now)
-                name = run(args.journal, args.settings, bucket, Path(tmp), now)
+                settings = [*args.settings, *(path for path in args.if_there if path.is_file())]
+                name = run(args.journal, settings, bucket, Path(tmp), now)
                 record(args.textfile_dir, "success", now)
-                print(f"{at} PASS  backed up and read back {name}, and {len(args.settings)} settings file(s)")
+                print(f"{at} PASS  backed up and read back {name}, and {len(settings)} settings file(s)"
+                      + "".join(f"; {path.name} isn't there yet" for path in args.if_there if path not in settings))
             else:
                 name = args.name or next(reversed(bucket.journal_copies()), None)
                 if name is None:
