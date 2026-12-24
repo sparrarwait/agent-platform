@@ -54,6 +54,25 @@ tests:
               summary: The reporting database has not been read for 3 days
               description: Oracle stops a free database after 7 days without a connection, and may delete it 90 days later. The reason is in /var/log/agent-platform/reporting-check.log.
 
+  - name: progress that stops being read while the database still answers is a digest item
+    interval: 5m
+    input_series:
+      - series: 'platform_reporting_use_timestamp_seconds{job="mac"}'
+        values: '0+300x40'
+      - series: 'platform_sweeps_read_timestamp_seconds{job="mac"}'
+        values: '0+300x12 3600x28'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: SweepsUnread
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: SweepsUnread
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B145}
+            exp_annotations:
+              summary: The strategy tests' progress has not been read for an hour
+              description: The database answers, but not this question, so the dashboard shows old progress. The tests may still be running. The reason is in /var/log/agent-platform/reporting-check.log.
+
   - name: no share prices for 3 days is a digest item
     interval: 5m
     input_series:
