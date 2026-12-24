@@ -33,7 +33,7 @@ items:
   - id: pipeline-security
     kind: safe
     name: Security in the pipeline
-    state: Live, SonarQube Cloud to connect
+    state: Live
     what: Check every container image and package list before a merge, attack our own web pages, make all the security checks compulsory, and add SonarQube Cloud.
     needs: [roadmap-app]
   - id: telemetry

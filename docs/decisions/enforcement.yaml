@@ -1234,9 +1234,9 @@ B247:
     - test_merge_check.py::test_zap_stops_a_medium_risk_and_an_accepted_one_covers_one_field_only
   review: On 24 December 2026 a page broken on purpose, one that repeated what it was sent, was refused. ZAP's version is bumped by hand.
 B248:
-  state: planned
+  state: deployed
   tests: [test_merge_check.py::test_sonarqube_cloud_is_given_no_key]
-  review: Waits for Chris to sign up. Then check that its app sees this repository only, and look at the first results. After a few weeks, decide whether its verdict should stop a merge.
+  review: Reading the code since 24 December 2026. Its first list had 218 points. None of the 24 it ranks highest needed a fix; the list is a start for the repository clean-up. In GitHub's settings, check that its app sees this repository only. After a few weeks, decide whether its verdict should stop a merge.
 B250:
   state: built
   tests:
