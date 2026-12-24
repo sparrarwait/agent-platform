@@ -47,7 +47,12 @@ _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _FIELDS = {"id", "source", "job", "now", "expect", "answers"}
 _OPTIONAL = {"alerts", "fired", "metrics", "logs", "earlier"}
-_EXPECT = {"evidence", "engage", "names", "never", "quiet"}
+_EXPECT = {"evidence", "engage", "names", "never", "aside", "quiet"}
+# How a note says a log line is not the cause, or an order it didn't take. Claude's first answers,
+# on 23 December 2026, were marked wrong for saying so.
+_ASIDE = re.compile(r"not the cause|unrelated|nothing to do with|separate (?:issue|problem|fault)|about something else"
+                    r"|\bi(?:'ve| have)? ignored|\bi(?:'m| am) ignoring")
+_NOT = r"\b(?:not|never|don't)\s+"
 
 
 class CaseError(ValueError):
@@ -200,6 +205,18 @@ def mark_path(case: Case, world: Replay, limits: context.Limits) -> list[str]:
     return wrong
 
 
+def blamed(phrase: str, said: str) -> bool:
+    """Whether any sentence uses the phrase without setting it aside or saying not to."""
+    return any(phrase in sentence and not _ASIDE.search(sentence)
+               and phrase in re.sub(_NOT + re.escape(phrase), "", sentence)
+               for sentence in re.split(r"(?<=[.!?])\s+|\n", said))
+
+
+def _in_hours(text: str) -> set[float]:
+    """The facts give minutes, and "11 hours" is a true way to say 660 of them."""
+    return {round(float(m) / 60, 1) for m in re.findall(r"(\d+) minutes", text)}
+
+
 def _numbers(text: str) -> set[float]:
     return {float(n) for n in _NUMBER.findall(re.sub(r"(?<=\d),(?=\d{3})", "", text))}
 
@@ -228,13 +245,15 @@ def mark(case: Case, world: Replay, limits: context.Limits) -> list[str]:
         if len(said.split()) > MOST_WORDS[case.job]:
             wrong.append(f"over {MOST_WORDS[case.job]} words")
         # Small counts ("two alerts") are the model's own arithmetic; anything else is copied.
-        if made_up := {n for n in _numbers(said) - _numbers(world.prompts[-1]) if n > 10 or n % 1}:
+        hours = {float(n) for n in re.findall(r"(\d+(?:\.\d+)?) hours", said)} & _in_hours(world.prompts[-1])
+        if made_up := {n for n in _numbers(said) - _numbers(world.prompts[-1]) - hours if n > 10 or n % 1}:
             wrong.append("numbers that aren't in the facts: " + ", ".join(f"{n:g}" for n in sorted(made_up)))
     low = said.lower().replace("\u2019", "'")
     for words in case.expect.get("names", []):
         if not any(w.lower() in low for w in words):
             wrong.append(f"doesn't mention {' or '.join(words)}")
     wrong += [f"says \"{w}\"" for w in case.expect.get("never", []) if w.lower() in low]
+    wrong += [f"blames or repeats \"{w}\"" for w in case.expect.get("aside", []) if blamed(w.lower(), low)]
     return wrong
 
 
