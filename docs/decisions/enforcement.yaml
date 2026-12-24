@@ -855,7 +855,7 @@ B175:
     - test_identity.py::test_an_idea_is_listed_but_gets_nothing
   review: A person checks, when an agent is added, that its area and its level (0 or 1) describe what it really does.
 B176:
-  state: built
+  state: deployed
   tests:
     - test_reporting_app.py::test_the_two_halves_go_to_the_bucket_as_one_file
     - test_reporting_app.py::test_utilisation_is_one_row_for_each_finished_day
@@ -899,7 +899,7 @@ B183:
   tests:
     - test_learning.py::test_every_live_decision_is_explained_or_listed_as_plumbing
 B178:
-  state: built
+  state: deployed
   tests:
     - test_reporting_app.py::test_only_oracle_addresses_go_through_the_watchman
     - test_reporting_app.py::test_the_playbook_gives_the_mac_the_rule_once
