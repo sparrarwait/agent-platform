@@ -37,7 +37,7 @@ services:
     # Two tiers (B99): urgent goes to Telegram with the Mac's own bot; digest waits for the
     # daily ops digest. The bot's token and chat ID are delivered from Vault by the
     # secrets fetcher (B80) and never committed.
-    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    image: prom/alertmanager:v0.28.0@sha256:d5155cfac40a6d9250ffc97c19db2c5e190c7bc57c6b67125c94903358f8c7d8
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
