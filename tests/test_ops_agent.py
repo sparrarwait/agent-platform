@@ -28,6 +28,11 @@ MONDAY = datetime(2026, 12, 28, 9, 0, tzinfo=UTC)
 GOOD = {"probably": "A loop.", "checked": "Spend.", "do": "Look at it.", "engage_kill_switch": False, "reason": ""}
 
 
+def measured(promql, at):
+    """A day when everything was measured and no alert fired."""
+    return [] if "ALERTS" in promql else [({}, 1.0)]
+
+
 class FakeAppliance:
     """Stands in for Envoy and everything behind it, and remembers what was asked."""
 
@@ -410,7 +415,8 @@ def test_a_note_says_when_the_local_model_wrote_it(world):
 def test_the_digest_uses_the_local_model_and_keeps_the_facts(world):
     ops(world).tick()
     [digest] = world.kinds("ops.digest")
-    assert digest["text"] == "No alert is firing now.\n\nAll is well." and "Mac disk used: no data" in digest["facts"]
+    assert digest["text"].startswith("No alert is firing now.\n\nNot measured, so not known to be healthy:\n- Mac disk used\n")
+    assert digest["text"].endswith("\n\nAll is well.") and "Mac disk used: no data" in digest["facts"]
     assert {b["model"] for b in world.bodies} == {"local"}
 
 
@@ -429,6 +435,7 @@ def test_the_digest_opens_with_the_alerts_whatever_the_model_says(world):
 
 
 def test_the_digest_never_calls_faults_normal(world):
+    world.metrics = measured
     world.answers["local"] = "634 requests were refused.\n\nThe measurements look normal."
     ops(world).digest([], NOW)
     world.answers["local"] = "The measurements look normal."
@@ -442,10 +449,61 @@ def test_a_repeating_error_is_one_line_with_its_true_start(world):
     lines = [(at := start + timedelta(minutes=5 * i), f"{at.isoformat()} FAIL  use: refused: 00942. table does not exist")
              for i in range(100)]
     world.logs = lambda *_: [*lines, (NOW, "Traceback: something else")]
-    block = evidence.error_counts(world, NOW).text
+    block = evidence.error_counts(evidence.errors(world, NOW), NOW).text
     assert "101 log lines mention an error or a refusal, of 2 kinds" in block
     assert "- 100 times, first 22 Dec 23:00, last 23 Dec 07:15: FAIL  use: refused: 00942." in block
     assert "- once, 23 Dec 09:00: Traceback" in block
+
+
+class Logs:
+    """Loki's paging: the newest `limit` lines before `end`."""
+
+    def __init__(self, lines):
+        self.lines, self.asked = sorted(lines), 0
+
+    def __call__(self, logql, start, end, limit):
+        self.asked += 1
+        return [(at, line) for at, line in self.lines if start <= at < end][-limit:]
+
+
+def test_the_digest_lists_repeats_and_gaps_when_the_model_calls_the_day_normal(world):
+    """Its first test, 24 December 2026: 97 errors, and no backup on record, were both "normal"."""
+    world.metrics = lambda promql, at: [] if "backup" in promql else measured(promql, at)
+    world.logs = Logs([(NOW - timedelta(minutes=5 * i), "FAIL  refused: 00942") for i in range(1, 98)]
+                      + [(NOW - timedelta(hours=1), "Traceback: seen once")])
+    world.answers["local"] = jobs.ALL_NORMAL
+    ops(world).digest([], NOW)
+    [digest] = world.kinds("ops.digest")
+    assert digest["text"] == (
+        "No alert is firing now.\n\n"
+        "Errors that repeated in the last 24 hours:\n"
+        "- 97 times, first 23 Dec 00:55, last 23 Dec 08:55: FAIL  refused: 00942\n\n"
+        "Not measured, so not known to be healthy:\n- Time since the last journal backup\n\n" + jobs.NOTHING_ADDED)
+
+
+def test_a_noisy_day_is_counted_to_its_start(world):
+    """The newest 500 lines once covered only two hours of "the last 24"."""
+    world.logs = Logs([(NOW - timedelta(minutes=i), "error: busy") for i in range(1, 1201)]
+                      + [(NOW - timedelta(hours=23, minutes=i), "FAIL  early") for i in range(3)])
+    found = evidence.errors(world, NOW)
+    assert world.logs.asked == 3 and found.lines == 1203 and found.since is None
+    assert [(k[0], k[3]) for k in found.kinds] == [(1200, "error: busy"), (3, "FAIL  early")]
+
+
+def test_too_many_errors_to_read_says_how_far_back_it_went(world):
+    world.logs = Logs([(NOW - timedelta(seconds=i), "error: busy") for i in range(1, 12_001)])
+    found = evidence.errors(world, NOW)
+    assert world.logs.asked == evidence.MOST_PAGES and found.lines == 10_000
+    assert "go back only to 23 Dec 06:13" in evidence.error_counts(found, NOW).text
+    assert "Errors that repeated since 23 Dec 06:13, as there were too many" in evidence.unusual(found, Block("Health", NOW, ""))
+
+
+def test_the_opening_always_leaves_room_for_the_model(world):
+    world.logs = Logs([(NOW - timedelta(minutes=i + 1), f"error {'abc'[i % 3] * 3}{'xyz'[i // 3 % 3] * 300}") for i in range(90)])
+    world.answers["local"] = "w" * 900
+    ops(world).digest([], NOW)
+    [digest] = world.kinds("ops.digest")
+    assert "- and 4 more kinds" in digest["text"] and digest["text"].endswith("w" * 900)
 
 
 def test_a_failed_model_still_leaves_a_digest(world):
@@ -465,7 +523,7 @@ def test_every_block_stays_under_the_tool_result_cap():
             return [({"alertname": f"A{i}", "tier": "digest"}, 1.0) for i in range(500)]
 
     noisy = Noisy()
-    blocks = [evidence.error_counts(noisy, NOW), evidence.fired([], evidence.last_day(noisy, NOW), NOW),
+    blocks = [evidence.error_counts(evidence.errors(noisy, NOW), NOW), evidence.fired([], evidence.last_day(noisy, NOW), NOW),
               evidence.table(noisy, "t", evidence.HEALTH, NOW),
               *evidence.logs_around(noisy, "BackupMissed", NOW, NOW)]
     assert all(len(b.render()) < 5500 for b in blocks)

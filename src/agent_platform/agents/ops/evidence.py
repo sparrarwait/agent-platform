@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -19,6 +20,10 @@ MAX_LOG_LINES = 25
 MAX_LINE = 160
 MAX_ROWS = 25
 MAX_KINDS = 12  # of error in the digest
+MAX_REPEATED = 5  # kinds listed in the digest's opening
+REPEATED = 3  # times in a day
+LOG_PAGE, MOST_PAGES = 500, 20  # lines per question to Loki, and questions per digest
+NO_DATA = ": no data"
 
 # Alloy names each stream by the file inside its container (config.alloy).
 LOGS = "/host/log"
@@ -161,7 +166,7 @@ def table(appliance: Appliance | Looked, source: str, rows: tuple[Row, ...], now
     for label, query, show in rows:
         result = appliance.metrics(query, now)
         # Missing isn't zero: say so, or a dead exporter reads as good news.
-        lines.append(f"- {label}: {show(result[0][1]) if result else 'no data'}")
+        lines.append(f"- {label}" + (f": {show(result[0][1])}" if result else NO_DATA))
     return Block(source, now, "\n".join(lines))
 
 
@@ -212,24 +217,71 @@ def waiting(alerts: list[dict[str, Any]], now: datetime) -> Block:
 _LINE_TIME = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)\s*")
 
 
-def error_counts(appliance: Appliance, now: datetime) -> Block:
-    lines = appliance.logs(f'{{host="mac"}} {ERRORS} {NOT_OURS}', now - timedelta(hours=24), now, 500)
+Kind = tuple[int, datetime, datetime, str]  # how many times, first, last, the newest line
+
+
+@dataclass(frozen=True)
+class Errors:
+    """A day's error lines, grouped by code. `since` is set when there were too many to read them all."""
+
+    lines: int
+    kinds: list[Kind]
+    since: datetime | None = None
+
+
+def errors(appliance: Appliance, now: datetime) -> Errors:
+    start, end = now - timedelta(hours=24), now
     # Lines that differ only in their numbers are one kind. Listed one by one, a job failing every
     # five minutes filled the list, and the model took the oldest line shown for the start.
-    kinds: dict[str, tuple[int, datetime, datetime, str]] = {}
-    for at, line in lines:
-        line = _LINE_TIME.sub("", line.strip())
-        key = re.sub(r"[0-9a-f]*[0-9][0-9a-f]*", "#", line)
-        count, first, _, _ = kinds.get(key, (0, at, at, ""))
-        kinds[key] = (count + 1, first, at, line[:MAX_LINE])
-    newest = sorted(kinds.values(), key=lambda k: k[2], reverse=True)
-    shown = [(f"- {count} times, first {first:%d %b %H:%M}, last {last:%d %b %H:%M}: " if count > 1
-              else f"- once, {last:%d %b %H:%M}: ") + line for count, first, last, line in newest[:MAX_KINDS]]
-    if len(newest) > MAX_KINDS:
-        shown.append(f"[{len(newest) - MAX_KINDS} older kinds left out]")
-    many = "500 or more" if len(lines) >= 500 else str(len(lines))
-    text = f"{many} log lines mention an error or a refusal, of {len(newest)} kinds:\n" + "\n".join(shown)
-    return Block("Errors in the logs, last 24 hours", now, text if lines else "None.")
+    kinds: dict[str, Kind] = {}
+    total, page = 0, []
+    # Newest first, a page at a time: on a noisy day the newest page alone covered only two hours.
+    for _ in range(MOST_PAGES):
+        page = appliance.logs(f'{{host="mac"}} {ERRORS} {NOT_OURS}', start, end, LOG_PAGE)
+        total += len(page)
+        for at, line in reversed(page):
+            line = _LINE_TIME.sub("", line.strip())
+            key = re.sub(r"[0-9a-f]*[0-9][0-9a-f]*", "#", line)
+            count, _, last, newest = kinds.get(key, (0, at, at, line[:MAX_LINE]))
+            kinds[key] = (count + 1, at, last, newest)
+        if len(page) < LOG_PAGE or page[0][0] >= end:
+            break
+        end = page[0][0]
+    found = sorted(kinds.values(), key=lambda k: k[2], reverse=True)
+    return Errors(total, found, page[0][0] if len(page) >= LOG_PAGE else None)
+
+
+def _times(kind: Kind) -> str:
+    count, first, last, line = kind
+    return (f"- {count} times, first {first:%d %b %H:%M}, last {last:%d %b %H:%M}: " if count > 1
+            else f"- once, {last:%d %b %H:%M}: ") + line
+
+
+def error_counts(found: Errors, now: datetime) -> Block:
+    shown = [_times(k) for k in found.kinds[:MAX_KINDS]]
+    if len(found.kinds) > MAX_KINDS:
+        shown.append(f"[{len(found.kinds) - MAX_KINDS} older kinds left out]")
+    text = f"{found.lines} log lines mention an error or a refusal, of {len(found.kinds)} kinds"
+    if found.since:
+        text += f". There were too many to read, so these go back only to {found.since:%d %b %H:%M}"
+    return Block("Errors in the logs, last 24 hours", now, text + ":\n" + "\n".join(shown) if found.lines else "None.")
+
+
+def unusual(found: Errors, health: Block) -> str:
+    """The digest's list of repeated errors and missing measurements. Written here, because the local
+    model called three such days normal in its first test (24 December 2026)."""
+    parts = []
+    # The most frequent first: the newest are in the facts, and one that keeps failing matters more.
+    repeated = sorted((k for k in found.kinds if k[0] >= REPEATED), key=lambda k: k[0], reverse=True)
+    if repeated:
+        lines = [_times(k) for k in repeated[:MAX_REPEATED]]
+        if len(repeated) > MAX_REPEATED:
+            lines.append(f"- and {len(repeated) - MAX_REPEATED} more kinds")
+        back = f"since {found.since:%d %b %H:%M}, as there were too many to read" if found.since else "in the last 24 hours"
+        parts.append(f"Errors that repeated {back}:\n" + "\n".join(lines))
+    if missing := [line[2:].removesuffix(NO_DATA) for line in health.text.splitlines() if line.endswith(NO_DATA)]:
+        parts.append("Not measured, so not known to be healthy:\n" + "\n".join(f"- {label}" for label in missing))
+    return "\n\n".join(parts)
 
 
 def logs_around(appliance: Appliance | Looked, alertname: str, began: datetime, now: datetime) -> list[Block]:
