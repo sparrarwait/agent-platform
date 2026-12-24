@@ -595,6 +595,86 @@
         "x": 0,
         "y": 20
       }
+    },
+    {
+      "type": "table",
+      "title": "Security updates waiting",
+      "description": "Software with a serious known flaw and a newer version without it, from the nightly check (B231). An empty table means that nothing is waiting. 'itself' means that it installs its own updates.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sort((platform_patching_due_timestamp_seconds - time()) / 86400)",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing waiting"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Days left"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "id": 11,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "job": true,
+              "part": true
+            },
+            "indexByName": {
+              "program": 0,
+              "now": 1,
+              "to": 2,
+              "severity": 3,
+              "Value": 4
+            },
+            "renameByName": {
+              "program": "Software",
+              "now": "Now",
+              "to": "Fixed in",
+              "severity": "How serious",
+              "Value": "Days left"
+            }
+          }
+        }
+      ]
     }
   ],
   "templating": {

@@ -36,8 +36,24 @@ route:
     - matchers: ['alertname=~"CredentialExpiring|ClaudeCreditCheck"']
       receiver: telegram
       repeat_interval: 24h
+    # Security updates (B236) can wait until someone is up. A critical or late one is repeated daily,
+    # the rest every 5 days, which is as long as Alertmanager remembers what it has sent.
+    - matchers: ['alertname="SecurityFixNeeded"', 'severity="high"']
+      receiver: telegram
+      repeat_interval: 120h
+      active_time_intervals: [daytime]
+    - matchers: ['alertname=~"SecurityFixNeeded|SecurityFixLate"']
+      receiver: telegram
+      repeat_interval: 24h
+      active_time_intervals: [daytime]
     - matchers: ['tier="urgent"']
       receiver: telegram
+
+time_intervals:
+  - name: daytime
+    time_intervals:
+      - times: [{start_time: "08:00", end_time: "21:00"}]
+        location: Europe/London
 
 receivers:
   - name: telegram
@@ -65,6 +81,9 @@ inhibit_rules:
     equal: [mountpoint]
   - source_matchers: ['alertname="ClaudeSpendHigh"']
     target_matchers: ['alertname="ClaudeSpendWarning"']
+  - source_matchers: ['alertname="SecurityFixLate"']
+    target_matchers: ['alertname="SecurityFixNeeded"']
+    equal: [part, program]
   # With the kill switch engaged every request is refused; that is not news.
   - source_matchers: ['alertname=~"KillSwitchEngaged|KillSwitchEngagedByOps"']
     target_matchers: ['alertname="EnvoyRefusalsHigh"']

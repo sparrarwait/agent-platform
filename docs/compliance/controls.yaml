@@ -359,9 +359,9 @@ controls:
   - id: SSDF:RV.2
     title: Assess, prioritise and remediate vulnerabilities
     status: partial
-    decisions: [B12]
-    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
-    gap: No stated time to fix by severity. Cyber Essentials expects critical and high fixes within 14 days; record that as a decision.
+    decisions: [B12, B231]
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest, test_patching.py::test_the_14_days_run_from_the_first_night_a_fix_could_be_installed]
+    gap: Built, and not yet seen working on the Mac. The Ubuntu packages inside Colima's own virtual machine are not checked.
   - id: SSDF:RV.3
     title: Analyse vulnerabilities to identify their root causes
     status: review
@@ -673,8 +673,9 @@ controls:
   - id: CE:PATCH14
     title: High and critical updates installed within 14 days (A6.4, A6.5)
     status: partial
-    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
-    gap: Dependabot runs weekly with a 7-day cooldown, so updates arrive within 14 days but merging is manual. The attestation does not check AutomaticallyInstallMacOSUpdates, and there is no rule for how fast a PR must merge.
+    decisions: [B231]
+    tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest, test_patching.py::test_the_14_days_run_from_the_first_night_a_fix_could_be_installed, test_patching.py::test_macos_reports_its_own_updates_and_not_a_new_major_version]
+    gap: Built, and not yet seen working on the Mac. The watchman installs its own updates but doesn't restart itself, and Tailscale there isn't covered by them.
 
   # --- NCSC Cloud Security Principles (OCI as provider; Tailscale and GitHub similar) ----
   - id: CSP:1
@@ -785,7 +786,7 @@ controls:
     title: Maintain regular security updates, patches and mitigations
     status: partial
     tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
-    gap: vllm-metal and model weights have no update watch.
+    gap: Nobody publishes flaws in model weights, so there is no list to check them against.
   - id: AICOP:12
     title: Monitor your system's behaviour
     status: partial

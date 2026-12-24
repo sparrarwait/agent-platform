@@ -468,6 +468,68 @@ groups:
             The nightly lock test hasn't had a clear answer from every lock. The reason is in
             /var/log/agent-platform/chaos.log.
 
+      # --- known security flaws (B231, B235 to B237) ----------------------------------------
+      # Written by the nightly check. The value is days left, so the message counts down.
+      - alert: SecurityFixNeeded
+        # Telegram, between 8am and 9pm. Critical ones repeat daily (alertmanager.yml).
+        expr: (platform_patching_due_timestamp_seconds{severity=~"critical|high"} - time()) / 86400 > -Inf
+        labels:
+          tier: urgent
+          decision: B236
+        annotations:
+          summary: "Security update for {{ $labels.program }} ({{ $labels.severity }})"
+          description: >-
+            {{ $labels.program }} {{ $labels.now }} has a serious known flaw, and {{ $labels.to }} fixes it.
+            {{ if eq $labels.part "software" }}Install it with ~/agent-platform/scripts/update-mac.sh.{{ else }}Ask
+            Claude to prepare it, then install it with ~/agent-platform/scripts/update-mac.sh.{{ end }}
+            Days left {{ $value | printf "%.0f" }}. The flaws are named in /var/log/agent-platform/patching.log.
+
+      - alert: SecurityFixLate
+        # macOS and Ubuntu install their own. After 7 days of waiting, that isn't working.
+        expr: |
+          (platform_patching_due_timestamp_seconds - time()) / 86400 < 0
+          or
+          (platform_patching_due_timestamp_seconds{severity="itself"} - time()) / 86400 < 7
+        labels:
+          tier: urgent
+          decision: B236
+        annotations:
+          summary: "Security update overdue: {{ $labels.program }}"
+          description: >-
+            {{ $labels.program }} still needs {{ $labels.to }}.
+            {{ if eq $labels.part "macos" }}It should have installed itself. Open System Settings, General, Software Update.
+            {{- else if eq $labels.part "watchman" }}It should have happened by itself. Ask Claude how to restart or update the watchman.
+            {{- else }}The 14 days are over. Ask Claude where it has got to.{{ end }}
+
+      - alert: NewFlawsNoted
+        # Lower or unrated flaws, and serious ones with nothing to install yet. For a day after the
+        # number goes up, so each is mentioned once and not every morning.
+        expr: |
+          platform_patching_other_flaws > (platform_patching_other_flaws offset 1d)
+          or
+          (platform_patching_other_flaws > 0 unless platform_patching_other_flaws offset 1d)
+        for: 10m
+        labels:
+          tier: digest
+          decision: B236
+        annotations:
+          summary: "New known flaws in {{ $labels.program }}, none urgent"
+          description: >-
+            They are lower, unrated, or have no fix to install yet. {{ $labels.program }} now has {{ $value }}.
+            They are in /var/log/agent-platform/patching.log.
+
+      - alert: FlawsNotChecked
+        expr: time() - platform_patching_checked_timestamp_seconds > 2.5 * 86400
+        for: 1h
+        labels:
+          tier: digest
+          decision: B235
+        annotations:
+          summary: "Not checked for known flaws for 2 days: {{ $labels.part }}"
+          description: >-
+            The nightly check couldn't finish this part. The reason is in
+            /var/log/agent-platform/patching.log.
+
       # --- the agents' own tests (B172) -----------------------------------------------------
       # Scored by plain code each night. Neither rule needs a model or an agent to be running.
       - alert: AgentEvalSlipped
