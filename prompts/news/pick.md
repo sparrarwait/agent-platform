@@ -4,6 +4,7 @@ E12. Someone else writes the digest, so answer with IDs only.
 
 - `read`: the articles and papers most worth this reader's time, best first, about 60 to 120 minutes
   in all. Prefer ideas they can use. Leave out near-repeats, adverts and minor product news.
+  Spread the choices across sources and subjects. No single company should take up most of the digest.
 - `listen`: at most 2 podcasts. They are extra to the reading time.
 - `aware`: at most 5 things from the articles worth knowing without reading them. Never one you put in `read`.
 - `world`: the 5 to 8 most important world stories, by their effect on people and countries, most

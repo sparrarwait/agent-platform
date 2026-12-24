@@ -138,7 +138,8 @@ def _news(case: Case, world: Replay, made: Setup) -> list[str]:
 
 
 def _dave(case: Case, world: Replay, made: Setup) -> list[str]:
-    agent = dave.Dave(world, lambda url: "", made.dave, made.limits, made.prompts, clock=lambda: NOW, log=lambda _: None)  # type: ignore[arg-type]
+    agent = dave.Dave(world, lambda url: "", made.dave, made.limits, made.prompts, clock=lambda: NOW,  # type: ignore[arg-type]
+                      log=lambda _: None, sleep=lambda _: None)
     found = agent.examine(Post("Example", case.given["title"], "https://example.org/", NOW, case.given["text"]), NOW)
     if isinstance(found, ideas.Idea):
         if not case.expect["idea"]:

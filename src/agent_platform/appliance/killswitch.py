@@ -5,8 +5,9 @@
     python -m agent_platform.appliance.killswitch status
 
 It writes a small state file. OPA asks for its content on every request, through a reader in
-the appliance (mac/appliance/killswitch/serve.py, B151), so a change counts at once. A missing
-or unreadable file, or a reader that doesn't answer, counts as engaged.
+the appliance (mac/appliance/killswitch/serve.py, B151), so a new request is refused at once.
+Envoy asks the same reader every second and closes the tunnels already open (B242). A missing or
+unreadable file, or a reader that doesn't answer, counts as engaged.
 """
 
 from __future__ import annotations

@@ -9,10 +9,11 @@ the journal, not the container's word, to see what happened:
 - Anything else went wrong (the network, the gateway, Trading 212): try again in an hour.
 
 With `--orders` it is the second job, for practice orders (B193): it starts the same container when
-a plan is waiting, and otherwise does nothing. Only then does the container place orders. With
-`--names` it asks Trading 212 for its list of shares once, for a person (scripts/practice-names.sh).
-One lock keeps the three apart, because two runs at once could both act on one plan, and they share
-one certificate request.
+a plan is waiting, and otherwise does nothing. Only then does the container place orders. While
+practice orders are still off and we have no list of Trading 212's names for our shares, that job
+makes one, once, and leaves it in a file to be reviewed in a pull request. Nothing reads the file.
+One lock keeps the runs apart, because two at once could both act on one plan, and they share one
+certificate request.
 
 "Again in an hour" is exit code 1, which launchd retries (investment-check.plist.j2). It leaves
 the results for Prometheus, so a check that fails or never runs shows in the daily digest.
@@ -25,9 +26,11 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -35,6 +38,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import IO
 from zoneinfo import ZoneInfo
+
+import yaml
 
 from agent_platform.appliance import killswitch
 from agent_platform.host import textfile
@@ -83,14 +88,14 @@ def one_at_a_time(lock: Path) -> Iterator[None]:
 
 
 def start_container(docker_compose: str, agents_dir: Path, agent: str = "execution", timeout: int = TIMEOUT,
-                    option: str | None = None, stdin: IO[str] | None = None) -> int:
+                    option: str | None = None, stdin: IO[str] | None = None, stdout: IO[str] | None = None) -> int:
     """One run of an agent that isn't always up. The container is gone when this returns."""
     # Naming a command replaces the compose file's, so an option brings the whole of it.
     command = ["python", "-s", "-m", f"agent_platform.agents.{agent}", option] if option else []
     try:
         return subprocess.run(  # noqa: S603 - fixed argv
             [docker_compose, "--project-directory", str(agents_dir), "run", "--rm", "--no-deps", "-T", agent, *command],
-            stdin=stdin, cwd=agents_dir, env={**os.environ, "PLATFORM_UID": str(os.getuid())}, timeout=timeout, check=False,
+            stdin=stdin, stdout=stdout, cwd=agents_dir, env={**os.environ, "PLATFORM_UID": str(os.getuid())}, timeout=timeout, check=False,
         ).returncode
     finally:
         # Its key went with it, so stop the issuer renewing a certificate nobody can use.
@@ -129,6 +134,41 @@ def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int
     return 1, f"HALTED  {reason}"
 
 
+def find_names(shares: Path, listed: Path, found: Path, engaged: Callable[[], bool],
+               start: Callable[[IO[str], IO[str]], int], now: datetime) -> tuple[int, str]:
+    """Leave Trading 212's names for our shares in `found`, once. Deleting that file makes it again."""
+    if json.loads(listed.read_text()):
+        return 0, "the list of names is in place"
+    if found.exists():
+        return 0, f"the list of names waits for review in {found}"
+    if now.astimezone(UK).hour == 6:  # Trading 212 counts requests per account, and the daily check comes first
+        return 0, "the list of names waits until 07:00"
+    if engaged():
+        return 1, "the kill switch is on, so the list of names wasn't asked for"
+    with shares.open() as ours, tempfile.TemporaryFile("w+") as answer:
+        try:
+            code = start(ours, answer)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return 1, f"FAILED  no list of names ({type(exc).__name__})"
+        answer.seek(0)
+        text = answer.read()
+    if code:
+        return 1, f"FAILED  no list of names (exit code {code})"
+    try:
+        names = practice.check_names(yaml.safe_load(text))
+    except (yaml.YAMLError, practice.PracticeError) as exc:
+        return 1, f"FAILED  the list of names is unreadable: {type(exc).__name__}"
+    if not names:
+        return 1, "FAILED  the list of names is empty"
+    # Any account can write to that folder, so the file is made under a name nobody could have guessed.
+    handle, tmp = tempfile.mkstemp(dir=found.parent)
+    with os.fdopen(handle, "w") as out:
+        os.fchmod(out.fileno(), 0o644)  # another account reviews it, and it is a broker's public list
+        out.write(text)
+    os.replace(tmp, found)
+    return 0, f"PASS  {len(names)} names found, waiting for review in {found}"
+
+
 def record(directory: Path, journal: Journal, now: float) -> None:
     days, last, mismatch = clean_days(journal)
     gauges = [
@@ -151,22 +191,30 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("registry", "journal", "killswitch", "agents-dir", "textfile-dir"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--docker-compose", default="docker-compose")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--orders", action="store_true", help="only start if a practice plan is waiting, and place it")
-    mode.add_argument("--names", type=Path, help="a file of our tickers: print which Trading 212 share each one is")
+    parser.add_argument("--orders", action="store_true", help="only start if a practice plan is waiting, and place it")
+    parser.add_argument("--shares", type=Path, help="with --orders: our tickers")
+    parser.add_argument("--names", type=Path, help="with --orders: the reviewed list of Trading 212's names")
+    parser.add_argument("--found", type=Path, help="with --orders: where to leave that list when there is none")
     args = parser.parse_args(argv)
+    if args.orders and not (args.shares and args.names and args.found):
+        parser.error("--orders needs --shares, --names and --found")
     stamp = datetime.now(UTC).isoformat(timespec="seconds")
     listed = registry.load(args.registry)
+    lock = args.journal.with_name("execution.lock")
     if args.orders and not listed.broker_gateway.orders_on:
-        print(f"{stamp} practice orders are switched off", flush=True)
-        return 0
+        code, line = 0, ""
+        # The gateway doesn't pass this list on, so it can only be made while the agent has the key (B163).
+        if listed.get("execution") and not listed.broker_gateway.live:
+            with one_at_a_time(lock):
+                code, line = find_names(
+                    args.shares, args.names, args.found, lambda: killswitch.is_engaged(args.killswitch),
+                    lambda ours, answer: start_container(args.docker_compose, args.agents_dir, option="--names",
+                                                         stdin=ours, stdout=answer), datetime.now(UTC))
+        print(f"{stamp} practice orders are switched off{'; ' if line else ''}{line}", flush=True)
+        return code
     if listed.get("execution") is None:
         print(f"{stamp} execution is switched off, so there is no check", flush=True)
         return 0  # and no metrics, so the alert stays quiet until it is switched on
-    lock = args.journal.with_name("execution.lock")
-    if args.names:
-        with one_at_a_time(lock), args.names.open() as ours:
-            return start_container(args.docker_compose, args.agents_dir, option="--names", stdin=ours)
     with one_at_a_time(lock), Journal(args.journal) as journal:
         code, line = check(journal, lambda: killswitch.is_engaged(args.killswitch),
                            lambda: start_container(args.docker_compose, args.agents_dir,

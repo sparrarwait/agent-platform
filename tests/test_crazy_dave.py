@@ -14,8 +14,8 @@ import pytest
 import yaml
 from test_ops_agent import FakeAppliance
 
-from agent_platform import context
-from agent_platform.agents.appliance import ApplianceError
+from agent_platform import context, platformd
+from agent_platform.agents.appliance import WAITS, ApplianceError, record_patiently
 from agent_platform.agents.crazy_dave import __main__ as entry
 from agent_platform.agents.crazy_dave import ideas, jobs, sources
 from agent_platform.agents.crazy_dave.ideas import Rejected
@@ -106,7 +106,7 @@ def world():
 
 def dave(world, **config):
     return jobs.Dave(world, world.web, replace(CONFIG, **config), context.load(), ROOT / "prompts",
-                     clock=lambda: world.now, log=lambda _: None)
+                     clock=lambda: world.now, log=lambda _: None, sleep=lambda _: None)
 
 
 # --- what the agent may do -----------------------------------------------------------------------------------
@@ -393,3 +393,60 @@ def test_launchd_and_the_container_agree_that_it_runs_once_a_week():
     assert plist["ProgramArguments"][4] == "agent_platform.host.crazy_dave"
     service = yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())["services"]["crazy-dave"]
     assert service["profiles"] == ["weekly"] and service["restart"] == "no", "only the weekly job starts it"
+
+
+# --- a busy journal -------------------------------------------------------------------------------------------
+
+
+def test_a_long_run_stays_under_the_journals_limit(world):
+    """Its first run would have written 60 events in a minute, and platformd refuses the next one."""
+    clock, written = [0.0], []
+    agent = dave(world)
+    agent.sleep = lambda seconds: clock.__setitem__(0, clock[0] + seconds)
+    record = world.record
+    world.record = lambda kind, payload: (written.append(clock[0]), record(kind, payload))[1]  # the model takes no time at all
+    world.web.pages["elitetrader"] = feed(*(thread(f"t{i}.{i}", body=f"{POST.text} Way{i:03}.") for i in range(60)))
+    world.web.pages["algolia"] = json.dumps({"hits": [hit(str(i), f"Post {i}") for i in range(40)]})
+    world.said = {f"Way{i:03}": json.dumps(GOOD | {"rule": f"{RULE} {'x' * (i + 1)}"}) for i in range(60)}
+    agent.run()
+    most, window = platformd.LIMITS["events"]
+    assert len(written) > most + 20
+    assert max(sum(start <= at <= start + window for at in written) for start in written) < most
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_busy_journal_is_tried_again_and_the_waits_outlast_its_minute(world, status):
+    record, waits, failures = world.record, [], [status] * len(WAITS)
+
+    def busy(kind, payload):
+        if failures:
+            raise ApplianceError("busy", failures.pop())
+        return record(kind, payload)
+    world.record = busy
+    assert record_patiently(world, jobs.LIST, {}, waits.append) == 1
+    assert len(world.journal) == 1 and sum(waits) > platformd.LIMITS["events"][1]
+    failures[:] = [status] * 10
+    with pytest.raises(ApplianceError):
+        record_patiently(world, jobs.LIST, {}, waits.append)
+
+
+def test_a_write_the_gateway_refuses_is_not_tried_again(world):
+    def refused(kind, payload):
+        raise ApplianceError("refused", 403)
+    world.record = refused
+    with pytest.raises(ApplianceError):
+        record_patiently(world, jobs.LIST, {}, lambda _: pytest.fail("it waited"))
+
+
+def test_one_lost_connection_does_not_end_the_run(world, monkeypatch):
+    """What stopped the first run, on 23 December 2026: one write out of 53 never reached the Mac."""
+    monkeypatch.setattr(record_patiently, "__defaults__", (lambda _: None,))
+    record, failures = world.record, [503]
+
+    def once(kind, payload):
+        if failures:
+            raise ApplianceError("no connection", failures.pop())
+        return record(kind, payload)
+    world.record = once
+    dave(world).run()
+    assert len(world.kinds(jobs.LIST)) == 1 and len(world.kinds("crazy_dave.local_call")) == 4
