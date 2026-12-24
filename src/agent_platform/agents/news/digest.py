@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from agent_platform.agents.model import ModelRefused
 from agent_platform.agents.news.sources import Event, Item
@@ -173,6 +174,21 @@ def _article(item: Item, words: str, verb: str) -> str:
     return "\n".join(line for line in lines if line.strip())
 
 
+def stories(page: Page, subjects: dict[str, str]) -> list[dict[str, Any]]:
+    """Each story by itself, with an ID to rate it by. `subjects` goes by address."""
+    told: list[dict[str, Any]] = []
+    for part, chosen in (("read", page.read), ("listen", page.listen), ("aware", page.aware)):
+        told += [{"id": f"{part}-{n}", "part": part, "title": i.title, "url": i.url, "source": i.source, "kind": i.kind,
+                  "published": i.published.date().isoformat(), "minutes": i.minutes, "words": words, "subject": subjects[i.url]}
+                 for n, (i, words) in enumerate(chosen, 1)]
+    return told + [{"id": f"world-{n}", "part": "world", "words": words, "links": _links(events)}
+                   for n, (events, words) in enumerate(page.world, 1)]
+
+
+def _links(events: list[Event]) -> list[tuple[str, str]]:
+    return list(dict.fromkeys(link for event in events for link in event.links))[:3]
+
+
 def write(now: datetime, page: Page, prices: list[str], notes: list[str]) -> str:
     """Plain text, because Grafana shows it as it is."""
     minutes = sum(item.minutes for item, _ in page.read)
@@ -189,11 +205,10 @@ def write(now: datetime, page: Page, prices: list[str], notes: list[str]) -> str
     if page.aware:
         parts.append("WORTH KNOWING\n\n" + "\n\n".join(f"- {w}\n  {i.source}: {i.url}" for i, w in page.aware))
     if page.world:
-        stories = []
+        told = []
         for events, words in page.world:
-            links = list(dict.fromkeys(link for event in events for link in event.links))[:3]
-            stories.append(f"- {words}\n" + "\n".join(f"  {outlet}: {url}" for url, outlet in links))
-        parts.append("IN THE WORLD\n\n" + "\n\n".join(stories))
+            told.append(f"- {words}\n" + "\n".join(f"  {outlet}: {url}" for url, outlet in _links(events)))
+        parts.append("IN THE WORLD\n\n" + "\n\n".join(told))
     if notes:
         parts.append("ABOUT THIS DIGEST\n" + "\n".join(notes))
     return "\n\n".join(parts)

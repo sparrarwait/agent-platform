@@ -1185,15 +1185,24 @@ B240:
     - test_pages.py::test_the_pages_are_published_to_this_mac_only_and_agents_are_refused
     - test_pages.py::test_the_home_and_learning_pages_take_no_orders
     - test_pages.py::test_an_order_from_any_other_page_is_refused
-    - test_pages_gateway.py::test_a_browser_on_this_mac_can_use_both_doors
+    - test_pages_gateway.py::test_a_browser_on_this_mac_can_use_every_door
     - test_pages_gateway.py::test_envoy_passes_on_nothing_but_the_listed_requests
     - test_pages_gateway.py::test_nothing_on_another_network_gets_in
     - test_pages_gateway.py::test_the_service_has_no_way_out_and_can_write_only_its_own_folder
     - test_home.py::test_the_mac_gets_the_page_built_from_its_own_checkout
     - test_learning.py::test_the_mac_gets_the_page_built_from_its_own_checkout
 B241:
-  state: planned
-  review: Not built yet. When built, add tests that the page listens only on 127.0.0.1, refuses a request without its own sign-in or from another page, shows digest text as plain words, accepts only a story in that edition and a listed answer, that a missing or broken ratings file leaves the digest working, and that ratings never change which world events are offered.
+  state: built
+  tests:
+    - test_digest_page.py::test_a_rating_is_one_answer_to_one_story_and_nothing_else
+    - test_digest_page.py::test_the_digest_has_a_sign_in_of_its_own
+    - test_digest_page.py::test_a_rating_from_any_other_page_is_refused
+    - test_digest_page.py::test_a_digest_goes_from_the_journal_to_the_page
+    - test_digest_page.py::test_an_address_that_is_not_a_web_page_is_left_out
+    - test_digest_page.py::test_a_missing_or_broken_file_leaves_the_rest_working
+    - test_news_agent.py::test_each_story_is_kept_with_a_subject_from_the_list
+    - test_pages.py::test_the_container_is_locked_down_with_one_folder_to_write_to
+  review: The page, the buttons and the subjects are built. The scores are not, because the agreed plan starts them after about four weeks of ratings. When they are built, give the news container the ratings file read-only, and add tests that a missing or broken one leaves the digest working, that one pick comes from outside the favourites, and that ratings never change which world events are offered.
 B242:
   state: built
   tests:

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weekly digest</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/digest.js" defer></script>
+</head>
+<body>
+<main>
+<header>
+<div><h1>Weekly digest</h1><p class="soft"><a href="http://localhost:8301/">Platform home</a></p></div> <!-- never leaves this Mac. nosemgrep: html.security.plaintext-http-link.plaintext-http-link -->
+<div class="row" id="tools" hidden><label for="which">Week</label><select id="which"></select><button class="btn" id="leave" type="button">Sign out</button></div>
+</header>
+<p id="wait">Loading.</p>
+<form id="enter" hidden>
+<h2>Sign in</h2>
+<p id="how"></p>
+<input type="text" value="roadmap" autocomplete="username" hidden>
+<p><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" maxlength="200" required></p>
+<p class="wrong" id="wrong" role="alert"></p>
+<button class="btn main">Sign in</button>
+</form>
+<div id="app" class="digest" hidden></div>
+</main>
+<div id="toast" hidden role="status"><span id="tmsg"></span></div>
+</body>
+</html>

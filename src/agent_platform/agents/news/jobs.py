@@ -36,6 +36,8 @@ MAX_ITEMS, MAX_EVENTS = 40, 160
 FIRST_TRY = 6_000  # characters, near the 1,500 tokens one block may have (B116)
 EVENTS_TRY = 3_500  # the same for world events, whose names and IDs take more tokens
 DIGEST = "news.digest"
+STORIES = "news.stories"  # the same digest story by story, for the page where Chris rates it (B241)
+OTHER = "something else"
 CLAUDE = "claude-sonnet"
 NO_CLAUDE = "Claude: "  # starts the problem that says why Claude didn't choose
 
@@ -54,6 +56,7 @@ class Config:
     langchain: dict[str, int]
     reader: str
     shares: dict[str, str]
+    subjects: tuple[str, ...]
 
 
 def load_config(path: Path) -> Config:
@@ -77,7 +80,11 @@ def load_config(path: Path) -> Config:
     if not isinstance(held, dict) or len(held) > 5 or not all(
             isinstance(k, str) and re.fullmatch(r"[A-Z]{1,5}", k) and isinstance(v, str) and v for k, v in held.items()):
         raise ConfigError("shares must be up to 5 symbols, each with a name")
-    return Config(**{k: v for k, v in data.items() if k != "version"})
+    subjects = data["subjects"]
+    if not isinstance(subjects, list) or not 2 <= len(subjects) <= 20 or len(set(subjects)) != len(subjects) or not all(
+            isinstance(s, str) and re.fullmatch(r"[a-z][a-z ]{2,30}", s) for s in subjects) or OTHER in subjects:
+        raise ConfigError("subjects must be 2 to 20 different subjects in small letters")
+    return Config(**{k: v for k, v in data.items() if k not in ("version", "subjects")}, subjects=tuple(subjects))
 
 
 @dataclass
@@ -145,13 +152,24 @@ class News:
         if unread := sum(not p.startswith(NO_CLAUDE) for p in problems):
             notes.append(f"{unread} thing{'s' * (unread != 1)} couldn't be read, so something may be missing.")
         page = self.comment(picks, items, events, shown, now)
-        text = digest.write(now.astimezone(UK), page, digest.shares(self.prices, self.config.shares, now), notes)
+        prices = digest.shares(self.prices, self.config.shares, now)
+        text = digest.write(now.astimezone(UK), page, prices, notes)
         self.appliance.record(DIGEST, {
-            "text": text, "minutes": sum(i.minutes for i, _ in page.read),
+            "run": now.isoformat(), "text": text, "minutes": sum(i.minutes for i, _ in page.read),
             "read": [i.url for i, _ in page.read], "listen": [i.url for i, _ in page.listen],
             "items": len(items), "events": len(events), "dropped": [d[:120] for d in picks.dropped[:20]],
             "problems": [p[:200] for p in problems[:20]]})
+        self._record_stories(page, prices, notes, now)
         self.log(f"wrote the digest from {len(items)} items and {len(events)} events, {len(problems)} problems")
+
+    def _record_stories(self, page: digest.Page, prices: list[str], notes: list[str], now: datetime) -> None:
+        """An event of its own: with the text as well, one could be too long for the journal. The digest stands without it."""
+        subjects = {item.url: self.subject(item, now) for item, _ in (*page.read, *page.listen, *page.aware)}
+        try:
+            self.appliance.record(STORIES, {"run": now.isoformat(), "week": page.week, "prices": prices, "notes": notes,
+                                            "stories": digest.stories(page, subjects)})
+        except ApplianceError as exc:
+            self.log(f"the digest is written, but not its stories for the ratings page: {exc}")
 
     # --- gathering ---------------------------------------------------------------------------------
 
@@ -236,6 +254,15 @@ class News:
     def say_why(self, choice: Block, now: datetime) -> str:
         return self.write_locally("why", lambda: [Block("The reader", now, self.config.reader), choice],
                                   "Say what this reader would get from it.", choice.text, now)
+
+    def subject(self, item: Item, now: datetime) -> str:
+        """Which of the listed subjects an article is about. Anything but one of them counts as `OTHER`."""
+        subjects = "\n".join(self.config.subjects)
+        said = self.write_locally("subject", lambda: [Block("The subjects", now, subjects),
+                                                      Block("The article", item.published, f"{item.title}\n{self._about(item)}")],
+                                  "Which one subject is it about?", item.title, now)
+        said = said.lower().strip(" .`'\"")
+        return said if said in self.config.subjects else OTHER
 
     def tell(self, lines: str, now: datetime) -> str:
         return self.write_locally("what", lambda: [Block("World events", now, lines)], "Tell this story.", lines, now)

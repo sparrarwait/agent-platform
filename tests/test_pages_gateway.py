@@ -18,7 +18,7 @@ import yaml
 
 from agent_platform.appliance import render
 from agent_platform.identity.registry import load
-from agent_platform.pages import HOME_PORT, ROADMAP_PORT, signin
+from agent_platform.pages import DIGEST_PORT, HOME_PORT, ROADMAP_PORT, signin
 
 ROOT = Path(__file__).resolve().parent.parent
 ENVOY = yaml.safe_load((ROOT / "mac/appliance/compose.yaml").read_text())["services"]["envoy"]
@@ -54,7 +54,7 @@ def gateway(tmp_path_factory):
         pytest.skip("docker not available")
     tmp, tag = tmp_path_factory.mktemp("pages"), f"pages-test-{uuid.uuid4().hex[:8]}"
     render.write(tmp / "generated", load(), "10.20.1.10")
-    for folder in ("trust", "broker", "runtime/lib/agent_platform", "runtime/site", "sign-in", "state"):
+    for folder in ("trust", "broker", "runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest"):
         (tmp / folder).mkdir(parents=True)
     lib = tmp / "runtime/lib/agent_platform"  # as mac/ansible/roles/pages copies it
     shutil.copy(ROOT / "src/agent_platform/__init__.py", lib)
@@ -75,17 +75,17 @@ def gateway(tmp_path_factory):
         docker("run", "-d", "--name", names["service"], "--network", names["pages"], "--network-alias", "pages", *LOCKED,
                "--user", "65534", "--memory", PAGES["mem_limit"], "--memory-swap", PAGES["mem_limit"], "--pids-limit", str(PAGES["pids_limit"]),
                *(a for k, v in PAGES["environment"].items() for a in ("-e", f"{k}={v}")), "-w", "/pages", "-v", f"{tmp}/runtime:/pages:ro",
-               "-v", f"{tmp}/sign-in:/sign-in:ro", "-v", f"{tmp}/state:/state", PAGES["image"], *PAGES["command"])
+               "-v", f"{tmp}/sign-in:/sign-in:ro", "-v", f"{tmp}/state:/state", "-v", f"{tmp}/digest:/digest:ro", PAGES["image"], *PAGES["command"])
         docker("create", "--name", names["envoy"], "--network", names["egress"], *LOCKED,
                "--add-host", "host.docker.internal:host-gateway",
-               "-p", f"127.0.0.1::{ROADMAP_PORT}", "-p", f"127.0.0.1::{HOME_PORT}",
+               "-p", f"127.0.0.1::{ROADMAP_PORT}", "-p", f"127.0.0.1::{HOME_PORT}", "-p", f"127.0.0.1::{DIGEST_PORT}",
                "-v", f"{tmp}/generated/envoy.yaml:/etc/envoy/envoy.yaml:ro", "-v", f"{tmp}/generated/sds:/etc/envoy/sds:ro",
                "-v", f"{tmp}/trust:/etc/appliance/trust:ro", "-v", f"{tmp}/broker:/etc/envoy/broker:ro",
                ENVOY["image"], *ENVOY["command"])
         for net in ("agents", "pages"):
             docker("network", "connect", "--alias", "envoy", names[net], names["envoy"])
         docker("start", names["envoy"])
-        names["ports"] = {p: int(docker("port", names["envoy"], str(p)).splitlines()[0].rsplit(":", 1)[1]) for p in (ROADMAP_PORT, HOME_PORT)}
+        names["ports"] = {p: int(docker("port", names["envoy"], str(p)).splitlines()[0].rsplit(":", 1)[1]) for p in (ROADMAP_PORT, HOME_PORT, DIGEST_PORT)}
         for _ in range(60):
             try:
                 if ask(names, HOME_PORT, "GET", "/")[0] == 200:
@@ -114,7 +114,7 @@ def ask(gateway, port, method, path, body=None, host=None, **headers):
     return r.status, text, r.getheader("Set-Cookie")
 
 
-def test_a_browser_on_this_mac_can_use_both_doors(gateway):
+def test_a_browser_on_this_mac_can_use_every_door(gateway):
     assert ask(gateway, HOME_PORT, "GET", "/")[1] == "<p>home</p>"
     assert ask(gateway, HOME_PORT, "GET", "/learning")[1] == "<p>learning</p>"
     assert "roadmap.js" in ask(gateway, ROADMAP_PORT, "GET", "/")[1]
@@ -126,11 +126,14 @@ def test_a_browser_on_this_mac_can_use_both_doors(gateway):
     order = {"do": "note", "rev": seen["rev"], "on": None, "kind": "thought", "verdict": None, "text": "Kept"}
     assert ask(gateway, ROADMAP_PORT, "POST", "/api/change", order, **session)[0] == 200
     assert "Kept" in docker("exec", gateway["service"], "cat", "/state/roadmap.json")
+    assert ask(gateway, DIGEST_PORT, "GET", "/api/digest", **session)[0] == 401, "the roadmap's session is no use here"
+    status, _, cookie = ask(gateway, DIGEST_PORT, "POST", "/api/sign-in", {"password": PASSWORD})
+    assert json.loads(ask(gateway, DIGEST_PORT, "GET", "/api/digest", Cookie=cookie.split(";")[0])[1])["editions"] == []
 
 
 def test_many_tries_at_once_do_not_run_it_out_of_memory(gateway):
     with ThreadPoolExecutor(8) as many:
-        said = list(many.map(lambda _: ask(gateway, ROADMAP_PORT, "POST", "/api/sign-in", {"password": PASSWORD})[0], range(24)))
+        said = list(many.map(lambda n: ask(gateway, (ROADMAP_PORT, DIGEST_PORT)[n % 2], "POST", "/api/sign-in", {"password": PASSWORD})[0], range(24)))
     assert set(said) == {200}
     assert docker("inspect", gateway["service"], "--format", "{{.State.OOMKilled}} {{.State.Running}}") == "false true"
 
@@ -144,20 +147,20 @@ def test_envoy_passes_on_nothing_but_the_listed_requests(gateway):
 
 
 def test_nothing_on_another_network_gets_in(gateway):
-    where = [f"envoy:{ROADMAP_PORT}", f"envoy:{HOME_PORT}"]
+    where = [f"envoy:{p}" for p in (ROADMAP_PORT, HOME_PORT, DIGEST_PORT)]
     for net in ("agents", "pages"):
         out = docker("run", "--rm", "--network", gateway[net], PAGES["image"], "python", "-c", TRY, *where)
-        assert out.splitlines() == [f"envoy {ROADMAP_PORT} nothing", f"envoy {HOME_PORT} nothing"], net
+        assert out.splitlines() == [f"{w.replace(':', ' ')} nothing" for w in where], net
     # Nor another container on the gateway's own way out, which is where LiteLLM is.
     envoy = docker("inspect", gateway["envoy"], "--format", f'{{{{(index .NetworkSettings.Networks "{gateway["egress"]}").IPAddress}}}}')
     out = docker("run", "--rm", "--network", gateway["egress"], PAGES["image"], "python", "-c", TRY, *(w.replace("envoy", envoy) for w in where))
-    assert "ANSWERED" not in out and out.count("nothing") == 2
+    assert "ANSWERED" not in out and out.count("nothing") == 3
 
 
 def test_the_service_has_no_way_out_and_can_write_only_its_own_folder(gateway):
     out = docker("exec", gateway["service"], "python", "-c", TRY, "1.1.1.1:443", "example.com:80", "192.168.5.2:8000",
                  "envoy:10000", "envoy:10001", "envoy:10002", f"envoy:{render.METRICS_PORT}")
     assert "ANSWERED" not in out and out.count("nothing") == 7
-    write = "import sys\nfor p in ('/pages/x', '/sign-in/x', '/x', '/tmp/x'):\n try: open(p, 'w'); print('WROTE', p)\n except OSError: print('no')"
-    assert docker("exec", gateway["service"], "python", "-c", write).split() == ["no"] * 4
+    write = "import sys\nfor p in ('/pages/x', '/sign-in/x', '/digest/x', '/x', '/tmp/x'):\n try: open(p, 'w'); print('WROTE', p)\n except OSError: print('no')"
+    assert docker("exec", gateway["service"], "python", "-c", write).split() == ["no"] * 5
     assert docker("inspect", gateway["service"], "--format", "{{.State.OOMKilled}} {{.RestartCount}}") == "false 0"

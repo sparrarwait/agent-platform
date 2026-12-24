@@ -27,8 +27,8 @@ items:
   - id: digest-ratings
     kind: new
     name: Rate the stories in the digest
-    state: Next
-    what: Three buttons beside each story, which shape what later digests choose.
+    state: Built, waiting for its install
+    what: Three buttons beside each story in the weekly digest. After about four weeks they start to shape what it chooses.
     needs: [roadmap-app]
   - id: pipeline-security
     kind: safe

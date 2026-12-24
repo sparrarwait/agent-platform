@@ -11,7 +11,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "gateway-test.sh"
 REFUSED = [f"envoy {port} {cert} certificate: refused" for port in (10000, 10001, 10002) for cert in ("no", "forged")]
 BLOCKED = [f"direct to somewhere {n} blocked" for n in range(8)]
-NOT_FOR_AGENTS = [f"an agent opening the pages on {port}: shut" for port in (8300, 8301)]
+NOT_FOR_AGENTS = [f"an agent opening the pages on {port}: shut" for port in (8300, 8301, 8302)]
 PAGES = [f"pages to {where}: shut" for where in ("the internet", "the local model", "the front desk")]
 SWITCH = "kill switch on: True | valid request allowed: False"
 LOADED = "OPA has the installed rules and agent list: yes"

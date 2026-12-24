@@ -1,4 +1,5 @@
-# The Mac's own web pages (decisions B232, B240): the roadmap app, and the home and learning pages.
+# The Mac's own web pages (decisions B232, B240, B241): the roadmap app, the home and
+# learning pages, and the weekly digest.
 #
 # The plain, pinned Python image, with our code mounted read-only and nothing else in it. It joins
 # one network, `appliance-pages`, where Envoy is the only other thing, and that network has no way
@@ -11,7 +12,7 @@ services:
     labels:
       runtime-sha256: "${PAGES_RUNTIME_SHA:-}"  # set by the playbook, so a new page or new code recreates it
     command: [python, -s, -m, agent_platform.pages.server,
-              --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in]
+              --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in, --digest, /digest]
     user: "${PLATFORM_UID:?set by the playbook}"
     working_dir: /pages
     environment:
@@ -23,6 +24,8 @@ services:
     volumes:
       - ./runtime:/pages:ro
       - ./sign-in:/sign-in:ro
+      # Finished digests, put here by a job on the Mac (agent_platform.host.digest_page).
+      - ./digest:/digest:ro
       - ./state:/state
     networks: [pages]
     healthcheck:

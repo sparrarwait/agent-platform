@@ -1,4 +1,5 @@
-"""Signing in to the roadmap (decision B232): one password, and sessions kept in memory only.
+"""Signing in to the roadmap and the digest (decisions B232 and B241): one password, and sessions kept
+in memory only. Each door has a `SignIn` of its own, so a session at one is no use at the other.
 
     python -m agent_platform.pages.signin --out password.json     asks for a password, twice
 
@@ -25,10 +26,12 @@ N, R, P = 2**14, 8, 5  # 16 MB for each try, inside a 64 MB container
 IDLE = 12 * 3600
 MOST_SESSIONS = 20
 FREE_TRIES, LONGEST_WAIT = 5, 300
+_ONE_AT_A_TIME = threading.Lock()  # across every door, because each try takes 16 MB
 
 
 def _hash(password: str, salt: bytes) -> bytes:
-    return hashlib.scrypt(password.encode("utf-8", "surrogatepass"), salt=salt, n=N, r=R, p=P, maxmem=64 * 1024 * 1024, dklen=32)
+    with _ONE_AT_A_TIME:
+        return hashlib.scrypt(password.encode("utf-8", "surrogatepass"), salt=salt, n=N, r=R, p=P, maxmem=64 * 1024 * 1024, dklen=32)
 
 
 def make(password: str) -> str:
@@ -116,7 +119,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True)
     out = parser.parse_args().out
-    password = getpass.getpass(f"New roadmap password, {LEAST} characters or more (nothing shows as you type): ")
+    password = getpass.getpass(f"New password for the roadmap and the digest, {LEAST} characters or more (nothing shows as you type): ")
     if password != getpass.getpass("The same again: "):
         raise SystemExit("Those were different. Nothing was changed.")
     try:

@@ -16,8 +16,8 @@ inside:
     role: No other way
     text: Turn the kill switch off, type the passwords, and unlock the Mac after a power cut.
   - name: Your own pages
-    role: The roadmap, the home page and this learning area
-    text: A small web service on the Mac, in a sealed box like the agents'. The home and learning pages only show things. The roadmap takes your changes, so it asks for a password.
+    role: The roadmap, the weekly digest, the home page and this learning area
+    text: A small web service on the Mac, in a sealed box like the agents'. The home and learning pages only show things. The roadmap takes your changes and the digest takes your ratings, so they ask for a password.
 fails:
   - part: You are away
     then: The platform carries on within its limits. Anything that needs you waits, and nothing takes your silence as a yes.

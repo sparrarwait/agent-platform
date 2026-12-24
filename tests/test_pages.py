@@ -331,7 +331,7 @@ def test_a_strange_request_gets_a_plain_no(doors, body, headers, status):
 
 def test_the_roadmap_page_works_under_a_policy_that_refuses_inline_script():
     script = (server.WEB / "roadmap.js").read_text()
-    assert "unsafe" not in server.ROADMAP_POLICY
+    assert "unsafe" not in server.PAGE_POLICY
     page = (server.WEB / "roadmap.html").read_text()
     assert "<script>" not in page and not re.search(r"\son\w+=|\sstyle=|<style", page), "the policy refuses inline script and style"
     assert not re.search(r"\bstyle=\"|eval\(|https?://", script)
@@ -345,6 +345,7 @@ def test_the_container_is_locked_down_with_one_folder_to_write_to():
     assert SERVICE["read_only"] is True and SERVICE["cap_drop"] == ["ALL"]
     assert SERVICE["security_opt"] == ["no-new-privileges:true"] and SERVICE["mem_limit"] == "64m"
     assert [v for v in SERVICE["volumes"] if not v.endswith(":ro")] == ["./state:/state"]
+    assert "./digest:/digest:ro" in SERVICE["volumes"]
     assert "ports" not in SERVICE and "extra_hosts" not in SERVICE and SERVICE["user"].startswith("${PLATFORM_UID")
 
 
@@ -375,8 +376,8 @@ def test_the_pages_are_published_to_this_mac_only_and_agents_are_refused():
 def test_the_playbook_starts_it_with_pages_it_has_built_and_backs_up_what_chris_writes():
     ansible = ROOT / "mac/ansible"
     mac = yaml.safe_load((ansible / "group_vars/all.yml").read_text())
-    [kept] = mac["backup_when_there"]
-    assert kept == "{{ pages_dir }}/state/roadmap.json" and mac["pages_dir"].endswith("/data/pages")
+    assert mac["backup_when_there"] == ["{{ pages_dir }}/state/roadmap.json", "{{ pages_dir }}/state/ratings.json"]
+    assert mac["pages_dir"].endswith("/data/pages")
     assert "--if-there" in (ansible / "roles/backup/templates/backup.plist.j2").read_text()
     roles = yaml.safe_load((ansible / "site.yml").read_text())[0]["roles"]
     assert roles.index("appliance") < roles.index("pages") < roles.index("home")

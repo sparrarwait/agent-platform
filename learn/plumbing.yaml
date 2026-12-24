@@ -47,7 +47,6 @@ groups:
       B229: The steps it must pass before it may act
       B233: What the roadmap app may ask Claude, and why it never starts a build
       B234: How your answers in the roadmap app teach us about the Mac's model
-      B241: How your ratings will shape the weekly digest
   - why: They are about keeping track of things, and not about how the platform works.
     items:
       B16: Where account recovery codes are kept

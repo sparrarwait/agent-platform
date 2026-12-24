@@ -27,10 +27,11 @@ services:
       - "host.docker.internal:host-gateway"
     networks: [agents, control, egress, metrics, pages]
     ports:
-      # The Mac's own pages (B240): the roadmap, then the home and learning pages. Envoy refuses
+      # The Mac's own pages (B240): the roadmap, the home and learning pages, then the digest. Envoy refuses
       # everyone else on these ports, agents included.
       - "127.0.0.1:8300:8300"
       - "127.0.0.1:8301:8301"
+      - "127.0.0.1:8302:8302"
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]

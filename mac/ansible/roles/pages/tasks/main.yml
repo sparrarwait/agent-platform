@@ -1,5 +1,5 @@
-# The Mac's own web pages (decisions B232, B240): the roadmap app on port 8300, and the home and
-# learning pages on 8301. One small container behind Envoy, with no way out. The kill switch
+# The Mac's own web pages (decisions B232, B240, B241): the roadmap app on port 8300, the home
+# and learning pages on 8301, and the weekly digest on 8302. One small container behind Envoy, with no way out. The kill switch
 # doesn't stop it, because it isn't an agent and the incident plan is one of its links.
 
 - name: Create the pages' directories
@@ -15,6 +15,7 @@
     - { path: runtime/lib/agent_platform, mode: "0755" }
     - { path: runtime/site, mode: "0755" }
     - { path: state, mode: "0700" } # what Chris writes. It is on no other machine but the backup
+    - { path: digest, mode: "0700" } # finished digests, for the page to show
     - { path: sign-in, mode: "0700" } # scripts/roadmap-password.sh puts the password's hash here
   become: true
 
@@ -80,6 +81,14 @@
   ansible.builtin.command: "id -u {{ platform_user }}"
   register: pages_uid
   changed_when: false
+
+- name: Put each finished digest where its page reads it (B241)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: digest-page
+    daemon_template: "{{ playbook_dir }}/roles/pages/templates/digest-page.plist.j2"
 
 - name: Start the pages
   ansible.builtin.command:
