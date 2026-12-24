@@ -505,11 +505,12 @@ groups:
             Days left {{ $value | printf "%.0f" }}. The flaws are named in /var/log/agent-platform/patching.log.
 
       - alert: SecurityFixLate
-        # macOS and Ubuntu install their own. After 7 days of waiting, that isn't working.
+        # macOS and Ubuntu install their own. After 7 days of waiting, that isn't working. The watchman
+        # doesn't restart itself, so a restart that has waited as long needs someone to plan it.
         expr: |
           (platform_patching_due_timestamp_seconds - time()) / 86400 < 0
           or
-          (platform_patching_due_timestamp_seconds{severity="itself"} - time()) / 86400 < 7
+          (platform_patching_due_timestamp_seconds{severity=~"itself|restart"} - time()) / 86400 < 7
         labels:
           tier: urgent
           decision: B236
@@ -517,8 +518,9 @@ groups:
           summary: "Security update overdue: {{ $labels.program }}"
           description: >-
             {{ $labels.program }} still needs {{ $labels.to }}.
-            {{ if eq $labels.part "macos" }}It should have installed itself. Open System Settings, General, Software Update.
-            {{- else if eq $labels.part "watchman" }}It should have happened by itself. Ask Claude how to restart or update the watchman.
+            {{ if eq $labels.severity "restart" }}The updates are installed but only work after it, and the watchman never restarts itself. Ask Claude to plan one.
+            {{- else if eq $labels.part "macos" }}It should have installed itself. Open System Settings, General, Software Update.
+            {{- else if eq $labels.part "watchman" }}It should have happened by itself. Ask Claude how to update the watchman.
             {{- else }}The 14 days are over. Ask Claude where it has got to.{{ end }}
 
       - alert: NewFlawsNoted

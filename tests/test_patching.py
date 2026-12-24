@@ -242,23 +242,42 @@ def test_macos_reports_its_own_updates_and_not_a_new_major_version():
             mac(listing, code=code)
 
 
-@pytest.mark.parametrize(("stuck", "restart", "names"), [
-    (0, 0, ["Ubuntu"]), (3, 0, ["Ubuntu"]), (0, 1, ["Ubuntu", "Ubuntu restart"])])
-def test_the_watchman_is_judged_on_updates_that_do_not_go_away(stuck, restart, names):
+def watchman(**figures):
+    """What Prometheus answers, by the start of the query. A figure that is None isn't there at all."""
     def fetch(url):
         query = url.partition("query=")[2]
-        rows = ([({}, stuck)] if query.startswith("min_over_time") else [({}, restart)] if query.startswith("node_reboot")
-                else [({"origin": "Ubuntu:24.04/noble-security"}, 2)])
-        return {"data": {"result": [{"metric": m, "value": [0, str(v)]} for m, v in rows]}}, {}
+        value = next((v for name, v in figures.items() if query.startswith(name)), None)
+        return {"data": {"result": [] if value is None else [{"metric": {}, "value": [0, str(value)]}]}}, {}
 
-    found = p.check_watchman(fetch)
+    return p.check_watchman(fetch, now=NOW.timestamp)
+
+
+FRESH = {"apt_package_cache_timestamp_seconds": NOW.timestamp() - 3600, "node_reboot_required": 0, "min_over_time": 0}
+
+
+@pytest.mark.parametrize(("figures", "names", "serious"), [
+    ({}, ["Ubuntu"], False),  # nothing waiting: Ubuntu's script then leaves the count out
+    ({"apt_upgrades_pending": 2}, ["Ubuntu"], False),
+    ({"apt_upgrades_pending": 3, "min_over_time": 3}, ["Ubuntu"], True),
+    ({"node_reboot_required": 1}, ["Ubuntu", "The watchman"], False)])
+def test_the_watchman_is_judged_on_updates_that_do_not_go_away(figures, names, serious):
+    found = watchman(**FRESH | figures)
     assert [x.name for x in found] == names
-    assert bool(found[0].serious) is bool(stuck)
+    assert bool(found[0].serious) is serious
 
 
-def test_a_watchman_that_says_nothing_is_not_up_to_date():
+@pytest.mark.parametrize("figures", [
+    {"node_reboot_required": None}, {"apt_package_cache_timestamp_seconds": None},
+    {"apt_package_cache_timestamp_seconds": NOW.timestamp() - 4 * 86400}])
+def test_a_watchman_that_says_nothing_or_has_an_old_list_is_not_up_to_date(figures):
     with pytest.raises(p.CheckError):
-        p.check_watchman(lambda url: ({"data": {"result": []}}, {}))
+        watchman(**FRESH | figures)
+
+
+def test_a_waiting_restart_is_not_said_to_happen_by_itself():
+    [_, restart] = watchman(**FRESH | {"node_reboot_required": 1})
+    text = render(p.gauges(p.summarise({"watchman": [restart]}, {}, [], NOW), NOW))
+    assert 'severity="restart",to="a restart"' in text and 'severity="itself"' not in text
 
 
 def test_homebrew_names_what_can_be_updated_and_looks_inside_the_model_server(tmp_path):

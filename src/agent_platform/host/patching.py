@@ -48,6 +48,7 @@ FILE = "patching.prom"
 PARTS = ("packages", "images", "macos", "watchman", "software")
 HIGH, CRITICAL = 7.0, 9.0
 DAYS = 14
+LIST_DAYS = 3  # the watchman fetches its list of updates daily
 LONGEST_EXCEPTION = timedelta(days=90)
 MOST_IDS = 40  # of one program's flaws, in the journal. The count is always whole.
 PLATFORM = "linux/arm64"
@@ -406,11 +407,15 @@ def prometheus(query: str, fetch: Fetch = fetch) -> list[tuple[dict[str, str], f
     return [(r["metric"], float(r["value"][1])) for r in answer["data"]["result"]]
 
 
-def check_watchman(fetch: Fetch = fetch) -> list[Program]:
-    pending = prometheus('apt_upgrades_pending{job="watchman"}', fetch)
+def check_watchman(fetch: Fetch = fetch, now: Callable[[], float] = time.time) -> list[Program]:
     restart = prometheus('node_reboot_required{job="watchman"}', fetch)
-    if not pending or not restart:
+    listed = prometheus('apt_package_cache_timestamp_seconds{job="watchman"}', fetch)
+    if not restart or not listed:
         raise CheckError("the watchman doesn't report its waiting updates")
+    if now() - listed[0][1] > LIST_DAYS * 86400:
+        raise CheckError(f"the watchman hasn't fetched Ubuntu's list of updates for {LIST_DAYS} days")
+    # Ubuntu's script leaves this out when nothing is waiting, so with a recent list, none means zero.
+    pending = prometheus('apt_upgrades_pending{job="watchman"}', fetch)
     # Ubuntu installs them once a day, so there is often one waiting. Only a day with no moment at
     # nothing waiting means that it isn't working.
     stuck = prometheus('min_over_time((sum(apt_upgrades_pending{job="watchman", origin=~".*security.*"}) '
@@ -421,8 +426,8 @@ def check_watchman(fetch: Fetch = fetch) -> list[Program]:
         out[0] = Program("watchman", "Ubuntu", "installed", to="its security updates", serious={"updates": HIGH},
                          fixed=["updates"], other=out[0].other, updates_itself=True)
     if restart[0][1]:
-        out.append(Program("watchman", "Ubuntu restart", "running", to="a restart", serious={"restart": HIGH},
-                           fixed=["restart"], updates_itself=True))
+        out.append(Program("watchman", "The watchman", "running", to="a restart", serious={"restart": HIGH},
+                           fixed=["restart"]))
     return out
 
 
@@ -534,6 +539,8 @@ def due(row: dict[str, Any]) -> datetime | None:
 def severity(row: dict[str, Any]) -> str:
     if row["updates_itself"]:
         return "itself"
+    if row["to"] == "a restart":  # its updates are in, but nothing restarts the watchman without a yes
+        return "restart"
     return "critical" if row["worst"] >= CRITICAL else "high"
 
 

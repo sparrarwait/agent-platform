@@ -599,7 +599,7 @@
     {
       "type": "table",
       "title": "Security updates waiting",
-      "description": "Software with a serious known flaw and a newer version without it, from the nightly check (B231). An empty table means that nothing is waiting. 'itself' means that it installs its own updates.",
+      "description": "Software with a serious known flaw and a newer version without it, from the nightly check (B231). An empty table means that nothing is waiting. 'itself' means that it installs its own updates. 'restart' means that the watchman needs a restart, which it never does without your yes.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
