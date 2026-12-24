@@ -398,8 +398,8 @@ def test_a_whole_night_reaches_the_journal_and_prometheus(tmp_path, monkeypatch,
 
 def test_the_mac_and_github_use_the_same_scanner():
     held = yaml.safe_load((MAC / "ansible/group_vars/all.yml").read_text())
-    workflow = (ROOT / ".github/workflows/security.yml").read_text()
-    assert re.search(r"osv-scanner-action@\w+ # v(\S+)", workflow)[1] == held["osv_scanner_version"]
+    tools = (ROOT / "scripts/install-ci-tools.sh").read_text()
+    assert re.search(r'OSV_VERSION="(\S+)"', tools)[1] == held["osv_scanner_version"]
     assert re.fullmatch(r"[0-9a-f]{64}", held["osv_scanner_sha256"])
 
 

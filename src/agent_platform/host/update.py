@@ -51,8 +51,12 @@ BREW = "/opt/homebrew/bin/brew"
 FLAWED = "http://127.0.0.1:9090/api/v1/query?query=platform_patching_due_timestamp_seconds%7Bpart%3D%22software%22%7D"
 QUIET_MINUTES = 45  # no timed job may be due this soon
 
-# The checks GitHub insists on before a merge (infra/github), plus the OpenTofu one.
-REQUIRED = frozenset({"test", "gitleaks (full history)", "semgrep", "opentofu (fmt, validate)"})
+# The checks GitHub insists on before a merge (infra/github, B246).
+REQUIRED = frozenset({
+    "test", "opentofu (fmt, validate)", "gitleaks (full history)", "workflow lint (actionlint, zizmor)", "semgrep",
+    "known flaws (packages, images)", "trivy (filesystem and misconfiguration)", "zap (our own web pages)",
+    "analyse (python)", "analyse (actions)",
+})
 
 # What the locks are made of. A change to any of these is pointed out in the list.
 LOCKS = (

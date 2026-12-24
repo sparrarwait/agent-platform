@@ -1211,3 +1211,29 @@ B242:
     - test_appliance.py::test_every_tunnel_passes_a_gate_that_asks_the_kill_switch
     - test_gateway_script.py::test_anything_else_fails
   review: Marked deployed once scripts/gateway-test.sh says on the Mac that both gates are shut while the switch is on.
+B245:
+  state: built
+  tests:
+    - test_merge_check.py::test_an_update_that_adds_a_serious_flaw_is_refused
+    - test_merge_check.py::test_an_image_we_already_run_never_blocks_a_change
+    - test_merge_check.py::test_a_new_image_is_refused_only_for_what_a_newer_release_fixes
+    - test_merge_check.py::test_an_image_that_cannot_be_checked_is_refused
+    - test_merge_check.py::test_a_new_flaw_in_a_package_is_refused_even_without_a_score
+    - test_merge_check.py::test_every_package_list_and_image_is_looked_at
+    - test_patching.py::test_the_mac_and_github_use_the_same_scanner
+B246:
+  state: built
+  tests:
+    - test_merge_check.py::test_every_check_on_a_pull_request_is_compulsory
+    - test_merge_check.py::test_no_compulsory_check_can_be_skipped
+  review: Marked deployed once Chris has applied infra/github and GitHub's own list of the rule shows every check.
+B247:
+  state: built
+  tests:
+    - test_merge_check.py::test_zap_is_sent_to_every_address_of_every_page
+    - test_merge_check.py::test_zap_stops_a_medium_risk_and_an_accepted_one_covers_one_field_only
+  review: On 24 December 2026 a page broken on purpose, one that repeated what it was sent, was refused. ZAP's version is bumped by hand.
+B248:
+  state: planned
+  tests: [test_merge_check.py::test_sonarqube_cloud_is_given_no_key]
+  review: Waits for Chris to sign up. Then check that its app sees this repository only, and look at the first results. After a few weeks, decide whether its verdict should stop a merge.

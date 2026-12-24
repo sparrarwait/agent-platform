@@ -13,5 +13,16 @@ variable "repository" {
 variable "required_checks" {
   description = "CI job names that must pass before anything merges to main."
   type        = list(string)
-  default     = ["test", "gitleaks (full history)", "semgrep"]
+  default = [
+    "test",
+    "opentofu (fmt, validate)",
+    "gitleaks (full history)",
+    "workflow lint (actionlint, zizmor)",
+    "semgrep",
+    "known flaws (packages, images)",
+    "trivy (filesystem and misconfiguration)",
+    "zap (our own web pages)",
+    "analyse (python)",
+    "analyse (actions)",
+  ]
 }
