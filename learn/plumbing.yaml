@@ -35,6 +35,9 @@ groups:
       B237: How a flaw that doesn't matter here is set aside for a while
       B238: How the installer updates the Mac's other software
       B239: How the gateway counts what Claude costs without a database
+      B245: Which known flaws stop a change, and which are left to the nightly check
+      B246: Which checks a change must pass
+      B247: How our own web pages are attacked before a change to them is accepted
   - why: They are agreed but not built, and will be explained when they are.
     items:
       B121: One calendar of market days for every agent
@@ -47,6 +50,7 @@ groups:
       B229: The steps it must pass before it may act
       B233: What the roadmap app may ask Claude, and why it never starts a build
       B234: How your answers in the roadmap app teach us about the Mac's model
+      B248: A second opinion on how well the code is written
   - why: They are about keeping track of things, and not about how the platform works.
     items:
       B16: Where account recovery codes are kept

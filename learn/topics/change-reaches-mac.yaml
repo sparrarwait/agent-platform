@@ -39,7 +39,7 @@ steps:
     text: It goes to GitHub as a pull request, which shows the exact lines that would change. Nothing has happened yet.
   - name: The tests run
     decision: B12
-    text: They check the rules of the platform. Separate scanners look for passwords left in by mistake and for software with known faults.
+    text: They check the rules of the platform. Separate scanners look for passwords left in by mistake and for software with known faults. If our own web pages changed, another tool attacks them. Every check has to pass.
   - name: It is merged
     decision: B154
     text: If everything passes and nothing live changes, Claude merges it without asking. If there is a clash, or a decision you haven't made, it stops and asks.

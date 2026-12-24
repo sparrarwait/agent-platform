@@ -5,6 +5,12 @@ secret scanning and push protection, Dependabot security updates, and the
 `protect-main` ruleset. Changing a setting means changing this code in a pull
 request, not clicking in the web UI.
 
+## What must pass before a merge
+
+`required_checks` in `variables.tf` names every job that runs on a pull request (B246). Add a job's
+name here in the pull request that adds the job; a test compares the two. Apply it only after that
+pull request has merged, or every other one will wait for a check that doesn't exist yet.
+
 ## Apply (from your own machine)
 
 ```sh

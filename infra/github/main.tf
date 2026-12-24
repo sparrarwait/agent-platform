@@ -85,6 +85,15 @@ resource "github_repository_ruleset" "protect_main" {
         }
       }
     }
+
+    # CodeQL's own job passes whatever it finds, so this is what stops a merge (B246).
+    required_code_scanning {
+      required_code_scanning_tool {
+        tool                      = "CodeQL"
+        alerts_threshold          = "errors"
+        security_alerts_threshold = "medium_or_higher"
+      }
+    }
   }
 }
 

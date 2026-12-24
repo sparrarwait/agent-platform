@@ -54,18 +54,51 @@ jobs:
       - run: semgrep scan --config p/default --config p/secrets --error --metrics off
 
   dependencies:
-    name: osv-scanner
+    name: known flaws (packages, images)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+          fetch-depth: 2 # so the change can be compared with what was there before (B245)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          scan-args: |-
-            --recursive
-            ./
+          python-version: "3.12"
+      - run: ./scripts/install-ci-tools.sh
+      - run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+      # A pull request answers for what it brings in. The nightly run lists everything.
+      - name: OSV-Scanner
+        env:
+          WHICH: ${{ github.event_name == 'schedule' && '--all' || '--base=HEAD^1' }}
+        run: PYTHONPATH=src python -m agent_platform.merge_check "$WHICH"
+
+  pages:
+    name: zap (our own web pages)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # so it can tell whether the pages changed
+      - id: changed
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ] && git diff --quiet HEAD^1 HEAD -- src/agent_platform/pages \
+            src/agent_platform/home src/agent_platform/learning mac/pages scripts/zap-pages.py .github/workflows/security.yml; then
+            echo "the pages haven't changed"
+          else
+            echo "pages=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.changed.outputs.pages
+        with:
+          python-version: "3.12"
+      - if: steps.changed.outputs.pages
+        run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+      - name: Attack them with OWASP ZAP
+        if: steps.changed.outputs.pages
+        run: PYTHONPATH=src python scripts/zap-pages.py
 
   config:
     name: trivy (filesystem and misconfiguration)
@@ -79,6 +112,7 @@ jobs:
         with:
           scan-type: fs
           scan-ref: .
-          scanners: vuln,misconfig,secret
+          # Known flaws only at night: one published today would block changes that have nothing to do with it.
+          scanners: ${{ github.event_name == 'schedule' && 'vuln,misconfig,secret' || 'misconfig,secret' }}
           severity: MEDIUM,HIGH,CRITICAL
           exit-code: "1"

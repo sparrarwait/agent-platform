@@ -17,7 +17,7 @@ WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 
 def test_b12_every_free_scanner_still_runs_in_ci():
     text = "\n".join(p.read_text() for p in WORKFLOWS)
-    expected = ["gitleaks", "semgrep", "osv-scanner", "trivy", "zizmor", "actionlint", "scorecard"]
+    expected = ["gitleaks", "semgrep", "osv-scanner", "trivy", "zizmor", "actionlint", "scorecard", "codeql"]
     missing = [tool for tool in expected if tool not in text.lower()]
     assert not missing, f"B12: scanners no longer run in CI: {missing}"
 

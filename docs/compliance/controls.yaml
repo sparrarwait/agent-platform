@@ -292,7 +292,7 @@ controls:
   - id: SSDF:PO.4
     title: Define and use criteria for software security checks
     status: met
-    decisions: [B12, B62]
+    decisions: [B12, B62, B246]
     note: Every scanner fails the build on findings; enforcement.yaml defines the pass criteria per decision.
   - id: SSDF:PO.5
     title: Implement and maintain secure environments for software development
@@ -339,7 +339,7 @@ controls:
   - id: SSDF:PW.7
     title: Review and/or analyse human-readable code to identify vulnerabilities
     status: met
-    decisions: [B12]
+    decisions: [B12, B246]
     note: CodeQL and Semgrep on every pull request; Chris reviews every PR.
   - id: SSDF:PW.8
     title: Test executable code to identify vulnerabilities and verify compliance

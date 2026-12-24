@@ -227,10 +227,10 @@ def test_only_a_commit_whose_tests_passed_is_offered(go, tmp_path, change, why):
 
 def test_other_failed_checks_are_mentioned(go, tmp_path):
     mac = Mac(tmp_path)
-    mac.checks = [*GREEN, GREEN[0] | {"name": "osv-scanner", "conclusion": "failure"}]
+    mac.checks = [*GREEN, GREEN[0] | {"name": "scorecard", "conclusion": "failure"}]
     result, said = go(mac, list_only=True)
     assert result == 0
-    assert "osv-scanner" in said
+    assert "scorecard" in said
     assert not mac.order(*STEPS)
 
 
@@ -372,8 +372,8 @@ def test_the_paths_and_checks_it_names_are_real():
     rules = "".join(p.read_text() for p in (ROOT / "infra/github").glob("*.tf"))
     jobs = {job.get("name", key) for path in (ROOT / ".github/workflows").glob("*.yml")
             for key, job in yaml.safe_load(path.read_text())["jobs"].items()}
-    assert jobs >= u.REQUIRED
-    assert all(f'"{name}"' in rules for name in u.REQUIRED - {"opentofu (fmt, validate)"})
+    assert jobs >= {re.sub(r"^analyse \(.*", "analyse", name) for name in u.REQUIRED}  # one job for each language
+    assert all(f'"{name}"' in rules for name in u.REQUIRED)
 
 
 # --- waiting for a gap ------------------------------------------------------------------------

@@ -16,9 +16,11 @@ Follow [the incident plan](docs/incident-plan.md). For a credential:
 ## Controls in this repository
 
 - Secret scanning: gitleaks in pre-commit and CI, plus GitHub secret scanning and push protection.
-- Static analysis: CodeQL and Semgrep.
-- Dependencies: Dependabot, OSV-Scanner. The Mac also checks what it runs every night, and serious flaws are fixed within 14 days (B231).
+- Every check on a pull request is compulsory (B246).
+- Static analysis: CodeQL and Semgrep. SonarQube Cloud adds advice on code quality (B248).
+- Dependencies: Dependabot, OSV-Scanner. A pull request can't bring in a package or container image with a known flaw it could avoid (B245). The Mac also checks what it runs every night, and serious flaws are fixed within 14 days (B231).
 - Configuration: Trivy (infrastructure as code, containers), zizmor and actionlint (workflows).
+- Our own web pages: attacked with OWASP ZAP whenever they change (B247).
 - Supply chain: actions pinned to commit SHAs (enforced by a test), OpenSSF Scorecard.
 - A canary test proves the secret scanner still fires.
 - Threats: [the threat model](docs/threat-model.md), and a card for each agent that CI checks before it can go live.
