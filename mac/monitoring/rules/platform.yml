@@ -313,19 +313,6 @@ groups:
             Oracle stops a free database after 7 days without a connection, and may delete it
             90 days later. The reason is in /var/log/agent-platform/reporting-check.log.
 
-      - alert: SweepsUnread
-        # The other readings can stay fresh while this one fails, and the dashboard then shows old progress.
-        expr: max(platform_reporting_use_timestamp_seconds) - max(platform_sweeps_read_timestamp_seconds) > 3600
-        for: 10m
-        labels:
-          tier: digest
-          decision: B145
-        annotations:
-          summary: The strategy tests' progress has not been read for an hour
-          description: >-
-            The database answers, but not this question, so the dashboard shows old progress. The tests
-            may still be running. The reason is in /var/log/agent-platform/reporting-check.log.
-
       - alert: PricesNotFetched
         expr: time() - platform_prices_last_run_timestamp_seconds > 3 * 86400
         for: 10m
