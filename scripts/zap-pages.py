@@ -43,6 +43,8 @@ ACCEPTED = {
         "else's words. Their scripts are allowed one by one.",
     ("6-5", ROADMAP_PORT, "verdict", "change"):
         "ZAP tries the last word of the address, /api/change, as a file name. \"change\" is also a review's verdict.",
+    # Plain HTTP on purpose: it never leaves the Mac (B240). ZAP raises this on some machines and not others.
+    **{("10106", port, "", ""): "The pages are plain HTTP inside one Mac." for port, _ in DOORS.values()},
 }
 
 ITEMS = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())["items"]
@@ -148,7 +150,7 @@ def judge(report: dict[str, Any]) -> tuple[list[str], list[str]]:
             risk, found = int(alert["riskcode"]), {}
             for i in alert["instances"]:
                 why = ACCEPTED.get((alert["alertRef"], port, i.get("param", ""), i.get("attack", "")))
-                tried = f" ({i['param']} = {i['attack']!r})" if i.get("attack") else ""
+                tried = f" ({i.get('param')} = {i.get('attack')!r})" if i.get("param") or i.get("attack") else ""
                 found.setdefault(why, set()).add(f"{i['method']} {i['uri']}{tried}")
             for why, places in found.items():
                 line = f"{NAMES[risk]}: {alert['alert']} ({alert['alertRef']}) at {', '.join(sorted(places)[:3])}"
