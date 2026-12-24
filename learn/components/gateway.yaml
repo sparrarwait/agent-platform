@@ -17,7 +17,7 @@ inside:
     text: Holds the rules and answers yes or no. It has no connection to the internet or to the agents, only to the guard and the kill switch.
   - name: The kill switch reader
     role: The big red button
-    text: A tiny program that answers one question, which is whether the switch is on right now. The rule keeper asks it for every single request.
+    text: A tiny program that answers one question, which is whether the switch is on right now. The rule keeper asks it for every single request, and the guard asks it every second about connections that are already open.
   - name: LiteLLM
     role: The switchboard for models
     text: Sends a question to the local model or to Claude, adds the paid key, and counts the money. It stops at ${cap} a month.
@@ -30,7 +30,7 @@ fails:
   - part: The rule keeper stops
     then: Envoy gets no answer, so it refuses everything.
   - part: The kill switch can't be read
-    then: It counts as on, so everything is refused.
+    then: It counts as on, so everything is refused and open connections are closed.
   - part: LiteLLM stops
     then: Agents can't ask any model. `ops` can still read, record and send notes, so you get the facts without the explanation.
   - part: Monitoring stops
@@ -66,7 +66,7 @@ decisions:
     otherwise: Today the connection to Trading 212 is sealed, so the gateway knows where it goes but not what is in it. That is fine for reading with practice money. It wouldn't be enough for orders.
   - id: B151
     question: How quickly must the kill switch work?
-    chose: At once. The rule keeper looks at the switch again for every single request.
+    chose: At once for anything new. The rule keeper looks at the switch again for every single request.
     gave_up: A little speed on each request.
     otherwise: Remembering the last answer would be faster, and might go on saying "off" after you had pressed the button.
 what_if:
