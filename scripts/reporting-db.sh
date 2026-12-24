@@ -6,7 +6,7 @@
 #   ./scripts/reporting-db.sh reader   make the read-only login, or give it a new password
 #   ./scripts/reporting-db.sh views    update what that login may see (needs the login first)
 #   ./scripts/reporting-db.sh prices   create the price tables, their loader and the sweeps, then do `views`
-#   ./scripts/reporting-db.sh app      do `views`, then install or update the reporting app
+#   ./scripts/reporting-db.sh app      do `views` and the sweeps' views, then install or update the reporting app
 #   ./scripts/reporting-db.sh check    read as that login, and prove it can do nothing else
 #
 # Run it from your admin account after `oci session authenticate`. All but `check` change the
@@ -126,13 +126,17 @@ case "$command" in
     # Together, so ADMIN's password is typed once.
     if [ "$command" = prices ]; then
       sweeps=$(<"$root/infra/oci/reporting/sweeps.sql")
+      sweep_views=$(<"$root/infra/oci/reporting/sweep-views.sql")
+      sweeps=${sweeps//__SWEEP_VIEWS__/"$sweep_views"}
       sql+=$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'${sweeps//__QUESTIONS_URI__/$feed/questions/}
     elif [ "$command" = app ]; then
       workspace=$(<"$root/infra/oci/reporting/workspace.sql")
       quote="'"
       app_password=${app_password//$quote/$quote$quote}
       # `set define off` first: without it an & in the app or the password would be read as a variable.
-      sql="set define off"$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'$sql$'\n'
+      app_sql=$sql
+      sql="set define off"$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'
+      sql+=$(<"$root/infra/oci/reporting/sweep-views.sql")$'\n'$app_sql$'\n'
       sql+=${workspace//__APP_PASSWORD__/"$app_password"}$'\n'$(<"$root/infra/oci/reporting/app-pages.sql")
     fi ;;
   reader)
