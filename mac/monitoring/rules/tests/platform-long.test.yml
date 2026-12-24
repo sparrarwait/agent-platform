@@ -463,3 +463,66 @@ tests:
             exp_annotations:
               summary: "Not checked for known flaws for 2 days: software"
               description: The nightly check couldn't finish this part. The reason is in /var/log/agent-platform/patching.log.
+
+  # --- B253: measurements that stop -------------------------------------------------------
+  - name: a part that stops being measured is a digest item, and the others are not
+    interval: 5m
+    input_series:
+      - series: 'platform_telemetry_sampled_timestamp_seconds{job="mac", part="graphics"}'
+        values: '0x60'
+      - series: 'platform_telemetry_sampled_timestamp_seconds{job="mac", part="containers"}'
+        values: '0+300x60'
+      - series: 'platform_telemetry_day_last_success_timestamp_seconds{job="mac"}'
+        values: '0x60'
+      - series: 'up{job="loki", instance="loki:3100"}'
+        values: '1x60'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: TelemetryMissing
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: TelemetryMissing
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B253, part: graphics, what: graphics}
+            exp_annotations:
+              summary: "Not being measured: graphics"
+              description: The platform still runs, but the record of what it used has a gap. The reason is in /var/log/agent-platform/telemetry.log or telemetry-day.log, or in Loki's own container log.
+
+  - name: a missed daily summary and a dead Loki are digest items
+    interval: 5m
+    input_series:
+      - series: 'platform_telemetry_sampled_timestamp_seconds{job="mac", part="graphics"}'
+        values: '0+300x480'
+      - series: 'platform_telemetry_day_last_success_timestamp_seconds{job="mac"}'
+        values: '0x480'
+      - series: 'up{job="loki", instance="loki:3100"}'
+        values: '1x400 0x80'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: TelemetryMissing
+        exp_alerts: []
+      - eval_time: 38h
+        alertname: TelemetryMissing
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B253, what: daily summary}
+            exp_annotations:
+              summary: "Not being measured: daily summary"
+              description: The platform still runs, but the record of what it used has a gap. The reason is in /var/log/agent-platform/telemetry.log or telemetry-day.log, or in Loki's own container log.
+          - exp_labels: {tier: digest, decision: B253, what: "Loki, which keeps the logs"}
+            exp_annotations:
+              summary: "Not being measured: Loki, which keeps the logs"
+              description: The platform still runs, but the record of what it used has a gap. The reason is in /var/log/agent-platform/telemetry.log or telemetry-day.log, or in Loki's own container log.
+
+  - name: a daily summary that has never worked is a digest item
+    interval: 5m
+    input_series:
+      - series: 'platform_telemetry_sampled_timestamp_seconds{job="mac", part="graphics"}'
+        values: '0+300x60'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: TelemetryMissing
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B253, what: daily summary}
+            exp_annotations:
+              summary: "Not being measured: daily summary"
+              description: The platform still runs, but the record of what it used has a gap. The reason is in /var/log/agent-platform/telemetry.log or telemetry-day.log, or in Loki's own container log.

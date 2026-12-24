@@ -26,6 +26,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from agent_platform.host import runs
+
 PLATFORM_USER = "platform"
 PLATFORM_GROUP = "agent-platform"  # the platform user's readers group (B27)
 PLATFORM_HOME = f"/Users/{PLATFORM_USER}"
@@ -340,4 +342,4 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("attest", main))

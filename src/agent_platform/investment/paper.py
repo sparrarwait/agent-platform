@@ -38,7 +38,7 @@ from typing import Any
 
 from agent_platform import tax_check
 from agent_platform.appliance import killswitch
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 from agent_platform.identity import registry
 from agent_platform.journal import Journal
 from agent_platform.reporting import check as database
@@ -379,4 +379,4 @@ def main(argv: list[str] | None = None, ask: Callable[[Path], bytes] = ask_datab
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("paper", main))

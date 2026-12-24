@@ -40,7 +40,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from agent_platform.analytics.snapshot import snapshot
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 from agent_platform.journal import Journal, JournalError
 
 BUCKET = "platform-backups"
@@ -245,4 +245,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("backup", main))

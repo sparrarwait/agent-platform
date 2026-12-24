@@ -213,7 +213,7 @@ B156:
 B157:
   state: deployed
   tests:
-    - test_appliance.py::test_every_refusal_is_sent_to_loki_without_its_query
+    - test_appliance.py::test_every_request_is_sent_to_loki_without_its_query
     - test_dashboards.py::test_appliance_dashboard_shows_who_was_refused
   review: "Run on 23 December 2026 with the pinned Envoy, OPA, Alloy and Loki: refusals arrived with the agent's name, and Envoy still refused at once with Alloy stopped. Seen on the Mac the same day."
 B48:
@@ -400,7 +400,7 @@ B100:
     - test_dashboards.py::test_dashboard_parses_and_uses_only_provisioned_data_sources
     - test_dashboards.py::test_dashboard_is_read_only_and_tidy
     - test_dashboards.py::test_provisioning_makes_dashboards_read_only
-    - test_dashboards.py::test_the_six_agreed_dashboards_exist
+    - test_dashboards.py::test_the_agreed_dashboards_exist
   review: Panels querying vllm-metal use vLLM's standard metric names; look at them again when vllm-metal is updated.
 B101:
   state: deployed

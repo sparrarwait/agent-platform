@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/monitoring). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.telemetry</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ python_bin }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.host.telemetry</string>
+    <string>--docker-socket</string>
+    <string>{{ platform_docker_env.DOCKER_HOST | replace('unix://', '') }}</string>
+    <string>--textfile-dir</string>
+    <string>{{ textfile_dir }}</string>
+  </array>
+  <!-- Always on (B251). Low priority: measuring must never slow what it measures. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/telemetry.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/telemetry.log</string>
+</dict>
+</plist>

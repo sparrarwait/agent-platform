@@ -311,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     # Run the imported copy, so its exceptions are the same ones daily_prices.py knows.
+    from agent_platform.host.runs import measured
     from agent_platform.reporting import prices
 
-    sys.exit(prices.main())
+    sys.exit(measured("prices", prices.main))

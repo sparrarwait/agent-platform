@@ -30,7 +30,7 @@ from agent_platform.agents.model import _THINK
 from agent_platform.agents.ops import evidence, jobs
 from agent_platform.evals import propose
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone, Replay
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 from agent_platform.identity import registry
 from agent_platform.journal import Journal, JournalError
 
@@ -370,4 +370,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("eval-ops", main))

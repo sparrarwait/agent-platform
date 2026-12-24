@@ -24,6 +24,7 @@ from pathlib import Path
 
 from agent_platform.agents.model_scout.jobs import NAME, REPORT, last_due
 from agent_platform.appliance import killswitch
+from agent_platform.host import runs
 from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Event, Journal
@@ -73,4 +74,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("model-scout", main))

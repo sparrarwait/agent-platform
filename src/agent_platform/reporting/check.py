@@ -26,7 +26,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 from agent_platform.secrets import fetch
 
 PROXY = "http://watchman:3129"
@@ -151,4 +151,4 @@ def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("reporting-check", main))

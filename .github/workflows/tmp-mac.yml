@@ -1,0 +1,42 @@
+name: tmp-mac
+on:
+  push:
+    branches: [claude/project-thread-vtt214]
+permissions: {}
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - run: |
+          set -x
+          sw_vers; uname -m
+          /usr/sbin/ioreg -r -d 1 -w 0 -c IOAccelerator | grep -o '"PerformanceStatistics.*' | head -3
+          ps -axo pid=,ppid=,time= | head -3
+          python3 -m pip install -q --break-system-packages pytest pyyaml || true
+          cat > /tmp/svc.plist <<'P'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>Label</key><string>dev.agent-platform.trial</string>
+          <key>UserName</key><string>runner</string><key>KeepAlive</key><true/><key>RunAtLoad</key><true/>
+          <key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string><string>/usr/bin/python3 -c "x=bytearray(b'1')*150000000; import time; sum(range(30000000)); time.sleep(600)"; true</string></array></dict></plist>
+          P
+          sudo cp /tmp/svc.plist /Library/LaunchDaemons/dev.agent-platform.trial.plist
+          sudo chown root:wheel /Library/LaunchDaemons/dev.agent-platform.trial.plist
+          sudo launchctl bootstrap system /Library/LaunchDaemons/dev.agent-platform.trial.plist
+          sleep 12
+          launchctl print system/dev.agent-platform.trial | head -40
+          touch /tmp/jobs.log; mkdir /tmp/m
+          export PYTHONPATH=src
+          python3 -E -c 1
+          PYTHONPATH=src python3 -m agent_platform.host.telemetry --once --docker-socket /tmp/none.sock --textfile-dir /tmp/m --log /tmp/jobs.log || true
+          head -50 /tmp/m/*
+          footprint -p $(pgrep -f 'x=bytearray' | tail -1) | head -5 || true
+          python3 - <<'P'
+          import subprocess,pathlib,sys
+          from agent_platform.host import runs
+          runs.measured("trial", lambda: subprocess.run([sys.executable,"-c","x=bytearray(b'1')*100000000"]).returncode, pathlib.Path("/tmp/jobs.log"))
+          print(open("/tmp/jobs.log").read())
+          P
+          python3 -m pytest -q tests/test_telemetry.py -k "macos or run_leaves or never_changes" || true

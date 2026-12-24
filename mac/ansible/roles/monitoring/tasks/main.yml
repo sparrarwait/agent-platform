@@ -27,6 +27,19 @@
     daemon_name: heartbeat
     daemon_template: "{{ playbook_dir }}/roles/monitoring/templates/heartbeat.plist.j2"
 
+# One line for each run of a scheduled job. The jobs can't make it themselves, because its folder is
+# root's. The nightly attestation runs as root and only ever adds to it.
+- name: Create the log of what each job used (B250)
+  ansible.builtin.file:
+    path: "{{ log_dir }}/jobs.log"
+    state: touch
+    owner: "{{ platform_user }}"
+    group: "{{ platform_group }}"
+    mode: "0644" # the directory (0750) keeps other accounts out
+    access_time: preserve
+    modification_time: preserve
+  become: true
+
 - name: Copy the monitoring stack to the platform user's home
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../monitoring/"
@@ -113,3 +126,20 @@
   become_user: "{{ platform_user }}"
   changed_when: true
   when: monitoring_files.changed
+
+- name: Measure the graphics chip, the containers and the always-on programs (B251)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: telemetry
+    daemon_template: "{{ playbook_dir }}/roles/monitoring/templates/telemetry.plist.j2"
+    daemon_reload: "{{ platform_code.changed }}" # it keeps running, so it would keep the old code
+
+- name: Daily summary of what the platform used, in the journal (B253)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: telemetry-day
+    daemon_template: "{{ playbook_dir }}/roles/monitoring/templates/telemetry-day.plist.j2"

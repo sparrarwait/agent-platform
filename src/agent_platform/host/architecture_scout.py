@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo
 from agent_platform.agents.architecture_scout import people
 from agent_platform.agents.architecture_scout.jobs import NAME, PEOPLE, REPORT, WORKS, Config, last_due, load_config
 from agent_platform.appliance import killswitch
+from agent_platform.host import runs
 from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Event, Journal
@@ -145,4 +146,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("architecture-scout", main))

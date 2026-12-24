@@ -63,6 +63,8 @@ def docker(*args: str) -> str:
 
 
 class Gateway:
+    monitoring = "127.0.0.1"  # where Envoy finds Alloy. Nothing is there, which must never hold a request up.
+
     def __init__(self, folder: Path) -> None:
         self.id = f"tunnels-{uuid.uuid4().hex[:8]}"
         self.folder, self.switch = folder, folder / "state" / "killswitch" / "data.json"
@@ -103,7 +105,7 @@ class Gateway:
                  "-v", f"{self.folder}/generated/opa:/generated/opa:ro",
                  image=SERVICES["opa"]["image"], command=SERVICES["opa"]["command"])
         self.run("envoy", "-p", f"127.0.0.1::{render.EGRESS_PORT}",
-                 "--add-host", "host.docker.internal:127.0.0.1", "--add-host", "litellm:127.0.0.1",
+                 "--add-host", f"host.docker.internal:{self.monitoring}", "--add-host", "litellm:127.0.0.1",
                  "-v", f"{self.folder}/generated/envoy.yaml:/etc/envoy/envoy.yaml:ro",
                  "-v", f"{self.folder}/generated/sds:/etc/envoy/sds:ro",
                  "-v", f"{self.folder}/trust:/etc/appliance/trust:ro",
