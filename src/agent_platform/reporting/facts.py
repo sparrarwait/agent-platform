@@ -31,6 +31,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from agent_platform.backup.nightly import BackupError, Bucket
+from agent_platform.host import runs
 from agent_platform.identity import registry
 
 BUCKET = "platform-reporting-feed"  # as in export.py, which needs DuckDB and this doesn't
@@ -278,4 +279,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("reporting-facts", main))

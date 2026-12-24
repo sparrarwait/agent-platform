@@ -32,7 +32,7 @@ from agent_platform.agents.news import jobs as news
 from agent_platform.agents.news.sources import Event, Item
 from agent_platform.evals import ops
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone, Replay
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 from agent_platform.journal import Journal, JournalError
 
 NOW = datetime(2026, 12, 20, 7, tzinfo=UTC)  # a Sunday: every case is in the week before it
@@ -204,4 +204,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("eval-readers", main))

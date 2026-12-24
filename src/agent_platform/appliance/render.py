@@ -242,32 +242,45 @@ def _router() -> dict[str, Any]:
     }
 
 
-def refusal_log(listener: str) -> dict[str, Any]:
-    """Send every request OPA refused, or couldn't answer for, to Loki through Alloy (B157).
+def request_log(listener: str, allowed: bool) -> dict[str, Any]:
+    """Send requests to Loki through Alloy: those OPA refused, or couldn't answer for (B157), or those
+    it allowed (B252). Each has a stream of its own, so nothing that counts refusals sees the others.
 
     Envoy doesn't wait for it, so a refusal is still a refusal while monitoring is down. The
-    path is sent without its query, which could hold anything.
+    path is sent without its query, which could hold anything. A tunnel is sent when it closes.
     """
     def text(value: str) -> dict[str, str]:
         return {"string_value": value}
 
+    fields = {
+        "agent": "%DOWNSTREAM_PEER_URI_SAN%",
+        "listener": listener,
+        "method": "%REQ(:METHOD)%",
+        "host": "%REQ(:AUTHORITY):200%",
+        "path": "%PATH(NQ:PATH):200%",
+        "status": "%RESPONSE_CODE%",
+        **({"milliseconds": "%DURATION%", "bytes_in": "%BYTES_RECEIVED%", "bytes_out": "%BYTES_SENT%"} if allowed else {}),
+    }
+    refused = {"response_flag_filter": {"flags": ["UAEX"]}}
+    # Envoy has no "without this flag", so this reads the reason it gives for its answer.
+    passed = {"extension_filter": {
+        "name": "envoy.access_loggers.extension_filters.cel",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter",
+            "expression": "!(has(response.code_details) && response.code_details.startsWith('ext_authz_'))",
+        },
+    }}
     return {
         "name": "envoy.access_loggers.open_telemetry",
-        "filter": {"response_flag_filter": {"flags": ["UAEX"]}},
+        "filter": passed if allowed else refused,
         "typed_config": {
             "@type": "type.googleapis.com/envoy.extensions.access_loggers.open_telemetry.v3.OpenTelemetryAccessLogConfig",
-            "log_name": "refusals",
+            "log_name": "allowed" if allowed else "refusals",
             "grpc_service": {"envoy_grpc": {"cluster_name": "alloy"}, "timeout": "5s"},
-            "resource_attributes": {"values": [{"key": "service.name", "value": text("gateway")}]},
-            "body": text("refused"),
-            "attributes": {"values": [
-                {"key": "agent", "value": text("%DOWNSTREAM_PEER_URI_SAN%")},
-                {"key": "listener", "value": text(listener)},
-                {"key": "method", "value": text("%REQ(:METHOD)%")},
-                {"key": "host", "value": text("%REQ(:AUTHORITY):200%")},
-                {"key": "path", "value": text("%PATH(NQ:PATH):200%")},
-                {"key": "status", "value": text("%RESPONSE_CODE%")},
-            ]},
+            "resource_attributes": {"values": [
+                {"key": "service.name", "value": text("gateway-allowed" if allowed else "gateway")}]},
+            "body": text("allowed" if allowed else "refused"),
+            "attributes": {"values": [{"key": k, "value": text(v)} for k, v in fields.items()]},
         },
     }
 
@@ -347,7 +360,7 @@ def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_conn
         "access_log": [{
             "name": "envoy.access_loggers.stdout",
             "typed_config": {"@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"},
-        }, refusal_log(stat_prefix)],
+        }, request_log(stat_prefix, allowed=False), request_log(stat_prefix, allowed=True)],
     }
     if upgrade_connect:
         config["upgrade_configs"] = [{"upgrade_type": "CONNECT"}]

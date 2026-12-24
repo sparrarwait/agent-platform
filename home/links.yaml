@@ -77,6 +77,7 @@ sections:
       - {name: Gateway and spending, what: "Claude spending against the limit, tokens used, the kill switch, and what was refused.", to: "grafana:appliance"}
       - {name: The Mac, what: "Processor, memory, disk, the last backup and the logs.", to: "grafana:mac-host"}
       - {name: Local model, what: "How busy the Mac's own model is, and how fast it answers.", to: "grafana:models"}
+      - {name: Jobs and resources, what: "How long each job took, what each part of the platform used, and everything the agents asked the gateway for.", to: "grafana:telemetry"}
       - {name: Watchman and database, what: "The small computer in Oracle, the reporting database and the strategy sweeps.", to: "grafana:watchman"}
       - {name: Alerts now, what: "What is wrong now. Watchdog is always listed, to show that alerts work.", to: "local:9093/#/alerts"}
       - {name: Alert rules, what: "Everything that is watched for, and whether each rule is quiet.", to: "local:9090/alerts"}

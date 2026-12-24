@@ -21,6 +21,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from agent_platform.host import runs
+
 JOURNAL = Path("/Users/platform/data/journal/journal.db")
 SNAPSHOT = Path("/Users/platform/data/journal-snapshot/journal.db")
 
@@ -68,4 +70,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("journal-snapshot", main))

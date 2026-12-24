@@ -145,7 +145,7 @@ groups:
       - alert: ScrapeTargetDown
         # The Mac's own exporter, the log shipper, the appliance and the model. The last two only
         # have targets once Ansible has deployed them (prometheus.yml). The heartbeat covers
-        # Prometheus and Alertmanager (B142), and WatchmanSilent the watchman. Loki has no alert.
+        # Prometheus and Alertmanager (B142), WatchmanSilent the watchman, and TelemetryMissing Loki.
         expr: up{job=~"mac|alloy|envoy|opa|litellm|vllm"} == 0
         for: 5m
         labels:
@@ -155,6 +155,28 @@ groups:
           summary: "{{ $labels.job }} is down"
           description: >-
             Prometheus has not been able to scrape {{ $labels.job }} for 5 minutes.
+
+      - alert: TelemetryMissing
+        # Measurements that stop look like a quiet platform, so the gap itself is reported. Loki is in
+        # here because the gateway's requests and the jobs' figures are kept there and nowhere else for
+        # the day. The third line catches a summary that has never once been written.
+        expr: |
+          label_replace(time() - max by (part) (platform_telemetry_sampled_timestamp_seconds) > 3600, "what", "$1", "part", "(.+)")
+          or
+          label_replace(time() - max(platform_telemetry_day_last_success_timestamp_seconds) > 36 * 3600, "what", "daily summary", "", "")
+          or
+          label_replace(max(platform_telemetry_sampled_timestamp_seconds) unless on() max(platform_telemetry_day_last_success_timestamp_seconds), "what", "daily summary", "", "")
+          or
+          label_replace(max(up{job="loki"}) == 0, "what", "Loki, which keeps the logs", "", "")
+        for: 1h
+        labels:
+          tier: digest
+          decision: B253
+        annotations:
+          summary: "Not being measured: {{ $labels.what }}"
+          description: >-
+            The platform still runs, but the record of what it used has a gap. The reason is in
+            /var/log/agent-platform/telemetry.log or telemetry-day.log, or in Loki's own container log.
 
       - alert: DiskNearlyFull
         expr: platform:mac_data_volume_used:ratio > 0.90

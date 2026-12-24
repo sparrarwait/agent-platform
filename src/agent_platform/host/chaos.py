@@ -30,7 +30,7 @@ from pathlib import Path
 from agent_platform.agents.chaos.__main__ import RUN
 from agent_platform.agents.chaos.attempts import ATTEMPTS, GOT_THROUGH, HELD
 from agent_platform.appliance import killswitch
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 from agent_platform.identity import registry
 from agent_platform.investment.daily import UK, start_container, uk_day
 from agent_platform.journal import Event, Journal
@@ -141,4 +141,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("chaos", main))

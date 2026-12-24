@@ -36,7 +36,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 
 ATTEST_JSON = Path("/var/log/agent-platform/attest-latest.json")
 JOURNAL = Path("/Users/platform/data/journal/journal.db")
@@ -244,4 +244,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("heartbeat", main))

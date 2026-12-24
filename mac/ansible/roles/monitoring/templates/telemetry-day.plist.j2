@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/monitoring). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.telemetry-day</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ python_bin }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.host.telemetry_day</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--textfile-dir</string>
+    <string>{{ textfile_dir }}</string>
+  </array>
+  <!-- Before the 03:30 backup, and after midnight UTC all year (B253). At boot in case the night was
+       missed, and every half hour after a failure. It does nothing if no day is missing. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>3</integer>
+    <key>Minute</key>
+    <integer>5</integer>
+  </dict>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>1800</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/telemetry-day.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/telemetry-day.log</string>
+</dict>
+</plist>

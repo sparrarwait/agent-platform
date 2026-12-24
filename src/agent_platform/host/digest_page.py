@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_platform.agents.news.jobs import DIGEST, STORIES
+from agent_platform.host import runs
 from agent_platform.journal import Journal
 
 NEWS = "spiffe://platform/agent/news"
@@ -85,4 +86,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("digest-page", main))

@@ -39,7 +39,7 @@ from typing import Any
 
 import yaml
 
-from agent_platform.host import images, textfile
+from agent_platform.host import images, runs, textfile
 from agent_platform.journal import Journal
 
 ACTOR = "spiffe://platform/system/patching"
@@ -626,4 +626,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("patching", main))

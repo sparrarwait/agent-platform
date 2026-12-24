@@ -78,7 +78,7 @@ EXTRA = (
 
 # The always-on jobs that run each Homebrew package. They are stopped before it is replaced, and the
 # playbook starts whatever isn't running. Anything else picks up the new version when it next starts.
-PYTHON_JOBS = ("platformd", "issuer", "browser-rule")
+PYTHON_JOBS = ("platformd", "issuer", "browser-rule", "telemetry")
 RUN_BY = {
     "colima": ("colima",), "lima": ("colima",), "node_exporter": ("node-exporter",), "vllm-metal": ("vllm",),
     "python@3.12": PYTHON_JOBS, "openssl@3": PYTHON_JOBS, "sqlite": PYTHON_JOBS,

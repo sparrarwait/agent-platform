@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 
 FILE = "image_pins.prom"
 Service = tuple[str, str]  # compose project, service
@@ -84,4 +84,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("image-pins", main))

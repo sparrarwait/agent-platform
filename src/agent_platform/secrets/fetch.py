@@ -52,6 +52,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from agent_platform.host import runs
 from agent_platform.identity import registry as registry_mod
 
 ANTHROPIC = "anthropic-platform"
@@ -359,4 +360,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("secrets", main))

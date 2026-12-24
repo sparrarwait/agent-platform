@@ -42,7 +42,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from agent_platform.appliance import killswitch
-from agent_platform.host import textfile
+from agent_platform.host import runs, textfile
 from agent_platform.identity import registry
 from agent_platform.identity.agentcerts import REQUEST
 from agent_platform.journal import Journal
@@ -225,4 +225,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(runs.measured("practice-orders" if "--orders" in sys.argv else "investment-check", main))
