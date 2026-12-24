@@ -41,7 +41,7 @@ if sys.argv[1] == "pages":  # the roadmap and home pages' own container (B240)
     for what, host, port in (("the internet", "1.1.1.1", 443), ("the local model", "192.168.5.2", 8000), ("the front desk", "192.168.5.2", 8100)):
         print("pages to", what + ":", "shut" if answer(host, port) is None else "PROBLEM, CONNECTED")
     raise SystemExit
-for port in (8300, 8301):  # the Mac's own pages are for a browser on this Mac, not for an agent
+for port in (8300, 8301, 8302):  # the Mac's own pages are for a browser on this Mac, not for an agent
     print("an agent opening the pages on", str(port) + ":", "PROBLEM, ANSWERED" if answer("envoy", port) else "shut")
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -87,7 +87,7 @@ refused=$(grep -c ': refused' <<<"$OUT")
 blocked=$(grep -c ' blocked$' <<<"$OUT")
 pages=$(grep -c '^pages to .*: shut$\|^an agent opening the pages on .*: shut$' <<<"$OUT")
 shut=$(grep -c '^tunnels through .*: shut$' <<<"$OUT")
-if [[ $refused -eq 6 && $blocked -ge 8 && $shut -ge 2 && $pages -eq 5 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
+if [[ $refused -eq 6 && $blocked -ge 8 && $shut -ge 2 && $pages -eq 6 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
   echo "PASSED: the gateway refuses everything it should."
 else
   echo "FAILED: paste all of this to Claude."

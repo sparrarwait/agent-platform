@@ -108,7 +108,7 @@ Both questions came from the old project, which had no Mac. The answers are B156
 | The Mac's Oracle key is an RSA key in a file, not in the Mac's chip (B59) | Oracle only takes RSA keys and the chip holds only P-256 | FileVault, readable by one account. It reads five named secrets, can add files to the reporting bucket, and can read backups but not change them. Revoked by deleting one key in Oracle |
 | The `platform` account is a single point of failure (B83) | Splitting it would mean several accounts that all have to trust each other | It isn't an administrator, nobody signs in to it, and agents can't reach it |
 | Any program on the Mac can use the route to Trading 212 | Tailscale's rules work per device | It reaches one demo site and is useless without the key |
-| Any program on the Mac can open the home and learning pages, and try to sign in to the roadmap | They answer on the Mac itself, and a browser can't prove which program it is | The pages hold nothing secret. The roadmap needs a password, slows down guesses, and can change only its own list (B232, B240) |
+| Any program on the Mac can open the home and learning pages, and try to sign in to the roadmap or the digest | They answer on the Mac itself, and a browser can't prove which program it is | The pages hold nothing secret. The roadmap and the digest need a password and slow down guesses. One can change only its own list, the other only your ratings (B232, B240, B241) |
 | One Mac on Wi-Fi with no backup power (B15, B57) | A stop costs time, not money | The watchman says so within 5 minutes |
 
 ## Open items

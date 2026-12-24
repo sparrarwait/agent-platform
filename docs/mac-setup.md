@@ -500,9 +500,9 @@ passed.`
   flaw with a fix (B238). Your password covers those too.
 - A change to the installer itself counts from the install after the one that brings it.
 
-## The roadmap and home pages
+## The roadmap, digest and home pages
 
-Both are on the Mac itself, so open them in Safari there:
+All three are on the Mac itself, so open them in Safari there:
 
 - Home page: <http://localhost:8301>. It needs no sign-in, and links to everything else.
 - Roadmap: <http://localhost:8300>. Choose its password first, once. This asks for your Mac password,
@@ -511,6 +511,7 @@ Both are on the Mac itself, so open them in Safari there:
   ```sh
   ~/agent-platform/scripts/roadmap-password.sh
   ```
+- Weekly digest: <http://localhost:8302>. The same password, but you sign in to it separately.
 
 Run it again to change the password, which also signs every browser out. If the pages don't open,
 the same links are in the Shared folder, in `Platform home.html`.

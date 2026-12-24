@@ -25,3 +25,17 @@ reader: >-
 shares:
   ORCL: Oracle
   NOW: ServiceNow
+
+# What an article can be about. The local model picks one for each story, so that Chris's ratings
+# can count towards a subject as well as a source (B241).
+subjects:
+  - agents and tools
+  - evals and testing
+  - security and safety
+  - local models
+  - new models
+  - coding with ai
+  - data and memory
+  - running it in production
+  - research
+  - business and policy

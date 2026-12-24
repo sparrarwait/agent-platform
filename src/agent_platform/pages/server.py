@@ -1,13 +1,15 @@
 """The web service behind the Mac's own pages (decisions B232 and B240).
 
-    python -m agent_platform.pages.server --items items.json --site DIR --state DIR --sign-in DIR
+    python -m agent_platform.pages.server --items items.json --site DIR --state DIR --sign-in DIR --digest DIR
 
 It runs in a container of its own that only Envoy can reach, and Envoy publishes it on 127.0.0.1.
-It has two doors. A browser treats each port as a separate site, so a page behind one can't read or
+It has three doors. A browser treats each port as a separate site, so a page behind one can't read or
 change what is behind the other:
 
 - 8300, the roadmap. It needs a sign-in, and takes orders only from its own page.
 - 8301, the home page and the learning area. No sign-in, and nothing there accepts an order.
+- 8302, the weekly digest. It has a sign-in of its own, because it shows words from other people's
+  sites, and all it can do is save a rating (B241).
 
 It uses only Python's standard library, and never fetches anything.
 """
@@ -27,13 +29,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from agent_platform.pages import HOME_PORT, HOME_ROUTES, ROADMAP_PORT, ROADMAP_ROUTES
+from agent_platform.pages import DIGEST_PORT, DIGEST_ROUTES, HOME_PORT, HOME_ROUTES, ROADMAP_PORT, ROADMAP_ROUTES
+from agent_platform.pages.digest import Digests
 from agent_platform.pages.roadmap import Refused, Roadmap, Stale
 from agent_platform.pages.signin import IDLE, SignIn, TooMany
 
 WEB = Path(__file__).resolve().parent / "web"
 MOST_BODY = 32_768
-COOKIE = "roadmap"
 SAFE = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -45,7 +47,7 @@ SAFE = {
     "Cache-Control": "no-store",
 }
 CLOSED = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-ROADMAP_POLICY = f"{CLOSED}; script-src 'self'; style-src 'self'; connect-src 'self'"
+PAGE_POLICY = f"{CLOSED}; script-src 'self'; style-src 'self'; connect-src 'self'"
 
 
 class _Scripts(HTMLParser):
@@ -148,19 +150,26 @@ class HomeDoor(Door):
         ask.send(HTTPStatus.OK, body, "text/html; charset=utf-8", policy)
 
 
-class RoadmapDoor(Door):
-    routes = frozenset(ROADMAP_ROUTES)
-    files = {"/": ("roadmap.html", "text/html"), "/roadmap.js": ("roadmap.js", "text/javascript"),
-             "/roadmap.css": ("roadmap.css", "text/css")}
+class SignedInDoor(Door):
+    """A page with a sign-in, one thing to read and one kind of order."""
 
-    def __init__(self, roadmap: Roadmap, sign_in: SignIn, **where: Any) -> None:
-        self.roadmap, self.sign_in = roadmap, sign_in
+    cookie_name: str  # its own at each door, because a browser sends a cookie to every port
+    files: dict[str, tuple[str, str]]
+
+    def __init__(self, port: int, sign_in: SignIn, **where: Any) -> None:
+        self.sign_in = sign_in
         self.loaded = {path: ((WEB / name).read_bytes(), f"{kind}; charset=utf-8") for path, (name, kind) in self.files.items()}
-        super().__init__(ROADMAP_PORT, **where)
+        super().__init__(port, **where)
+
+    def view(self) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def do(self, ask: Handler, data: dict[str, Any]) -> None:
+        raise NotImplementedError
 
     def token(self, ask: Handler) -> str | None:
         try:
-            found = SimpleCookie(ask.only("Cookie") or "").get(COOKIE)
+            found = SimpleCookie(ask.only("Cookie") or "").get(self.cookie_name)
         except CookieError:
             return None
         return found.value if found else None
@@ -190,12 +199,12 @@ class RoadmapDoor(Door):
     def handle_page(self, ask: Handler) -> None:
         if ask.path in self.loaded:
             body, kind = self.loaded[ask.path]
-            return ask.send(HTTPStatus.OK, body, kind, ROADMAP_POLICY)
+            return ask.send(HTTPStatus.OK, body, kind, PAGE_POLICY)
         token = self.token(ask)
-        if ask.command == "GET":  # /api/roadmap, the only other page to read
+        if ask.command == "GET":  # the only other page to read
             if not self.sign_in.known(token):
                 return ask.say(HTTPStatus.UNAUTHORIZED, {"error": "Sign in first.", "ready": self.sign_in.ready()})
-            return ask.say(HTTPStatus.OK, self.roadmap.view())
+            return ask.say(HTTPStatus.OK, self.view())
         data = self.body(ask)
         if data is None:
             return None
@@ -207,12 +216,9 @@ class RoadmapDoor(Door):
             self.sign_in.leave(token)
             return ask.say(HTTPStatus.OK, {}, self.cookie("", 0))
         try:
-            done = self.roadmap.change(data)
-        except Stale as e:
-            return ask.say(HTTPStatus.CONFLICT, {"error": str(e), "roadmap": self.roadmap.view()})
+            return self.do(ask, data)
         except Refused as e:
             return ask.say(HTTPStatus.BAD_REQUEST, {"error": str(e)})
-        return ask.say(HTTPStatus.OK, {**done, "roadmap": self.roadmap.view()})
 
     def enter(self, ask: Handler, data: dict[str, Any]) -> None:
         password = data.get("password")
@@ -224,10 +230,47 @@ class RoadmapDoor(Door):
             return ask.say(HTTPStatus.UNAUTHORIZED, {"error": "That isn't the password.", "ready": self.sign_in.ready()})
         return ask.say(HTTPStatus.OK, {}, self.cookie(token, IDLE))
 
-    @staticmethod
-    def cookie(value: str, seconds: int) -> str:
+    def cookie(self, value: str, seconds: int) -> str:
         # Not marked Secure: Safari would then drop it, because this page is plain HTTP inside one Mac.
-        return f"{COOKIE}={value}; Path=/api; Max-Age={seconds}; HttpOnly; SameSite=Strict"
+        return f"{self.cookie_name}={value}; Path=/api; Max-Age={seconds}; HttpOnly; SameSite=Strict"
+
+
+class RoadmapDoor(SignedInDoor):
+    routes = frozenset(ROADMAP_ROUTES)
+    cookie_name = "roadmap"
+    files = {"/": ("roadmap.html", "text/html"), "/roadmap.js": ("roadmap.js", "text/javascript"),
+             "/roadmap.css": ("roadmap.css", "text/css")}
+
+    def __init__(self, roadmap: Roadmap, sign_in: SignIn, **where: Any) -> None:
+        self.roadmap = roadmap
+        super().__init__(ROADMAP_PORT, sign_in, **where)
+
+    def view(self) -> dict[str, Any]:
+        return self.roadmap.view()
+
+    def do(self, ask: Handler, data: dict[str, Any]) -> None:
+        try:
+            done = self.roadmap.change(data)
+        except Stale as e:
+            return ask.say(HTTPStatus.CONFLICT, {"error": str(e), "roadmap": self.view()})
+        return ask.say(HTTPStatus.OK, {**done, "roadmap": self.view()})
+
+
+class DigestDoor(SignedInDoor):
+    routes = frozenset(DIGEST_ROUTES)
+    cookie_name = "digest"
+    files = {"/": ("digest.html", "text/html"), "/digest.js": ("digest.js", "text/javascript"),
+             "/style.css": ("roadmap.css", "text/css")}
+
+    def __init__(self, digests: Digests, sign_in: SignIn, **where: Any) -> None:
+        self.digests = digests
+        super().__init__(DIGEST_PORT, sign_in, **where)
+
+    def view(self) -> dict[str, Any]:
+        return self.digests.view()
+
+    def do(self, ask: Handler, data: dict[str, Any]) -> None:
+        return ask.say(HTTPStatus.OK, self.digests.rate(data))
 
 
 def main() -> None:
@@ -236,11 +279,15 @@ def main() -> None:
     parser.add_argument("--site", type=Path, required=True, help="where home.html and learning.html are")
     parser.add_argument("--state", type=Path, required=True, help="the one folder this may write to")
     parser.add_argument("--sign-in", type=Path, required=True, help="where password.json is")
+    parser.add_argument("--digest", type=Path, required=True, help="where the finished digests are")
     args = parser.parse_args()
+    password = args.sign_in / "password.json"
     roadmap = Roadmap(json.loads(args.items.read_text())["items"], args.state / "roadmap.json")
-    threading.Thread(target=HomeDoor(args.site).serve_forever, daemon=True).start()
+    digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
+    for door in (HomeDoor(args.site), DigestDoor(digests, SignIn(password))):
+        threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)
-    RoadmapDoor(roadmap, SignIn(args.sign_in / "password.json")).serve_forever()
+    RoadmapDoor(roadmap, SignIn(password)).serve_forever()
 
 
 if __name__ == "__main__":

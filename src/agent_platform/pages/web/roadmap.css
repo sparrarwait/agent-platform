@@ -67,3 +67,13 @@ aside section{border-top:3px solid var(--rule);padding:14px 0 22px}
 #toast button{flex:none;background:none;border:2px solid var(--bg);color:inherit;border-radius:6px;min-height:44px;padding:0 16px;font-weight:700;cursor:pointer}
 @media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.top{grid-template-columns:34px minmax(0,1fr) auto}.gate .top{grid-template-columns:minmax(0,1fr) auto}.grip{display:none}.mv{flex-direction:column}.warn{margin-left:0}.body,.gate .body{padding-left:0}}
+.digest{max-width:760px}
+.digest section{border-top:3px solid var(--rule);padding:14px 0 22px}
+.digest .lead{font-size:20px;padding:18px 0 10px}
+.story{border-top:1px solid var(--hair);padding:12px 0 16px}
+.story h3{font-size:18px;margin:0 0 6px}
+.rate .btn[aria-pressed=true]{background:var(--blue);color:var(--on)}
+.why{margin-top:8px}
+.why .btn{border-color:var(--hair);font-size:15px}
+#tools select{width:auto}
+.digest .warn{margin:14px 0}

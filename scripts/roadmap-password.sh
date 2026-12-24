@@ -1,5 +1,5 @@
 #!/bin/bash
-# Choose the password for the roadmap app (B232). Run it on the Mac, once, and again to change it.
+# Choose the password for the roadmap app and the digest page (B232, B241). Run it on the Mac, once, and again to change it.
 # It asks for your Mac password first, then for the new roadmap password twice. Only a hash of it is
 # kept, readable by the platform account alone. Changing it signs every browser out.
 set -eu

@@ -30,9 +30,9 @@ steps:
   - name: Code puts it together
     decision: B168
     text: Every title, link, date and reading time comes from code. So do the two share prices, which no model ever sees.
-  - name: You read it in Grafana
-    decision: B167
-    text: It isn't sent to your phone, because nothing in it is urgent.
+  - name: You read it on its own page and rate the stories
+    decision: B241
+    text: It isn't sent to your phone, because nothing in it is urgent. Your ratings are saved for now. Once there are about four weeks of them, code will use them to order what Claude chooses from.
 decisions:
   - id: B167
     question: Should one agent gather news for you and evidence for trading?
@@ -49,6 +49,11 @@ decisions:
     chose: No. It sees only its own past entries.
     gave_up: Any chance of it connecting the news with what the platform is doing.
     otherwise: Something planted in an article could have reached `ops`, which is the agent with the red button.
+  - id: B241
+    question: How should it learn what you like?
+    chose: Three buttons beside each story, which code will turn into scores you can see and reset.
+    gave_up: Learning by itself from which links you open, which would mean tracking your reading.
+    otherwise: A model would decide what you like, and nobody could say why the picks had changed.
 what_if:
   - q: Someone edits a Wikipedia page just before the digest is written. What could they achieve?
     a: A misleading sentence in front of you, or a poor link in the list. They can't reach your other records, send anything out or touch money. Follow the link before you rely on it.

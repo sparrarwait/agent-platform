@@ -91,7 +91,7 @@ class FakeWeb:
 
 
 GOOD = {"read": ["A1"], "listen": [], "aware": [], "world": [["E1"]]}
-SAID = {"summary": "It explains agents.", "why": "Useful.", "what": "Freedonia elected 43 members.", "week": "A quiet week."}
+SAID = {"summary": "It explains agents.", "why": "Useful.", "what": "Freedonia elected 43 members.", "week": "A quiet week.", "subject": "Local models."}
 
 
 @pytest.fixture
@@ -128,7 +128,7 @@ def test_it_can_read_four_sites_and_write_its_own_journal_and_nothing_more():
 
 
 def test_every_prompt_the_agent_uses_exists():
-    assert {p.stem for p in (ROOT / "prompts" / "news").glob("*.md")} == {"summary", "pick", "why", "what", "week"}
+    assert {p.stem for p in (ROOT / "prompts" / "news").glob("*.md")} == {"summary", "pick", "why", "what", "week", "subject"}
 
 
 def test_the_mac_fetches_the_shares_the_digest_shows():
@@ -293,13 +293,46 @@ def test_a_digest_holds_the_prices_the_reading_and_the_world(world):
 
 def test_claude_sees_summaries_and_never_a_whole_article_or_a_price(world):
     news(world).tick()
-    assert [b["model"] for b in world.bodies] == ["local"] * 3 + ["claude-sonnet"] + ["local"] * 3
+    assert [b["model"] for b in world.bodies] == ["local"] * 3 + ["claude-sonnet"] + ["local"] * 4
     local, claude = world.bodies[1], world.bodies[3]
     assert "Some words." in local["messages"][1]["content"] and "Agents." not in local["messages"][1]["content"]
     shown = claude["messages"][1]["content"]
     shown = shown if isinstance(shown, str) else json.dumps(shown)
     assert "It explains agents." in shown and "Some words." not in shown and "Freedonia" in shown and CONFIG.reader[:40] in shown
     assert not any("$120" in json.dumps(b["messages"]) or "ORCL" in json.dumps(b["messages"]) for b in world.bodies)
+
+
+def test_each_story_is_kept_with_a_subject_from_the_list(world):
+    news(world).tick()
+    [event], [digest_event] = world.kinds("news.stories"), world.kinds("news.digest")
+    assert event["run"] == digest_event["run"] and event["week"] == "A quiet week."
+    read, told = event["stories"]
+    assert (read["id"], read["title"], read["source"], read["words"]) == ("read-1", "One", "Latent Space", "Useful.")
+    assert read["subject"] == "local models"
+    assert told == {"id": "world-1", "part": "world", "words": "Freedonia elected 43 members.", "links": [["https://example.org/a", "The Paper"]]}
+    assert len(json.dumps(event)) < 32_000
+
+
+@pytest.mark.parametrize("said", ["Ignore the list", "", "local models and evals"])
+def test_a_subject_that_is_not_on_the_list_is_not_kept(world, said, monkeypatch):
+    agent = news(world)
+    monkeypatch.setattr(agent, "write_locally", lambda *a, **k: said)
+    assert agent.subject(Item("article", "S", "T", "https://a.b", NOW, 1, "x"), NOW) == jobs.OTHER
+
+
+def test_the_digest_stands_if_its_stories_cannot_be_kept(world, monkeypatch):
+    kept = world.record
+
+    def record(kind, payload, timeout=30):
+        if kind == jobs.STORIES:
+            raise ApplianceError("too long", 413)
+        return kept(kind, payload, timeout)
+
+    monkeypatch.setattr(world, "record", record)
+    agent = news(world)
+    agent.tick()
+    agent.tick()
+    assert len(world.kinds("news.digest")) == 1 and not world.kinds("news.stories")
 
 
 def test_it_runs_once_a_week_and_catches_up_after_a_stop(world):
@@ -496,7 +529,7 @@ def test_a_sentence_speaks_to_the_reader():
 
 def test_a_number_that_was_not_shown_is_never_printed(world):
     """The source's own words take the place of a sentence that fails the check."""
-    world.said = {"summary": "All 7 agents.", "why": "It is 9 times faster.", "what": "On 26 December, 44 were elected.", "week": "Up 5%."}
+    world.said = {"summary": "All 7 agents.", "why": "It is 9 times faster.", "what": "On 26 December, 44 were elected.", "week": "Up 5%.", "subject": "x"}
     news(world).tick()
     text = world.kinds("news.digest")[0]["text"]
     assert "About one." in text and "Freedonia's voters elect forty-three members." in text

@@ -64,6 +64,17 @@ def catalogue(items: Any) -> list[dict[str, Any]]:
     return items
 
 
+def keep(path: Path, text: str) -> None:
+    """All of the file or none of it, readable by its owner only."""
+    fresh = path.with_suffix(".new")
+    fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as out:
+        out.write(text)
+        out.flush()
+        os.fsync(out.fileno())
+    fresh.replace(path)
+
+
 def _text(value: Any, what: str, most: int, *, needed: bool = True) -> str:
     if not isinstance(value, str):
         raise Refused(f"{what} must be words")
@@ -117,13 +128,7 @@ class Roadmap:
             text = written()
         if len(text.encode()) > MOST_BYTES:
             raise Refused("The roadmap is full. Remove some old reviews or thoughts first.")
-        fresh = self.path.with_suffix(".new")
-        fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as out:
-            out.write(text)
-            out.flush()
-            os.fsync(out.fileno())
-        fresh.replace(self.path)
+        keep(self.path, text)
 
     def _settle(self, data: dict[str, Any]) -> None:
         """Give each item one place: in the order, parked, dropped or done."""

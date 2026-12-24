@@ -21,7 +21,11 @@ sections:
         what: What we are building and in what order. Move things, add ideas, and write reviews and thoughts. It needs your password.
         to: local:8300/
       - name: Weekly digest
-        what: What to know and what to read this week, with two share prices. Written on Sunday mornings, newest first.
+        what: What to know and what to read this week. Written on Sunday mornings. Rate the stories. It needs your password.
+        to: local:8302/
+        agent: news
+      - name: Weekly digest, words only
+        what: The same digest in Grafana, for when the page isn't working.
         to: grafana:weekly-digest
         agent: news
       - name: Daily health digest

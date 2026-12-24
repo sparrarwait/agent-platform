@@ -129,9 +129,11 @@ agents_dir: "{{ platform_home }}/agents"
 
 # Nightly backups to OCI (decision B132). These files are git-ignored, so the Mac holds the
 # only copy; paths are relative to the repo. The directory is outside the VM's mounts.
-# The roadmap as Chris arranged it, which is on no other machine (B232). The app makes this file when
-# it first starts, so a backup before that says it isn't there yet.
-backup_when_there: ["{{ pages_dir }}/state/roadmap.json"]
+# The roadmap as Chris arranged it, which is on no other machine (B232). The app makes these files
+# when they are first needed, so a backup before that says it isn't there yet.
+backup_when_there:
+  - "{{ pages_dir }}/state/roadmap.json"
+  - "{{ pages_dir }}/state/ratings.json" # of the digest's stories (B241)
 backup_settings_dir: "{{ platform_home }}/backup-settings"
 backup_settings_files:
   - mac/ansible/host_vars/localhost.yml
