@@ -86,8 +86,8 @@
     },
     {
       "type": "stat",
-      "title": "Swap in use",
-      "description": "Sustained swap over 256 MiB breaks the B31 budget.",
+      "title": "Swap moved, last hour",
+      "description": "Memory moved to or from disk. Over 4 GiB in an hour breaks the B31 budget. Memory that only sits in swap is normal.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -99,7 +99,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "node_memory_swap_used_bytes{job=\"mac\"}",
+          "expr": "sum(increase(platform_mac_swap_moved_bytes{job=\"mac\"}[1h]))",
           "legendFormat": ""
         }
       ],
@@ -115,7 +115,7 @@
               },
               {
                 "color": "orange",
-                "value": 268435456
+                "value": 4294967296
               }
             ]
           },
@@ -401,7 +401,7 @@
     {
       "type": "timeseries",
       "title": "Memory",
-      "description": "32 GB in all; the B31 budget allows no swap.",
+      "description": "32 GB in all. Swap is memory macOS has parked on disk; it stays there until it is wanted.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
