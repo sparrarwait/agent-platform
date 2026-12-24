@@ -5,8 +5,8 @@ Run by scripts/update-mac.sh in Chris's admin account. In order:
 1. Fetch main, check that its tests passed on GitHub, and list what is new since the last install.
 2. Ask for the Mac password. That is the yes, and it covers exactly the commit in the list.
 3. Wait for a gap between the jobs that mustn't be interrupted.
-4. Fill in this Mac's own settings, then kill switch on, playbook, gateway test, `ops` check
-   and the Mac's security check.
+4. Fill in this Mac's own settings, then kill switch on, security updates for Homebrew's software
+   (B238), playbook, gateway test, `ops` check and the Mac's security check.
 5. Kill switch off again, only if it was off before and nothing else has turned it on since. Then
    the chaos agent tries every lock.
 
@@ -46,6 +46,9 @@ DAEMONS = Path("/Library/LaunchDaemons")
 PREFIX = "dev.agent-platform."
 SWITCH = "/Users/platform/appliance/state/killswitch/data.json"
 SETTINGS = Path("mac/ansible/host_vars/localhost.yml")
+BREW = "/opt/homebrew/bin/brew"
+# What the nightly check (B235) found in Homebrew's software, with a newer version to install.
+FLAWED = "http://127.0.0.1:9090/api/v1/query?query=platform_patching_due_timestamp_seconds%7Bpart%3D%22software%22%7D"
 QUIET_MINUTES = 45  # no timed job may be due this soon
 
 # The checks GitHub insists on before a merge (infra/github), plus the OpenTofu one.
@@ -68,6 +71,14 @@ EXTRA = (
     (("infra/github/", "infra/tailscale/", "infra/oci/"),
      "the cloud setup: needs its own OpenTofu plan and your yes to it"),
 )
+
+# The always-on jobs that run each Homebrew package. They are stopped before it is replaced, and the
+# playbook starts whatever isn't running. Anything else picks up the new version when it next starts.
+PYTHON_JOBS = ("platformd", "issuer", "browser-rule")
+RUN_BY = {
+    "colima": ("colima",), "lima": ("colima",), "node_exporter": ("node-exporter",), "vllm-metal": ("vllm",),
+    "python@3.12": PYTHON_JOBS, "openssl@3": PYTHON_JOBS, "sqlite": PYTHON_JOBS,
+}
 
 OCID = r"ocid1\.{}\.[a-z0-9]+\.[a-z0-9-]*\.[a-zA-Z0-9._-]+"
 SHAPES = {
@@ -115,7 +126,7 @@ class Shell:
         return self.run(["sudo", "-S", "-p", "", "-v"], stdin=self.password + "\n", quiet=True).code == 0
 
     def fetch(self, url: str) -> Any:
-        # Only check_tests calls this, always with an https address on api.github.com.
+        # Only an https address on api.github.com, or this Mac's own Prometheus.
         request = urllib.request.Request(url, headers={"User-Agent": "mac-update", "Accept": "application/json"})
         with urllib.request.urlopen(request, timeout=30) as reply:  # noqa: S310 # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             return json.load(reply)
@@ -194,6 +205,41 @@ def describe(shell: Shell, since: str | None, target: str) -> str:
         lines.append("This installer won't do these. Ask Claude for the steps:\n\n"
                      + "\n".join(f"  - {what}" for what in dict.fromkeys(needs)))
     return "\n\n".join(lines)
+
+
+def homebrew_fixes(shell: Shell, say: Callable[[str], None]) -> dict[str, str]:
+    """Homebrew packages with a serious flaw and a newer version: full name -> "old -> new" (B238)."""
+    try:
+        flawed = {r["metric"]["program"] for r in shell.fetch(FLAWED)["data"]["result"]}
+        if not flawed:
+            return {}
+        done = shell.run([BREW, "outdated", "--json=v2", "--formula"], quiet=True, timeout=300)
+        return {f["name"]: f"{', '.join(f['installed_versions'])} -> {f['current_version']}"
+                for f in json.loads(done.out)["formulae"]
+                if f["name"].rpartition("/")[2] in flawed and not f.get("pinned")
+                and re.fullmatch(r"[a-z0-9][a-z0-9@+._/-]*", f["name"])}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        say("note     couldn't tell whether Homebrew's software needs a security update, so it is left as it is\n")
+        return {}
+
+
+def upgrade_homebrew(shell: Shell, say: Callable[[str], None], fixes: dict[str, str], sleep: Callable[[float], None]) -> None:
+    """Install exactly the versions in the list. The playbook then starts what was stopped here."""
+    names = {n.rpartition("/")[2] for n in fixes}
+    for job in sorted({job for name in names for job in RUN_BY.get(name, ())}):
+        label = f"system/{PREFIX}{job}"
+        shell.run(["sudo", "launchctl", "bootout", label])
+        for _ in range(75):  # Colima takes a while to shut its virtual machine down
+            if shell.run(["launchctl", "print", label], quiet=True).code:
+                break
+            sleep(2)
+        else:
+            raise Stop(f"{job} didn't stop, so its update wasn't installed")
+    # No update of Homebrew's own lists now, or a version could be newer than the one Chris saw.
+    must(shell, say, f"security updates: {', '.join(sorted(names))}",
+         ["/usr/bin/env", "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", BREW, "upgrade", "--formula", *fixes])
+    if "tailscale" in names:
+        must(shell, say, "Tailscale restarted", ["sudo", "launchctl", "kickstart", "-k", "system/homebrew.mxcl.tailscale"])
 
 
 # --- 3. A quiet moment ----------------------------------------------------------------------
@@ -374,7 +420,7 @@ def try_locks(shell: Shell, say: Callable[[str], None], sleep: Callable[[float],
 
 
 def install(shell: Shell, say: Callable[[str], None], target: str, sleep: Callable[[float], None],
-            now: Callable[[], datetime]) -> None:
+            now: Callable[[], datetime], fixes: dict[str, str]) -> None:
     git(shell, "merge", "--quiet", "--ff-only", target)
     if git(shell, "rev-parse", "HEAD") != target:
         raise Stop("this copy of the code isn't at the version you approved")
@@ -385,6 +431,8 @@ def install(shell: Shell, say: Callable[[str], None], target: str, sleep: Callab
         killswitch(shell, "on")
         stamp = switch_stamp(shell)
         say("ok       kill switch on: the agents are stopped")
+        if fixes:
+            upgrade_homebrew(shell, say, fixes, sleep)
         say("...      installing. This is the long part, and it is quiet")
         must(shell, say, "install", ["uv", "run", "--locked", "ansible-playbook", "-i", "mac/ansible/inventory.yml",
                                      "mac/ansible/site.yml", "--become-password-file", "-"], stdin=shell.password)
@@ -412,6 +460,8 @@ def install(shell: Shell, say: Callable[[str], None], target: str, sleep: Callab
             if not killswitch(shell, "status"):
                 killswitch(shell, "on")
             say("\nThe kill switch is ON, so the agents are stopped.")
+            if fixes:  # the next run may find nothing new, but the playbook still has to start what was stopped
+                say("Some of the Mac's software was being updated. Next time, run scripts/update-mac.sh --again.")
         except (Stop, KeyboardInterrupt):
             say("\nCHECK THE KILL SWITCH: it didn't answer, so it may be off. docs/incident-plan.md has the command.")
         raise
@@ -428,7 +478,11 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
     target = find_target(shell)
     since = last_installed(shell, target)
     say(describe(shell, since, target) + "\n")
-    if since == target and not again:
+    fixes = homebrew_fixes(shell, say)
+    if fixes:
+        say("Security updates for the Mac's other software:\n\n"
+            + "\n".join(f"  - {name} {change}" for name, change in fixes.items()) + "\n")
+    if since == target and not again and not fixes:
         return 0
     others = check_tests(shell, target)
     say("The tests passed on GitHub." + (f" These other checks failed: {', '.join(others)}." if others else ""))
@@ -445,7 +499,7 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
             raise Stop("that password wasn't accepted")
         threading.Thread(target=keep_sudo, args=(shell, stop), daemon=True).start()
         wait_until_quiet(shell, say, sleep, now)
-        install(shell, say, target, sleep, now)
+        install(shell, say, target, sleep, now, fixes)
     finally:
         stop.set()
         shell.password = ""

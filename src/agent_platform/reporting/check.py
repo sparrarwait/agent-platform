@@ -105,10 +105,11 @@ def use_gauges(row: dict | str, now: float) -> list[textfile.Gauge]:
     ]
 
 
-def sweep_gauges(row: dict | str) -> list[textfile.Gauge]:
+def sweep_gauges(row: dict | str, now: float) -> list[textfile.Gauge]:
     if isinstance(row, str):
         raise CheckError(f"sweeps: {row}")
     return [
+        textfile.Gauge("platform_sweeps_read_timestamp_seconds", "When the sweeps' progress was last read.", now),
         textfile.Gauge("platform_sweeps_pieces_left", "Pieces of the current questions still to run.",
                        int(row["pieces_left"])),
         textfile.Gauge("platform_sweeps_passing", "Variants that beat luck on the newest prices.", int(row["passing"])),
@@ -132,7 +133,7 @@ def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command
         load, use, sweeps = rows(asker(*login(secret)))
         # Each stands alone, so one that fails doesn't hide the other.
         for name, gauges in (("load", lambda: load_gauges(load)), ("use", lambda: use_gauges(use, now.timestamp())),
-                             ("sweeps", lambda: sweep_gauges(sweeps))):
+                             ("sweeps", lambda: sweep_gauges(sweeps, now.timestamp()))):
             try:
                 textfile.write(args.textfile_dir, f"reporting_{name}.prom", gauges())
             except (KeyError, TypeError, ValueError):

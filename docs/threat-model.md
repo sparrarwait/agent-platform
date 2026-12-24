@@ -134,7 +134,7 @@ the full feature list needs an account, so this may miss some).
 | Checks agents at the network boundary, before they act | Yes: Envoy and OPA |
 | Signed credentials for each agent, with post-quantum cryptography | Signed and one hour long, but P-384 rather than post-quantum. A decision is due before the NCSC's 2028 planning date |
 | Judges each request by identity, authority and context | Identity and authority, yes. Context only through the kill switch; trading hours come with B122 |
-| Revokes an agent, and all agents from the same source, at once | The kill switch stops all agents at once. Stopping only one (B165) takes a reviewed change and a playbook run |
+| Revokes an agent, and all agents from the same source, at once | The kill switch refuses every new request at once, and ends open connections within seconds (B242). Stopping only one (B165) takes a reviewed change and a playbook run |
 | Finds agents nobody approved | Partly: an unknown agent gets no certificate, and the nightly check reports unexpected listeners. Nothing looks for programs calling AI services from the Mac |
 | Tamper-evident audit trail of checks, decisions and revocations | The journal is tamper-evident, but the gateway's decisions aren't in it (open item 1) |
 | Shares events with other security tools (Fior Interop, open source) | Not needed: there are no such tools here |

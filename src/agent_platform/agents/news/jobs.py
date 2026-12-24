@@ -51,6 +51,7 @@ class Config:
     most_minutes: int
     words_a_minute: int
     paper_minutes: int
+    langchain: dict[str, int]
     reader: str
     shares: dict[str, str]
 
@@ -67,6 +68,10 @@ def load_config(path: Path) -> Config:
         raise ConfigError("run_day must be a day of the week")
     if not isinstance(data["reader"], str) or not 20 <= len(data["reader"]) <= 1500:
         raise ConfigError("reader must be 20 to 1500 characters")
+    share = data["langchain"]
+    if not isinstance(share, dict) or set(share) != {"read", "aware"} or not all(
+            type(n) is int and 0 <= n <= digest.MOST[name] for name, n in share.items()):
+        raise ConfigError("langchain must say how many to read and how many to be aware of")
     held = data["shares"]
     # YAML reads some words as true or false, so a symbol may need quotes.
     if not isinstance(held, dict) or len(held) > 5 or not all(
@@ -135,7 +140,7 @@ class News:
         else:
             problems.append(f"{NO_CLAUDE}no tries left")
         if picks is None:
-            picks = digest.without_claude(items, self.config.most_minutes)
+            picks = digest.without_claude(items, self.config.most_minutes, self.config.langchain)
             notes.append("Claude couldn't be used this week, so these are simply the newest articles, and world news is missing.")
         if unread := sum(not p.startswith(NO_CLAUDE) for p in problems):
             notes.append(f"{unread} thing{'s' * (unread != 1)} couldn't be read, so something may be missing.")
@@ -259,9 +264,12 @@ class News:
         blocks = [Block("The reader", now, self.config.reader)]
         blocks += [Block(key, item.published, shown[key]) for key, item in items.items()]
         blocks += self._event_blocks([shown[key] for key in events], now)
+        share = self.config.langchain
         answer = Models("news", self.appliance, self.limits, self.claude_budget_usd, self.prompts, self.unrecorded_usd).ask(
-            self.chooser, "pick", blocks, "Choose, and answer with the JSON object only.", now)
-        return digest.choose(answer, items, events, self.config.most_minutes)
+            self.chooser, "pick", blocks,
+            f"At most {share['read']} in `read` and {share['aware']} in `aware` may come from LangChain. "
+            "Choose, and answer with the JSON object only.", now)
+        return digest.choose(answer, items, events, self.config.most_minutes, share)
 
     def _event_blocks(self, lines: list[str], now: datetime) -> list[Block]:
         """The world events in as many blocks as they need. Tokens are counted, not guessed (B113, B116)."""

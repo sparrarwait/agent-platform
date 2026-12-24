@@ -329,13 +329,18 @@ def test_the_hourly_job_starts_nothing_without_a_plan(journal, tmp_path, capsys)
     clean(journal)
     write(journal)
     assert daily.check(journal, lambda: True, never, lambda: NOW, orders=True)[0] == 1, "the kill switch"
+    (tmp_path / "names").write_text(json.dumps(NAMES))
     args = [f"--{n}={tmp_path / n}" for n in ("journal", "killswitch", "agents-dir", "textfile-dir")]
-    assert daily.main([*args, "--registry", str(ROOT / "config" / "agents.yaml"), "--orders"]) == 0
+    assert daily.main([*args, "--registry", str(ROOT / "config" / "agents.yaml"), "--orders",
+                       f"--shares={tmp_path}/s", f"--names={tmp_path}/names", f"--found={tmp_path}/f"]) == 0
     assert "switched off" in capsys.readouterr().out
 
 
 def test_the_macs_two_jobs_differ_only_in_when_and_what():
     check, orders = (_plist("agents", f"{n}.plist.j2")
                      for n in ("investment-check", "practice-orders"))
-    assert [a for a in orders["ProgramArguments"] if a != "--orders"] == check["ProgramArguments"]
+    said = orders["ProgramArguments"]
+    at = said.index("--orders")
+    assert [w for w in said[at:at + 7] if w.startswith("--")] == ["--orders", "--shares", "--names", "--found"]
+    assert said[:at] + said[at + 7:] == check["ProgramArguments"]
     assert orders["StartInterval"] == 3600 and orders["UserName"] == check["UserName"]

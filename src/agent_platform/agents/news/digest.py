@@ -18,6 +18,7 @@ from agent_platform.agents.model import ModelRefused
 from agent_platform.agents.news.sources import Event, Item
 
 MOST = {"read": 12, "listen": 2, "aware": 5, "world": 8}
+LANGCHAIN = "LangChain"  # an `Item.source`
 MAX_COMMENT = 450
 STALE = timedelta(days=5)  # a long weekend, and a day for the prices to arrive
 
@@ -70,7 +71,8 @@ class Page:
     world: list[tuple[list[Event], str]] = field(default_factory=list)
 
 
-def choose(answer: str, items: dict[str, Item], events: dict[str, Event], most_minutes: int) -> Picks:
+def choose(answer: str, items: dict[str, Item], events: dict[str, Event], most_minutes: int,
+           langchain: dict[str, int]) -> Picks:
     """A malformed answer is refused, never repaired."""
     answer = re.sub(r"^```(?:json)?\s*|\s*```$", "", answer.strip())
     try:
@@ -90,6 +92,8 @@ def choose(answer: str, items: dict[str, Item], events: dict[str, Event], most_m
             wrong = item is not None and name != "aware" and (item.kind == "podcast") != (name == "listen")
             if item is None or key in used or wrong or len(kept) == MOST[name]:
                 picks.dropped.append(f"{name} {key[:10]}: unknown, repeated, the wrong kind or one too many")
+            elif _full(langchain, name, item, [items[k] for k in kept]):
+                picks.dropped.append(f"{name} {key}: too much from LangChain")
             elif name == "read" and minutes + item.minutes > most_minutes:
                 picks.dropped.append(f"read {key}: over the reading time")
             else:
@@ -108,10 +112,17 @@ def choose(answer: str, items: dict[str, Item], events: dict[str, Event], most_m
     return picks
 
 
-def without_claude(items: dict[str, Item], most_minutes: int) -> Picks:
+def _full(langchain: dict[str, int], name: str, item: Item, kept: list[Item]) -> bool:
+    """Whether LangChain already has its share of this part of the digest."""
+    return item.source == LANGCHAIN and name in langchain and sum(i.source == LANGCHAIN for i in kept) >= langchain[name]
+
+
+def without_claude(items: dict[str, Item], most_minutes: int, langchain: dict[str, int]) -> Picks:
     """The week's articles, newest first, when Claude can't be used. Better than nothing."""
     picks, minutes = Picks(), 0
     for key, item in sorted(items.items(), key=lambda pair: pair[1].published, reverse=True):
+        if _full(langchain, "read", item, [items[k] for k in picks.read]):
+            continue
         if item.kind == "article" and minutes + item.minutes <= most_minutes and len(picks.read) < MOST["read"]:
             minutes += item.minutes
             picks.read.append(key)
