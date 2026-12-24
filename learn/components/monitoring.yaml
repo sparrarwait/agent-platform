@@ -18,6 +18,9 @@ inside:
   - name: Alertmanager
     role: The dispatcher
     text: Receives alerts from the rules and decides where they go. Urgent ones go to your phone and the rest wait.
+  - name: The measurer
+    role: The stopwatch and scales
+    text: A small program that notes every few seconds how busy the graphics chip is and how much memory each part holds. Each timed job also writes down what it used when it ends.
   - name: Grafana
     role: The dashboard
     text: Draws the charts you look at. It stores none of the numbers itself. It asks the others each time.
@@ -40,6 +43,16 @@ decisions:
     chose: Run it on the Mac, using open standards.
     gave_up: Memory and effort. There are five programs to look after.
     otherwise: A hosted service would be less work, but details of the platform would leave the house and the free plans have limits.
+  - id: B250
+    question: How do we know what each job really costs?
+    chose: Every timed job writes one line when it ends, with its time, its memory and how it ended.
+    gave_up: Knowing anything about a job that is cut off in the middle, because it never gets to write its line.
+    otherwise: We would go on guessing. Container limits were once read as if they were real use, and a new part was turned down because of it.
+  - id: B253
+    question: How long should measurements be kept?
+    chose: The detail for 30 days, and one summary a day for good.
+    gave_up: Looking closely at any single hour from more than a month ago.
+    otherwise: In the spring nobody could say whether a job had become slower since the winter.
   - id: B100
     question: Should you be able to edit the dashboards by hand?
     chose: No. They are kept as files, reviewed, and rebuilt on every install.
@@ -50,6 +63,8 @@ what_if:
     a: No. It may mean that the measuring has stopped. That is why silence raises an alert here, and why the backup alert looks for a recent success and not for a failure.
   - q: The `ops` agent could decide which alerts to send. Why isn't it allowed to?
     a: Then an alert would depend on an agent, a model, the gateway and perhaps the internet. The alert you most need may be the one saying that one of those is broken.
+  - q: Yesterday's summary shows half as much work as usual. Was it a quiet day?
+    a: Look first at how much of the day was measured. If that says half, the measuring stopped, and you know nothing about the rest of the day.
   - q: An alert fires every night and it is never important. What should you do?
     a: Fix the rule or remove it. Leaving it teaches you to ignore alerts. This happened here with refusals while the kill switch was on, and the rule was changed.
 deeper:

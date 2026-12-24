@@ -68,8 +68,8 @@ decisions:
     otherwise: An outside scan would find nothing, because nothing listens to the internet. Oracle also has rules about testing its services.
   - id: B157
     question: What traffic should be watched?
-    chose: Every request the gateway refuses, with who asked and for what.
-    gave_up: A record of everything else the Mac talks to.
+    chose: Every request that reaches the gateway, with who asked, for what, and whether it was refused.
+    gave_up: A record of everything else the Mac talks to, and of what passes through a connection once it is open.
     otherwise: A Mac that a person uses talks to hundreds of places. The one strange line would be lost among them.
   - id: B185
     question: What should the chaos agent do first?

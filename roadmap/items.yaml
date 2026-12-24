@@ -39,7 +39,7 @@ items:
   - id: telemetry
     kind: improve
     name: Telemetry for every job
-    state: Agreed
+    state: Built, waiting for its install
     what: Record the time, memory and processor use of each job, how busy the graphics chip is, and every request the gateway allowed.
     needs: [roadmap-app]
   - id: change-labels

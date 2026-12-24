@@ -89,7 +89,7 @@ The [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owa
 
 ## Attack testing and outgoing traffic
 
-Both questions came from the old project, which had no Mac. The answers are B156 and B157.
+Both questions came from the old project, which had no Mac. The answers are B156 and B157. B252 adds the requests the gateway allowed.
 
 - **We attack our own gateway, never Oracle.** Scripts try what should be refused after every
   change. Oracle's rules rule out scheduled tests: a form five working days before testing our own
@@ -100,6 +100,8 @@ Both questions came from the old project, which had no Mac. The answers are B156
   that an agent with more access keeps to it, which the policy's own tests in CI cover.
 - **We watch where agents leave, not everything the Mac does.** Agents have a short list of places
   to go, so a refusal means something. A Mac that a person also uses talks to hundreds of places.
+- **What the gateway allowed is kept as well** (B252), for 30 days, to look back at what an agent did.
+  Nothing raises an alert from it.
 
 ## Accepted risks
 

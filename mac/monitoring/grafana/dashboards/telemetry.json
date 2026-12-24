@@ -347,7 +347,7 @@
             "uid": "loki"
           },
           "expr": "sort_desc(sum by (job, place) (sum_over_time({filename=\"/host/log/jobs.log\"} | json job, place=\"where\", v=\"seconds\" | unwrap v | __error__=\"\" [24h])))",
-          "legendFormat": "{{job}} ({{place}})",
+          "legendFormat": "",
           "queryType": "instant"
         }
       ],
@@ -371,11 +371,10 @@
       },
       "options": {
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+          "calcs": [],
+          "fields": "/^Value/",
+          "values": true,
+          "limit": 30
         },
         "orientation": "horizontal",
         "displayMode": "basic",
@@ -405,7 +404,7 @@
             "uid": "loki"
           },
           "expr": "sort_desc(sum by (job, place) (sum_over_time({filename=\"/host/log/jobs.log\"} | json job, place=\"where\", v=\"cpu_seconds\" | unwrap v | __error__=\"\" [24h])))",
-          "legendFormat": "{{job}} ({{place}})",
+          "legendFormat": "",
           "queryType": "instant"
         }
       ],
@@ -429,11 +428,10 @@
       },
       "options": {
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+          "calcs": [],
+          "fields": "/^Value/",
+          "values": true,
+          "limit": 30
         },
         "orientation": "horizontal",
         "displayMode": "basic",
@@ -463,7 +461,7 @@
             "uid": "loki"
           },
           "expr": "sort_desc(max by (job, place) (max_over_time({filename=\"/host/log/jobs.log\"} | json job, place=\"where\", v=\"memory_mb\" | unwrap v | __error__=\"\" [24h])))",
-          "legendFormat": "{{job}} ({{place}})",
+          "legendFormat": "",
           "queryType": "instant"
         }
       ],
@@ -487,11 +485,10 @@
       },
       "options": {
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+          "calcs": [],
+          "fields": "/^Value/",
+          "values": true,
+          "limit": 30
         },
         "orientation": "horizontal",
         "displayMode": "basic",
@@ -762,8 +759,8 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "topk(20, sum by (attributes_agent, attributes_host) (count_over_time({job=\"gateway-allowed\"} | json [24h])))",
-          "legendFormat": "{{attributes_agent}} {{attributes_host}}",
+          "expr": "topk(20, sum by (agent, attributes_host) (count_over_time({job=\"gateway-allowed\"} | json | label_format agent=`{{ trimPrefix \"spiffe://platform/agent/\" .attributes_agent }}` [24h])))",
+          "legendFormat": "",
           "queryType": "instant"
         }
       ],
@@ -781,17 +778,17 @@
                 "value": null
               }
             ]
-          }
+          },
+          "decimals": 0
         },
         "overrides": []
       },
       "options": {
         "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+          "calcs": [],
+          "fields": "/^Value/",
+          "values": true,
+          "limit": 30
         },
         "orientation": "horizontal",
         "displayMode": "basic",
@@ -820,7 +817,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{job=\"gateway-allowed\"} | json | line_format \"{{.attributes_agent}} {{.attributes_method}} {{.attributes_host}} {{.attributes_path}} {{.attributes_status}} {{.attributes_milliseconds}} ms\""
+          "expr": "{job=\"gateway-allowed\"} | json | label_format agent=`{{ trimPrefix \"spiffe://platform/agent/\" .attributes_agent }}` | line_format \"{{.agent}} {{.attributes_method}} {{.attributes_host}} {{.attributes_path}} {{.attributes_status}} {{.attributes_milliseconds}} ms\""
         }
       ],
       "fieldConfig": {

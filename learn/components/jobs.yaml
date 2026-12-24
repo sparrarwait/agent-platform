@@ -12,6 +12,9 @@ inside:
   - name: Fetching secrets
     role: 03:15, and at every start
     text: Gets working copies of the keys from the Vault and puts each one in the single place that needs it.
+  - name: The daily summary
+    role: 03:05
+    text: Writes one entry in the journal with what every job and part used the day before.
   - name: The backup
     role: 03:30
     text: Copies the journal to Oracle, once it has proved that the copy can be restored.

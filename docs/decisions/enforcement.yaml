@@ -1237,3 +1237,33 @@ B248:
   state: planned
   tests: [test_merge_check.py::test_sonarqube_cloud_is_given_no_key]
   review: Waits for Chris to sign up. Then check that its app sees this repository only, and look at the first results. After a few weeks, decide whether its verdict should stop a merge.
+B250:
+  state: built
+  tests:
+    - test_telemetry.py::test_every_timed_job_is_measured_under_its_own_name
+    - test_telemetry.py::test_a_run_leaves_one_line_with_its_time_use_and_exit_code
+    - test_telemetry.py::test_measuring_never_changes_how_a_job_ends
+    - test_telemetry.py::test_a_line_never_looks_like_an_error_to_the_ops_digest
+  review: A run that is killed outright leaves no line, so a job that should have run and isn't in the day's summary needs a look at its own log.
+B251:
+  state: built
+  tests:
+    - test_telemetry.py::test_a_real_container_is_measured
+    - test_telemetry.py::test_a_container_that_ran_once_gets_a_line_with_its_most_memory
+    - test_telemetry.py::test_one_part_that_cant_be_read_hides_nothing_else_and_shows_no_old_figures
+    - test_telemetry.py::test_an_always_on_program_counts_with_everything_it_started
+    - test_telemetry.py::test_the_graphics_chip_is_read_from_macos
+  review: Written from macOS documentation for the graphics chip. Read the first figures on the Mac by hand.
+B252:
+  state: built
+  tests:
+    - test_request_log.py::test_each_request_is_logged_once_as_allowed_or_refused
+    - test_appliance.py::test_every_request_is_sent_to_loki_without_its_query
+B253:
+  state: built
+  tests:
+    - test_telemetry.py::test_the_day_is_written_once_with_what_was_measured
+    - test_telemetry.py::test_a_day_with_nothing_measured_is_left_out_and_not_called_quiet
+    - test_telemetry.py::test_no_answer_from_the_log_store_writes_nothing_so_it_is_tried_again
+    - test_telemetry.py::test_the_summary_runs_after_midnight_utc_and_before_the_backup
+    - test_alerting.py::test_rule_unit_tests_pass
