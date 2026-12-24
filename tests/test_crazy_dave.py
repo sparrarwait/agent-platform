@@ -32,7 +32,8 @@ NOW = datetime(2026, 12, 26, 8, 5, tzinfo=UTC)  # a Saturday
 SINCE = NOW - jobs.WEEK
 RULE = "Buy the 10 shares that fell most in December and sell them at the end of January."
 GOOD = {"idea": True, "rule": RULE, "why": "Selling for tax reasons ends with the year.", "one_company": False,
-        "trades": "shares", "data": "daily_prices"}
+        "trades": "shares", "data": "daily_prices", "buy_words": "I buy the 10 worst shares of December",
+        "sell_words": "sell at the end of January"}
 NONE = json.dumps({"idea": False})
 POST = Post("Elite Trader", "December losers", "https://www.elitetrader.com/et/threads/december-losers.1/", NOW,
             "I buy the 10 worst shares of December and sell at the end of January. Tax selling ends.")
@@ -77,7 +78,7 @@ class FakeWeb:
     def __init__(self):
         self.asked = []
         self.pages = {"elitetrader": feed(thread("one.1")),
-                      "feedburner": feed(roundup(("Two [A Blog]", "https://blog.example/two", "Blog words."))),
+                      "feedburner": feed(roundup(("Two [A Blog]", "https://blog.example/two", "Blog words. Sell options on calm days. Buy them back and close at the holiday."))),
                       "algolia": json.dumps({"hits": [hit("3", "Three")]}),
                       "arxiv": f'<feed xmlns="http://www.w3.org/2005/Atom">{paper("2612.00004")}</feed>'}
 
@@ -236,6 +237,34 @@ def test_a_malformed_answer_is_refused(answer):
         ideas.read(answer, POST, CONFIG.not_companies)
 
 
+def test_line_breaks_quote_marks_and_capitals_do_not_spoil_a_true_quote():
+    assert read(buy_words="\u201cI BUY the 10\nworst shares\u2026\u201d").rule == RULE
+
+
+@pytest.mark.parametrize("change", [
+    {"sell_words": "sell when the price gaps up"},  # not in the post
+    {"sell_words": ""}, {"buy_words": "I buy"},  # too short to prove anything
+    {"buy_words": "worst shares of December"}, {"sell_words": "Tax selling"}, {"sell_words": "the 10 worst shares"},  # not about it
+    {"buy_words": "I buy sell at the end of January"},  # two pieces joined
+    {"buy_words": "buy the 10 worst share"},  # half a word
+])
+def test_an_idea_needs_the_posts_own_words_for_getting_in_and_out(change):
+    """B204: on the first real list the model had made up the missing half of several rules."""
+    with pytest.raises(Rejected, match=ideas.NOT_QUOTED):
+        read(**change)
+
+
+def test_the_list_says_what_each_site_gave_and_why_ideas_were_dropped(world):
+    with_ideas(world)
+    world.said["Tax selling"] = json.dumps(GOOD | {"sell_words": "sell when it feels right"})
+    dave(world).run()
+    [event] = world.kinds(jobs.LIST)
+    assert event["sites"] == {"Elite Trader": 2, "Quantocracy": 1, "Hacker News": 1, "arXiv": 1}
+    assert "Read: 2 from Elite Trader, 1 from" in event["text"] and event["refused"][ideas.NOT_QUOTED] == 1
+    assert "1 thrown out because the post doesn't say both when to buy and when to sell." in event["text"]
+    assert "model's answer failed" not in event["text"]
+
+
 def test_only_shares_on_daily_prices_can_be_tested_now():
     assert not read(trades="options").testable and not read(data="intraday_prices").testable
     assert not read(trades="short_selling").testable, "the tests only buy"
@@ -247,7 +276,8 @@ def test_only_shares_on_daily_prices_can_be_tested_now():
 def with_ideas(world):
     world.web.pages["elitetrader"] = feed(thread("one.1", body=POST.text), thread("pump.2", body="Buy ACME now, 10 times your money."))
     world.said = {"Tax selling": json.dumps(GOOD), "Buy ACME": json.dumps(GOOD | {"rule": "Buy ACME now and hold it for a month."}),
-                  "Blog words": json.dumps(GOOD | {"rule": "Sell options on calm days before a holiday.", "why": "", "trades": "options"})}
+                  "Blog words": json.dumps(GOOD | {"rule": "Sell options on calm days before a holiday.", "why": "", "trades": "options",
+                                                 "buy_words": "Sell options on calm days", "sell_words": "Buy them back and close at the holiday"})}
 
 
 def test_the_list_says_what_was_found_and_that_nothing_is_tested(world):
@@ -313,6 +343,7 @@ def test_a_busy_site_or_week_is_held_to_its_limit(world):
     [event] = world.kinds(jobs.LIST)
     assert event["read"] == CONFIG.most_per_site + 3 and event["ideas"] == jobs.MOST_IDEAS == len(world.kinds(jobs.IDEA))
     assert "20 more ideas didn't fit" in event["text"] and "20 posts left out" in event["problems"][0]
+    assert "Elite Trader: 20 posts left out, too many." in event["text"] and "couldn't be read" not in event["text"]
 
 
 def test_one_sites_trouble_does_not_stop_the_rest(world):

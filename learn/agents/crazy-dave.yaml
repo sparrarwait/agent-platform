@@ -24,6 +24,9 @@ steps:
   - name: Code throws most of them out
     decision: B202
     text: Anything about a single company goes, because pushing one share is how people profit from fooling others. So does any number that isn't in the post.
+  - name: The rule must be in the post
+    decision: B204
+    text: The model has to copy the post's own words for when to buy and when to sell. Code looks for them in the post, and drops the idea if they aren't there.
   - name: Code marks what could be tested
     decision: B202
     text: It checks the idea against the prices we have. The model isn't asked how good the idea is, because the tests will answer that better.
@@ -46,6 +49,11 @@ decisions:
     chose: A rule that would work for any share, with a link to where it came from.
     gave_up: Tips about particular companies.
     otherwise: The list would fill with whatever people were trying to sell that week.
+  - id: B204
+    question: How do we know the model didn't make the rule up?
+    chose: It must quote the post, and code checks the quote.
+    gave_up: Real ideas told in unusual words, which get dropped.
+    otherwise: On the first list, nine ideas in ten weren't complete strategies, and some had a rule nobody had written.
   - id: B203
     question: Should good ideas go straight into testing?
     chose: No. A person picks each one.
