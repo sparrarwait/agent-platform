@@ -395,6 +395,8 @@ tests:
         values: '1209600x200'
       - series: 'platform_patching_due_timestamp_seconds{part="watchman", program="Ubuntu", severity="itself", now="2 waiting", to="its updates"}'
         values: '1209600x200'
+      - series: 'platform_patching_due_timestamp_seconds{part="watchman", program="The watchman", severity="restart", now="running", to="a restart"}'
+        values: '1209600x200'
     alert_rule_test:
       - eval_time: 167h
         alertname: SecurityFixNeeded
@@ -412,7 +414,11 @@ tests:
           - exp_labels: {tier: urgent, decision: B236, part: watchman, program: Ubuntu, severity: itself, now: 2 waiting, to: its updates}
             exp_annotations:
               summary: "Security update overdue: Ubuntu"
-              description: Ubuntu still needs its updates. It should have happened by itself. Ask Claude how to restart or update the watchman.
+              description: Ubuntu still needs its updates. It should have happened by itself. Ask Claude how to update the watchman.
+          - exp_labels: {tier: urgent, decision: B236, part: watchman, program: The watchman, severity: restart, now: running, to: a restart}
+            exp_annotations:
+              summary: "Security update overdue: The watchman"
+              description: The watchman still needs a restart. The updates are installed but only work after it, and the watchman never restarts itself. Ask Claude to plan one.
 
   - name: lesser flaws are mentioned for a day when their number goes up
     interval: 5m
