@@ -1212,7 +1212,7 @@ B242:
     - test_gateway_script.py::test_anything_else_fails
   review: Marked deployed once scripts/gateway-test.sh says on the Mac that both gates are shut while the switch is on.
 B245:
-  state: built
+  state: deployed
   tests:
     - test_merge_check.py::test_an_update_that_adds_a_serious_flaw_is_refused
     - test_merge_check.py::test_an_image_we_already_run_never_blocks_a_change
@@ -1222,13 +1222,13 @@ B245:
     - test_merge_check.py::test_every_package_list_and_image_is_looked_at
     - test_patching.py::test_the_mac_and_github_use_the_same_scanner
 B246:
-  state: built
+  state: deployed
   tests:
     - test_merge_check.py::test_every_check_on_a_pull_request_is_compulsory
     - test_merge_check.py::test_no_compulsory_check_can_be_skipped
-  review: Marked deployed once Chris has applied infra/github and GitHub's own list of the rule shows every check.
+  review: Read from GitHub on 24 December 2026. The rule on main has had all ten checks and CodeQL's findings since 15:30 that day.
 B247:
-  state: built
+  state: deployed
   tests:
     - test_merge_check.py::test_zap_is_sent_to_every_address_of_every_page
     - test_merge_check.py::test_zap_stops_a_medium_risk_and_an_accepted_one_covers_one_field_only
