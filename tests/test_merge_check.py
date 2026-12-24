@@ -117,6 +117,12 @@ def test_every_package_list_and_image_is_looked_at():
     assert not [f for f in tracked if "Dockerfile" in f], "a Dockerfile's base image isn't checked yet"
 
 
+def test_what_was_there_before_is_read_from_git(tmp_path):
+    m.unpack("HEAD", tmp_path)
+    assert {p.relative_to(tmp_path) for p in m.package_lists(tmp_path)} == {p.relative_to(ROOT) for p in m.package_lists(ROOT)}
+    assert all(p.is_file() for p in m.package_lists(tmp_path)) and len(m.image_refs(tmp_path)) >= 9
+
+
 # --- what must pass ----------------------------------------------------------------------------
 
 def jobs():

@@ -19,10 +19,8 @@ can't be checked fails.
 from __future__ import annotations
 
 import argparse
-import io
 import subprocess
 import sys
-import tarfile
 import tempfile
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
@@ -85,10 +83,14 @@ def say(flaws: dict[str, float | None]) -> str:
 
 def unpack(ref: str, to: Path) -> None:
     """What was there before: only the files that are compared."""
-    made = subprocess.run(["git", "archive", "--format=tar", ref, "mac", "requirements", "uv.lock"],
-                          cwd=ROOT, capture_output=True, check=True)
-    with tarfile.open(fileobj=io.BytesIO(made.stdout)) as tar:
-        tar.extractall(to, filter="data")
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+    (to / "requirements").mkdir()
+    for name in git("ls-tree", "-r", "--name-only", ref, "--", "mac", "requirements", "uv.lock").splitlines():
+        if name.endswith(("/compose.yaml", ".txt", "uv.lock")):
+            (to / name).parent.mkdir(parents=True, exist_ok=True)
+            (to / name).write_text(git("show", f"{ref}:{name}"))
 
 
 def check(scanner: Scanner, now: Path, before: Path | None, entries: Sequence[dict[str, Any]], today: date) -> bool:
