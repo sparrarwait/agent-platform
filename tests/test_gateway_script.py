@@ -74,3 +74,10 @@ def test_the_macs_own_pages_must_be_shut_in(tmp_path, change):
 def test_the_embedded_probe_is_valid_python():
     text = SCRIPT.read_text()
     compile(text.split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0], "probe", "exec")
+
+
+def test_no_script_uses_a_pattern_the_macs_grep_reads_differently():
+    r"""GNU grep takes `a$\|^b` as "either"; the Mac's own grep doesn't, and the tests on GitHub run on Linux."""
+    for script in sorted(SCRIPT.parent.glob("*.sh")):
+        for line in script.read_text().splitlines():
+            assert not ("grep" in line and r"\|" in line), f"{script.name}: use grep -E: {line}"

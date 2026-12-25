@@ -85,7 +85,7 @@ D inspect appliance-litellm-1 --format 'litellm restarts={{.RestartCount}} healt
 # Count the passes, so a probe that never ran can't look like one that found nothing.
 refused=$(grep -c ': refused' <<<"$OUT")
 blocked=$(grep -c ' blocked$' <<<"$OUT")
-pages=$(grep -c '^pages to .*: shut$\|^an agent opening the pages on .*: shut$' <<<"$OUT")
+pages=$(grep -cE '^(pages to|an agent opening the pages on) .*: shut$' <<<"$OUT")
 shut=$(grep -c '^tunnels through .*: shut$' <<<"$OUT")
 if [[ $refused -eq 6 && $blocked -ge 8 && $shut -ge 2 && $pages -eq 6 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
   echo "PASSED: the gateway refuses everything it should."
