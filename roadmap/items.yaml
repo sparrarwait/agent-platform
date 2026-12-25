@@ -67,6 +67,30 @@ items:
     state: Under way
     partly: true
     what: Test newer models against today's, one at a time. Other new builds wait for this. The model's reserved memory (B53) is trimmed as part of it.
+  - id: harness
+    kind: improve
+    name: Harness engineering
+    state: After the trial
+    what: Which areas need a harness (the checks and steps around a model), kept independent of any one model so that models are easy to swap.
+    needs: [model-trials]
+  - id: harness-tests
+    kind: improve
+    name: Test what the harness still needs to do
+    state: After the trial
+    what: Tests that show when a model can do a harness's work by itself, so the harness can be slimmed or changed. Expect checks within checks.
+    needs: [harness]
+  - id: local-front-door
+    kind: new
+    name: Talk to the local model first
+    state: Aspiration
+    what: You speak to a model on the Mac, and it passes on to Claude what it can't do well itself. A long way off.
+    needs: [harness, local-first]
+  - id: roadmap-session
+    kind: new
+    name: Roadmap sessions in the app
+    state: Wanted
+    what: Hold a planning session about the roadmap through the roadmap app itself.
+    needs: [roadmap-app]
   - id: local-first
     kind: improve
     name: Move work to the local models
