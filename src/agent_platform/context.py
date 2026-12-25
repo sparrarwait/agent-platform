@@ -36,6 +36,8 @@ class AgentLimits:
     input_tokens: dict[str, int]
     max_turns: int
     max_tool_result_tokens: int
+    # Room on top of the answer for the local model to reason first (B261). 0: it answers straight off.
+    thinking_tokens: int = 0
 
 
 @dataclass(frozen=True)
@@ -76,8 +78,9 @@ def parse(data: object) -> Limits:
         raise ContextBudgetError("agents must map each agent to its limits")
     agents: dict[str, AgentLimits] = {}
     for name, entry in data["agents"].items():
-        if not isinstance(entry, dict) or set(entry) != {"input_tokens", "max_turns", "max_tool_result_tokens"}:
-            raise ContextBudgetError(f"{name}: expected input_tokens, max_turns, max_tool_result_tokens")
+        if not isinstance(entry, dict) or set(entry) - {"thinking_tokens"} != {"input_tokens", "max_turns", "max_tool_result_tokens"}:
+            raise ContextBudgetError(f"{name}: expected input_tokens, max_turns, max_tool_result_tokens, "
+                                     "and may have thinking_tokens")
         budgets = _per_model(entry["input_tokens"], f"{name}.input_tokens", allow_zero=True)
         for model, budget in budgets.items():
             if budget + reserve[model] > windows[model]:
@@ -90,7 +93,8 @@ def parse(data: object) -> Limits:
         largest = max(budgets.values())
         if largest and tool > largest // 2:
             raise ContextBudgetError(f"{name}: one tool result may use at most half the input budget")
-        agents[str(name)] = AgentLimits(budgets, turns, tool)
+        thinking = _positive_int(entry.get("thinking_tokens", 0), f"{name}.thinking_tokens", allow_zero=True)
+        agents[str(name)] = AgentLimits(budgets, turns, tool, thinking)
     return Limits(windows, reserve, max_age, agents)
 
 

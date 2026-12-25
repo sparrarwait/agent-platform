@@ -24,6 +24,8 @@ max_age_days:
   agent_note: 30
   journal_extract: 90
 
+# `thinking_tokens` (B261) lets the local model reason before it answers, with this much room on top
+# of the answer. A call near the input budget gets what the window has left.
 # Per agent: input token budget per call for each model it may use, the most model turns a
 # run may take before it ends without acting (B114), and the largest single tool result it
 # may be given (B116). The input budgets sit well below the windows on purpose. A Claude
@@ -53,6 +55,7 @@ agents:
     input_tokens: {local: 6000, claude: 30000}
     max_turns: 2
     max_tool_result_tokens: 1500
+    thinking_tokens: 2048
   chaos:
     # It uses no model at all (B185). The smallest numbers the file allows.
     input_tokens: {local: 1000, claude: 0}

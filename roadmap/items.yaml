@@ -96,7 +96,7 @@ items:
     needs: [roadmap-app]
   - id: model-trials
     epic: local
-    decisions: [B219]
+    decisions: [B219, B261]
     kind: improve
     name: Try newer local models
     state: Under way
