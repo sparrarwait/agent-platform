@@ -1120,6 +1120,8 @@ B219:
     - test_model_trial.py::test_the_candidate_gets_the_usual_settings_on_a_port_no_agent_is_sent_to
     - test_model_trial.py::test_a_trial_is_not_mistaken_for_a_bad_night
     - test_model_trial.py::test_a_round_runs_each_in_turn_and_says_how_it_went
+    - test_model_trial.py::test_the_tests_are_started_where_the_code_is
+    - test_model_trial.py::test_a_test_that_dies_is_named_in_the_summary
   review: The first trial on the Mac shows whether launchd, the download and the way back work as the tests assume.
 B225:
   state: planned

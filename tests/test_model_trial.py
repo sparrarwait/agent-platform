@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import os
 import plistlib
 import re
 import signal
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -215,6 +217,24 @@ def test_a_round_runs_each_in_turn_and_says_how_it_went(name, dies, monkeypatch,
     for variant in mt.plan(MODELS, name, USUAL):
         assert f"{variant.label}: " in told
     assert ("didn't start" in told) is dies
+
+
+def test_the_tests_are_started_where_the_code_is(tmp_path):
+    """The first trial on the Mac started them in the platform user's home, where `-m` finds nothing."""
+    assert (mt.CODE / "agent_platform" / "host" / "model_trial.py").exists()
+    said = []
+    mac = mt.Mac("nobody", dict(os.environ), str(tmp_path), said.append)
+    mac._as_user = lambda: {"cwd": str(tmp_path)}
+    assert mac.run([sys.executable, "-c", "import os; print(os.getcwd())"]) == 0
+    assert said == [str(mt.CODE)] and mac.scored == []
+    assert mac.run([sys.executable, "-E", "-s", "-m", "agent_platform.models.compare", "--help"]) == 0
+
+
+def test_a_test_that_dies_is_named_in_the_summary(tmp_path):
+    mac = mt.Mac("nobody", dict(os.environ), str(tmp_path), lambda line: None)
+    mac._as_user = dict
+    assert mac.run([sys.executable, "-c", "raise SystemExit('No module named x')"]) == 1
+    assert mac.scored == ["not scored: No module named x"]
 
 
 def test_memory_is_added_up_over_the_server_and_its_workers():

@@ -54,6 +54,9 @@ FIRST_HOUR, LAST_HOUR = 10, 19
 LONGEST = timedelta(hours=3)
 START_WAIT, BACK_WAIT = 600, 600  # seconds
 SPARE_GB = 20
+# Where the deployed code is. The tests are started with `-m`, which finds it only from here: every
+# launchd job that runs one has this as its working directory.
+CODE = Path(__file__).resolve().parents[2]
 ROUNDS = ("first", "second")
 TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
 SHARE_FLAG = "--gpu-memory-utilization"
@@ -218,16 +221,20 @@ class Mac:
         return {"user": self.user, "group": pwd.getpwnam(self.user).pw_gid, "extra_groups": [], "cwd": self.home, "env": self.env}
 
     def run(self, command: list[str]) -> int:
-        with subprocess.Popen(command, stdout=subprocess.PIPE, **self._as_user()) as process:  # noqa: S603
+        said, last = len(self.scored), ""
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **{**self._as_user(), "cwd": CODE}) as process:  # noqa: S603
             try:
                 for raw in process.stdout or ():
                     line = raw.decode(errors="replace").rstrip("\n")
                     self.say(line)
+                    last = line.strip() or last
                     if any(words in line for words in SCORED):
                         self.scored.append(line.strip().split("; journal event")[0])
             except BaseException:
                 process.kill()  # or a stop would wait for the test to finish
                 raise
+        if process.returncode and len(self.scored) == said:  # or the summary would say nothing at all
+            self.scored.append(f"not scored: {last}")
         return process.returncode
 
     def measure(self, pid: int) -> None:
