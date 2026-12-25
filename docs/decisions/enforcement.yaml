@@ -1270,3 +1270,11 @@ B253:
     - test_telemetry.py::test_no_answer_from_the_log_store_writes_nothing_so_it_is_tried_again
     - test_telemetry.py::test_the_summary_runs_after_midnight_utc_and_before_the_backup
     - test_alerting.py::test_rule_unit_tests_pass
+B254:
+  state: built
+  tests:
+    - test_roadmap_check.py::test_the_list_agrees_with_the_record
+    - test_roadmap_check.py::test_a_pull_request_names_its_item
+    - test_roadmap_check.py::test_what_it_builds_is_on_the_item_it_names
+    - test_roadmap_check.py::test_a_passed_install_marks_what_it_delivered
+  review: The first install after the one that delivers this shows "roadmap marked as live" when there is something new.

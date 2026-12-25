@@ -9,6 +9,7 @@ Run by scripts/update-mac.sh in Chris's admin account. In order:
    (B238), playbook, gateway test, `ops` check and the Mac's security check.
 5. Kill switch off again, only if it was off before and nothing else has turned it on since. Then
    the chaos agent tries every lock.
+6. Note on the roadmap the date each thing it delivered arrived (B254).
 
 Any failure stops there with the kill switch on. Standard library only: it runs before anything
 is installed. It keeps running the version it started as, so a change to this file counts from the
@@ -47,6 +48,8 @@ PREFIX = "dev.agent-platform."
 SWITCH = "/Users/platform/appliance/state/killswitch/data.json"
 SETTINGS = Path("mac/ansible/host_vars/localhost.yml")
 BREW = "/opt/homebrew/bin/brew"
+# The roadmap's items as the playbook installed them, and the date each built one arrived (B254).
+PAGES = Path("/Users/platform/data/pages/runtime")
 # What the nightly check (B235) found in Homebrew's software, with a newer version to install.
 FLAWED = "http://127.0.0.1:9090/api/v1/query?query=platform_patching_due_timestamp_seconds%7Bpart%3D%22software%22%7D"
 QUIET_MINUTES = 45  # no timed job may be due this soon
@@ -360,6 +363,32 @@ def fill_settings(shell: Shell, say: Callable[[str], None], path: Path) -> None:
         say(f"note     no value found for {', '.join(missing)}, so what needs them is left out")
 
 
+# --- 6. The roadmap (B254) ------------------------------------------------------------------
+
+def mark_delivered(shell: Shell, say: Callable[[str], None], now: datetime) -> None:
+    """Only after every check has passed. A note that can't be written doesn't fail the install."""
+    def read(name: str) -> Any:
+        done = shell.run(["sudo", "/bin/cat", str(PAGES / name)], quiet=True)
+        return json.loads(done.out) if done.code == 0 else None
+
+    try:
+        items = read("items.json")
+        dates = read("delivered.json") or {}
+        new = [i["id"] for i in items if i.get("built") and "done" not in i and i["id"] not in dates]
+        if not new:
+            return
+        dates |= dict.fromkeys(new, f"{now:%Y-%m-%d}")
+        # As the platform account, which owns the folder, so a link planted there can't aim root's write.
+        wrote = shell.run(["sudo", "-u", "platform", "/usr/bin/tee", str(PAGES / "delivered.json")],
+                          stdin=json.dumps(dates) + "\n", cwd=Path("/"))
+        if wrote.code == 0:
+            say(f"ok       roadmap marked as live: {', '.join(new)}")
+            return
+    except (ValueError, KeyError, TypeError, AttributeError):
+        pass
+    say("note     couldn't mark the roadmap, so it still shows these as waiting for their install")
+
+
 # --- 4 and 5. Install, check, and the kill switch (B221) ------------------------------------
 
 def killswitch(shell: Shell, action: str) -> bool:
@@ -459,6 +488,7 @@ def install(shell: Shell, say: Callable[[str], None], target: str, sleep: Callab
         record = shell.run(["sudo", "/usr/bin/tee", str(INSTALLED)], stdin=target + "\n")
         if record.code:
             raise Stop("couldn't record which version is installed")
+        mark_delivered(shell, say, now())
     except BaseException:  # Control-C too
         try:
             if not killswitch(shell, "status"):
