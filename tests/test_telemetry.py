@@ -5,7 +5,6 @@ from __future__ import annotations
 import ast
 import json
 import os
-import os
 import plistlib
 import re
 import shutil
