@@ -22,7 +22,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 ITEMS = "roadmap/items.yaml"
 RECORD = "docs/decisions/enforcement.yaml"
-LINE = re.compile(r"^Roadmap:[ \t]*(.*?)[ \t]*$", re.M | re.I)
+LINE = re.compile(r"^Roadmap:(.*)$", re.M | re.I)
 BUILT = ("built", "deployed")
 
 
@@ -34,7 +34,7 @@ def problems(body: str, author: str, changed: list[str], items: list[dict], befo
     newly = sorted(d for d, e in after.items() if e["state"] in BUILT and before.get(d, {}).get("state") not in BUILT)
     if author == "dependabot[bot]" or (not newly and all(records_only(p) for p in changed)):
         return []
-    lines = LINE.findall(re.sub(r"<!--.*?-->", "", body, flags=re.S))
+    lines = [found.strip() for found in LINE.findall(re.sub(r"<!--.*?-->", "", body, flags=re.S))]
     if len(lines) != 1 or not lines[0]:
         return ["The description needs one line `Roadmap: <item id>`, or `Roadmap: none, <why>`."]
     name, _, why = lines[0].partition(",")
