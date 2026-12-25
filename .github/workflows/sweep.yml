@@ -13,8 +13,6 @@ on:
   schedule:
     - cron: "23 */3 * * *" # GitHub starts these late, by hours on a busy day
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-q6zlsz]
 
 permissions:
   contents: read
