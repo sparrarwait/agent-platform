@@ -26,6 +26,7 @@ PRICES = {"claude-sonnet": CLAUDE_SONNET_PRICES, "claude-haiku": CLAUDE_HAIKU_PR
 SPEND_WINDOW = timedelta(days=30)  # the same window as LiteLLM's own cap (B50)
 MAX_CALL_EVENTS = 200
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+SPARE_TOKENS = 64  # left unused in the local window when the model thinks, as a margin
 
 
 class ModelRefused(Exception):
@@ -95,7 +96,10 @@ class Models:
             context.check_call(self.limits, self.agent, route, tokens, self.turn)
             if route == "claude":
                 self._check_money(model, tokens, reserve, now)
-            answer = self.appliance.chat(self._body(model, route, system, user, reserve))
+            thinking = self.limits.agents[self.agent].thinking_tokens if route == "local" else 0
+            if thinking:  # the reasoning comes out of the same answer, so it needs room of its own
+                reserve = max(reserve, min(reserve + thinking, self.limits.windows[route] - SPARE_TOKENS - tokens))
+            answer = self.appliance.chat(self._body(model, route, system, user, reserve, thinking > 0))
         except context.ContextBudgetError as exc:
             raise ModelRefused(str(exc)) from exc
         except ApplianceError as exc:
@@ -111,10 +115,10 @@ class Models:
                                f"and this call could cost ${worst:.2f}")
 
     @staticmethod
-    def _body(model: str, route: str, system: str, user: str, reserve: int) -> dict[str, Any]:
+    def _body(model: str, route: str, system: str, user: str, reserve: int, think: bool) -> dict[str, Any]:
         if route == "local":
             return {"model": model, "max_tokens": reserve, "temperature": 0,
-                    "chat_template_kwargs": {"enable_thinking": False},
+                    "chat_template_kwargs": {"enable_thinking": think},
                     "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
         # No temperature or JSON mode: this Claude refuses the first, and LiteLLM builds the
         # second from a forced tool call, which it refuses too. The thinking it does counts
@@ -158,6 +162,8 @@ class Models:
             raise
         if choice.get("finish_reason") != "stop":
             raise ModelRefused(f"{model} stopped early: {choice.get('finish_reason')}")
+        if route == "local":  # the opening tag is often part of the prompt, so only the closing one comes back
+            text = text.rsplit("</think>", 1)[-1]
         text = _THINK.sub("", text).strip()
         if not text:
             raise ModelRefused(f"{model} said nothing")

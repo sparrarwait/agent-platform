@@ -1316,3 +1316,7 @@ B259:
 B260:
   state: built
   tests: [test_merge_check.py::test_only_the_sum_test_gets_a_second_try_and_the_second_answer_counts]
+B261:
+  state: built
+  tests: [test_ops_agent.py::test_the_local_model_thinks_first_and_only_its_answer_is_used, test_ops_agent.py::test_thinking_stays_inside_the_window_and_claude_is_as_before]
+  review: A week after the install, the nightly ops test still passes about 11 of 16 and every digest was written by the local model.

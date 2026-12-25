@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -218,6 +219,24 @@ def test_a_cut_off_or_empty_answer_is_not_used(world, finish, answer):
     world.finish, world.answers["local"] = finish, answer
     with pytest.raises(ModelRefused):
         models(world).ask("local", "digest", BLOCK, "Q", NOW)
+
+
+@pytest.mark.parametrize("said", ["Let me see.</think>\nAll fine.", "<think>Hm.</think>All fine."])
+def test_the_local_model_thinks_first_and_only_its_answer_is_used(world, said):
+    world.answers["local"] = said
+    assert models(world).ask("local", "digest", BLOCK, "Q", NOW) == "All fine."
+    [body] = world.bodies
+    assert body["chat_template_kwargs"] == {"enable_thinking": True} and body["max_tokens"] == 1024 + 2048
+
+
+def test_thinking_stays_inside_the_window_and_claude_is_as_before(world):
+    limits = context.load()
+    tight = replace(limits, windows=limits.windows | {"local": 3000})
+    models(world, tight).ask("local", "digest", BLOCK, "Q", NOW)
+    models(world, tight).ask("claude-sonnet", "triage", BLOCK, "Q", NOW)
+    local, claude = world.bodies
+    assert 1024 <= local["max_tokens"] <= 3000 - 64 - 1 and claude["max_tokens"] == 4096
+    assert "chat_template_kwargs" not in claude
 
 
 # --- triage ------------------------------------------------------------------------------------------------
