@@ -79,12 +79,6 @@ items:
     state: After the trial
     what: Tests that show when a model can do a harness's work by itself, so the harness can be slimmed or changed. Expect checks within checks.
     needs: [harness]
-  - id: local-front-door
-    kind: new
-    name: Talk to the local model first
-    state: Aspiration
-    what: You speak to a model on the Mac, and it passes on to Claude what it can't do well itself. A long way off.
-    needs: [harness, local-first]
   - id: roadmap-session
     kind: new
     name: Roadmap sessions in the app
@@ -97,6 +91,12 @@ items:
     state: After the trial
     what: A job moves off Claude only when a local model passes its test, with the kill switch decisions last.
     needs: [model-trials]
+  - id: local-front-door
+    kind: new
+    name: Talk to the local model first
+    state: Aspiration
+    what: You speak to a model on the Mac, and it passes on to Claude what it can't do well itself. A long way off.
+    needs: [harness, local-first]
   - id: build-tasks
     kind: improve
     name: What each model can do on builds
