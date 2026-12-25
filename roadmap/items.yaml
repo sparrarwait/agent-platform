@@ -27,6 +27,9 @@ epics:
   - id: local
     name: The local model as your first and trusted point of contact
     what: The tests, the harnesses, running commands safely with your approval, and the other connections it needs.
+  - id: learning
+    name: Learning the platform
+    what: Every concept explained once, and reached through different views of the same platform.
   - id: investing
     name: Investing
     what: Strategies, evidence about companies, and the steps from practice towards real orders.
@@ -162,6 +165,27 @@ items:
     name: Label the kind of change
     state: Agreed, needs a place
     what: Each entry on the reporting app's Changes page says what kind of change it was (B126).
+  - id: learning-concepts
+    epic: learning
+    kind: new
+    name: The full list of concepts
+    state: Agreed, after the trial and sweeps
+    what: Every idea behind the platform, listed with what is covered today and what is missing.
+    needs: [model-trials, security-sweep]
+  - id: learning-components
+    epic: learning
+    kind: new
+    name: The technical components view
+    state: Agreed, first view
+    what: What each piece is and what it runs on, including a section on containers.
+    needs: [learning-concepts]
+  - id: learning-views
+    epic: learning
+    kind: new
+    name: The other four views
+    state: Agreed, after the first view
+    what: Business, classic architecture, technical architecture and AI architecture, with concepts such as agent trajectories reached from where they matter.
+    needs: [learning-components]
   - id: strategy-questions
     epic: investing
     kind: new
