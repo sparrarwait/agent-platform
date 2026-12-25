@@ -283,7 +283,7 @@ $('group').onsubmit = async e => {
 };
 
 document.addEventListener('change', e => {
-  if (V && e.target.dataset.regroup) change({do: 'regroup', id: e.target.dataset.regroup, epic: e.target.value});
+  if (V && e.target.dataset.regroup) void change({do: 'regroup', id: e.target.dataset.regroup, epic: e.target.value});
 });
 
 $('think').onsubmit = async e => {
