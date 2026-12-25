@@ -1,19 +1,24 @@
 """Does anything the platform runs have a known security flaw, and is the fix late? (B231, B235 to B237)
 
-Every night, with no model, it looks at five parts:
+Every night and every few hours through the day, with no model, it looks at five parts:
 
-- packages: the Python packages the Mac's own jobs run, plus last night's scan of the whole repository
-  on GitHub.
+- packages: the Python packages the Mac's own jobs run.
 - images: every container image the compose files pin.
 - macos: updates Apple has out that aren't installed.
 - watchman: Ubuntu's own list of waiting updates, which Prometheus already collects.
 - software: what Homebrew installed, and the Python packages inside the model server.
 
+It also asks how GitHub's own scans of the code went: `code`, the nightly one, and `rules`, the one that
+runs when a scanner's rules change (B257). It does not scan the code itself.
+
+Taking an image apart is the slow step. It is done once a day, and again as soon as a list names a new
+serious flaw in what the image holds, or a newer release is out while a flaw waits for one (B256).
+
 A flaw counts as serious from a CVSS score of 7.0, and as critical from 9.0. It is worth a message only
 once there is something to install: for an image, a newer one is downloaded, scanned and found to be
 without the flaw. That first night starts the 14 days. The rest is counted, for the daily digest.
 
-One bad source never hides the others. A part that can't be checked keeps last night's answer and its
+One bad source never hides the others. A part that can't be checked keeps its last answer and its
 `checked` time grows old, which raises an alert. Nothing here changes what is installed.
 
     python -m agent_platform.host.patching --osv ... --docker ... --brew ... compose.yaml ...
@@ -22,6 +27,7 @@ One bad source never hides the others. A part that can't be checked keeps last n
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 import subprocess
@@ -45,7 +51,7 @@ from agent_platform.journal import Journal
 ACTOR = "spiffe://platform/system/patching"
 KIND = "patching.check"
 FILE = "patching.prom"
-PARTS = ("packages", "images", "macos", "watchman", "software")
+PARTS = ("packages", "images", "macos", "watchman", "software", "code", "rules")
 HIGH, CRITICAL = 7.0, 9.0
 DAYS = 14
 LIST_DAYS = 3  # the watchman fetches its list of updates daily
@@ -53,8 +59,13 @@ LONGEST_EXCEPTION = timedelta(days=90)
 MOST_IDS = 40  # of one program's flaws, in the journal. The count is always whole.
 PLATFORM = "linux/arm64"
 OSV = "https://api.osv.dev/v1"
-NIGHTLY = ("https://api.github.com/repos/sparrarwait/agent-platform/actions/workflows/security.yml/runs"
-           "?branch=main&event=schedule&per_page=1")
+RUNS = "https://api.github.com/repos/sparrarwait/agent-platform/actions/runs"
+SCANS = {"code": ".github/workflows/security.yml", "rules": ".github/workflows/sweep.yml"}
+# These two look for known flaws in packages. That is for the digest, as a serious one in something the
+# Mac runs has its own message (B236).
+FLAW_JOBS = {"known flaws (packages, images)", "trivy (filesystem and misconfiguration)"}
+APART = timedelta(hours=20)  # how long an image's scan is good for, if nothing new turns up
+BATCH = 1000  # the most that OSV answers at once
 # Flaws in the program itself, as opposed to what it is built from. Most images don't record their own
 # version inside, so these are asked for by the project's address and release.
 PROJECTS = {
@@ -214,6 +225,7 @@ class Scanner:
     def __init__(self, osv: str, docker: str, run: Run = run, fetch: Fetch = fetch) -> None:
         self.osv, self.docker, self.run, self.fetch = osv, docker, run, fetch
         self.pages: dict[str, tuple[list[str], str | None]] = {}
+        self.holds: dict[str, list[list[str]]] = {}  # image -> the (list, name, version) of all that is in it
 
     def scan(self, *args: str) -> dict[str, Any]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -241,10 +253,16 @@ class Scanner:
                     if done.returncode:
                         raise CheckError(f"docker {step[1]} {repo}:{tag} failed: {done.stderr.strip()[-200:]}")
                 # That plugin asks a second service about the layers, for something we don't use.
-                report = self.scan("image", "--x-disable-plugins", "baseimage", "--archive", saved)
+                report = self.scan("image", "--x-disable-plugins", "baseimage", "--all-packages", "--archive", saved)
             finally:
                 if not keep:
                     self.run([self.docker, "rmi", ref])
+        inside = {(k["ecosystem"], k["name"], k["version"]) for result in report["results"]
+                  for entry in result["packages"] if (k := entry["package"]).get("ecosystem") and k.get("version")}
+        if repo in PROJECTS:
+            release = re.search(r"\d+\.\d+\.\d+", tag)[0]
+            inside |= {("GIT", PROJECTS[repo], f"v{release}"), *(("Go", m, f"v{v}") for m, v in go_modules(repo, release))}
+        self.holds[ref] = sorted(map(list, inside))
         found: dict[str, float | None] = {}
         for flaws in read_scan(report, own=PROJECTS.get(repo)).values():
             found |= flaws
@@ -277,6 +295,29 @@ class Scanner:
             if not answer.get("next_page_token"):
                 return records
             ask["page_token"] = answer["next_page_token"]
+
+    # --- has anything new been published? (B256) ----------------------------------------
+
+    def listed(self, inside: Sequence[Sequence[str]]) -> set[str]:
+        """The names alone of every flaw the public list has for these packages. Takes seconds."""
+        asks = [{"package": {"ecosystem": e, "name": n}, "version": v} for e, n, v in inside]
+        found: set[str] = set()
+        while asks:
+            now, asks = asks[:BATCH], asks[BATCH:]
+            answers = self.fetch(f"{OSV}/querybatch", {"queries": now})[0]["results"]
+            if len(answers) != len(now):
+                raise CheckError("the list of flaws left some questions unanswered")
+            for ask, answer in zip(now, answers, strict=True):
+                found |= {v["id"] for v in answer.get("vulns", [])}
+                if answer.get("next_page_token"):
+                    asks.append(ask | {"page_token": answer["next_page_token"]})
+        return found
+
+    def serious(self, flaw: str) -> bool:
+        record = self.fetch(f"{OSV}/vulns/{urllib.parse.quote(flaw)}")[0]
+        score = score_of(record)
+        # Scored in a way we don't read, so let the scanner say.
+        return not record.get("withdrawn") and (bool(record.get("severity")) if score is None else score >= HIGH)
 
     # --- what a newer image is called ---------------------------------------------------
 
@@ -350,24 +391,43 @@ def parts_of(ref: str) -> tuple[str, str, str]:
 
 # --- the five parts -------------------------------------------------------------------------
 
-def check_images(refs: Sequence[str], scanner: Scanner) -> list[Program]:
+def still_true(ref: str, last: dict[str, Any], scanner: Scanner, now: datetime) -> bool:
+    """Would taking this image apart again say what it said last time?"""
+    if now - datetime.fromisoformat(last["at"]) > APART:
+        return False
+    if last["program"]["serious"] and scanner.newer(ref) != last["newer"]:
+        return False
+    return not any(scanner.serious(flaw) for flaw in sorted(scanner.listed(last["holds"]) - set(last["listed"])))
+
+
+def check_images(refs: Sequence[str], scanner: Scanner, seen: dict[str, Any], now: datetime) -> list[Program]:
+    """`seen` is what each image held last time. It is kept up to date here, for the caller to save."""
+    for gone in set(seen) - set(refs):
+        del seen[gone]
     out = []
     for ref in sorted(set(refs)):
+        if ref in seen and still_true(ref, seen[ref], scanner, now):
+            out.append(Program(**copy.deepcopy(seen[ref]["program"])))
+            continue
         repo, tag, _ = parts_of(ref)
         serious, other = split(scanner.image(ref, keep=True))
         program = Program("images", repo.rpartition("/")[2], tag, serious=serious, other=other)
-        for newer in scanner.newer(ref) if serious else []:
+        newest = scanner.newer(ref) if serious else []
+        for newer in newest:
             left = split(scanner.image(newer, keep=False))[0]
             fixed = sorted(set(serious) - set(left))
             if len(fixed) > len(program.fixed):
                 program.fixed = fixed
                 newer_tag = parts_of(newer)[1]
                 program.to = newer_tag if newer_tag != tag else f"the newest build of {tag}"
+        holds = scanner.holds[ref]
+        seen[ref] = {"at": now.isoformat(), "holds": holds, "listed": sorted(scanner.listed(holds)),
+                     "newer": newest, "program": asdict(program)}
         out.append(program)
     return out
 
 
-def check_packages(requirements: Path, scanner: Scanner, now: datetime) -> list[Program]:
+def check_packages(requirements: Path, scanner: Scanner) -> list[Program]:
     out = []
     held = dict(re.findall(r"^([A-Za-z0-9._-]+)==([^\s;\\]+)", requirements.read_text(), re.M))
     versions = {re.sub(r"[-_.]+", "-", k).lower(): v for k, v in held.items()}
@@ -376,11 +436,40 @@ def check_packages(requirements: Path, scanner: Scanner, now: datetime) -> list[
         # A package's own fix is a release, so it can be installed as soon as the flaw is published.
         out.append(Program("packages", name, versions.get(re.sub(r"[-_.]+", "-", name).lower(), "?"),
                            to="a fixed release" if serious else None, serious=serious, fixed=sorted(serious), other=other))
-    runs = scanner.fetch(NIGHTLY)[0]["workflow_runs"]
-    if not runs or now - datetime.fromisoformat(runs[0]["created_at"]) > timedelta(days=2):
-        raise CheckError("GitHub hasn't scanned the repository for 2 days")
-    if runs[0]["conclusion"] not in ("success", None):  # None: still running
-        out.append(Program("packages", "repository", "main", other=1))
+    return out
+
+
+@dataclass
+class Scan:
+    """How one of GitHub's scans of the code last went."""
+
+    at: datetime
+    failed: list[str]  # its jobs that found something, or couldn't finish
+    flaws: bool = False  # it found known flaws in packages
+
+
+def check_scans(fetch: Fetch = fetch) -> dict[str, Scan | str]:
+    """The last finished run of each, of those started by the clock or by hand.
+
+    Runs for a change are left out: they look at less, and anyone can start one by proposing a change.
+    """
+    runs = [r for event in ("schedule", "workflow_dispatch")
+            for r in fetch(f"{RUNS}?branch=main&event={event}&per_page=100")[0]["workflow_runs"]]
+    out: dict[str, Scan | str] = {}
+    for part, path in SCANS.items():
+        ended = [r for r in runs if r["path"].partition("@")[0] == path and r["conclusion"] not in (None, "cancelled", "skipped")]
+        if not ended:
+            out[part] = "GitHub has no finished run of this scan"
+            continue
+        last = max(ended, key=lambda r: r["created_at"])
+        scan = Scan(datetime.fromisoformat(last["created_at"]), [])
+        if last["conclusion"] != "success":
+            jobs = fetch(f"{RUNS}/{int(last['id'])}/jobs?per_page=100")[0]["jobs"]
+            bad = {j["name"].rpartition(" / ")[2] for j in jobs if j["conclusion"] not in ("success", "skipped", None)}
+            # Trivy says again what the first one found, so on its own it is something else.
+            scan.flaws = "known flaws (packages, images)" in bad
+            scan.failed = sorted(bad - FLAW_JOBS if scan.flaws else bad or {"the run itself"})
+        out[part] = scan
     return out
 
 
@@ -505,8 +594,8 @@ def since(program: Program, before: dict[str, Any], today: str) -> dict[str, str
 
 
 def summarise(results: dict[str, list[Program] | str], before: dict[str, Any], accepted: list[dict[str, Any]],
-              now: datetime) -> dict[str, Any]:
-    """The journal's entry. A part that failed tonight carries over what was last known."""
+              now: datetime, scans: dict[str, Scan | str] | None = None) -> dict[str, Any]:
+    """The journal's entry. A part that couldn't be checked carries over what was last known."""
     known = {f"{p['part']}/{p['name']}": p for p in before.get("programs", [])}
     today = now.date().isoformat()
     rows, waived = [], []
@@ -525,7 +614,18 @@ def summarise(results: dict[str, list[Program] | str], before: dict[str, Any], a
             rows.append(asdict(p) | {"count": len(p.serious), "since": since(p, known, today),
                                      "worst": max((p.serious[f] for f in p.fixed), default=0.0),
                                      "serious": {i: p.serious[i] for i in ids}, "fixed": len(p.fixed)})
-    return {"checked": checked, "unchecked": unchecked, "programs": rows, "accepted": waived}
+    failed = dict(before.get("failed", {}))
+    for part, scan in (scans or {}).items():
+        if isinstance(scan, str):
+            unchecked[part] = scan
+            rows += [p for p in known.values() if p["part"] == part]
+            continue
+        checked[part] = scan.at.isoformat(timespec="seconds")  # when GitHub looked, not when we asked
+        failed[part] = scan.failed
+        if scan.flaws:
+            rows.append(asdict(Program(part, "repository", "main", other=1))
+                        | {"count": 0, "since": {}, "worst": 0.0, "fixed": 0})
+    return {"checked": checked, "unchecked": unchecked, "programs": rows, "accepted": waived, "failed": failed}
 
 
 def due(row: dict[str, Any]) -> datetime | None:
@@ -545,10 +645,12 @@ def severity(row: dict[str, Any]) -> str:
 
 
 def gauges(night: dict[str, Any], now: datetime) -> list[textfile.Gauge]:
-    out = [textfile.Gauge("platform_patching_last_run_timestamp_seconds", "When the nightly check last ran.", now.timestamp())]
+    out = [textfile.Gauge("platform_patching_last_run_timestamp_seconds", "When the check last ran.", now.timestamp())]
     out += [textfile.Gauge("platform_patching_checked_timestamp_seconds", "When a part was last checked in full.",
                            datetime.fromisoformat(night["checked"][part]).timestamp() if part in night["checked"] else 0.0,
                            {"part": part}) for part in PARTS]
+    out += [textfile.Gauge("platform_code_scan_failed", "GitHub's last scan of the code found something, or didn't finish.",
+                           1.0, {"part": part, "check": name[:60]}) for part, names in night["failed"].items() for name in names]
     for row in night["programs"]:
         where = {"part": row["part"], "program": row["name"][:60]}
         end = due(row)
@@ -568,6 +670,9 @@ def lines(night: dict[str, Any]) -> list[str]:
         if part in night["unchecked"]:
             out.append(f"FAIL  {part}: {night['unchecked'][part]}")
             continue
+        if bad := night["failed"].get(part):
+            out.append(f"FAIL  {part}: GitHub's scan at {night['checked'][part]} failed: {', '.join(bad)}")
+            continue
         rows = [r for r in night["programs"] if r["part"] == part]
         out.append(f"ok    {part}: {sum(1 for r in rows if due(r))} to update, "
                    f"{sum(r['other'] + r['count'] for r in rows)} known flaws in all")
@@ -580,7 +685,28 @@ def lines(night: dict[str, Any]) -> list[str]:
     return out + [f"      accepted: {a}" for a in night["accepted"]]
 
 
-def attempt(part: str, check: Callable[[], list[Program]]) -> list[Program] | str:
+def waiting(night: dict[str, Any]) -> list[str]:
+    """Programs with a serious flaw and a fix that is ours to install: the ones that Telegram names (B236)."""
+    return sorted({r["name"] for r in night["programs"] if due(r) and severity(r) in ("critical", "high")})
+
+
+def save(path: Path, data: Any) -> None:
+    fresh = path.with_suffix(".new")
+    fresh.write_text(json.dumps(data) + "\n")
+    fresh.replace(path)
+
+
+def load_seen(path: Path) -> dict[str, Any]:
+    """What each image held. If it can't be read, every image is taken apart again."""
+    try:
+        seen = json.loads(path.read_text())
+        return {ref: s for ref, s in seen.items() if set(s) == {"at", "holds", "listed", "newer", "program"}}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
+def attempt(part: str, check: Callable[[], Any]) -> Any:
+    """The check's answer, or why there is none."""
     try:
         return check()
     except CheckError as exc:
@@ -600,27 +726,38 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--accepted", type=Path, required=True)
     parser.add_argument("--journal", type=Path, required=True)
     parser.add_argument("--textfile-dir", type=Path, required=True)
+    parser.add_argument("--seen", type=Path, required=True, help="what each image held last time")
+    parser.add_argument("--roadmap", type=Path, required=True, help="where the roadmap app reads what waits (B259)")
     parser.add_argument("compose", type=Path, nargs="+")
     args = parser.parse_args(argv)
     now = datetime.now(UTC)
-    print(f"Nightly check for known flaws, {now.isoformat(timespec='seconds')}", flush=True)
+    print(f"Check for known flaws, {now.isoformat(timespec='seconds')}", flush=True)
     accepted = load_accepted(args.accepted)
     scanner = Scanner(args.osv, args.docker)
+    seen = load_seen(args.seen)
     refs = [image for path in args.compose for image in images.every(path)]
     results = {
-        "packages": attempt("packages", lambda: check_packages(args.requirements, scanner, now)),
-        "images": attempt("images", lambda: check_images(refs, scanner)),
+        "packages": attempt("packages", lambda: check_packages(args.requirements, scanner)),
+        "images": attempt("images", lambda: check_images(refs, scanner, seen, now)),
         "macos": attempt("macos", check_macos),
         "watchman": attempt("watchman", check_watchman),
         "software": attempt("software", lambda: check_software(args.brew, args.cellar, scanner, args.home)),
     }
+    save(args.seen, seen)
+    scans = attempt("GitHub", check_scans)
+    if isinstance(scans, str):
+        scans = dict.fromkeys(SCANS, scans)
     with Journal(args.journal) as journal:
         last = None
         for last in journal.events(kind=KIND):
             pass
-        night = summarise(results, last.payload if last else {}, accepted, now)
+        night = summarise(results, last.payload if last else {}, accepted, now, scans)
         journal.append(ACTOR, KIND, night)
     textfile.write(args.textfile_dir, FILE, gauges(night, now))
+    try:
+        save(args.roadmap, {"waiting": waiting(night)})
+    except OSError as exc:  # the messages don't depend on it
+        print(f"note  the roadmap wasn't told ({type(exc).__name__})")
     print("\n".join(lines(night)), flush=True)
     return 1 if night["unchecked"] else 0
 

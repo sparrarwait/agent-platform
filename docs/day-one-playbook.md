@@ -354,9 +354,9 @@ Each is a single increment through the same loop, added when it serves the frame
   whether the lock is broken or the test is wrong before anything else. After mending a lock,
   run `scripts/chaos-test.sh`, or wait for 05:00.
 - **The nightly flaw check** (B231): compares everything the platform runs with public lists of known
-  flaws at 05:30, and once after each install. It needs no kill switch and no secret. **Pass:** some
+  flaws at 05:30, again five times through the day (B256), and once after each install. It needs no kill switch and no secret. **Pass:** some
   minutes after the install, `/var/log/agent-platform/patching.log` has a line for each of the five
-  parts, and none starts with `FAIL`. "Security updates waiting" on the Mac's dashboard then shows
+  parts and GitHub's two scans, and none starts with `FAIL`. "Security updates waiting" on the Mac's dashboard then shows
   the same.
 - **`chaos`**, second half: breaking things on purpose. Only after Trading 212's seven clean days,
   and only from a list Chris has agreed.

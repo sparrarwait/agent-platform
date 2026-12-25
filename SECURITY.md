@@ -18,7 +18,7 @@ Follow [the incident plan](docs/incident-plan.md). For a credential:
 - Secret scanning: gitleaks in pre-commit and CI, plus GitHub secret scanning and push protection.
 - Every check on a pull request is compulsory (B246).
 - Static analysis: CodeQL and Semgrep. SonarQube Cloud adds advice on code quality (B248).
-- Dependencies: Dependabot, OSV-Scanner. A pull request can't bring in a package or container image with a known flaw it could avoid (B245). The Mac also checks what it runs every night, and serious flaws are fixed within 14 days (B231).
+- Dependencies: Dependabot, OSV-Scanner. A pull request can't bring in a package or container image with a known flaw it could avoid (B245). All the code is scanned every night, and again when a scanner's rules change (B257). The Mac also checks what it runs six times a day (B256), and serious flaws are fixed within 14 days (B231).
 - Configuration: Trivy (infrastructure as code, containers), zizmor and actionlint (workflows).
 - Our own web pages: attacked with OWASP ZAP whenever they change (B247).
 - Supply chain: actions pinned to commit SHAs (enforced by a test), OpenSSF Scorecard.

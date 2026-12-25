@@ -46,6 +46,11 @@ route:
       receiver: telegram
       repeat_interval: 24h
       active_time_intervals: [daytime]
+    # A sweep that was missed or failed (B258) is no reason to wake anyone either.
+    - matchers: ['alertname=~"SecuritySweepMissed|CodeScanFailed"']
+      receiver: telegram
+      repeat_interval: 24h
+      active_time_intervals: [daytime]
     - matchers: ['tier="urgent"']
       receiver: telegram
 

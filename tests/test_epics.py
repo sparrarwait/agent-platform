@@ -60,6 +60,27 @@ def test_security_goes_first_while_there_is_a_problem(tmp_path):
     assert not app(tmp_path, finished).view()["urgent"]
 
 
+def test_a_waiting_security_fix_puts_security_first_by_itself(tmp_path):
+    """B259. The Mac's flaw check leaves the names in a file that the app can only read."""
+    told = tmp_path / "security.json"
+    r = Roadmap(MIXED, tmp_path / "roadmap.json", epics=TWO, security=told)
+    do(r, "add-epic", name="Mine")
+    assert [e["id"] for e in r.view()["epics"]][:2] == ["local", "security"]
+    told.write_text('{"waiting": ["grafana"]}')  # while the app is running
+    view = r.view()
+    assert view["order"][0] == "s" and view["waiting"] == ["grafana"] and not view["alarm"]
+    mine = view["epics"][-1]["id"]
+    with pytest.raises(Refused, match="stays first"):
+        do(r, "move-epic", epic="security", by=1)
+    do(r, "move-epic", epic=mine, by=-1)
+    assert [e["id"] for e in r.view()["epics"]] == ["security", mine, "local"]
+    told.write_text('{"waiting": []}')  # installed: Chris's own order is back, with the move in it
+    assert [e["id"] for e in r.view()["epics"]] == [mine, "security", "local"]
+    for odd in ("", "[]", '{"waiting": 3}', '{"waiting": [3]}'):
+        told.write_text(odd)
+        assert r.view()["waiting"] == []
+
+
 def test_a_roadmap_from_before_epics_keeps_everything(tmp_path):
     flat = [{k: v for k, v in i.items() if k != "epic"} for i in MIXED]
     old = Roadmap(flat, tmp_path / "roadmap.json")

@@ -5,10 +5,16 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "17 3 * * *" # nightly, 03:17 UTC
+    - cron: "17 3 * * *" # nightly. Asked for at 03:17 UTC, and GitHub starts it between 09:30 and 11:00
+  workflow_dispatch: # the whole scan again, once a finding is fixed
+  workflow_call: # the scanners' rules have changed (sweep.yml)
 
 permissions:
   contents: read
+
+env:
+  # Everything is scanned, and not only what a change brings in.
+  FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
 
 jobs:
   secrets:
@@ -70,7 +76,7 @@ jobs:
       # A pull request answers for what it brings in. The nightly run lists everything.
       - name: OSV-Scanner
         env:
-          WHICH: ${{ github.event_name == 'schedule' && '--all' || '--base=HEAD^1' }}
+          WHICH: ${{ env.FULL == 'true' && '--all' || '--base=HEAD^1' }}
         run: PYTHONPATH=src python -m agent_platform.merge_check "$WHICH"
 
   pages:
@@ -84,7 +90,7 @@ jobs:
           fetch-depth: 2 # so it can tell whether the pages changed
       - id: changed
         run: |
-          if [ "$GITHUB_EVENT_NAME" != schedule ] && git diff --quiet HEAD^1 HEAD -- src/agent_platform/pages \
+          if [ "$FULL" != true ] && git diff --quiet HEAD^1 HEAD -- src/agent_platform/pages \
             src/agent_platform/home src/agent_platform/learning mac/pages scripts/zap-pages.py .github/workflows/security.yml; then
             echo "the pages haven't changed"
           else
@@ -113,6 +119,6 @@ jobs:
           scan-type: fs
           scan-ref: .
           # Known flaws only at night: one published today would block changes that have nothing to do with it.
-          scanners: ${{ github.event_name == 'schedule' && 'vuln,misconfig,secret' || 'misconfig,secret' }}
+          scanners: ${{ env.FULL == 'true' && 'vuln,misconfig,secret' || 'misconfig,secret' }}
           severity: MEDIUM,HIGH,CRITICAL
           exit-code: "1"

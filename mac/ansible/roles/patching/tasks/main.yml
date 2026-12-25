@@ -1,4 +1,4 @@
-# The nightly check for known security flaws in everything the platform runs (B231, B235).
+# The check for known security flaws in everything the platform runs (B231, B235, B256).
 # It only looks. Fixes arrive by pull request, or with scripts/update-mac.sh (B238).
 
 - name: Create the directory for the scanner
@@ -30,7 +30,16 @@
     mode: "0644"
   become: true
 
-- name: Nightly check for known security flaws
+- name: Create the directory for what each image held last time (B256)
+  ansible.builtin.file:
+    path: "{{ platform_home }}/data/patching"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  become: true
+
+- name: Regular check for known security flaws
   ansible.builtin.include_role:
     name: common
     tasks_from: launch_daemon

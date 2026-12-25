@@ -155,11 +155,11 @@ function section(e, i, all) {
   const held = {};
   let closed = null;
   for (const id of inEpic(e.id)) { held[id] = closed; if (gate(id) && !V.opened[id]) closed = id; }
-  const first = e.id === 'security' && (V.alarm || V.urgent);
-  const moves = e.id && !first ? `<span class="mv"><button type="button" data-epic-up="${e.id}" aria-label="Move the epic ${E(e.name)} up" ${i && !(all[i - 1].id === 'security' && (V.alarm || V.urgent)) ? '' : 'disabled'}>↑</button><button type="button" data-epic-down="${e.id}" aria-label="Move the epic ${E(e.name)} down" ${all[i + 1]?.id ? '' : 'disabled'}>↓</button></span>` : '';
-  const problem = e.id !== 'security' ? '' : V.alarm ? '<button class="btn" type="button" data-problem="0">The problem is fixed</button>' : V.urgent ? '' : '<button class="link" type="button" data-problem="1">There’s a security problem: put this first</button>';
+  const alarm = V.alarm || V.urgent || V.waiting.length > 0, first = e.id === 'security' && alarm;
+  const moves = e.id && !first ? `<span class="mv"><button type="button" data-epic-up="${e.id}" aria-label="Move the epic ${E(e.name)} up" ${i && !(all[i - 1].id === 'security' && alarm) ? '' : 'disabled'}>↑</button><button type="button" data-epic-down="${e.id}" aria-label="Move the epic ${E(e.name)} down" ${all[i + 1]?.id ? '' : 'disabled'}>↓</button></span>` : '';
+  const problem = e.id !== 'security' ? '' : V.alarm ? '<button class="btn" type="button" data-problem="0">The problem is fixed</button>' : alarm ? '' : '<button class="link" type="button" data-problem="1">There’s a security problem: put this first</button>';
   return `<section class="epic${first ? ' first' : ''}"><div class="epichead"><h2>${E(e.name)}</h2>${moves}</div>
-    ${first ? '<p class="warn">There is a security problem, so this comes first.</p>' : ''}${e.what ? `<p class="soft">${E(e.what)}</p>` : ''}${problem}
+    ${first ? `<p class="warn">${V.waiting.length ? `A security fix is waiting for ${E(V.waiting.join(', '))}, so this comes first. It goes back to its place once the fix is installed.` : 'There is a security problem, so this comes first.'}</p>` : ''}${e.what ? `<p class="soft">${E(e.what)}</p>` : ''}${problem}
     <ol aria-label="${E(e.name)}, in order">${L.map((id, n) => row(id, n, L, held[id])).join('')}</ol>
     ${inEpic(e.id).length ? '' : `<p class="soft">Nothing in it yet.${e.own ? ` <button class="link" type="button" data-unepic="${e.id}">Remove this epic</button>` : ''}</p>`}</section>`;
 }

@@ -447,22 +447,56 @@ tests:
         alertname: NewFlawsNoted
         exp_alerts: []
 
-  - name: a part that hasn't been checked for 2 nights
+  - name: a missed sweep is urgent the same day, and GitHub gets longer because it starts late
     interval: 5m
     input_series:
       - series: 'platform_patching_checked_timestamp_seconds{part="software"}'
         values: '0x800'
+      - series: 'platform_patching_checked_timestamp_seconds{part="code"}'
+        values: '0x800'
     alert_rule_test:
-      - eval_time: 58h
-        alertname: FlawsNotChecked
+      - eval_time: 13h
+        alertname: SecuritySweepMissed
         exp_alerts: []
-      - eval_time: 62h
-        alertname: FlawsNotChecked
+      - eval_time: 15h
+        alertname: SecuritySweepMissed
         exp_alerts:
-          - exp_labels: {tier: digest, decision: B235, part: software}
+          - exp_labels: {tier: urgent, decision: B258, part: software}
             exp_annotations:
-              summary: "Not checked for known flaws for 2 days: software"
-              description: The nightly check couldn't finish this part. The reason is in /var/log/agent-platform/patching.log.
+              summary: "Security sweep missed: software"
+              description: The Mac hasn't managed to check this for known flaws for over 13 hours. The reason is in /var/log/agent-platform/patching.log. Ask Claude to look into it.
+      - eval_time: 31h
+        alertname: SecuritySweepMissed
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B258, part: software}
+            exp_annotations:
+              summary: "Security sweep missed: software"
+              description: The Mac hasn't managed to check this for known flaws for over 13 hours. The reason is in /var/log/agent-platform/patching.log. Ask Claude to look into it.
+          - exp_labels: {tier: urgent, decision: B258, part: code}
+            exp_annotations:
+              summary: "Security sweep missed: code"
+              description: GitHub's nightly scan of the code hasn't finished for more than a day. See https://github.com/sparrarwait/agent-platform/actions. Ask Claude to look into it.
+
+  - name: no figures at all is a missed sweep too, and a failed scan is urgent
+    interval: 5m
+    input_series:
+      - series: 'platform_code_scan_failed{part="code", check="semgrep"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: SecuritySweepMissed
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B258}
+            exp_annotations:
+              summary: "Security sweep missed: all of it"
+              description: The Mac hasn't managed to check this for known flaws for over 13 hours. The reason is in /var/log/agent-platform/patching.log. Ask Claude to look into it.
+      - eval_time: 2h
+        alertname: CodeScanFailed
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B258, part: code, check: semgrep}
+            exp_annotations:
+              summary: "Security scan of the code failed: semgrep"
+              description: It found something in our own code, or couldn't finish. Ask Claude to look at the latest security run on https://github.com/sparrarwait/agent-platform/actions.
 
   # --- B253: measurements that stop -------------------------------------------------------
   - name: a part that stops being measured is a digest item, and the others are not

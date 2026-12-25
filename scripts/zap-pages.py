@@ -47,6 +47,11 @@ ACCEPTED = {
     **{("10106", port, "", ""): "The pages are plain HTTP inside one Mac." for port, _ in DOORS.values()},
 }
 
+# ZAP sends a sum between two marks and looks for the answer between two marks. A page that lists what was
+# typed holds many marks and numbers from ZAP's own earlier tries, so now and then the answer is there by
+# chance. The numbers are new each time, so a real one is found again and a chance one isn't (B260).
+BY_CHANCE = "90035"
+
 ROADMAP = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
 ITEMS, EPICS = ROADMAP["items"], ROADMAP["epics"]
 ITEM = next(i["id"] for i in ITEMS if i["kind"] != "gate" and not {"done", "parked"} & set(i))
@@ -182,7 +187,11 @@ def fill(tmp: Path) -> None:
     tmp.chmod(0o755)
 
 
-def run(tmp: Path, tag: str) -> int:
+def only_by_chance(bad: list[str]) -> bool:
+    return bool(bad) and all(f" ({BY_CHANCE}) at " in line for line in bad)
+
+
+def run(tmp: Path, tag: str) -> list[str]:
     fill(tmp)
     command = PAGES["command"]
     module = command.index("agent_platform.pages.server")
@@ -210,7 +219,7 @@ def run(tmp: Path, tag: str) -> int:
     file = tmp / "zap/report.json"
     if zap.returncode or not file.exists():
         print("FAIL  ZAP didn't finish, so nothing is proved")
-        return 1
+        return ["ZAP didn't finish"]
     report = json.loads(file.read_text())
     bad, rest = judge(report)
     seen = {int(site["@port"]) for site in report["site"]}
@@ -227,13 +236,13 @@ def run(tmp: Path, tag: str) -> int:
     for line in rest:
         print(f"      {line}")
     for line in bad:
-        print(f"FAIL  {line}")
+        print(f"found {line}")
     if not bad:
         print("ok    ZAP found nothing of medium risk or higher that we haven't accepted")
-    return 1 if bad else 0
+    return bad
 
 
-def main() -> int:
+def attack() -> list[str]:
     tag = f"zap-pages-{uuid.uuid4().hex[:8]}"
     with tempfile.TemporaryDirectory() as folder:
         try:
@@ -244,6 +253,15 @@ def main() -> int:
             # What the containers wrote belongs to their own accounts.
             docker("run", "--rm", "--network", "none", "-v", f"{folder}:/x", PAGES["image"], "sh", "-c",
                    "rm -rf /x/state /x/zap", check=False)
+
+
+def main() -> int:
+    bad = attack()
+    if only_by_chance(bad):
+        print("\nThat test can be fooled by chance, so everything is attacked once more. This time it counts.\n")
+        bad = attack()
+    print("FAIL  see what it found above" if bad else "ok    passed")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

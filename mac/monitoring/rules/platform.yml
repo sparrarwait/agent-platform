@@ -511,7 +511,7 @@ groups:
             /var/log/agent-platform/chaos.log.
 
       # --- known security flaws (B231, B235 to B237) ----------------------------------------
-      # Written by the nightly check. The value is days left, so the message counts down.
+      # Written by the regular check (B256). The value is days left, so the message counts down.
       - alert: SecurityFixNeeded
         # Telegram, between 8am and 9pm. Critical ones repeat daily (alertmanager.yml).
         expr: (platform_patching_due_timestamp_seconds{severity=~"critical|high"} - time()) / 86400 > -Inf
@@ -562,17 +562,39 @@ groups:
             They are lower, unrated, or have no fix to install yet. {{ $labels.program }} now has {{ $value }}.
             They are in /var/log/agent-platform/patching.log.
 
-      - alert: FlawsNotChecked
-        expr: time() - platform_patching_checked_timestamp_seconds > 2.5 * 86400
+      - alert: SecuritySweepMissed
+        # Telegram the same day, between 8am and 9pm (B258). The Mac checks its parts six times a day and
+        # the longest gap is 10 hours. GitHub starts its nightly scan up to eight hours late, but a day
+        # apart. A part never checked counts as 1970, and the last line is for no figures at all.
+        expr: |
+          time() - platform_patching_checked_timestamp_seconds{part!~"code|rules"} > 13 * 3600
+          or
+          time() - platform_patching_checked_timestamp_seconds{part=~"code|rules"} > 29 * 3600
+          or
+          absent(platform_patching_checked_timestamp_seconds)
         for: 1h
         labels:
-          tier: digest
-          decision: B235
+          tier: urgent
+          decision: B258
         annotations:
-          summary: "Not checked for known flaws for 2 days: {{ $labels.part }}"
+          summary: 'Security sweep missed: {{ or $labels.part "all of it" }}'
           description: >-
-            The nightly check couldn't finish this part. The reason is in
-            /var/log/agent-platform/patching.log.
+            {{ if eq $labels.part "code" }}GitHub's nightly scan of the code hasn't finished for more than a day. See https://github.com/sparrarwait/agent-platform/actions.
+            {{- else if eq $labels.part "rules" }}GitHub hasn't looked for new scanner rules for more than a day. See https://github.com/sparrarwait/agent-platform/actions.
+            {{- else }}The Mac hasn't managed to check this for known flaws for over 13 hours. The reason is in /var/log/agent-platform/patching.log.{{ end }}
+            Ask Claude to look into it.
+
+      - alert: CodeScanFailed
+        expr: platform_code_scan_failed > 0
+        labels:
+          tier: urgent
+          decision: B258
+        annotations:
+          summary: "Security scan of the code failed: {{ $labels.check }}"
+          description: >-
+            It found something in our own code, or couldn't finish. Ask Claude to look at the latest
+            {{ if eq $labels.part "rules" }}sweep{{ else }}security{{ end }} run on
+            https://github.com/sparrarwait/agent-platform/actions.
 
       # --- the agents' own tests (B172) -----------------------------------------------------
       # Scored by plain code each night. Neither rule needs a model or an agent to be running.
