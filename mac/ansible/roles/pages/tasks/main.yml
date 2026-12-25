@@ -32,13 +32,15 @@
     - { src: mac/pages/compose.yaml, dest: ./ }
   become: true
 
-- name: Put the roadmap's items where the app reads them
+# items.json is the list itself, which the app and the installer (B254) both read.
+- name: Put the roadmap's items and epics where the app reads them
   ansible.builtin.copy:
-    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../roadmap/items.yaml') | from_yaml | to_json }}"
-    dest: "{{ pages_dir }}/runtime/items.json"
+    content: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../roadmap/items.yaml') | from_yaml)[item] | to_json }}"
+    dest: "{{ pages_dir }}/runtime/{{ item }}.json"
     owner: "{{ platform_user }}"
     group: staff
     mode: "0644"
+  loop: [items, epics]
   become: true
 
 - name: Build the home page and the learning area for a web service

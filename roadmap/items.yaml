@@ -15,25 +15,45 @@
 #   done       the date it was finished, for what was live before B254 or needs no install
 #   state      a few words on where it has got to. Not used once it is built or done
 #
+#   epic   which of the epics below it is in. Within an epic, the order here is the starting order
+#   urgent true on an open security problem, which puts the security epic first. Say no more here
+#          than is safe in public
 #   kind   new (something we don't have), improve (better, faster or lighter), safe (security and
 #          upkeep), or gate (holds everything below it until Chris opens it)
 #   needs  the items it waits for, by id
 #   parked why it is not being looked at now
 
+epics:
+  - id: local
+    name: The local model as your first and trusted point of contact
+    what: The tests, the harnesses, running commands safely with your approval, and the other connections it needs.
+  - id: investing
+    name: Investing
+    what: Strategies, evidence about companies, and the steps from practice towards real orders.
+  - id: platform
+    name: Running and seeing the platform
+    what: The roadmap, reporting, measuring, tidying up and showing it to others.
+  - id: security
+    name: Security
+    what: The exception. It goes first while there is a security problem.
+
 items:
   - id: patching
+    epic: security
     decisions: [B235, B236, B237, B238, B239]
     kind: safe
     name: Security patching with deadlines
     what: A nightly check of every part for known flaws, with a message when one is serious.
     done: "2026-12-24"
   - id: roadmap-app
+    epic: platform
     decisions: [B232, B240]
     kind: new
     name: Roadmap app and hosted home page
     done: "2026-12-25"
     what: This page, and the home and learning pages beside it.
   - id: digest-ratings
+    epic: platform
     decisions: [B241]
     kind: new
     name: Rate the stories in the digest
@@ -41,6 +61,7 @@ items:
     what: Three buttons beside each story in the weekly digest. After about four weeks they start to shape what it chooses.
     needs: [roadmap-app]
   - id: pipeline-security
+    epic: security
     decisions: [B245, B246, B247, B248]
     kind: safe
     name: Security in the pipeline
@@ -48,6 +69,7 @@ items:
     what: Check every container image and package list before a merge, attack our own web pages, make all the security checks compulsory, and add SonarQube Cloud.
     needs: [roadmap-app]
   - id: telemetry
+    epic: platform
     decisions: [B250, B251, B252, B253]
     kind: improve
     name: Telemetry for every job
@@ -55,12 +77,22 @@ items:
     what: Record the time, memory and processor use of each job, how busy the graphics chip is, and every request the gateway allowed.
     needs: [roadmap-app]
   - id: roadmap-check
+    epic: platform
     decisions: [B254]
     kind: improve
     name: Keep the roadmap in step
     built: true
     what: Each change names its roadmap item, a check holds the list to the decision record, and an install marks what it delivered.
+  - id: roadmap-epics
+    epic: platform
+    decisions: [B255]
+    kind: improve
+    name: Order the roadmap by epics
+    built: true
+    what: Epics in your order, each with its own items, and security first while there is a problem.
+    needs: [roadmap-app]
   - id: model-trials
+    epic: local
     decisions: [B219]
     kind: improve
     name: Try newer local models
@@ -68,95 +100,132 @@ items:
     partly: true
     what: Test newer models against today's, one at a time. Other new builds wait for this. The model's reserved memory (B53) is trimmed as part of it.
   - id: harness
+    epic: local
     kind: improve
     name: Harness engineering
     state: After the trial
     what: Which areas need a harness (the checks and steps around a model), kept independent of any one model so that models are easy to swap.
     needs: [model-trials]
   - id: harness-tests
+    epic: local
     kind: improve
     name: Test what the harness still needs to do
     state: After the trial
     what: Tests that show when a model can do a harness's work by itself, so the harness can be slimmed or changed. Expect checks within checks.
     needs: [harness]
   - id: roadmap-session
+    epic: platform
     kind: new
     name: Roadmap sessions in the app
     state: Wanted
     what: Hold a planning session about the roadmap through the roadmap app itself.
     needs: [roadmap-app]
   - id: local-first
+    epic: local
     kind: improve
     name: Move work to the local models
     state: After the trial
     what: A job moves off Claude only when a local model passes its test, with the kill switch decisions last.
     needs: [model-trials]
+  - id: command-read
+    epic: local
+    kind: new
+    name: Local command agent, reading only
+    state: After the trial
+    what: The model picks from a fixed list of tested jobs that only look, such as showing a log. Plain code checks and runs them. It never gets a terminal.
+    needs: [model-trials]
+  - id: command-approve
+    epic: local
+    kind: new
+    name: Changes you approve with Face ID
+    state: After reading only
+    what: Jobs that change something run once you confirm with a passkey (FIDO2). Passwords, the kill switch, its own rules and real money never go through the model.
+    needs: [command-read]
   - id: local-front-door
+    epic: local
     kind: new
     name: Talk to the local model first
     state: Aspiration
     what: You speak to a model on the Mac, and it passes on to Claude what it can't do well itself. A long way off.
-    needs: [harness, local-first]
+    needs: [harness, local-first, command-approve]
   - id: build-tasks
+    epic: local
     kind: improve
     name: What each model can do on builds
     state: After the trial
     what: Sort build work by the level of model it needs, with rules for choosing one, and see whether a local model can take some.
     needs: [model-trials]
   - id: change-labels
+    epic: platform
     decisions: [B126]
     kind: improve
     name: Label the kind of change
     state: Agreed, needs a place
     what: Each entry on the reporting app's Changes page says what kind of change it was (B126).
   - id: strategy-questions
+    epic: investing
     kind: new
     name: More strategy questions
     state: When there is room
     what: Add new strategies to test as they are found, while the database has time to spare.
+  - id: security-sweep
+    epic: security
+    kind: safe
+    name: Regular security sweeps that can't be skipped
+    state: Agreed, straight after the trial
+    what: Check through the day for new flaws, rescan all the code when the scanners' rules change, say when a sweep is missed, and put security first by itself for a serious flaw with a fix.
+    needs: [patching, model-trials]
   - id: full-review
+    epic: security
     kind: safe
     name: The full review
     state: Waits for seven clean days
     what: Go back over every principle and protection, and check that each one is proven and not only written down.
     needs: [telemetry]
   - id: security-agent
+    epic: security
     kind: safe
     name: Security practice agent
     state: Paused until the model trial ends
     what: Compares recommended practice for security and development with what we do. It reads only sources you trust.
     needs: [telemetry, model-trials]
   - id: cleanup
+    epic: platform
     kind: improve
     name: Full repository clean-up
     state: Wanted
     what: Bring the decision log up to date, clear old branches, and look for unused and slow code.
     needs: [full-review]
   - id: slowest-jobs
+    epic: platform
     kind: improve
     name: List of the slowest jobs
     state: Idea
     what: Every job by the time and resources it uses, with the worst at the top.
     needs: [telemetry]
   - id: container-memory
+    epic: platform
     kind: improve
     name: Right-size the containers' memory
     state: Idea
     what: Set each limit from what is really used, and start the news agent only when it has work.
     needs: [telemetry]
   - id: quiet-hours
+    epic: platform
     kind: improve
     name: Fill the quiet hours
     state: Planned
     what: A report that finds free time on the Mac and in Oracle, and suggests useful work for it.
     needs: [slowest-jobs]
   - id: serverless
+    epic: platform
     kind: improve
     name: Look at a serverless approach
     state: Idea
     what: Whether something such as Fn would run short jobs better than today's one-run containers.
     needs: [container-memory]
   - id: analyse
+    epic: platform
     decisions: [B233, B234]
     kind: new
     name: Analyse button for the roadmap
@@ -164,15 +233,18 @@ items:
     what: The Mac's model compares an idea with what we have, code checks its facts, and Claude reviews it (B233, B234).
     needs: [roadmap-app]
   - id: email-summary
+    epic: local
     kind: new
     name: One daily summary of the platform's emails
     state: Idea
     what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first.
   - id: gate-settled
+    epic: investing
     kind: gate
     name: "Gate: settled"
     what: Two clean installs, one clean run for every agent, and a quiet night. Then new functions can be discussed.
   - id: evidence
+    epic: investing
     decisions: [B225, B226, B227, B228, B229]
     kind: new
     name: Agent that reads company filings
@@ -180,34 +252,40 @@ items:
     what: Reads official filings and can only stop a purchase, never start one (B225).
     needs: [gate-settled]
   - id: servicenow
+    epic: platform
     kind: new
     name: ServiceNow view of the platform
     state: Idea
     what: The architecture and every agent, shown in ServiceNow with no financial numbers.
     needs: [gate-settled, cleanup]
   - id: gate-practice
+    epic: investing
     kind: gate
     name: "Gate: ready to practise"
     what: Seven clean Trading 212 days, the gateway holding the trading key, and your word.
     needs: [full-review]
   - id: practice-orders
+    epic: investing
     kind: new
     name: Practice orders at Trading 212
     state: Built, switched off
     what: The investment engine places orders with pretend money.
     needs: [gate-practice]
   - id: shortlist
+    epic: investing
     kind: new
     name: Agents choosing from a shortlist
     state: Planned
     what: Agents pick between shares that the rules have already allowed.
     needs: [practice-orders, evidence]
   - id: real-money
+    epic: investing
     kind: new
     name: Real money
     parked: It needs months of practice results first, and a decision of its own.
     needs: [practice-orders]
   - id: bank-access
+    epic: investing
     kind: new
     name: Bank access
     parked: It is close to real money, so it needs a decision of its own.

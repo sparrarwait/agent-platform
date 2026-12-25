@@ -21,6 +21,8 @@ const list = names => names.map(title).join(names.length > 2 ? ', ' : ' and ');
 const rank = id => V.order.filter(x => !gate(x)).indexOf(id) + 1;
 const shown = () => V.order.filter(id => !only || item(id).kind === only);
 const needs = id => (item(id).needs || []).filter(n => !V.done.includes(n));
+const epic = id => V.epics.find(e => e.id === V.epic_of[id]);
+const inEpic = e => V.order.filter(id => V.epic_of[id] === e);
 const notes = on => Object.entries(V.notes).filter(([, n]) => n.on === on).sort((a, b) => b[1].at.localeCompare(a[1].at));
 
 // --- talking to the service ---------------------------------------------------------------------
@@ -97,7 +99,7 @@ function request(id) {
   const x = item(id), waits = needs(id).map(n => item(n).name);
   const said = notes(id).map(([, n]) => `- ${n.verdict ? VERDICTS[n.verdict] + (n.text ? ': ' : '') : ''}${n.text}`);
   return [`Please write a plan for this roadmap item: "${x.name}".${x.what ? ' ' + x.what : ''}`,
-    `Kind of work: ${KINDS[x.kind]}. Place on my list: ${rank(id)}.`,
+    `Kind of work: ${KINDS[x.kind]}. Epic: ${epic(id).name}. Place on my list: ${rank(id)}.`,
     ...(waits.length ? [`It waits for: ${waits.join(', ')}.`] : []),
     ...(said.length ? ['What I have written about it:', ...said] : []),
     'This is for a plan only. Don’t build anything until I say yes.'].join('\n');
@@ -121,7 +123,9 @@ function doing(id) {
     case 'park': case 'drop': return box('words', 'Why? It’s kept with the item.', 2, 400) + ends(id, mode.what === 'park' ? 'Park it' : 'Drop it');
     case 'edit': return `<p><label for="new-name">What is it?</label><input id="new-name" maxlength="90" autocomplete="off" value="${E(drafts['new-name'])}"></p>${box('words', 'Say more, if you like', 3, 400)}${ends(id, 'Keep it')}`;
   }
-  return `<div class="row">${gate(id)
+  const epics = V.epics.filter(e => e.id);
+  const where = epics.length ? `<p><label for="regroup">Epic</label><select id="regroup" data-regroup="${id}">${V.epic_of[id] ? '' : '<option value="">Not grouped yet</option>'}${epics.map(e => `<option value="${e.id}" ${e.id === V.epic_of[id] ? 'selected' : ''}>${E(e.name)}</option>`).join('')}</select></p>` : '';
+  return where + `<div class="row">${gate(id)
     ? `<button class="btn main" type="button" data-gate="${id}">${V.opened[id] ? 'Close this gate' : 'Open this gate'}</button>`
     : `<button class="btn main" type="button" data-mode="plan">Ask for a plan</button><button class="btn" type="button" data-mode="review">Review it</button>`}
     <button class="btn" type="button" data-mode="thought">Add a thought</button>
@@ -131,10 +135,10 @@ function doing(id) {
 
 function row(id, i, L, held) {
   const x = item(id), full = open === id, g = gate(id), opened = V.opened[id];
-  const early = needs(id).filter(n => V.order.indexOf(n) > V.order.indexOf(id));
+  const early = needs(id).filter(n => V.epic_of[n] === V.epic_of[id] && V.order.indexOf(n) > V.order.indexOf(id));
   const away = needs(id).filter(n => n in V.parked || n in V.dropped);
   const said = notes(id);
-  const state = g ? (opened ? `Open since ${day(opened)}` : 'Closed. It holds everything below it.') : V.asked[id] ? 'Plan asked for' : x.own ? 'Your idea' : x.state;
+  const state = g ? (opened ? `Open since ${day(opened)}` : 'Closed. It holds everything below it in this epic.') : V.asked[id] ? 'Plan asked for' : x.own ? 'Your idea' : x.state;
   return `<li class="it${g ? ' gate' : ''}${opened ? ' open' : ''}${flash === id ? ' flash' : ''}" data-id="${id}"><div class="top">
     <button class="grip" type="button" data-grip="${id}" aria-hidden="true" tabindex="-1" title="Drag to move"><svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor"><path d="M2 3h3v3H2zM9 3h3v3H9zM2 10h3v3H2zM9 10h3v3H9zM2 17h3v3H2zM9 17h3v3H9z"/></svg></button>
     ${g ? '' : `<span class="no">${rank(id)}</span>`}
@@ -143,6 +147,21 @@ function row(id, i, L, held) {
     ${early.length ? `<p class="warn">This comes before ${E(list(early))}, which it waits for. <button class="link" type="button" data-fix="${id}">Move it back below</button></p>` : ''}
     ${away.length ? `<p class="warn">It waits for ${E(list(away))}, which you put aside.</p>` : ''}
     ${full ? `<div class="body">${x.what ? `<p class="words">${E(x.what)}</p>` : ''}${needs(id).length ? `<p class="soft">Waits for ${E(list(needs(id)))}.</p>` : ''}${doing(id)}${said.length ? `<h3>What you wrote</h3>${said.map(noteHtml).join('')}` : ''}</div>` : ''}</li>`;
+}
+
+function section(e, i, all) {
+  const L = shown().filter(id => V.epic_of[id] === e.id);
+  if (only && !L.length) return '';
+  const held = {};
+  let closed = null;
+  for (const id of inEpic(e.id)) { held[id] = closed; if (gate(id) && !V.opened[id]) closed = id; }
+  const first = e.id === 'security' && (V.alarm || V.urgent);
+  const moves = e.id && !first ? `<span class="mv"><button type="button" data-epic-up="${e.id}" aria-label="Move the epic ${E(e.name)} up" ${i && !(all[i - 1].id === 'security' && (V.alarm || V.urgent)) ? '' : 'disabled'}>↑</button><button type="button" data-epic-down="${e.id}" aria-label="Move the epic ${E(e.name)} down" ${all[i + 1]?.id ? '' : 'disabled'}>↓</button></span>` : '';
+  const problem = e.id !== 'security' ? '' : V.alarm ? '<button class="btn" type="button" data-problem="0">The problem is fixed</button>' : V.urgent ? '' : '<button class="link" type="button" data-problem="1">There’s a security problem: put this first</button>';
+  return `<section class="epic${first ? ' first' : ''}"><div class="epichead"><h2>${E(e.name)}</h2>${moves}</div>
+    ${first ? '<p class="warn">There is a security problem, so this comes first.</p>' : ''}${e.what ? `<p class="soft">${E(e.what)}</p>` : ''}${problem}
+    <ol aria-label="${E(e.name)}, in order">${L.map((id, n) => row(id, n, L, held[id])).join('')}</ol>
+    ${inEpic(e.id).length ? '' : `<p class="soft">Nothing in it yet.${e.own ? ` <button class="link" type="button" data-unepic="${e.id}">Remove this epic</button>` : ''}</p>`}</section>`;
 }
 
 function aside(where, names, why, empty, back = true) {
@@ -159,10 +178,10 @@ function draw() {
   const next = V.order.filter(id => !gate(id)).slice(0, 5), upkeep = next.filter(id => item(id).kind !== 'new').length;
   $('balnote').innerHTML = only ? `Showing only “${KINDS[only]}”. <button class="link" type="button" data-only="${only}">Show everything</button>`
     : `Of your next ${next.length}, ${upkeep} improve${upkeep === 1 ? 's' : ''} or protect${upkeep === 1 ? 's' : ''} what we have and ${next.length - upkeep} ${next.length - upkeep === 1 ? 'is' : 'are'} new. Press a colour to see one kind.`;
-  const held = {};
-  let closed = null;
-  for (const id of V.order) { held[id] = closed; if (gate(id) && !V.opened[id]) closed = id; }
-  $('list').innerHTML = shown().map((id, i, L) => row(id, i, L, held[id])).join('');
+  $('list').innerHTML = V.epics.map(section).join('');
+  const kept = $('where').value;
+  $('where').innerHTML = V.epics.filter(e => e.id).map(e => `<option value="${e.id}">${E(e.name)}</option>`).join('');
+  if (V.epics.some(e => e.id === kept)) $('where').value = kept;
   $('thoughts').innerHTML = notes(null).map(noteHtml).join('');
   aside('parked', Object.keys(V.parked), id => V.parked[id] || 'No reason given', 'Nothing is parked.');
   aside('dropped', Object.keys(V.dropped), id => V.dropped[id] || 'No reason given', 'Nothing has been dropped.');
@@ -187,11 +206,11 @@ function reveal(id) {
 
 // --- what the buttons do ------------------------------------------------------------------------
 
-const after = id => V.order[V.order.indexOf(id) + 1] ?? null;
+const after = id => { const L = inEpic(V.epic_of[id]); return L[L.indexOf(id) + 1] ?? null; };
 const clean = () => { mode = {}; for (const k of ['words', 'verdict', 'new-name', 'note-text']) delete drafts[k]; };
 
 function step(id, by) {
-  const L = shown(), other = L[L.indexOf(id) + by];
+  const L = shown().filter(n => V.epic_of[n] === V.epic_of[id]), other = L[L.indexOf(id) + by];
   if (other) change({do: 'move', id, before: by < 0 ? other : after(other)});
 }
 
@@ -223,6 +242,10 @@ document.addEventListener('click', e => {
   if (d.up) return step(d.up, -1);
   if (d.down) return step(d.down, 1);
   if (d.fix) return change({do: 'move', id: d.fix, before: after(needs(d.fix).reduce((a, n) => V.order.indexOf(n) > V.order.indexOf(a) ? n : a))});
+  if (d.epicUp) return change({do: 'move-epic', epic: d.epicUp, by: -1});
+  if (d.epicDown) return change({do: 'move-epic', epic: d.epicDown, by: 1});
+  if (d.problem) return change({do: 'problem', open: d.problem === '1'});
+  if (d.unepic) return change({do: 'remove-epic', epic: d.unepic});
   if (d.gate) return change({do: 'gate', id: d.gate, open: !V.opened[d.gate]});
   if (d.back) return change({do: 'back', id: d.back}, () => setTimeout(() => reveal(d.back)));
   if (d.mode) {
@@ -247,12 +270,21 @@ document.addEventListener('input', e => {
 $('add').onsubmit = async e => {
   e.preventDefault();
   const before = new Set(V.order);
-  if (await change({do: 'add', name: $('idea').value, what: $('about').value, kind: $('kind').value, before: null})) {
+  if (await change({do: 'add', name: $('idea').value, what: $('about').value, kind: $('kind').value, before: null, epic: $('where').value})) {
     $('idea').value = $('about').value = '';
     const made = V.order.find(id => !before.has(id));
     if (made) reveal(made);
   }
 };
+
+$('group').onsubmit = async e => {
+  e.preventDefault();
+  if (await change({do: 'add-epic', name: $('epic-name').value})) $('epic-name').value = '';
+};
+
+document.addEventListener('change', e => {
+  if (V && e.target.dataset.regroup) void change({do: 'regroup', id: e.target.dataset.regroup, epic: e.target.value});
+});
 
 $('think').onsubmit = async e => {
   e.preventDefault();
@@ -270,7 +302,7 @@ document.addEventListener('pointerdown', e => {
   const grip = e.target.closest('[data-grip]');
   if (!grip || e.button || busy) return;
   e.preventDefault();
-  const id = grip.dataset.grip, li = grip.closest('li'), ol = $('list'), start = li.nextElementSibling;
+  const id = grip.dataset.grip, li = grip.closest('li'), ol = li.parentElement, start = li.nextElementSibling;
   li.classList.add('drag');
   const move = v => {
     if (v.clientY < 70) scrollBy(0, -14);
@@ -286,8 +318,8 @@ document.addEventListener('pointerdown', e => {
     li.classList.remove('drag');
     if (li.nextElementSibling === start) return;
     if (v.type === 'pointercancel') return draw();
-    const last = li.previousElementSibling, below = li.nextElementSibling;
-    if (!await change({do: 'move', id, before: below ? below.dataset.id : after(last.dataset.id)}) && V) draw();
+    const below = li.nextElementSibling;
+    if (!await change({do: 'move', id, before: below ? below.dataset.id : null}) && V) draw();
   };
   addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
 });

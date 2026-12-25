@@ -28,7 +28,10 @@ input,textarea,select{border:1px solid var(--soft);border-radius:6px;background:
 #balance button[aria-pressed=false]{opacity:.35}
 .cols{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:12px 44px;align-items:start;margin-top:14px}
 ol{list-style:none;margin:0;padding:0}
-#list{border-top:1px solid var(--hair)}
+.epic{margin-bottom:26px}
+.epic>ol{border-top:1px solid var(--hair)}
+.epichead{display:flex;gap:12px;justify-content:space-between;align-items:center;border-top:3px solid var(--rule);padding-top:10px}
+.epic>.warn{margin-left:0}
 .it{border-bottom:1px solid var(--hair);background:var(--bg)}
 .it.drag{background:var(--first);position:relative;z-index:2}
 .it.flash{background:var(--first)}

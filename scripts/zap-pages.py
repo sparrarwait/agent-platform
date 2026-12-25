@@ -47,7 +47,8 @@ ACCEPTED = {
     **{("10106", port, "", ""): "The pages are plain HTTP inside one Mac." for port, _ in DOORS.values()},
 }
 
-ITEMS = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())["items"]
+ROADMAP = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
+ITEMS, EPICS = ROADMAP["items"], ROADMAP["epics"]
 ITEM = next(i["id"] for i in ITEMS if i["kind"] != "gate" and not {"done", "parked"} & set(i))
 GATE = next(i["id"] for i in ITEMS if i["kind"] == "gate" and not {"done", "parked"} & set(i))
 STORY = {"id": "read-1", "part": "read", "source": "Example", "subject": "local models", "title": "A story",
@@ -58,7 +59,7 @@ EDITION = {"id": "1", "week": "Quiet.", "at": "2026-12-20T07:00:00+00:00", "text
 SENDS: dict[tuple[int, str], list[dict[str, Any]]] = {
     (ROADMAP_PORT, "/api/sign-in"): [{"password": PASSWORD}],
     (ROADMAP_PORT, "/api/change"): [
-        {"do": "add", "rev": 0, "name": "An idea", "what": "What it is", "kind": "new", "before": None},
+        {"do": "add", "rev": 0, "name": "An idea", "what": "What it is", "kind": "new", "before": None, "epic": ""},
         {"do": "note", "rev": 0, "on": ITEM, "kind": "review", "verdict": "happy", "text": "Good"},
         {"do": "gate", "rev": 0, "id": GATE, "open": True},
         {"do": "move", "rev": 0, "id": ITEM, "before": None},
@@ -168,7 +169,8 @@ def fill(tmp: Path) -> None:
     lib = tmp / "runtime/lib/agent_platform"
     shutil.copy(ROOT / "src/agent_platform/__init__.py", lib)
     shutil.copytree(ROOT / "src/agent_platform/pages", lib / "pages", ignore=shutil.ignore_patterns("__pycache__"))
-    (tmp / "runtime/items.json").write_text(json.dumps({"items": ITEMS}))
+    (tmp / "runtime/items.json").write_text(json.dumps(ITEMS))
+    (tmp / "runtime/epics.json").write_text(json.dumps(EPICS))
     (tmp / "runtime/site/home.html").write_text(home.page(None, as_of=home.last_change(), hosted=True))
     (tmp / "runtime/site/learning.html").write_text(learning.page(learning.content()))
     (tmp / "sign-in/password.json").write_text(signin.make(PASSWORD))
