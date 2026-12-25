@@ -42,6 +42,10 @@ groups:
       B245: Which known flaws stop a change, and which are left to the nightly check
       B246: Which checks a change must pass
       B247: How our own web pages are attacked before a change to them is accepted
+      B256: How the flaw check looks again through the day without the slow part
+      B257: What sets off a new scan of all the code
+      B259: What moves security to the top of the roadmap by itself
+      B260: Why one of the attacks on our pages is tried twice
       B248: A second opinion on how well the code is written
   - why: They are agreed but not built, and will be explained when they are.
     items:

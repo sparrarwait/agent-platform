@@ -42,13 +42,19 @@ class Here(p.Scanner):
     def __init__(self, flaws, tags=()):
         super().__init__("osv", "docker", run=None, fetch=self.registry)
         self.flaws, self.tags, self.scanned = flaws, tags, []
+        self.public = {}  # what the public list has now: flaw -> its record
 
     def registry(self, url, body=None, headers=None):
+        if url.endswith("/querybatch"):
+            return {"results": [{"vulns": [{"id": i} for i in self.public]} for _ in body["queries"]]}, {}
+        if "/vulns/" in url:
+            return self.public[url.rpartition("/")[2]], {}
         return ({"token": "t"} if "token" in url else {"tags": list(self.tags)}), {}
 
     def image(self, ref, keep):
         tag = p.parts_of(ref)[1]
         self.scanned.append((tag, keep))
+        self.holds[ref] = [["Go", "stdlib", "1.30"]]
         return self.flaws[tag]
 
 
@@ -92,17 +98,76 @@ def test_an_image_is_worth_a_message_only_when_a_newer_one_is_without_the_flaw()
     flaws = {"13.4.0": {"CVE-1": 9.1, "CVE-2": 7.5, "CVE-3": 5.0}, "13.4.2": {"CVE-2": 7.5}, "14.0.0": {"CVE-2": 7.5}}
     tags = ["13.4.0", "13.4.1", "13.4.2", "14.0.0", "14.1.0-beta", "latest"]
     scanner = Here(flaws, tags)
-    [found] = p.check_images([OLD, OLD], scanner)
+    [found] = p.check_images([OLD, OLD], scanner, {}, NOW)
     assert (found.now, found.to, found.fixed, found.other) == ("13.4.0", "13.4.2", ["CVE-1"], 1)
     assert scanner.scanned == [("13.4.0", True), ("13.4.2", False), ("14.0.0", False)]
     flaws["13.4.2"] = flaws["14.0.0"] = flaws["13.4.0"]  # newer, and no better
-    [found] = p.check_images([OLD], Here(flaws, tags))
+    [found] = p.check_images([OLD], Here(flaws, tags), {}, NOW)
     assert found.to is None and len(found.serious) == 2
+
+
+HIGH, LOW = {"database_specific": {"severity": "HIGH"}}, {"database_specific": {"severity": "LOW"}}
+
+
+def test_through_the_day_an_image_is_taken_apart_again_only_for_something_new():
+    scanner = Here({"13.4.0": {"CVE-2": 7.5}, "13.4.2": {}}, ["13.4.0"])
+    scanner.public, seen = {"A": HIGH}, {}
+
+    def look(hours):
+        scanner.scanned.clear()
+        [found] = p.check_images([OLD], scanner, seen, NOW + timedelta(hours=hours))
+        seen.update(json.loads(json.dumps(seen)))  # as it is after being saved
+        scanner.pages.clear()
+        return found, [tag for tag, _ in scanner.scanned]
+
+    first, scanned = look(0)
+    assert scanned == ["13.4.0"]
+    assert look(3) == (first, [])  # the same answer, for a few seconds' work
+    scanner.public = {"A": HIGH, "B": LOW, "C": {}, "D": {**HIGH, "withdrawn": "2026-12-24"}}
+    assert look(5)[1] == []  # new, and not serious: the nightly check counts them
+    scanner.public["E"] = HIGH
+    assert look(8)[1] == ["13.4.0"] and look(9)[1] == []
+    scanner.tags = ["13.4.0", "13.4.2"]  # a fix is out
+    found, scanned = look(11)
+    assert found.to == "13.4.2" and scanned == ["13.4.0", "13.4.2"]
+    assert look(14)[1] == []
+    assert look(32)[1], "each night, whatever the lists say"
+    assert p.check_images([], scanner, seen, NOW) == [] and seen == {}
+
+
+def test_a_flaw_scored_in_another_way_is_left_to_the_scanner():
+    scanner = Here({})
+    scanner.public = {"A": {"severity": [{"score": "CVSS:4.0/AV:N"}]}}
+    assert scanner.serious("A")
+
+
+def test_the_public_list_is_read_to_its_end():
+    asked = []
+
+    def fetch(url, body):
+        asked.append(len(body["queries"]))
+        first = "page_token" not in body["queries"][0]
+        return {"results": [{"vulns": [{"id": f"{q['package']['name']}-{first}"}], **({"next_page_token": "t"} if first else {})}
+                            for q in body["queries"]]}, {}
+
+    scanner = p.Scanner("osv", "docker", fetch=fetch)
+    assert scanner.listed([["Go", "a", "1"], ["Go", "b", "2"]]) == {"a-True", "b-True", "a-False", "b-False"}
+    assert asked == [2, 2]
+    with pytest.raises(p.CheckError):
+        p.Scanner("osv", "docker", fetch=lambda *a: ({"results": []}, {})).listed([["Go", "a", "1"]])
+
+
+def test_what_an_image_held_is_forgotten_if_it_cannot_be_read(tmp_path):
+    path = tmp_path / "seen.json"
+    assert p.load_seen(path) == {}
+    for text in ("not json", "[]", '{"x": 1}'):
+        path.write_text(text)
+        assert p.load_seen(path) == {}
 
 
 def test_an_image_with_nothing_serious_downloads_nothing_else():
     scanner = Here({"13.4.0": {"CVE-3": 5.0}}, ["13.4.0", "13.4.2"])
-    p.check_images([OLD], scanner)
+    p.check_images([OLD], scanner, {}, NOW)
     assert scanner.scanned == [("13.4.0", True)]
 
 
@@ -199,7 +264,7 @@ def test_a_loose_match_counts_only_when_the_release_is_in_a_stated_range(affecte
 
 # --- the other four parts ---------------------------------------------------------------------
 
-def test_packages_include_last_nights_scan_of_the_repository(tmp_path):
+def test_packages_are_named_with_their_version(tmp_path):
     lock = tmp_path / "r.txt"
     lock.write_text("jinja2==3.1.2 \\\n    --hash=sha256:x\nPyYAML==6.0.4\n")
 
@@ -207,15 +272,45 @@ def test_packages_include_last_nights_scan_of_the_repository(tmp_path):
         def packages(self, _):
             return {"Jinja2": {"CVE-1": 7.5}}
 
-    def check(created, conclusion):
-        fetch = lambda *a: ({"workflow_runs": [{"created_at": created, "conclusion": conclusion}]}, {})  # noqa: E731
-        return p.check_packages(lock, Packages("osv", "docker", fetch=fetch), NOW)
+    assert [(x.name, x.now, x.fixed) for x in p.check_packages(lock, Packages("osv", "docker"))] == [("Jinja2", "3.1.2", ["CVE-1"])]
 
-    fresh = "2026-12-24T03:17:00Z"
-    assert [(x.name, x.now, x.fixed) for x in check(fresh, "success")] == [("Jinja2", "3.1.2", ["CVE-1"])]
-    assert [x.name for x in check(fresh, "failure")] == ["Jinja2", "repository"]
-    with pytest.raises(p.CheckError):
-        check("2026-12-20T03:17:00Z", "success")
+
+KNOWN, TRIVY = "known flaws (packages, images)", "trivy (filesystem and misconfiguration)"
+
+
+def github(*runs, jobs=()):
+    """What GitHub answers: (which scan, hour, how it ended, what started it)."""
+    def fetch(url):
+        if "/jobs" in url:
+            return {"jobs": [{"name": n, "conclusion": c} for n, c in jobs]}, {}
+        event = re.search(r"event=(\w+)", url)[1]
+        assert "branch=main" in url
+        return {"workflow_runs": [{"id": i, "path": p.SCANS[part], "created_at": f"2026-12-24T{hour:02}:17:00Z", "conclusion": end}
+                                  for i, (part, hour, end, by) in enumerate(runs) if by == event]}, {}
+    return p.check_scans(fetch)
+
+
+def test_githubs_scans_are_dated_by_the_last_full_one_that_finished():
+    found = github(("code", 3, "failure", "schedule"), ("code", 5, "success", "workflow_dispatch"),
+                   ("code", 6, None, "schedule"), ("code", 7, "cancelled", "schedule"))
+    assert (found["code"].at.hour, found["code"].failed) == (5, [])  # a clean run by hand clears it
+    assert isinstance(found["rules"], str)
+
+
+@pytest.mark.parametrize(("bad", "failed", "flaws"), [
+    (["semgrep"], ["semgrep"], False), (["scan / semgrep"], ["semgrep"], False), ([], ["the run itself"], False),
+    # A known flaw in a package is counted for the digest, as before. Anything else is urgent.
+    ([KNOWN, TRIVY], [], True), ([KNOWN, "semgrep"], ["semgrep"], True), ([TRIVY], [TRIVY], False)])
+def test_a_failed_scan_is_urgent_unless_it_only_names_known_flaws(bad, failed, flaws):
+    scan = github(("code", 3, "failure", "schedule"), jobs=[("gitleaks", "success"), *((b, "failure") for b in bad)])["code"]
+    assert (scan.failed, scan.flaws) == (failed, flaws)
+    night = p.summarise({}, {}, [], NOW, {"code": scan, "rules": "nothing yet"})
+    text = render(p.gauges(night, NOW))
+    assert all(f'platform_code_scan_failed{{check="{f}",part="code"}}' in text for f in failed)
+    assert ('other_flaws{part="code",program="repository"} 1' in text) is flaws
+    assert 'checked_timestamp_seconds{part="rules"} 0.0' in text  # never seen, so it is reported
+    later = p.summarise({}, night, [], NOW + timedelta(hours=3), {"code": "GitHub didn't answer"})
+    assert later["failed"] == night["failed"] and later["checked"] == night["checked"]
 
 
 UPDATES = """Software Update found the following new or updated software:
@@ -354,6 +449,12 @@ def test_the_label_is_that_of_what_can_be_installed(changes, label):
     assert re.search(rf'due_timestamp_seconds{{[^}}]*program="grafana",severity="{label}",to="13.4.2"}}', text)
 
 
+def test_the_roadmap_hears_only_of_a_serious_fix_that_is_ours_to_install():
+    assert p.waiting(night(flawed())) == ["grafana"]
+    for change in ({"to": None, "fixed": []}, {"updates_itself": True}, {"to": "a restart"}, {"serious": {}, "fixed": [], "other": 3}):
+        assert p.waiting(night(flawed(**change))) == [], change
+
+
 def test_an_accepted_flaw_is_quiet_until_its_date():
     entry = {"program": "grafana", "flaw": "CVE-1", "why": "x", "agreed": date(2026, 12, 1), "until": date(2026, 12, 25)}
     quiet = night(flawed(), accepted=[entry])
@@ -381,12 +482,14 @@ def test_a_whole_night_reaches_the_journal_and_prometheus(tmp_path, monkeypatch,
     monkeypatch.setattr(p, "check_macos", lambda: [])
     monkeypatch.setattr(p, "check_software", lambda *a: [])
     monkeypatch.setattr(p, "check_watchman", lambda: {}["surprise"])
-    args = ["--osv", "o", "--docker", "d", "--brew", "b", "--cellar", "c", "--home", "h", "--requirements", "r",
+    monkeypatch.setattr(p, "check_scans", lambda: {"code": p.Scan(NOW, ["semgrep"]), "rules": p.Scan(NOW, [])})
+    args = ["--seen", str(tmp_path / "seen.json"), "--roadmap", str(tmp_path / "security.json"), "--osv", "o", "--docker", "d", "--brew", "b", "--cellar", "c", "--home", "h", "--requirements", "r",
             "--accepted", str(ROOT / "config/accepted-flaws.yaml"), "--journal", str(tmp_path / "j.db"),
             "--textfile-dir", str(tmp_path), *map(str, COMPOSE)]
     assert p.main(args) == 1 and p.main(args) == 1  # the watchman couldn't be read
     said = capsys.readouterr().out
-    assert "grafana 13.4.0 -> 13.4.2 by" in said and "FAIL  watchman" in said
+    assert "grafana 13.4.0 -> 13.4.2 by" in said and "FAIL  watchman" in said and "failed: semgrep" in said
+    assert json.loads((tmp_path / "security.json").read_text()) == {"waiting": ["grafana"]}
     with Journal(tmp_path / "j.db") as journal:
         first, second = journal.events(kind=p.KIND)
         assert journal.verify() == 2
@@ -403,11 +506,13 @@ def test_the_mac_and_github_use_the_same_scanner():
     assert re.fullmatch(r"[0-9a-f]{64}", held["osv_scanner_sha256"])
 
 
-def test_the_check_runs_nightly_as_the_platform_user_and_can_change_nothing():
+def test_the_check_runs_through_the_day_as_the_platform_user_and_can_change_nothing():
     text = (MAC / "ansible/roles/patching/templates/patching.plist.j2").read_text()
     assert "<string>{{ platform_user }}</string>" in text and "agent_platform.host.patching" in text
-    hour, minute = (int(n) for n in re.findall(r"<integer>(\d+)</integer>", text.split("StartCalendarInterval")[1])[:2])
-    assert (5, 0) < (hour, minute) < (7, 0)  # after the lock test, before the morning digest
+    numbers = [int(n) for n in re.findall(r"<integer>(\d+)</integer>", text.split("StartCalendarInterval")[1].split("</array>")[0])]
+    first, second, *rest = zip(numbers[::2], numbers[1::2], strict=True)
+    assert (5, 0) < first < (7, 0)  # after the lock test, before the morning digest
+    assert second < (8, 0) and len(rest) == 4  # tries again before Telegram opens, then through the day
     code = Path(p.__file__).read_text()
     assert not re.search(r'"(upgrade|install|up|--install)"', code)
 

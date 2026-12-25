@@ -1,0 +1,81 @@
+name: sweep
+
+# Scan all the code again when a scanner's rules change, and not only what is being worked on (B257).
+#
+# Semgrep's rules and Trivy's configuration checks are fetched fresh each time, so they can change with
+# no change here. The other scanners carry their rules inside a pinned version, so a new rule arrives in
+# a pull request, which scans everything.
+#
+# The fingerprint of the rules is remembered only after every scan has passed. Until then each run scans
+# again. The Mac reads how the last run went, and says so if it failed or never came (B258).
+
+on:
+  schedule:
+    - cron: "23 */3 * * *" # GitHub starts these late, by hours on a busy day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: have the rules changed?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      key: ${{ steps.rules.outputs.key }}
+      known: ${{ steps.known.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+      - id: rules
+        run: python scripts/scanner-rules.py >> "$GITHUB_OUTPUT"
+      - id: known
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: rules-scanned
+          key: ${{ steps.rules.outputs.key }}
+          lookup-only: true
+
+  scan:
+    needs: rules
+    if: needs.rules.outputs.known != 'true'
+    uses: ./.github/workflows/security.yml # zizmor: ignore[self-repository]
+
+  remember:
+    name: remember these rules
+    needs: [rules, scan]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      KEY: ${{ needs.rules.outputs.key }}
+    steps:
+      - run: echo "$KEY" > rules-scanned
+      - uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: rules-scanned
+          key: ${{ needs.rules.outputs.key }}
+
+  findings:
+    # A pull request answers only for the lines it changes. A new CodeQL rule can find something in the
+    # rest, and that would otherwise wait on GitHub's Security page for someone to look.
+    name: codeql findings nobody has dealt with
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      security-events: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$REPO/code-scanning/alerts?state=open&tool_name=CodeQL&ref=refs/heads/main&per_page=100" \
+            --jq '.[] | select(.rule.security_severity_level | IN("medium", "high", "critical"))
+                  | "\(.rule.security_severity_level): \(.rule.id) at \(.most_recent_instance.location.path)"' > open.txt
+          cat open.txt
+          test ! -s open.txt

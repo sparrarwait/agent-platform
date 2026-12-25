@@ -1146,7 +1146,7 @@ B230:
   review: No alert fires on a day when the database is under 80% and the watchman dashboard shows no pieces left. The Mac's own target band, and useful results per hour, are not charted yet.
 B231:
   state: built
-  tests: [test_patching.py::test_a_whole_night_reaches_the_journal_and_prometheus, test_alerting.py::test_rule_unit_tests_pass, test_alerting.py::test_urgent_goes_to_telegram_and_digest_does_not, test_patching.py::test_the_check_runs_nightly_as_the_platform_user_and_can_change_nothing]
+  tests: [test_patching.py::test_a_whole_night_reaches_the_journal_and_prometheus, test_alerting.py::test_rule_unit_tests_pass, test_alerting.py::test_urgent_goes_to_telegram_and_digest_does_not, test_patching.py::test_the_check_runs_through_the_day_as_the_platform_user_and_can_change_nothing]
   review: After the first install, /var/log/agent-platform/patching.log has a line for each of the five parts and none starts with FAIL.
 B232:
   state: built
@@ -1290,3 +1290,29 @@ B255:
     - test_epics.py::test_a_roadmap_from_before_epics_keeps_everything
     - test_epics.py::test_the_playbook_writes_what_the_app_and_installer_read
   review: After the first install, open the app and check your own order and notes are still there.
+B256:
+  state: built
+  tests:
+    - test_patching.py::test_through_the_day_an_image_is_taken_apart_again_only_for_something_new
+    - test_patching.py::test_the_public_list_is_read_to_its_end
+    - test_patching.py::test_the_check_runs_through_the_day_as_the_platform_user_and_can_change_nothing
+  review: The day after the install, patching.log has six checks, and jobs.log shows the later ones taking much less time than the one at 05:30.
+B257:
+  state: built
+  tests: [test_merge_check.py::test_new_scanner_rules_scan_everything_and_are_remembered_only_after_a_pass]
+  review: The first scheduled run on main scans everything, and the next with the same rules skips the scan.
+B258:
+  state: built
+  tests:
+    - test_alerting.py::test_a_missed_or_failed_sweep_reaches_telegram_the_same_day
+    - test_alerting.py::test_rule_unit_tests_pass
+    - test_patching.py::test_a_failed_scan_is_urgent_unless_it_only_names_known_flaws
+    - test_patching.py::test_githubs_scans_are_dated_by_the_last_full_one_that_finished
+    - test_patching.py::test_a_part_that_fails_keeps_last_nights_answer_and_grows_old
+  review: After a week, check that GitHub's lateness hasn't set it off by itself.
+B259:
+  state: built
+  tests: [test_epics.py::test_a_waiting_security_fix_puts_security_first_by_itself, test_patching.py::test_the_roadmap_hears_only_of_a_serious_fix_that_is_ours_to_install]
+B260:
+  state: built
+  tests: [test_merge_check.py::test_only_the_sum_test_gets_a_second_try_and_the_second_answer_counts]

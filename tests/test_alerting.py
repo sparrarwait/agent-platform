@@ -159,6 +159,20 @@ def test_security_updates_wait_for_the_day_and_a_critical_one_is_repeated_daily(
         {"times": [{"start_time": "08:00", "end_time": "21:00"}], "location": "Europe/London"}]
 
 
+def test_a_missed_or_failed_sweep_reaches_telegram_the_same_day():
+    """B258. The Mac's figure has to allow for the longest gap in its own timetable, and no more."""
+    [route] = [r for r in ALERTMANAGER["route"]["routes"] if "SecuritySweepMissed" in r["matchers"][0]]
+    assert route["matchers"] == ['alertname=~"SecuritySweepMissed|CodeScanFailed"']
+    assert route["receiver"] == "telegram" and route["active_time_intervals"] == ["daytime"]
+    text = (ROOT / "mac/ansible/roles/patching/templates/patching.plist.j2").read_text().split("StartCalendarInterval")[1]
+    numbers = [int(n) for n in re.findall(r"<integer>(\d+)</integer>", text.split("</array>")[0])]
+    starts = [h + m / 60 for h, m in zip(numbers[::2], numbers[1::2], strict=True)]
+    gap = max(b - a for a, b in zip(starts, [*starts[1:], starts[0] + 24], strict=True))
+    limit = int(re.search(r'part!~"code\|rules"} > (\d+) \* 3600', by_name()["SecuritySweepMissed"]["expr"])[1])
+    assert gap + 1 < limit <= gap + 4
+    assert starts[-1] + limit + 1 < 24 + 12, "a night with no check is known before noon"
+
+
 def test_credit_check_comes_before_the_credit_can_run_out():
     """B143: at the $5 limit every month, $20 bought on 22 Dec 2026 lasts to the end of March.
     The check starts a month before. After a top-up, change the date and these figures."""

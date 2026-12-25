@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from agent_platform import merge_check as m
-from agent_platform.host import update
+from agent_platform.host import patching, update
 from agent_platform.host.patching import CheckError
 from agent_platform.pages import DOORS, HOME_PORT, ROADMAP_PORT
 
@@ -154,6 +154,22 @@ def test_no_compulsory_check_can_be_skipped():
         assert not (yaml.safe_load(path.read_text())[True].get("pull_request") or {}), f"{path.name}: runs for every change"
 
 
+def test_new_scanner_rules_scan_everything_and_are_remembered_only_after_a_pass():
+    """B257. `scan` runs every job of security.yml, and called that way it sees the timetable as its cause."""
+    flows = {p.stem: yaml.safe_load(p.read_text()) for p in (ROOT / ".github/workflows").glob("*.yml")}
+    sweep, security = flows["sweep"], flows["security"]
+    assert set(sweep[True]) == {"schedule", "workflow_dispatch"} and "workflow_call" in security[True]
+    assert sweep["jobs"]["scan"]["uses"] == "./.github/workflows/security.yml"
+    assert sweep["jobs"]["scan"]["if"] == "needs.rules.outputs.known != 'true'"
+    assert sweep["jobs"]["remember"]["needs"] == ["rules", "scan"] and "if" not in sweep["jobs"]["remember"]
+    assert security["env"]["FULL"] == "${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}"
+    packs = re.findall(r"--config (\S+)", str(security["jobs"]["sast"]))
+    assert set(packs) == set(re.findall(r'"(p/\w+)"', (ROOT / "scripts/scanner-rules.py").read_text()))
+    assert {f".github/workflows/{n}.yml" for n in ("security", "sweep")} == set(patching.SCANS.values())
+    named = {job.get("name") for job in security["jobs"].values()}
+    assert patching.FLAW_JOBS <= named
+
+
 def test_sonarqube_cloud_is_given_no_key():
     text = "".join(p.read_text() for p in (ROOT / ".github/workflows").glob("*.yml"))
     assert "secrets." not in text, "no credential is kept in the pipeline (B33, B248)"
@@ -181,6 +197,16 @@ def test_zap_is_sent_to_every_address_of_every_page(zap):
 
 def alert(ref, risk, **instance):
     return {"alertRef": ref, "riskcode": str(risk), "alert": "Bad", "instances": [{"method": "GET", "uri": "/", **instance}]}
+
+
+def test_only_the_sum_test_gets_a_second_try_and_the_second_answer_counts(zap, monkeypatch, capsys):
+    sum_test = "high: Server Side Template Injection (90035) at POST /"
+    answers = []
+    monkeypatch.setattr(zap, "attack", lambda: answers.pop(0))
+    for given, code in (([[]], 0), ([[sum_test], []], 0), ([[sum_test], [sum_test]], 1), ([[sum_test], ["other"]], 1),
+                        ([[sum_test, "high: Other (1) at POST /"]], 1), ([["ZAP didn't finish"]], 1)):
+        answers[:] = given
+        assert zap.main() == code and answers == [], given
 
 
 def test_zap_stops_a_medium_risk_and_an_accepted_one_covers_one_field_only(zap):

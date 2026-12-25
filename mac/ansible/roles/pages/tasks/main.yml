@@ -74,7 +74,7 @@
   ansible.builtin.find:
     paths: ["{{ pages_dir }}/runtime"]
     recurse: true
-    excludes: ["*.pyc"]
+    excludes: ["*.pyc", security.json] # the flaw check writes that one, and it is read each time (B259)
     get_checksum: true
   register: pages_runtime
   become: true

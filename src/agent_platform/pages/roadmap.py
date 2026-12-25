@@ -94,6 +94,12 @@ def _text(value: Any, what: str, most: int, *, needed: bool = True) -> str:
     return value
 
 
+def _random() -> str:
+    """Letters only. ZAP tests for injected sums by looking for the answer, such as 89140, in what comes
+    back, and random digits could hold it by chance."""
+    return "".join(secrets.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(12))
+
+
 def _one_of(value: Any, allowed: tuple[str, ...], what: str) -> str:
     if not isinstance(value, str) or value not in allowed:
         raise Refused(f"{what} must be one of {', '.join(allowed)}")
@@ -118,8 +124,8 @@ def headings(epics: Any, items: list[dict[str, Any]]) -> list[dict[str, str]]:
 class Roadmap:
     def __init__(self, items: list[dict[str, Any]], path: Path,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-                 delivered: Path | None = None, epics: Any = ()) -> None:
-        self.delivered = delivered
+                 delivered: Path | None = None, epics: Any = (), security: Path | None = None) -> None:
+        self.delivered, self.security = delivered, security
         self.items = {item["id"]: item for item in catalogue(items)}
         self.epics = {e["id"]: e for e in headings(epics, items)}
         self.path, self.clock, self.lock = path, clock, threading.Lock()
@@ -210,10 +216,25 @@ class Roadmap:
         """Whether the repository has an open item that it calls a security problem."""
         return any(self.items.get(n, {}).get("urgent") and self._epic_of(data, n) == SECURITY for n in data["order"])
 
-    def _epic_order(self, data: dict[str, Any]) -> list[str]:
+    def _waiting(self) -> list[str]:
+        """What has a serious flaw and a fix to install. The Mac's flaw check leaves the names here (B259)."""
+        try:
+            names = json.loads(self.security.read_text())["waiting"] if self.security else []
+        except (OSError, ValueError, KeyError, TypeError):  # not written yet
+            return []
+        return [n[:60] for n in names if isinstance(n, str)][:20] if isinstance(names, list) else []
+
+    def _security_first(self, data: dict[str, Any]) -> bool:
+        return SECURITY in self._epics(data) and bool(data["alarm"] or self._urgent(data) or self._waiting())
+
+    def _own_epic_order(self, data: dict[str, Any]) -> list[str]:
+        """Chris's order, whether or not security goes ahead of it at the moment."""
         epics = self._epics(data)
-        order = [e for e in dict.fromkeys([*data["epics"], *epics]) if e in epics]
-        if SECURITY in order and (data["alarm"] or self._urgent(data)):
+        return [e for e in dict.fromkeys([*data["epics"], *epics]) if e in epics]
+
+    def _epic_order(self, data: dict[str, Any]) -> list[str]:
+        order = self._own_epic_order(data)
+        if self._security_first(data):
             order = [SECURITY, *(e for e in order if e != SECURITY)]
         if any(not self._epic_of(data, n) for n in data["order"]):
             order.append("")
@@ -230,6 +251,7 @@ class Roadmap:
             data = self.data
             if self._arrived():  # the installer writes its dates while this is running
                 self._settle(data)
+            epics = self._epic_order(data)
             known = {n: self.item(n, data) for n in (*self.items, *data["own"])}
             for name, item in known.items():
                 if item.get("built") and "done" not in item:
@@ -237,11 +259,12 @@ class Roadmap:
             return {
                 "rev": data["rev"],
                 "items": known,
-                "order": sorted(data["order"], key=lambda n: self._epic_order(data).index(self._epic_of(data, n))),
-                "epics": [self._epics(data).get(e, {"id": "", "name": "Not grouped yet"}) for e in self._epic_order(data)],
+                "order": sorted(data["order"], key=lambda n: epics.index(self._epic_of(data, n))),
+                "epics": [self._epics(data).get(e, {"id": "", "name": "Not grouped yet"}) for e in epics],
                 "epic_of": {n: self._epic_of(data, n) for n in known},
                 "alarm": bool(data["alarm"]),
                 "urgent": self._urgent(data),
+                "waiting": self._waiting(),
                 "parked": data["parked"],
                 "dropped": data["dropped"],
                 "done": sorted((n for n, i in self.items.items() if "done" in i),
@@ -287,7 +310,7 @@ class Roadmap:
         return f"“{self.item(name, data)['name']}”"
 
     def _own_id(self) -> str:
-        return f"own-{secrets.token_hex(6)}"
+        return f"own-{_random()}"
 
     def _place(self, data: dict[str, Any], name: str, before: Any) -> None:
         """Above `before`, or at the end of its epic."""
@@ -332,13 +355,19 @@ class Roadmap:
         return f"Moved {self._called(data, name)} into “{self._epics(data)[epic]['name']}”"
 
     def _move_epic(self, data: dict[str, Any], epic: Any, by: Any) -> str:
-        order = [e for e in self._epic_order(data) if e]
+        order = self._own_epic_order(data)
+        if self._security_first(data):  # it keeps its own place for when the problem is over
+            if epic == SECURITY:
+                raise Refused("Security stays first until the problem is over")
+            order.remove(SECURITY)
         if not self._known_epic(data, epic) or type(by) is not int or by not in (-1, 1):
             raise Refused("That epic can't move like that")
         at = order.index(epic)
         if not 0 <= at + by < len(order):
             raise Refused("That epic is already at the end")
         order[at], order[at + by] = order[at + by], order[at]
+        if SECURITY in self._epics(data) and SECURITY not in order:
+            order.insert(self._own_epic_order(data).index(SECURITY), SECURITY)
         data["epics"] = order
         return f"Moved the epic “{self._epics(data)[epic]['name']}” {'up' if by < 0 else 'down'}"
 
@@ -413,7 +442,7 @@ class Roadmap:
             verdict = _one_of(verdict, VERDICTS, "The verdict")
         elif verdict is not None:
             raise Refused("Only a review has a verdict")
-        data["notes"][f"note-{secrets.token_hex(6)}"] = {
+        data["notes"][f"note-{_random()}"] = {
             "on": on, "kind": kind, "verdict": verdict, "at": self.clock().isoformat(timespec="seconds"),
             "text": _text(text, f"The {kind}", MOST_NOTE, needed=kind == "thought")}
         return f"Wrote a {kind}" + (f" on {self._called(data, on)}" if on else "")

@@ -22,8 +22,8 @@ inside:
     role: 04:15
     text: Sends a second copy for the reports, followed by a summary of how busy the platform was.
   - name: The flaw check
-    role: 05:30
-    text: Compares everything the platform runs with public lists of known security flaws, and counts the days until each fix is due.
+    role: 05:30, then through the day
+    text: Compares everything the platform runs with public lists of known security flaws, and counts the days until each fix is due. It also checks that GitHub's own scans of the code ran and passed.
   - name: Share prices
     role: Checked hourly
     text: Collects the price history that the strategy tests need.
@@ -35,7 +35,7 @@ fails:
   - part: Oracle can't be reached for the secrets
     then: The last good copies stay in place and it tries again every five minutes.
   - part: The flaw check can't reach a list
-    then: It keeps the last answer and says how old it is. After two missed nights the daily digest tells you.
+    then: It keeps the last answer and tries again a few hours later. If that part goes without an answer for 13 hours, Telegram tells you the same day.
 fails_note: The agents' kill switch doesn't stop these jobs. They have no AI in them, and backups matter most when something has gone wrong.
 decisions:
   - id: B132
@@ -58,6 +58,11 @@ decisions:
     chose: Within 14 days if it is serious, with a message on your phone when there is something to install.
     gave_up: Leaving updates until they suit. Now and then an install can't wait.
     otherwise: Most break-ins use flaws that already had a fix. Without a date, a fix waits until someone remembers it.
+  - id: B258
+    question: What happens when a security check itself doesn't run?
+    chose: You get a message the same day, between 8am and 9pm.
+    gave_up: A quieter phone. Now and then the message will be about a check that broke, not about a flaw.
+    otherwise: Silence would look the same as good news. On 25 December 2026 a nightly scan failed and nothing said so.
   - id: B122
     question: Should trading agents run all day?
     chose: No. They will exist only during set hours, and their pass will be refused outside them.
