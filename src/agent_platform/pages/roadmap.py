@@ -1,6 +1,7 @@
 """The roadmap: one list in Chris's order, and everything Chris may do to it (decision B232).
 
-What an item is and how far it has got comes from `roadmap/items.yaml`, read at each install. The
+What an item is and how far it has got comes from `roadmap/items.yaml`, read at each install. When
+an install passes, the installer notes the date each built item arrived (B254). The
 order, and Chris's own ideas, reviews, thoughts and gates, are kept in one file on the Mac, and the
 nightly backup copies it.
 
@@ -28,7 +29,7 @@ MOST_NAME, MOST_WHAT, MOST_NOTE = 90, 400, 4000
 MOST_UNDO, MOST_LOG = 100, 500
 MOST_BYTES = 1_000_000  # of the whole file, and it is held in memory
 ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
-ITEM_KEYS = {"id", "kind", "name", "what", "state", "needs", "done", "parked"}
+ITEM_KEYS = {"id", "kind", "name", "what", "state", "needs", "done", "parked", "decisions", "built", "partly"}
 
 # What undo has to put back. The history is only ever added to.
 PARTS = ("order", "own", "parked", "dropped", "opened", "asked", "notes")
@@ -95,11 +96,14 @@ def _one_of(value: Any, allowed: tuple[str, ...], what: str) -> str:
 
 class Roadmap:
     def __init__(self, items: list[dict[str, Any]], path: Path,
-                 clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+                 clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+                 delivered: Path | None = None) -> None:
+        self.delivered = delivered
         self.items = {item["id"]: item for item in catalogue(items)}
         self.path, self.clock, self.lock = path, clock, threading.Lock()
         self.data = self._load()
         before = copy.deepcopy(self.data)
+        self._arrived()
         self._settle(self.data)
         if self.data != before or not path.exists():
             self._save(self.data)
@@ -130,6 +134,19 @@ class Roadmap:
             raise Refused("The roadmap is full. Remove some old reviews or thoughts first.")
         keep(self.path, text)
 
+    def _arrived(self) -> bool:
+        """Mark as done whatever a passed install has delivered. Returns whether anything was new."""
+        try:
+            dates = json.loads(self.delivered.read_text()) if self.delivered else {}
+            new = {n: d for n, d in dates.items()
+                   if self.items.get(n, {}).get("built") and "done" not in self.items[n]
+                   and isinstance(d, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)}
+        except (OSError, ValueError, AttributeError):  # not written yet, or half written
+            return False
+        for name, date in new.items():
+            self.items[name] = {**self.items[name], "done": date}
+        return bool(new)
+
     def _settle(self, data: dict[str, Any]) -> None:
         """Give each item one place: in the order, parked, dropped or done."""
         for name, item in self.items.items():
@@ -155,7 +172,12 @@ class Roadmap:
     def view(self) -> dict[str, Any]:
         with self.lock:
             data = self.data
+            if self._arrived():  # the installer writes its dates while this is running
+                self._settle(data)
             known = {n: self.item(n, data) for n in (*self.items, *data["own"])}
+            for name, item in known.items():
+                if item.get("built") and "done" not in item:
+                    known[name] = {**item, "state": "Built, waiting for its install"}
             return {
                 "rev": data["rev"],
                 "items": known,

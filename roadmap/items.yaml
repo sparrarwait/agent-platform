@@ -5,8 +5,15 @@
 # the Mac and never come here, because this repository is public. So keep every line here to what is
 # already public.
 #
-# Update `state` in the pull request that changes it. When something is finished, give it
-# `done: <date>` instead of removing it, so that anything written about it still has a home.
+# Change an item in the pull request that moves it on (decision B254). Never remove one, so that
+# anything written about it still has a home.
+#
+#   decisions  the decisions in DECISIONS.md that it delivers
+#   built      true once it is all merged. It shows as waiting for its install, and the install that
+#              delivers it records the date on the Mac
+#   partly     true while some of its decisions are built and there is still more to do
+#   done       the date it was finished, for what was live before B254 or needs no install
+#   state      a few words on where it has got to. Not used once it is built or done
 #
 #   kind   new (something we don't have), improve (better, faster or lighter), safe (security and
 #          upkeep), or gate (holds everything below it until Chris opens it)
@@ -15,34 +22,65 @@
 
 items:
   - id: patching
+    decisions: [B235, B236, B237, B238, B239]
     kind: safe
     name: Security patching with deadlines
     what: A nightly check of every part for known flaws, with a message when one is serious.
     done: "2026-12-24"
   - id: roadmap-app
+    decisions: [B232, B240]
     kind: new
     name: Roadmap app and hosted home page
-    state: Built, waiting for its install
+    done: "2026-12-25"
     what: This page, and the home and learning pages beside it.
   - id: digest-ratings
+    decisions: [B241]
     kind: new
     name: Rate the stories in the digest
-    state: Built, waiting for its install
+    done: "2026-12-25"
     what: Three buttons beside each story in the weekly digest. After about four weeks they start to shape what it chooses.
     needs: [roadmap-app]
   - id: pipeline-security
+    decisions: [B245, B246, B247, B248]
     kind: safe
     name: Security in the pipeline
-    state: Live
+    done: "2026-12-24"
     what: Check every container image and package list before a merge, attack our own web pages, make all the security checks compulsory, and add SonarQube Cloud.
     needs: [roadmap-app]
   - id: telemetry
+    decisions: [B250, B251, B252, B253]
     kind: improve
     name: Telemetry for every job
-    state: Built, waiting for its install
+    done: "2026-12-25"
     what: Record the time, memory and processor use of each job, how busy the graphics chip is, and every request the gateway allowed.
     needs: [roadmap-app]
+  - id: roadmap-check
+    decisions: [B254]
+    kind: improve
+    name: Keep the roadmap in step
+    built: true
+    what: Each change names its roadmap item, a check holds the list to the decision record, and an install marks what it delivered.
+  - id: model-trials
+    decisions: [B219]
+    kind: improve
+    name: Try newer local models
+    state: Under way
+    partly: true
+    what: Test newer models against today's, one at a time. Other new builds wait for this. The model's reserved memory (B53) is trimmed as part of it.
+  - id: local-first
+    kind: improve
+    name: Move work to the local models
+    state: After the trial
+    what: A job moves off Claude only when a local model passes its test, with the kill switch decisions last.
+    needs: [model-trials]
+  - id: build-tasks
+    kind: improve
+    name: What each model can do on builds
+    state: After the trial
+    what: Sort build work by the level of model it needs, with rules for choosing one, and see whether a local model can take some.
+    needs: [model-trials]
   - id: change-labels
+    decisions: [B126]
     kind: improve
     name: Label the kind of change
     state: Agreed, needs a place
@@ -61,9 +99,9 @@ items:
   - id: security-agent
     kind: safe
     name: Security practice agent
-    state: Agreed, plan first
+    state: Paused until the model trial ends
     what: Compares recommended practice for security and development with what we do. It reads only sources you trust.
-    needs: [telemetry]
+    needs: [telemetry, model-trials]
   - id: cleanup
     kind: improve
     name: Full repository clean-up
@@ -88,11 +126,6 @@ items:
     state: Planned
     what: A report that finds free time on the Mac and in Oracle, and suggests useful work for it.
     needs: [slowest-jobs]
-  - id: model-trials
-    kind: improve
-    name: Try a second local model
-    state: Ready when you say
-    what: Test another model against the first one. The model's reserved memory (B53) is trimmed as part of this.
   - id: serverless
     kind: improve
     name: Look at a serverless approach
@@ -100,6 +133,7 @@ items:
     what: Whether something such as Fn would run short jobs better than today's one-run containers.
     needs: [container-memory]
   - id: analyse
+    decisions: [B233, B234]
     kind: new
     name: Analyse button for the roadmap
     state: Agreed
@@ -110,6 +144,7 @@ items:
     name: "Gate: settled"
     what: Two clean installs, one clean run for every agent, and a quiet night. Then new functions can be discussed.
   - id: evidence
+    decisions: [B225, B226, B227, B228, B229]
     kind: new
     name: Agent that reads company filings
     state: Plan agreed
