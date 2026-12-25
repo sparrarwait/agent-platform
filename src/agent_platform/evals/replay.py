@@ -17,9 +17,13 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from agent_platform.agents.appliance import ApplianceError
-from agent_platform.models.compare import check_local, served_model
+from agent_platform.models.compare import check_local, served_model, tagged
 
 _FILENAME = re.compile(r'\{filename="[^"]*/([^"/]+)"\}')
+# With thinking on (B219), the reasoning is paid for out of the same answer, so it gets this much more
+# room, up to what the server's window has left (local_model_max_len).
+THINKING_TOKENS, WINDOW, SPARE_TOKENS = 2048, 8192, 64
+THINKING_WAIT = 900
 _MATCH, _EXCLUDE = re.compile(r'\|~ "((?:[^"\\]|\\.)*)"'), re.compile(r'!~ "((?:[^"\\]|\\.)*)"')
 
 
@@ -37,8 +41,10 @@ class Backend(Protocol):
 class LocalModel:
     """The Mac's own model, asked directly on 127.0.0.1 (B55)."""
 
-    def __init__(self, base_url: str = "http://127.0.0.1:8000", timeout: float = 290) -> None:
-        self.base, self.timeout = check_local(base_url), timeout
+    def __init__(self, base_url: str = "http://127.0.0.1:8000", timeout: float = 290, *, think: bool = False,
+                 tag: str = "") -> None:
+        self.base, self.timeout = check_local(base_url), max(timeout, THINKING_WAIT) if think else timeout
+        self.think, self.tag = think, tag
         # No proxy: the request must stay on this machine.
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -61,20 +67,34 @@ class LocalModel:
     def weights(self) -> str:
         """What is really behind the name `local`."""
         try:
-            return served_model(f"{self.base}/v1", lambda url, _body, _wait: self._post(url.removeprefix(self.base), None))
+            weights = served_model(f"{self.base}/v1", lambda url, _body, _wait: self._post(url.removeprefix(self.base), None))
+            return tagged(weights, self.tag)
         except ValueError as exc:
             raise ModelGone(str(exc)) from exc
 
     def count_tokens(self, system: str, user: str) -> int:
         answer = self._post("/tokenize", {
-            "model": "local", "add_generation_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
+            "model": "local", "add_generation_prompt": True, "chat_template_kwargs": {"enable_thinking": self.think},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
         if not isinstance(answer.get("count"), int):
             raise ModelGone("the model server gave no token count")
         return answer["count"]
 
     def chat(self, body: dict[str, Any]) -> dict[str, Any]:
-        return self._post("/v1/chat/completions", body)
+        if not self.think:
+            return self._post("/v1/chat/completions", body)
+        system, user = (m["content"] for m in body["messages"])
+        room = WINDOW - SPARE_TOKENS - self.count_tokens(system, user)
+        answer = self._post("/v1/chat/completions", body | {
+            "max_tokens": max(body["max_tokens"], min(body["max_tokens"] + THINKING_TOKENS, room)),
+            "chat_template_kwargs": {"enable_thinking": True}})
+        try:
+            said = answer["choices"][0]["message"]
+            # The opening tag is often part of the prompt, so only the closing one comes back.
+            said["content"] = str(said["content"] or "").rsplit("</think>", 1)[-1].strip()
+        except (KeyError, IndexError, TypeError):
+            pass  # the agent's own code refuses a strange answer
+        return answer
 
 
 @dataclass

@@ -12,6 +12,11 @@ The Mac has memory for one model at a time (B53). So, for one candidate that Chr
 4. Put the usual model back, whatever happened, and check that it answers.
 
 For the model in use it only runs the three general tests on it where it is, so the scores compare.
+
+Instead of one id, a round runs several in turn, with the usual model back between them:
+    first   every test on the model in use, then on each candidate, set up as the model in use is
+    second  the ops days with thinking on, for each of those, then the model in use with less memory set aside
+A run with other settings is scored under the model's name with the setting after it.
 Nothing here changes which model the agents use: that is a reviewed change to the playbook's settings.
 It needs root to stop and start the usual model's launchd job. The candidate and the tests run as the
 platform user. A restart of the Mac also brings the usual model back.
@@ -31,7 +36,7 @@ import sys
 import time
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -49,6 +54,11 @@ FIRST_HOUR, LAST_HOUR = 10, 19
 LONGEST = timedelta(hours=3)
 START_WAIT, BACK_WAIT = 600, 600  # seconds
 SPARE_GB = 20
+ROUNDS = ("first", "second")
+TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
+SHARE_FLAG = "--gpu-memory-utilization"
+SCORED = ("PASS  scored ", " passed, p50 ")  # the lines where a test gives its result
+WEIGHTS = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")  # a repository's name, never an option to the server
 
 
 class TrialError(Exception):
@@ -70,12 +80,60 @@ def pick(path: Path, model_id: str) -> dict[str, Any]:
     return held[model_id]
 
 
-def candidate_command(plist: dict[str, Any], weights: str) -> list[str]:
+@dataclass(frozen=True)
+class Variant:
+    """One model with one set of settings."""
+
+    model: str  # its id in the registry
+    weights: str
+    size_gb: float
+    think: bool = False  # only the ops days are run with it on
+    share: str = ""  # of memory, where it differs from the usual
+
+    @property
+    def label(self) -> str:
+        return self.model + (".think" if self.think else "") + (f".share-{self.share}" if self.share else "")
+
+    @property
+    def tag(self) -> str:
+        return "thinking" if self.think else f"memory share {self.share}" if self.share else ""
+
+
+def plan(path: Path, name: str, usual: str) -> list[Variant]:
+    """What to run for one id, or for a round."""
+    if name not in ROUNDS:
+        chosen = pick(path, name)
+        if chosen["weights"] != usual and chosen["status"] != "candidate":
+            raise TrialError("the registry and the Mac disagree about which model is in use")
+        return _named([Variant(chosen["id"], chosen["weights"], chosen["size_gb"])])
+    mac = [m for m in catalogue.load(path).models if m["runs"] == "mac"]
+    base = [m for m in mac if m["weights"] == usual]
+    if not base:
+        raise TrialError("the model in use isn't in the registry")
+    models = base + [m for m in mac if m["status"] == "candidate" and m["weights"] != usual]
+    if name == "first":
+        return _named([Variant(m["id"], m["weights"], m["size_gb"]) for m in models])
+    return _named([*(Variant(m["id"], m["weights"], m["size_gb"], think=True) for m in models),
+                   Variant(base[0]["id"], usual, base[0]["size_gb"], share=TRIM_SHARE)])
+
+
+def _named(variants: list[Variant]) -> list[Variant]:
+    for variant in variants:
+        if not WEIGHTS.fullmatch(variant.weights):
+            raise TrialError(f"the registry's name for {variant.model}'s weights isn't a repository's name")
+    return variants
+
+
+def candidate_command(plist: dict[str, Any], weights: str, share: str = "") -> list[str]:
     """The usual model's own command with another model and port, so that everything else is equal."""
     command = list(plist["ProgramArguments"])
     if command[1] != "serve" or "--port" not in command or command[command.index("--host") + 1] != "127.0.0.1":
         raise TrialError("the usual model's launchd job isn't in the form this script knows")
     command[2], command[command.index("--port") + 1] = weights, str(PORT)
+    if share:
+        if SHARE_FLAG not in command:
+            raise TrialError("the usual model's launchd job sets no memory share to change")
+        command[command.index(SHARE_FLAG) + 1] = share
     return command
 
 
@@ -123,6 +181,26 @@ def _alertmanager(method: str, path: str, body: dict[str, Any] | None = None) ->
         return None
 
 
+def footprint_gb(group: int) -> float | None:
+    """What a model server and its workers hold, GPU memory included, as `top` counts it."""
+    def rows(command: list[str]) -> list[list[str]]:
+        out = subprocess.run(command, check=False, capture_output=True, text=True, timeout=60).stdout  # noqa: S603
+        return [line.split() for line in out.splitlines()]
+
+    try:
+        pids = {w[0] for w in rows(["/bin/ps", "-A", "-o", "pid=,pgid="]) if len(w) == 2 and w[1] == str(group)}
+        return total_gb(rows(["/usr/bin/top", "-l", "1", "-stats", "pid,mem"]), pids)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def total_gb(rows: list[list[str]], pids: set[str]) -> float | None:
+    units = {"K": 1e-6, "M": 1e-3, "G": 1.0}
+    found = [float(m[1]) * units[m[2]] for w in rows if len(w) >= 2 and w[0] in pids
+             if (m := re.match(r"([\d.]+)([KMG])", w[1]))]
+    return round(sum(found), 1) if found else None
+
+
 @dataclass
 class Mac:
     """Everything that touches the Mac, in one place, so that the order of events can be tested without one."""
@@ -131,6 +209,8 @@ class Mac:
     env: dict[str, str]
     home: str
     say: Callable[[str], None]
+    scored: list[str] = field(default_factory=list)  # each test's own last word, for the summary
+    held_gb: float | None = None
 
     def _as_user(self) -> dict[str, Any]:
         import pwd  # noqa: PLC0415
@@ -138,7 +218,25 @@ class Mac:
         return {"user": self.user, "group": pwd.getpwnam(self.user).pw_gid, "extra_groups": [], "cwd": self.home, "env": self.env}
 
     def run(self, command: list[str]) -> int:
-        return subprocess.run(command, check=False, **self._as_user()).returncode  # noqa: S603
+        with subprocess.Popen(command, stdout=subprocess.PIPE, **self._as_user()) as process:  # noqa: S603
+            try:
+                for raw in process.stdout or ():
+                    line = raw.decode(errors="replace").rstrip("\n")
+                    self.say(line)
+                    if any(words in line for words in SCORED):
+                        self.scored.append(line.strip().split("; journal event")[0])
+            except BaseException:
+                process.kill()  # or a stop would wait for the test to finish
+                raise
+        return process.returncode
+
+    def measure(self, pid: int) -> None:
+        self.held_gb = footprint_gb(pid)  # it leads its own group
+
+    def usual_pid(self) -> int | None:
+        out = subprocess.run(["/bin/launchctl", "print", f"system/{LABEL}"], check=False, capture_output=True, text=True).stdout  # noqa: S603
+        found = re.search(r"^\s*pid = (\d+)$", out, re.MULTILINE)
+        return int(found[1]) if found else None
 
     def start(self, command: list[str], log: Path) -> subprocess.Popen[bytes]:
         with log.open("ab") as out:
@@ -216,10 +314,10 @@ def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log:
             raise TrialError(f"{command[2]} didn't start. The reason is at the end of {log}")
         for test in tests:
             ran += mac.run(test) == 0
+        mac.measure(process.pid)
     finally:
         # From here a second Ctrl-C must not get in the way.
-        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            signal.signal(sig, signal.SIG_IGN)
+        before = {sig: signal.signal(sig, signal.SIG_IGN) for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
         if process is not None:
             mac.stop(process)
         mac.say("Putting the usual model back.")
@@ -228,21 +326,53 @@ def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log:
             mac.release_alert(held)
         mac.say("PASS  the usual model is back and answering." if back else
                 f"FAILED  the usual model isn't answering yet. Run: sudo launchctl bootstrap system {PLIST}")
+        for sig, handler in before.items():  # a round goes on to the next model, and must stay stoppable
+            signal.signal(sig, handler)
     return ran, back
 
 
-def tests_for(python: str, model_id: str, port: int, args: argparse.Namespace, *, general_only: bool) -> list[list[str]]:
+def tests_for(python: str, variant: Variant, port: int, args: argparse.Namespace, *, general_only: bool = False) -> list[list[str]]:
     start, base = [python, "-E", "-s", "-m"], f"http://127.0.0.1:{port}"
-    found = [[*start, "agent_platform.models.compare", "run", "--label", model_id, "--base-url", f"{base}/v1", "--journal", str(args.journal)]]
-    if not general_only:  # the usual model sits these two every night
-        found += [[*start, f"agent_platform.evals.{name}", "--cases", str(args.cases / f"{name}-eval.yaml"), "--config", str(args.config),
-                   "--prompts", str(args.prompts), "--base-url", base, "--journal", str(args.journal)] for name in ("ops", "readers")]
-    return found
+    tag = ["--tag", variant.tag] if variant.tag else []
+
+    def evals(name: str, *extra: str) -> list[str]:
+        return [*start, f"agent_platform.evals.{name}", "--cases", str(args.cases / f"{name}-eval.yaml"), "--config", str(args.config),
+                "--prompts", str(args.prompts), "--base-url", base, "--journal", str(args.journal), *extra, *tag]
+
+    if variant.think:  # reasoning is what is in question, and the ops days are where it shows. All tests would take hours
+        return [evals("ops", "--think")]
+    general = [*start, "agent_platform.models.compare", "run", "--label", variant.label, "--base-url", f"{base}/v1",
+               "--journal", str(args.journal), *tag]
+    return [general] if general_only else [general, evals("ops"), evals("readers")]
+
+
+def summary(label: str, scored: list[str], held_gb: float | None, seconds: float) -> list[str]:
+    memory = f"{held_gb} GB" if held_gb is not None else "not measured"
+    return [f"{label}: {seconds / 60:.0f} min, memory held {memory}", *(f"    {line}" for line in scored)]
+
+
+def run_variant(mac: Mac, variant: Variant, plist: dict[str, Any], args: argparse.Namespace,
+                *, everything: bool) -> tuple[bool, bool, list[str]]:
+    """Whether every test was scored, whether the usual model is answering, and what to say at the end."""
+    usual = plist["ProgramArguments"][2]
+    mac.scored, mac.held_gb, began = [], None, time.monotonic()
+    if variant.weights == usual and not variant.share:
+        mac.say(f"Testing {variant.label}, the model in use, where it is.")
+        tests = tests_for(sys.executable, variant, 8000, args, general_only=not everything)
+        ran = sum(mac.run(t) == 0 for t in tests)
+        back = mac.served(8000) == usual
+        if pid := mac.usual_pid():
+            mac.measure(pid)
+    else:
+        tests = tests_for(sys.executable, variant, PORT, args)
+        command = candidate_command(plist, variant.weights, variant.share)
+        ran, back = trial(mac, usual, command, tests, Path("/var/log/agent-platform/model-trial.log"))
+    return ran == len(tests), back, summary(variant.label, mac.scored, mac.held_gb, time.monotonic() - began)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.host.model_trial", description=__doc__.splitlines()[0])
-    parser.add_argument("model")
+    parser.add_argument("model", help="an id in the registry, or a round: first or second")
     for name in ("models", "config", "prompts", "cases", "journal"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -253,38 +383,47 @@ def main(argv: list[str] | None = None) -> int:
     def stop(*_: object) -> None:
         raise KeyboardInterrupt
 
+    told: list[str] = []
     try:
-        chosen = pick(args.models, args.model)
         plist = plistlib.loads(PLIST.read_bytes())
         usual = plist["ProgramArguments"][2]
         env = {**plist["EnvironmentVariables"], "PATH": "/opt/homebrew/bin:/usr/bin:/bin"}
         mac = Mac(plist["UserName"], env, plist["WorkingDirectory"], say)
+        variants = plan(args.models, args.model, usual)
         if mac.served(8000) != usual:
             raise TrialError("the usual model isn't answering, so this isn't the time")
-        if chosen["weights"] == usual:
-            say(f"{chosen['name']} is the model in use. Running the three general tests on it, in place.")
-            done = [mac.run(t) for t in tests_for(sys.executable, args.model, 8000, args, general_only=True)]
-            say("PASS  scored" if not any(done) else "FAILED  not scored")
-            return int(any(done))
-        if chosen["status"] != "candidate":
-            raise TrialError("the registry and the Mac disagree about which model is in use")
-        if not quiet(datetime.now(UTC)):
+        others = [v for v in variants if v.weights != usual or v.share]  # these take the usual model's place
+        if others and not quiet(datetime.now(UTC)):
             raise TrialError(f"trials run on weekdays from {FIRST_HOUR}:00 to {LAST_HOUR}:00, and not on the 1st or 2nd of a month")
-        if shutil.disk_usage(plist["WorkingDirectory"]).free / 1e9 < chosen["size_gb"] + SPARE_GB:
-            raise TrialError(f"the disk needs {chosen['size_gb'] + SPARE_GB:.0f} GB free")
-        command = candidate_command(plist, chosen["weights"])
-        say(f"Downloading {chosen['name']}, {chosen['size_gb']} GB. The usual model works on.")
-        if mac.run([server_python(Path(command[0])), "-c", "import sys, huggingface_hub; huggingface_hub.snapshot_download(sys.argv[1])",
-                    chosen["weights"]]):
-            raise TrialError("the download didn't finish. Nothing was changed")
+        if wanted := {v.weights: v.size_gb for v in variants if v.weights != usual}:
+            if shutil.disk_usage(plist["WorkingDirectory"]).free / 1e9 < sum(wanted.values()) + SPARE_GB:
+                raise TrialError(f"the disk needs {sum(wanted.values()) + SPARE_GB:.0f} GB free")
+            python = server_python(Path(plist["ProgramArguments"][0]))
+            for weights, size in wanted.items():
+                say(f"Downloading {weights}, {size} GB, if it isn't here already. The usual model works on.")
+                if mac.run([python, "-c", "import sys, huggingface_hub; huggingface_hub.snapshot_download(sys.argv[1])", weights]):
+                    raise TrialError("the download didn't finish. Nothing was changed")
         for sig in (signal.SIGTERM, signal.SIGHUP):
             signal.signal(sig, stop)
-        tests = tests_for(sys.executable, args.model, PORT, args, general_only=False)
-        ran, back = trial(mac, usual, command, tests, Path("/var/log/agent-platform/model-trial.log"))
-        say(f"{ran} of {len(tests)} sets of tests were scored. The Models page shows them from tomorrow morning.")
-        return 0 if back and ran == len(tests) else 1
+        good = True
+        for n, variant in enumerate(variants):
+            if variant in others and not quiet(datetime.now(UTC)):
+                told.append(f"Not run, as trial hours are over: {', '.join(v.label for v in variants[n:])}")
+                good = False
+                break
+            try:
+                scored, back, lines = run_variant(mac, variant, plist, args, everything=args.model in ROUNDS)
+            except TrialError as exc:  # one model that won't start doesn't stop the rest
+                scored, back, lines = False, mac.served(8000) == usual, [f"{variant.label}: not scored, {exc}"]
+            told += lines
+            good = good and scored and back
+            if not back:
+                break
+        say("\n--- Summary: paste from here into the thread. The Models page shows the scores from tomorrow.")
+        say("\n".join(told))
+        return int(not good)
     except KeyboardInterrupt:
-        say("Stopped.")
+        say("\n".join([*told, "Stopped."]))
     except (TrialError, catalogue.CatalogueError, OSError, KeyError, IndexError, ValueError) as exc:
         say(f"STOPPED  {exc}")
     return 1

@@ -331,6 +331,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, required=True, help="the agents' config directory")
     parser.add_argument("--prompts", type=Path, required=True)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
+    parser.add_argument("--think", action="store_true", help="let the model reason first, for a trial (B219)")
+    parser.add_argument("--tag", default="", help="a setting that differs from how the model runs (B219)")
     parser.add_argument("--journal", type=Path, help="record the run here")
     parser.add_argument("--textfile-dir", type=Path, help="leave the score here for Prometheus")
     args = parser.parse_args(argv)
@@ -339,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
     now = datetime.now(UTC)
     at = now.isoformat(timespec="seconds")
     try:
-        cases, backend = load(args.cases), LocalModel(args.base_url)
+        cases, backend = load(args.cases), LocalModel(args.base_url, think=args.think, tag=args.tag)
         limits = context.load(args.config / "context.yaml")
         budget = registry.load(args.config / "agents.json").agents["ops"].claude_budget_usd_month
         weights = backend.weights()
