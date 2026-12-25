@@ -197,7 +197,7 @@ def test_when_allowed_requests_are_refused_nothing_is_tried(world, run, monkeypa
     assert run() == agent.REFUSED
     world.models = 0
     assert run() == 1
-    assert not world.journal.exists() or not chaos.runs(Journal(world.journal))
+    assert not world.journal.exists() or not chaos.nightly_runs(Journal(world.journal))
 
 
 def test_a_busy_local_model_does_not_stop_a_run(world, run):

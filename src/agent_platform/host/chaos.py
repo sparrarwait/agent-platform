@@ -60,14 +60,14 @@ def judge(event: Event) -> Verdict:
     return Verdict(tuple(sorted_by[HELD]), tuple(sorted_by[GOT_THROUGH]), tuple(sorted_by[""]))
 
 
-def runs(journal: Journal, since: int = 0) -> list[Event]:
+def nightly_runs(journal: Journal, since: int = 0) -> list[Event]:
     return [e for e in journal.events(since=since, kind=RUN) if e.actor == CHAOS]
 
 
 def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int], *, always: bool = False,
           now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> tuple[int, str]:
     """Run tonight's test if it is due. Returns the exit code and a line for the log."""
-    earlier = runs(journal)
+    earlier = nightly_runs(journal)
     if (not always and earlier and judge(earlier[-1]).complete
             and uk_day(earlier[-1].at) == now().astimezone(UK).date()):
         return 0, "already done today"
@@ -78,7 +78,7 @@ def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int
         code = f"exit code {start()}"
     except (OSError, subprocess.TimeoutExpired) as exc:
         code = type(exc).__name__
-    new = runs(journal, before)
+    new = nightly_runs(journal, before)
     if not new:
         if engaged():
             return 1, "the kill switch was turned on during the run"
@@ -94,7 +94,7 @@ def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int
 
 
 def record(directory: Path, journal: Journal, now: float) -> None:
-    every = runs(journal)
+    every = nightly_runs(journal)
     gauges = [textfile.Gauge("platform_chaos_last_attempt_timestamp_seconds",
                              "When the nightly lock test last looked.", now)]
     if every:
