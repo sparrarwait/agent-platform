@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import os
 import plistlib
 import re
 import shutil
@@ -53,7 +54,8 @@ def test_no_module_hides_what_it_imported():
 
 
 def test_the_lock_test_starts_the_way_launchd_starts_it():
-    done = subprocess.run([sys.executable, "-m", "agent_platform.host.chaos", "--help"], capture_output=True, text=True, check=False)
+    done = subprocess.run([sys.executable, "-m", "agent_platform.host.chaos", "--help"], capture_output=True, text=True, check=False,
+                          env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
     assert done.returncode == 0, done.stderr
 
 
