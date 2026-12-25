@@ -1245,6 +1245,8 @@ B250:
     - test_telemetry.py::test_a_run_leaves_one_line_with_its_time_use_and_exit_code
     - test_telemetry.py::test_measuring_never_changes_how_a_job_ends
     - test_telemetry.py::test_a_line_never_looks_like_an_error_to_the_ops_digest
+    - test_telemetry.py::test_no_module_hides_what_it_imported
+    - test_telemetry.py::test_the_lock_test_starts_the_way_launchd_starts_it
   review: A run that is killed outright leaves no line, so a job that should have run and isn't in the day's summary needs a look at its own log.
 B251:
   state: built

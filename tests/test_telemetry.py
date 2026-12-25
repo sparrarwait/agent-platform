@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import plistlib
@@ -36,6 +37,24 @@ def log(tmp_path) -> Path:
 
 
 # --- B250: one line for each run ----------------------------------------------------------------
+
+
+def test_no_module_hides_what_it_imported():
+    """A function called `runs` once hid the `runs` that measures a job, so the job crashed as it started (B250).
+    The other tests call `main` themselves, which skips that line."""
+    hidden = []
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        body = ast.parse(path.read_text()).body
+        imported = {(a.asname or a.name).split(".")[0] for n in body if isinstance(n, ast.Import | ast.ImportFrom) for a in n.names}
+        made = [n.name for n in body if isinstance(n, ast.FunctionDef | ast.ClassDef | ast.AsyncFunctionDef)]
+        made += [x.id for n in body if isinstance(n, ast.Assign) for x in n.targets if isinstance(x, ast.Name)]
+        hidden += [f"{path.name}: {name}" for name in made if name in imported]
+    assert not hidden
+
+
+def test_the_lock_test_starts_the_way_launchd_starts_it():
+    done = subprocess.run([sys.executable, "-m", "agent_platform.host.chaos", "--help"], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
 
 
 def test_every_timed_job_is_measured_under_its_own_name():
