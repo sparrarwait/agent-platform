@@ -57,7 +57,8 @@ SPARE_GB = 20
 ROUNDS = ("first", "second")
 TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
 SHARE_FLAG = "--gpu-memory-utilization"
-SCORED = re.compile(r"PASS  scored .*|\S+ \(.*\): \d+/\d+ passed.*?tokens/s")
+SCORED = ("PASS  scored ", " passed, p50 ")  # the lines where a test gives its result
+WEIGHTS = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")  # a repository's name, never an option to the server
 
 
 class TrialError(Exception):
@@ -104,16 +105,23 @@ def plan(path: Path, name: str, usual: str) -> list[Variant]:
         chosen = pick(path, name)
         if chosen["weights"] != usual and chosen["status"] != "candidate":
             raise TrialError("the registry and the Mac disagree about which model is in use")
-        return [Variant(chosen["id"], chosen["weights"], chosen["size_gb"])]
+        return _named([Variant(chosen["id"], chosen["weights"], chosen["size_gb"])])
     mac = [m for m in catalogue.load(path).models if m["runs"] == "mac"]
     base = [m for m in mac if m["weights"] == usual]
     if not base:
         raise TrialError("the model in use isn't in the registry")
     models = base + [m for m in mac if m["status"] == "candidate" and m["weights"] != usual]
     if name == "first":
-        return [Variant(m["id"], m["weights"], m["size_gb"]) for m in models]
-    return [*(Variant(m["id"], m["weights"], m["size_gb"], think=True) for m in models),
-            Variant(base[0]["id"], usual, base[0]["size_gb"], share=TRIM_SHARE)]
+        return _named([Variant(m["id"], m["weights"], m["size_gb"]) for m in models])
+    return _named([*(Variant(m["id"], m["weights"], m["size_gb"], think=True) for m in models),
+                   Variant(base[0]["id"], usual, base[0]["size_gb"], share=TRIM_SHARE)])
+
+
+def _named(variants: list[Variant]) -> list[Variant]:
+    for variant in variants:
+        if not WEIGHTS.fullmatch(variant.weights):
+            raise TrialError(f"the registry's name for {variant.model}'s weights isn't a repository's name")
+    return variants
 
 
 def candidate_command(plist: dict[str, Any], weights: str, share: str = "") -> list[str]:
@@ -214,8 +222,8 @@ class Mac:
             try:
                 for line in process.stdout or ():
                     self.say(line.rstrip("\n"))
-                    if found := SCORED.search(line):
-                        self.scored.append(found[0])
+                    if any(words in line for words in SCORED):
+                        self.scored.append(line.strip().split("; journal event")[0])
             except BaseException:
                 process.kill()  # or a stop would wait for the test to finish
                 raise
