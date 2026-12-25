@@ -282,8 +282,9 @@ def main() -> None:
     parser.add_argument("--digest", type=Path, required=True, help="where the finished digests are")
     args = parser.parse_args()
     password = args.sign_in / "password.json"
-    roadmap = Roadmap(json.loads(args.items.read_text())["items"], args.state / "roadmap.json",
-                      delivered=args.items.with_name("delivered.json"))
+    roadmap = Roadmap(json.loads(args.items.read_text()), args.state / "roadmap.json",
+                      delivered=args.items.with_name("delivered.json"),
+                      epics=json.loads(args.items.with_name("epics.json").read_text()))
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
     for door in (HomeDoor(args.site), DigestDoor(digests, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()

@@ -26,7 +26,7 @@
 <div id="balance" role="group" aria-label="Show one kind of work"></div>
 <p class="soft" id="balnote"></p>
 <div class="cols">
-<ol id="list" aria-label="The roadmap, in order"></ol>
+<div id="list"></div>
 <aside>
 <section><h2>Add to the roadmap</h2>
 <form id="add">
@@ -38,7 +38,12 @@
 <option value="safe">Keep safe: security and upkeep</option>
 <option value="gate">Gate: holds everything below it until you open it</option>
 </select></p>
+<p><label for="where">Which epic?</label><select id="where"></select></p>
 <button class="btn main">Add</button>
+</form>
+<form id="group">
+<p><label for="epic-name">Or start a new epic</label><input id="epic-name" autocomplete="off" maxlength="90" required></p>
+<button class="btn">Add the epic</button>
 </form></section>
 <section><h2>Thoughts</h2>
 <form id="think">

@@ -1,4 +1,5 @@
-"""The roadmap: one list in Chris's order, and everything Chris may do to it (decision B232).
+"""The roadmap: epics in Chris's order, each holding items in Chris's order, and everything Chris may
+do to it (decisions B232 and B255).
 
 What an item is and how far it has got comes from `roadmap/items.yaml`, read at each install. When
 an install passes, the installer notes the date each built item arrived (B254). The
@@ -29,12 +30,17 @@ MOST_NAME, MOST_WHAT, MOST_NOTE = 90, 400, 4000
 MOST_UNDO, MOST_LOG = 100, 500
 MOST_BYTES = 1_000_000  # of the whole file, and it is held in memory
 ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
-ITEM_KEYS = {"id", "kind", "name", "what", "state", "needs", "done", "parked", "decisions", "built", "partly"}
+ITEM_KEYS = {"id", "kind", "name", "what", "state", "needs", "done", "parked", "decisions", "built", "partly", "epic", "urgent"}
+SECURITY = "security"  # the epic that goes first while there is a security problem (B255)
+MOST_EPICS = 20
 
 # What undo has to put back. The history is only ever added to.
-PARTS = ("order", "own", "parked", "dropped", "opened", "asked", "notes")
+PARTS = ("order", "own", "parked", "dropped", "opened", "asked", "notes", "epics", "own_epics", "grouped", "alarm")
 EMPTY: dict[str, Any] = {"version": 1, "rev": 0, "order": [], "own": {}, "parked": {}, "dropped": {}, "opened": {},
-                         "asked": {}, "notes": {}, "back": [], "log": [], "undo": []}
+                         "asked": {}, "notes": {}, "back": [], "log": [], "undo": [],
+                         "epics": [], "own_epics": {}, "grouped": {}, "alarm": {}}
+# Added after the first version, so a file from before them is still read.
+LATER = ("epics", "own_epics", "grouped", "alarm")
 
 
 class Refused(ValueError):
@@ -94,12 +100,28 @@ def _one_of(value: Any, allowed: tuple[str, ...], what: str) -> str:
     return value
 
 
+def headings(epics: Any, items: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """The repository's epics, checked. With any epics at all, every item has to be in one."""
+    ids = [e.get("id") for e in epics]
+    for e in epics:
+        name = e.get("id")
+        if not isinstance(name, str) or not ID.fullmatch(name) or name.startswith("own-") or ids.count(name) > 1:
+            raise ValueError(f"{name!r}: every epic needs an id of its own, in small letters")
+        if set(e) - {"id", "name", "what"} or not 0 < len(e.get("name", "")) <= MOST_NAME:
+            raise ValueError(f"{name}: an epic has a name and may say what it is")
+    for item in items:
+        if epics and item.get("epic") not in ids:
+            raise ValueError(f"{item['id']}: needs an epic from the list")
+    return list(epics)
+
+
 class Roadmap:
     def __init__(self, items: list[dict[str, Any]], path: Path,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-                 delivered: Path | None = None) -> None:
+                 delivered: Path | None = None, epics: Any = ()) -> None:
         self.delivered = delivered
         self.items = {item["id"]: item for item in catalogue(items)}
+        self.epics = {e["id"]: e for e in headings(epics, items)}
         self.path, self.clock, self.lock = path, clock, threading.Lock()
         self.data = self._load()
         before = copy.deepcopy(self.data)
@@ -115,6 +137,8 @@ class Roadmap:
         if not self.path.exists():
             return copy.deepcopy(EMPTY)
         data = json.loads(self.path.read_text())
+        if isinstance(data, dict):
+            data = {**{key: copy.deepcopy(EMPTY[key]) for key in LATER}, **data}
         if not isinstance(data, dict) or set(data) != set(EMPTY) or data["version"] != 1:
             raise ValueError(f"{self.path} isn't a roadmap this version can read")
         for key, empty in EMPTY.items():
@@ -155,13 +179,45 @@ class Roadmap:
         away = {*data["parked"], *data["dropped"], *(n for n, i in self.items.items() if "done" in i)}
         known = {*self.items, *data["own"]}
         data["order"] = [n for n in dict.fromkeys(data["order"]) if n in known and n not in away]
-        after = None  # a new item goes in after the one it follows in the repository's list
+        after: dict[str, str] = {}  # a new item goes in after the one of its epic that it follows in the repository
         for name in self.items:
             if name in away:
                 continue
+            epic = self._epic_of(data, name)
             if name not in data["order"]:
-                data["order"].insert(data["order"].index(after) + 1 if after else 0, name)
-            after = name
+                if epic in after:
+                    at = data["order"].index(after[epic]) + 1
+                else:
+                    at = next((i for i, n in enumerate(data["order"]) if self._epic_of(data, n) == epic),
+                              len(data["order"]))
+                data["order"].insert(at, name)
+            after[epic] = name
+
+    # --- epics -------------------------------------------------------------------------------------
+
+    def _epics(self, data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        return {**self.epics, **{k: {**v, "id": k, "own": True} for k, v in data["own_epics"].items()}}
+
+    def _epic_of(self, data: dict[str, Any], name: str) -> str:
+        """The epic Chris put it in, or else the repository's. Empty if neither is one there is."""
+        epics = self._epics(data)
+        for epic in (data["grouped"].get(name), self.items.get(name, {}).get("epic")):
+            if epic in epics:
+                return epic
+        return ""
+
+    def _urgent(self, data: dict[str, Any]) -> bool:
+        """Whether the repository has an open item that it calls a security problem."""
+        return any(self.items.get(n, {}).get("urgent") and self._epic_of(data, n) == SECURITY for n in data["order"])
+
+    def _epic_order(self, data: dict[str, Any]) -> list[str]:
+        epics = self._epics(data)
+        order = [e for e in dict.fromkeys([*data["epics"], *epics]) if e in epics]
+        if SECURITY in order and (data["alarm"] or self._urgent(data)):
+            order = [SECURITY, *(e for e in order if e != SECURITY)]
+        if any(not self._epic_of(data, n) for n in data["order"]):
+            order.append("")
+        return order
 
     # --- looking -----------------------------------------------------------------------------------
 
@@ -181,7 +237,11 @@ class Roadmap:
             return {
                 "rev": data["rev"],
                 "items": known,
-                "order": data["order"],
+                "order": sorted(data["order"], key=lambda n: self._epic_order(data).index(self._epic_of(data, n))),
+                "epics": [self._epics(data).get(e, {"id": "", "name": "Not grouped yet"}) for e in self._epic_order(data)],
+                "epic_of": {n: self._epic_of(data, n) for n in known},
+                "alarm": bool(data["alarm"]),
+                "urgent": self._urgent(data),
                 "parked": data["parked"],
                 "dropped": data["dropped"],
                 "done": sorted((n for n, i in self.items.items() if "done" in i),
@@ -230,12 +290,17 @@ class Roadmap:
         return f"own-{secrets.token_hex(6)}"
 
     def _place(self, data: dict[str, Any], name: str, before: Any) -> None:
+        """Above `before`, or at the end of its epic."""
+        epic = self._epic_of(data, name)
         if before is not None:
             before = self._name(data, before, "order")
+            if before == name:
+                raise Refused("An item can't go above itself")
+            if self._epic_of(data, before) != epic:
+                raise Refused("That is in another epic. Change the item's epic first")
         order = [n for n in data["order"] if n != name]
-        if before == name:
-            raise Refused("An item can't go above itself")
-        order.insert(order.index(before) if before else len(order), name)
+        mates = [i for i, n in enumerate(order) if self._epic_of(data, n) == epic]
+        order.insert(order.index(before) if before else (mates[-1] + 1 if mates else len(order)), name)
         data["order"] = order
 
     def _move(self, data: dict[str, Any], id: Any, before: Any) -> str:
@@ -243,13 +308,58 @@ class Roadmap:
         self._place(data, name, before)
         return f"Moved {self._called(data, name)} " + (f"above {self._called(data, before)}" if before else "to the end")
 
-    def _add(self, data: dict[str, Any], name: Any, what: Any, kind: Any, before: Any) -> str:
+    def _known_epic(self, data: dict[str, Any], epic: Any) -> str:
+        if not isinstance(epic, str) or (epic and epic not in self._epics(data)):
+            raise Refused("That epic isn't there any more")
+        return epic
+
+    def _add(self, data: dict[str, Any], name: Any, what: Any, kind: Any, before: Any, epic: Any) -> str:
         new = self._own_id()
         data["own"][new] = {"kind": _one_of(kind, (*KINDS, "gate"), "The kind"),
                             "name": _text(name, "The name", MOST_NAME),
                             "what": _text(what, "The description", MOST_WHAT, needed=False)}
+        data["grouped"][new] = self._known_epic(data, epic)
         self._place(data, new, before)
         return f"Added {self._called(data, new)}"
+
+    def _regroup(self, data: dict[str, Any], id: Any, epic: Any) -> str:
+        name = self._name(data, id, "order")
+        epic = self._known_epic(data, epic)
+        if not epic:
+            raise Refused("Choose an epic")
+        data["grouped"][name] = epic
+        self._place(data, name, None)
+        return f"Moved {self._called(data, name)} into “{self._epics(data)[epic]['name']}”"
+
+    def _move_epic(self, data: dict[str, Any], epic: Any, by: Any) -> str:
+        order = [e for e in self._epic_order(data) if e]
+        if not self._known_epic(data, epic) or type(by) is not int or by not in (-1, 1):
+            raise Refused("That epic can't move like that")
+        at = order.index(epic)
+        if not 0 <= at + by < len(order):
+            raise Refused("That epic is already at the end")
+        order[at], order[at + by] = order[at + by], order[at]
+        data["epics"] = order
+        return f"Moved the epic “{self._epics(data)[epic]['name']}” {'up' if by < 0 else 'down'}"
+
+    def _add_epic(self, data: dict[str, Any], name: Any) -> str:
+        if len(data["own_epics"]) >= MOST_EPICS:
+            raise Refused(f"{MOST_EPICS} epics of your own is the most")
+        called = _text(name, "The name", MOST_NAME)
+        data["own_epics"][self._own_id()] = {"name": called}
+        return f"Added the epic “{called}”"
+
+    def _remove_epic(self, data: dict[str, Any], epic: Any) -> str:
+        name = self._name(data, epic, "own_epics")
+        if any(self._epic_of(data, n) == name for n in data["order"]):
+            raise Refused("Move its items to another epic first")
+        return f"Removed the epic “{data['own_epics'].pop(name)['name']}”"
+
+    def _problem(self, data: dict[str, Any], open: Any) -> str:
+        if type(open) is not bool or SECURITY not in self._epics(data):
+            raise Refused("That isn't a change this page knows")
+        data["alarm"] = {"since": self.clock().isoformat(timespec="seconds")} if open else {}
+        return "Put security first: there is a problem" if open else "The security problem is over"
 
     def _edit(self, data: dict[str, Any], id: Any, name: Any, what: Any) -> str:
         own = data["own"][self._name(data, id, "own")]
@@ -327,7 +437,12 @@ class Roadmap:
     # What the page may ask for: the change, and exactly the words that come with it.
     CHANGES: dict[str, tuple[Callable[..., str], set[str]]] = {
         "move": (_move, {"id", "before"}),
-        "add": (_add, {"name", "what", "kind", "before"}),
+        "add": (_add, {"name", "what", "kind", "before", "epic"}),
+        "regroup": (_regroup, {"id", "epic"}),
+        "move-epic": (_move_epic, {"epic", "by"}),
+        "add-epic": (_add_epic, {"name"}),
+        "remove-epic": (_remove_epic, {"epic"}),
+        "problem": (_problem, {"open"}),
         "edit": (_edit, {"id", "name", "what"}),
         "gate": (_gate, {"id", "open"}),
         "park": (_park, {"id", "why"}),

@@ -23,7 +23,8 @@ from agent_platform.pages import server, signin
 from agent_platform.pages.roadmap import MOST_NOTE, Refused, Roadmap, Stale, catalogue
 
 ROOT = Path(__file__).resolve().parent.parent
-ITEMS = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())["items"]
+ROADMAP = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
+ITEMS, EPICS = ROADMAP["items"], ROADMAP["epics"]
 COMPOSE = yaml.safe_load((ROOT / "mac/pages/compose.yaml").read_text())
 APPLIANCE = yaml.safe_load((ROOT / "mac/appliance/compose.yaml").read_text())
 SERVICE = COMPOSE["services"]["pages"]
@@ -50,11 +51,12 @@ def do(r: Roadmap, change: str, /, **rest) -> str:
 
 
 def test_the_repositorys_items_are_sound_and_hold_nothing_private(tmp_path):
-    view = roadmap(tmp_path, ITEMS).view()
+    view = Roadmap(ITEMS, tmp_path / "roadmap.json", epics=EPICS).view()
     assert len(view["order"]) + len(view["parked"]) + len(view["done"]) == len(ITEMS)
     place = {name: i for i, name in enumerate(view["order"])}
     for name in view["order"]:  # nothing starts above something it waits for
-        assert all(place.get(n, -1) < place[name] for n in view["items"][name].get("needs", [])), name
+        mates = [n for n in view["items"][name].get("needs", []) if view["epic_of"][n] == view["epic_of"][name]]
+        assert all(place.get(n, -1) < place[name] for n in mates), name
 
 
 @pytest.mark.parametrize("items", [
@@ -80,7 +82,7 @@ def test_everything_can_be_done_and_undone_and_is_still_there_after_a_restart(tm
     step("move", id="three", before="one")
     assert r.view()["order"] == ["three", "one", "two", "gate"]
     step("move", id="three", before=None)
-    step("add", name="Mine", what="An idea", kind="new", before="two")
+    step("add", name="Mine", what="An idea", kind="new", before="two", epic="")
     mine = r.view()["order"][1]
     assert r.view()["items"][mine] == {"id": mine, "own": True, "kind": "new", "name": "Mine", "what": "An idea"}
     step("edit", id=mine, name="Mine too", what="")
@@ -122,9 +124,9 @@ def test_an_install_adds_and_finishes_items_without_touching_chriss_order(tmp_pa
     {"do": "move", "id": "one", "before": "one"}, {"do": "move", "id": "one", "before": "one", "path": "/etc"},
     {"do": "gate", "id": "one", "open": True}, {"do": "gate", "id": "gate", "open": "yes"},
     {"do": "edit", "id": "one", "name": "Changed", "what": ""},  # the repository's words aren't Chris's to change here
-    {"do": "add", "name": " ", "what": "", "kind": "new", "before": None},
-    {"do": "add", "name": "x", "what": "", "kind": "agent", "before": None},
-    {"do": "add", "name": ["x"], "what": "", "kind": "new", "before": None},
+    {"do": "add", "name": " ", "what": "", "kind": "new", "before": None, "epic": ""},
+    {"do": "add", "name": "x", "what": "", "kind": "agent", "before": None, "epic": ""},
+    {"do": "add", "name": ["x"], "what": "", "kind": "new", "before": None, "epic": ""},
     {"do": "note", "on": "one", "kind": "review", "verdict": None, "text": ""},
     {"do": "note", "on": ["one"], "kind": "thought", "verdict": None, "text": "x"},
     {"do": "note", "on": None, "kind": "thought", "verdict": None, "text": "x" * (MOST_NOTE + 1)},

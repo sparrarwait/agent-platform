@@ -1282,3 +1282,11 @@ B254:
     - test_roadmap_check.py::test_what_it_builds_is_on_the_item_it_names
     - test_roadmap_check.py::test_a_passed_install_marks_what_it_delivered
   review: The first install after the one that delivers this shows "roadmap marked as live" when there is something new.
+B255:
+  state: built
+  tests:
+    - test_epics.py::test_the_list_is_ordered_by_epic_then_item
+    - test_epics.py::test_security_goes_first_while_there_is_a_problem
+    - test_epics.py::test_a_roadmap_from_before_epics_keeps_everything
+    - test_epics.py::test_the_playbook_writes_what_the_app_and_installer_read
+  review: After the first install, open the app and check your own order and notes are still there.

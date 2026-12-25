@@ -19,6 +19,7 @@ groups:
       B85: How much memory the analysis tool may use
       B251: How the graphics chip and the containers are measured
       B254: How the roadmap is kept in step with what is built
+      B255: How the roadmap is grouped into epics
       B252: Where the gateway's list of allowed requests is kept
       B101: Which measurements monitoring collects from the gateway and the model
       B102: How the Mac watches Oracle in return
