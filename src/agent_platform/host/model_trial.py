@@ -42,6 +42,8 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from agent_platform.agents.news import jobs as news
+from agent_platform.agents.ops import jobs as ops_jobs
 from agent_platform.models import catalogue
 
 LABEL = "dev.agent-platform.vllm"
@@ -49,8 +51,14 @@ PLIST = Path("/Library/LaunchDaemons") / f"{LABEL}.plist"
 PORT = 8001  # not in the gateway's settings, so no agent can be sent here
 ALERTS = "http://127.0.0.1:9093/api/v2"
 UK = ZoneInfo("Europe/London")
-# Weekdays, clear of the nightly tests, the weekly digest and hunt, and the scouts on the 1st and 2nd.
-FIRST_HOUR, LAST_HOUR = 10, 19
+# A trial takes the usual model away, so it starts only when nothing that needs the model is due soon
+# (B219). The times of the Mac's own jobs are read from their installed launchd files, so a moved job
+# moves the trial's hours with it. The number is the hours each may keep the model.
+MODEL_JOBS = {"eval-ops": 1, "eval-readers": 1, "crazy-dave": 2, "architecture-scout": 2, "model-scout": 2}
+# Timed jobs that never ask a model. Every timed job is in one list or the other, and a test sees to it.
+OTHER_JOBS = frozenset({"attest", "backup", "chaos", "image-pins", "investment-check", "patching", "reporting-export",
+                        "reporting-facts", "secrets", "telemetry-day"})
+NEEDED = timedelta(hours=2)  # the longest one model's tests have been allowed for
 LONGEST = timedelta(hours=3)
 START_WAIT, BACK_WAIT = 600, 600  # seconds
 SPARE_GB = 20
@@ -68,9 +76,53 @@ class TrialError(Exception):
     """Fixed words for the person running it."""
 
 
-def quiet(now: datetime) -> bool:
+@dataclass(frozen=True)
+class Slot:
+    """A time at which something needs the usual model, in launchd's own words."""
+
+    name: str
+    when: dict[str, int]  # Hour and Minute, and Day or Weekday (0 and 7 are Sunday) if not daily
+    hours: int
+
+
+def schedule(daemons: Path, news_config: Path) -> list[Slot]:
+    slots = []
+    for name, hours in MODEL_JOBS.items():
+        path = daemons / f"dev.agent-platform.{name}.plist"
+        if not path.exists():
+            continue  # not installed, so it won't run
+        times = plistlib.loads(path.read_bytes()).get("StartCalendarInterval")
+        times = [times] if isinstance(times, dict) else times
+        if not times:
+            raise TrialError(f"can't tell when {name} runs, so it isn't safe to take the model away")
+        slots += [Slot(name, when, hours) for when in times]
+    if not slots:
+        raise TrialError("found none of the Mac's timed jobs, so can't tell when it is safe")
+    # Two agents keep their own time, inside their containers.
+    weekly = news.load_config(news_config)
+    return [*slots, Slot("the ops digest", {"Hour": ops_jobs.DIGEST_HOUR, "Minute": 0}, 1),
+            Slot("the news digest", {"Weekday": (news.DAYS.index(weekly.run_day) + 1) % 7, "Hour": weekly.run_hour_uk, "Minute": 0}, 2)]
+
+
+def clash(slots: list[Slot], now: datetime) -> str | None:
+    """The job that a trial started now would run into, or that may still be running."""
     local = now.astimezone(UK)
-    return local.weekday() < 5 and FIRST_HOUR <= local.hour < LAST_HOUR and local.day > 2
+    found = []
+    for days in (-1, 0, 1):
+        day = local + timedelta(days=days)
+        for slot in slots:
+            when = slot.when
+            if when.get("Day", day.day) != day.day or when.get("Month", day.month) != day.month \
+                    or when.get("Weekday", day.isoweekday()) % 7 != day.isoweekday() % 7:
+                continue
+            start = day.replace(hour=when.get("Hour", 0), minute=when.get("Minute", 0), second=0, microsecond=0)
+            if start < local + NEEDED and start + timedelta(hours=slot.hours) > local:
+                found.append((start, slot))
+    if not found:
+        return None
+    start, slot = min(found, key=lambda f: f[0])
+    free = max(s + timedelta(hours=x.hours) for s, x in found)
+    return f"{slot.name} is due {start:%A at %H:%M}, so start after {free:%H:%M}"
 
 
 def pick(path: Path, model_id: str) -> dict[str, Any]:
@@ -400,8 +452,9 @@ def main(argv: list[str] | None = None) -> int:
         if mac.served(8000) != usual:
             raise TrialError("the usual model isn't answering, so this isn't the time")
         others = [v for v in variants if v.weights != usual or v.share]  # these take the usual model's place
-        if others and not quiet(datetime.now(UTC)):
-            raise TrialError(f"trials run on weekdays from {FIRST_HOUR}:00 to {LAST_HOUR}:00, and not on the 1st or 2nd of a month")
+        slots = schedule(PLIST.parent, args.config / "news.yaml") if others else []
+        if due := clash(slots, datetime.now(UTC)):
+            raise TrialError(f"not now: {due}")
         if wanted := {v.weights: v.size_gb for v in variants if v.weights != usual}:
             if shutil.disk_usage(plist["WorkingDirectory"]).free / 1e9 < sum(wanted.values()) + SPARE_GB:
                 raise TrialError(f"the disk needs {sum(wanted.values()) + SPARE_GB:.0f} GB free")
@@ -414,8 +467,8 @@ def main(argv: list[str] | None = None) -> int:
             signal.signal(sig, stop)
         good = True
         for n, variant in enumerate(variants):
-            if variant in others and not quiet(datetime.now(UTC)):
-                told.append(f"Not run, as trial hours are over: {', '.join(v.label for v in variants[n:])}")
+            if variant in others and (due := clash(slots, datetime.now(UTC))):
+                told.append(f"Not run, as {due}: {', '.join(v.label for v in variants[n:])}")
                 good = False
                 break
             try:

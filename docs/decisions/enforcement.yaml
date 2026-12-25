@@ -1122,6 +1122,8 @@ B219:
     - test_model_trial.py::test_a_round_runs_each_in_turn_and_says_how_it_went
     - test_model_trial.py::test_the_tests_are_started_where_the_code_is
     - test_model_trial.py::test_a_test_that_dies_is_named_in_the_summary
+    - test_model_trial.py::test_a_trial_keeps_clear_of_what_is_scheduled
+    - test_model_trial.py::test_every_timed_job_says_whether_it_needs_the_model
   review: The first trial on the Mac shows whether launchd, the download and the way back work as the tests assume.
 B225:
   state: planned
