@@ -155,13 +155,40 @@ def test_the_alert_it_holds_back_is_a_real_one():
     assert "vllm" in rule["expr"]
 
 
-@pytest.mark.parametrize(("when", "ok"), [
-    (datetime(2027, 1, 5, 11, tzinfo=UTC), True), (datetime(2027, 1, 5, 9, 59, tzinfo=UTC), False),
-    (datetime(2027, 1, 5, 19, tzinfo=UTC), False), (datetime(2027, 1, 9, 11, tzinfo=UTC), False),
-    (datetime(2027, 6, 1, 11, tzinfo=UTC), False), (datetime(2027, 6, 2, 11, tzinfo=UTC), False),
+def installed(tmp_path):
+    """The Mac's launchd files, as the playbook would write their times."""
+    for template in ROOT.glob("mac/ansible/roles/*/templates/*.plist.j2"):
+        name = template.name.removesuffix(".plist.j2")
+        if name in mt.MODEL_JOBS:
+            times = plistlib.loads(re.sub(r"\{\{.*?\}\}", "1", template.read_text()).encode())["StartCalendarInterval"]
+            (tmp_path / f"dev.agent-platform.{name}.plist").write_bytes(plistlib.dumps({"StartCalendarInterval": times}))
+    return mt.schedule(tmp_path, ROOT / "config" / "news.yaml")
+
+
+@pytest.mark.parametrize(("when", "due"), [
+    (datetime(2026, 12, 26, 9, 30, tzinfo=UTC), "crazy-dave"),  # Saturday's hunt may still be going
+    (datetime(2026, 12, 26, 11, tzinfo=UTC), None),             # so a Saturday afternoon is free
+    (datetime(2026, 12, 25, 19, 30, tzinfo=UTC), None),
+    (datetime(2026, 12, 25, 23, 45, tzinfo=UTC), "eval-ops"),   # tonight's tests, seen from the day before
+    (datetime(2026, 12, 27, 6, tzinfo=UTC), "digest"),          # Sunday 07:00
+    (datetime(2027, 1, 1, 9, tzinfo=UTC), "architecture-scout"),
+    (datetime(2027, 6, 2, 8, 30, tzinfo=UTC), "model-scout"),   # 09:30 in the summer, in London
 ])
-def test_trials_keep_clear_of_other_work(when, ok):
-    assert mt.quiet(when) is ok
+def test_a_trial_keeps_clear_of_what_is_scheduled(tmp_path, when, due):
+    found = mt.clash(installed(tmp_path), when)
+    assert (found is None) if due is None else (due in found)
+
+
+def test_every_timed_job_says_whether_it_needs_the_model():
+    """A new job that is in neither list could be left without the model in the middle of a trial."""
+    timed = {p.name.removesuffix(".plist.j2") for p in ROOT.glob("mac/ansible/roles/*/templates/*.plist.j2")
+             if "StartCalendarInterval" in p.read_text()}
+    assert timed == set(mt.MODEL_JOBS) | mt.OTHER_JOBS and not set(mt.MODEL_JOBS) & mt.OTHER_JOBS
+
+
+def test_no_timed_jobs_found_means_no_trial(tmp_path):
+    with pytest.raises(mt.TrialError):
+        mt.schedule(tmp_path, ROOT / "config" / "news.yaml")
 
 
 def test_it_finds_the_servers_own_python(tmp_path):
@@ -206,7 +233,7 @@ def test_a_round_runs_each_in_turn_and_says_how_it_went(name, dies, monkeypatch,
     plist.write_bytes(plistlib.dumps(PLIST | {"UserName": "p", "WorkingDirectory": str(tmp_path)}))
     monkeypatch.setattr(mt, "PLIST", plist)
     monkeypatch.setattr(mt, "Mac", lambda *a: mac)
-    monkeypatch.setattr(mt, "quiet", lambda now: True)
+    monkeypatch.setattr(mt, "schedule", lambda daemons, config: [])
     monkeypatch.setattr(mt, "server_python", lambda path: "py")
     monkeypatch.setattr(mt.signal, "signal", lambda *a: signal.SIG_DFL)
     monkeypatch.setattr(mt.shutil, "disk_usage", lambda path: argparse.Namespace(free=1e12))

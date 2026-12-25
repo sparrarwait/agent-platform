@@ -1,6 +1,6 @@
 #!/bin/bash
 # Test another local model on the Mac, then put the usual one back (B219). It takes one to two hours,
-# on a weekday between 10:00 and 19:00, and the agents have no local model for most of it.
+# and the agents have no local model for most of it, so it won't start within two hours of a job that needs one.
 #   ./scripts/model-trial.sh qwen3.5-4b-4bit     an id from config/models.yaml
 #   ./scripts/model-trial.sh first               the model in use, then every candidate
 #   ./scripts/model-trial.sh second              thinking on, then the model in use with less memory
