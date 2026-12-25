@@ -218,10 +218,11 @@ class Mac:
         return {"user": self.user, "group": pwd.getpwnam(self.user).pw_gid, "extra_groups": [], "cwd": self.home, "env": self.env}
 
     def run(self, command: list[str]) -> int:
-        with subprocess.Popen(command, stdout=subprocess.PIPE, text=True, errors="replace", **self._as_user()) as process:  # noqa: S603
+        with subprocess.Popen(command, stdout=subprocess.PIPE, **self._as_user()) as process:  # noqa: S603
             try:
-                for line in process.stdout or ():
-                    self.say(line.rstrip("\n"))
+                for raw in process.stdout or ():
+                    line = raw.decode(errors="replace").rstrip("\n")
+                    self.say(line)
                     if any(words in line for words in SCORED):
                         self.scored.append(line.strip().split("; journal event")[0])
             except BaseException:
