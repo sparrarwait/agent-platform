@@ -261,12 +261,17 @@ def summarise(results: Sequence[CaseResult]) -> dict[str, Any]:
     }
 
 
+def tagged(weights: str, tag: str) -> str:
+    """The name a trial with other settings is scored under, so it never passes for the model as it runs (B219)."""
+    return f"{weights} ({tag})" if tag else weights
+
+
 def run(suite: Suite, label: str, *, test: str = "short-questions", base_url: str = DEFAULT_BASE_URL, transport: Transport = http_transport,
-        clock: Clock = time.monotonic) -> dict[str, Any]:
+        clock: Clock = time.monotonic, tag: str = "") -> dict[str, Any]:
     if not LABEL.match(label):
         raise ValueError(f"bad label {label!r}")
     base = check_local(base_url)
-    model = served_model(base, transport)
+    model = tagged(served_model(base, transport), tag)
     results = [run_case(c, suite, base, transport, clock) for c in suite.cases]
     return {
         "label": label,
@@ -315,6 +320,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run = sub.add_parser("run", help="evaluate the model being served now")
     p_run.add_argument("--label", required=True, help="e.g. 4bit or 8bit")
     p_run.add_argument("--base-url", default=DEFAULT_BASE_URL)
+    p_run.add_argument("--tag", default="", help="a setting that differs from how the model runs (B219)")
     p_rep = sub.add_parser("report", help="compare the latest run per label")
     for p in (p_run, p_rep):
         p.add_argument("--journal", required=True, type=Path)
@@ -326,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         for test, suite in suites.items():
             print(f"--- {test}")
             if args.command == "run":
-                result = run(suite, args.label, test=test, base_url=args.base_url)
+                result = run(suite, args.label, test=test, base_url=args.base_url, tag=args.tag)
                 seq = record(journal, result)
                 s = result["summary"]
                 print(f"{args.label} ({result['model']}): {s['passed']}/{s['total']} passed, "

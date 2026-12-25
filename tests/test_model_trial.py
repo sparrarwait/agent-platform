@@ -13,9 +13,10 @@ import pytest
 import yaml
 
 from agent_platform.appliance import render
-from agent_platform.evals import ops
+from agent_platform.evals import ops, replay
 from agent_platform.host import model_trial as mt
 from agent_platform.identity import registry
+from agent_platform.models import compare
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "config" / "models.yaml"
@@ -36,7 +37,7 @@ def signals():
 
 
 class FakeProcess:
-    code = None
+    code, pid = None, 1
 
     def poll(self):
         return self.code
@@ -99,6 +100,9 @@ class FakeMac:
 
     def sleep(self, seconds):
         pass
+
+    def measure(self, pid):
+        self.did.append("Measured")
 
 
 def run(mac):
@@ -172,12 +176,77 @@ def test_it_finds_the_servers_own_python(tmp_path):
         mt.server_python(server)
 
 
+def test_the_rounds_are_built_from_the_registry():
+    first = mt.plan(MODELS, "first", USUAL)
+    assert [v.label for v in first] == ["qwen3-8b-4bit", "qwen3.5-4b-4bit", "qwen3.5-9b-4bit"]
+    second = mt.plan(MODELS, "second", USUAL)
+    assert [v.label for v in second] == [*(f"{v.label}.think" for v in first), "qwen3-8b-4bit.share-0.3"]
+    assert all(compare.LABEL.match(v.label) for v in first + second)
+    trimmed = mt.candidate_command(PLIST, USUAL, "0.3")
+    assert trimmed[trimmed.index(mt.SHARE_FLAG) + 1] == "0.3"
+
+
+@pytest.mark.parametrize(("name", "dies"), [("first", False), ("second", False), ("first", True)])
+def test_a_round_runs_each_in_turn_and_says_how_it_went(name, dies, monkeypatch, tmp_path, capsys):
+    class Round(FakeMac):
+        scored: list[str] = []
+        held_gb = None
+
+        def run(self, command):
+            self.scored.append(f"PASS  scored {len(self.scored)}")
+            return 0
+
+        def usual_pid(self):
+            return 7
+
+    mac = Round(dies=dies)
+    plist = tmp_path / "vllm.plist"
+    plist.write_bytes(plistlib.dumps(PLIST | {"UserName": "p", "WorkingDirectory": str(tmp_path)}))
+    monkeypatch.setattr(mt, "PLIST", plist)
+    monkeypatch.setattr(mt, "Mac", lambda *a: mac)
+    monkeypatch.setattr(mt, "quiet", lambda now: True)
+    monkeypatch.setattr(mt, "server_python", lambda path: "py")
+    monkeypatch.setattr(mt.signal, "signal", lambda *a: signal.SIG_DFL)
+    monkeypatch.setattr(mt.shutil, "disk_usage", lambda path: argparse.Namespace(free=1e12))
+    words = [w for n in ("config", "prompts", "cases", "journal") for w in (f"--{n}", "/x")]
+    assert mt.main([name, "--models", str(MODELS), *words]) == int(dies)
+    told = capsys.readouterr().out
+    assert mac.up and "--- Summary" in told
+    for variant in mt.plan(MODELS, name, USUAL):
+        assert f"{variant.label}: " in told
+    assert ("didn't start" in told) is dies
+
+
+def test_memory_is_added_up_over_the_server_and_its_workers():
+    rows = [["PID", "MEM"], ["10", "4500M+"], ["11", "1.5G"], ["12", "900K"], ["99", "8G"]]
+    assert mt.total_gb(rows, {"10", "11"}) == 6.0 and mt.total_gb(rows, {"5"}) is None
+
+
+def test_thinking_gets_room_and_its_reasoning_is_taken_off(monkeypatch):
+    model, sent = replay.LocalModel(think=True), []
+
+    def post(path, body):
+        if path == "/tokenize":
+            return {"count": 6000}
+        sent.append(body)
+        return {"choices": [{"message": {"content": "let me see</think>\n{}"}, "finish_reason": "stop"}]}
+
+    monkeypatch.setattr(model, "_post", post)
+    answer = model.chat({"max_tokens": 600, "messages": [{"content": "s"}, {"content": "u"}]})
+    assert answer["choices"][0]["message"]["content"] == "{}"
+    assert sent[0]["max_tokens"] == replay.WINDOW - replay.SPARE_TOKENS - 6000
+    assert sent[0]["chat_template_kwargs"] == {"enable_thinking": True}
+
+
 def test_a_candidate_sits_every_test_and_its_scores_stay_out_of_grafana():
     args = argparse.Namespace(**{n: Path(f"/{n}") for n in ("config", "prompts", "cases", "journal")})
-    every = mt.tests_for("py", "new", mt.PORT, args, general_only=False)
+    new = mt.Variant("new", "w", 1.0)
+    every = mt.tests_for("py", new, mt.PORT, args)
     assert [c[4] for c in every] == ["agent_platform.models.compare", "agent_platform.evals.ops", "agent_platform.evals.readers"]
-    assert all(any(":8001" in w for w in c) and "/journal" in c and "--textfile-dir" not in c for c in every)
-    assert [c[4] for c in mt.tests_for("py", "usual", 8000, args, general_only=True)] == ["agent_platform.models.compare"]
+    assert all(any(":8001" in w for w in c) and "/journal" in c and "--textfile-dir" not in c and "--tag" not in c for c in every)
+    assert [c[4] for c in mt.tests_for("py", new, 8000, args, general_only=True)] == ["agent_platform.models.compare"]
+    [thinking] = mt.tests_for("py", mt.Variant("new", "w", 1.0, think=True), mt.PORT, args)
+    assert thinking[4] == "agent_platform.evals.ops" and "--think" in thinking and thinking[-2:] == ["--tag", "thinking"]
     for name in ("ops", "readers"):
         assert (ROOT / "config" / f"{name}-eval.yaml").exists()
 

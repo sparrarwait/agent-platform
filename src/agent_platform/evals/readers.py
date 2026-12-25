@@ -174,11 +174,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--journal", type=Path, help="record the run here")
     parser.add_argument("--textfile-dir", type=Path, help="leave the scores here for Prometheus")
+    parser.add_argument("--tag", default="", help="a setting that differs from how the model runs (B219)")
     args = parser.parse_args(argv)
     now = datetime.now(UTC)
     at = now.isoformat(timespec="seconds")
     try:
-        cases, made, backend = load(args.cases), setup(args.config, args.prompts), LocalModel(args.base_url)
+        cases, made, backend = load(args.cases), setup(args.config, args.prompts), LocalModel(args.base_url, tag=args.tag)
         weights = backend.weights()
         results: dict[str, list[ops.Result]] = {}
         for case in cases:

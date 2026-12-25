@@ -383,7 +383,8 @@ Each is a single increment through the same loop, added when it serves the frame
   says it is switched off and nothing was read; the morning after, `eval-readers.log` ends with a scored run,
   and the Models page shows the models with their scores. `model-scout` stays off until its threat card's
   `before_live` list is empty. A trial of a new model is
-  `./scripts/model-trial.sh`, one model at a time, each with Chris's yes.
+  `./scripts/model-trial.sh`, one model at a time, each with Chris's yes. `first` and `second` run a
+  round of them one after another.
 - **Later ideas**, each through a decision first: signed actions for bank access,
   the spend recommendation engine, ServiceNow.
 
