@@ -172,9 +172,9 @@ items:
     epic: security
     kind: safe
     name: Regular security sweeps that can't be skipped
-    state: Idea
+    state: Agreed, straight after the trial
     what: Check through the day for new flaws, rescan all the code when the scanners' rules change, say when a sweep is missed, and put security first by itself for a serious flaw with a fix.
-    needs: [patching]
+    needs: [patching, model-trials]
   - id: full-review
     epic: security
     kind: safe
