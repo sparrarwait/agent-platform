@@ -163,6 +163,11 @@ items:
     state: Agreed
     what: The Mac's model compares an idea with what we have, code checks its facts, and Claude reviews it (B233, B234).
     needs: [roadmap-app]
+  - id: email-summary
+    kind: new
+    name: One daily summary of the platform's emails
+    state: Idea
+    what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first.
   - id: gate-settled
     kind: gate
     name: "Gate: settled"
