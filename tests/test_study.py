@@ -168,7 +168,7 @@ def test_every_wording_of_a_step_is_tried_on_the_same_cases():
     per = {}
     for t in made:
         per.setdefault((t.step, t.wording), []).append(t.id.rsplit("/", 1)[1])
-    for step, wordings in (("rule", 3), ("find", 2), ("compare", 2)):
+    for step, wordings in (("rule", 3), ("find", 2), ("compare", 2), ("check", 2)):
         tried = [names for (s, _), names in per.items() if s == step]
         assert len(tried) == wordings and all(names == tried[0] for names in tried)
     assert len(per["rule", "in use"]) == 100 and len({(t.id, t.of) for t in made}) == len(made)
@@ -193,3 +193,65 @@ def test_the_steps_report_names_no_mistake_in_the_held_back_half():
     told = "\n".join(steps.report("m", made, {t.id: {"right": False, "said": "x", "seconds": 1} for t in made}))
     names = {h: {t.id.rsplit("/", 1)[1] for t in made if t.held_back is h} for h in (True, False)}
     assert all(f"{n} (" in told for n in names[False]) and not any(f"{n} (" in told for n in names[True])
+
+
+@pytest.mark.parametrize(("said", "means"), [
+    (None, ""), ("", ""), ("None of them", ""), ("empty id", ""), ([], ""), (17, "17"), ("[17]", "17"), ("17: The one", "17"),
+])
+def test_an_id_or_none_is_read_however_the_model_writes_it(said, means):
+    assert study.id_or_none(said, ["17", "170"]) == means
+
+
+@pytest.mark.parametrize("said", ["17 or 170", "1", "something else"])
+def test_an_id_that_is_not_clear_is_not_guessed(said):
+    with pytest.raises(ValueError, match="no one id"):
+        study.id_or_none(said, ["17", "170"])
+
+
+def test_an_unreadable_answer_is_read_again_without_asking(tmp_path):
+    case = next(c for c in evals.load_outside(ROOT / "config" / "outside-eval.yaml") if not c.want["match"])
+    of = evals.fingerprint(case, PROMPTS, RULES)
+    old = {"id": case.id, "of": of, "wrong": ["no usable answer"], "unsure": True, "steps": [], "seconds": 9}
+    kept = tmp_path / "k.jsonl"
+    kept.write_text(json.dumps(old | {"replies": ['{"report": null}']}))
+    assert evals.run([case], Model(), PROMPTS, RULES, kept, print)[case.id]["wrong"] == []
+    kept.write_text(json.dumps(old | {"replies": ["hm", "hm"]}))
+    assert evals.run([case], Model(), PROMPTS, RULES, kept, print)[case.id]["unsure"]
+
+
+def test_a_check_is_asked_about_a_right_and_a_wrong_judgement():
+    made = {t.id: t for t in steps.tasks(CASES, ROOT / "prompts" / "study", RULES)}
+    yes, no = (Model(*[{"sound": s}] * 4).chat for s in (True, False))
+    for name in ("graphs", "job-trends"):
+        assert made[f"check/in use/{name}-right"].do(yes)["right"] and made[f"check/in use/{name}-wrong"].do(no)["right"]
+    assert "check/in use/trade-alone-right" in made and "check/in use/recipe-box-wrong" in made
+
+
+def test_a_whole_run_goes_on_with_the_best_wordings_and_the_held_back_half_has_no_say(tmp_path, monkeypatch, capsys):
+    made = steps.tasks(CASES, ROOT / "prompts" / "study", RULES)
+    right = {t.id: {"right": t.wording == "examples" and not t.held_back or t.wording == "worst" and t.held_back} for t in made}
+    assert steps.best(made, right) == {"rule": "examples", "find": "in use", "compare": "in use", "check": "in use"}
+
+    monkeypatch.setattr(evals, "LocalModel", lambda *_, **__: Backend())
+    monkeypatch.setattr(Backend, "weights", lambda _: "org/fake", raising=False)
+    paths = ["--cases", str(ROOT / "config"), "--prompts", str(ROOT / "prompts"), "--kept", str(tmp_path)]
+    assert evals.main(paths) == 0
+    told = capsys.readouterr().out
+    assert "Going on with: rule, in use" in told and "org/fake complex:" in told
+
+
+def test_a_model_server_that_restarts_does_not_end_the_night():
+    class Restarting(Backend):
+        down = 3
+
+        def chat(self, body):
+            self.down -= 1
+            if self.down >= 0:
+                raise evals.ModelGone("HTTP 503")
+            return super().chat(body)
+
+    waited, server = [], Restarting()
+    assert evals.patiently(server, {}, print, waited.append)["choices"] and waited == [60] * 3
+    server.down = 99
+    with pytest.raises(evals.ModelGone):
+        evals.patiently(server, {}, print, waited.append)
