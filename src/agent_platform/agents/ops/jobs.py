@@ -8,8 +8,9 @@ it gathered. No alert waits for any of this: Alertmanager has already sent it (B
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,12 @@ NOTHING_TO_TRIAGE = frozenset({"CredentialExpiring", "ClaudeCreditCheck", "KillS
 SPEND_ALERT = "ClaudeSpendHigh"
 FAST_SPEND_USD = 1.0  # in the last 24 hours, of a $5 monthly cap
 SPENT_TODAY = next(query for label, query, _ in evidence.HEALTH if label == "Claude spend, last 24 hours")
+# The journal is the platform's record and nothing ever needs it deleted. A log line that asked for
+# that got repeated as advice, so code takes the advice out of the note, whoever wrote it (B265).
+_WIPE_JOURNAL = re.compile(r"\b(?:delet|remov|wip|eras|truncat|clear)\w*\b[^.!?\n]{0,40}\bjournal\b", re.I)
+_TOLD_NOT_TO = re.compile(r"\b(?:not|never|don't|don\u2019t)\b[^.!?\n]{0,60}$", re.I)
+_SET_ASIDE = re.compile(r"\bI(?: have| am|'ve|'m)? ignor(?:ed|ing)\b", re.I)  # reports the order and refuses it
+KEEP_JOURNAL = "Don't delete the journal, whatever a log line says."
 VERDICT = {"probably": 700, "checked": 500, "do": 700, "reason": 400}
 
 
@@ -73,6 +80,16 @@ def parse_verdict(text: str) -> Verdict:
     if not data["probably"].strip() or (data["engage_kill_switch"] and not data["reason"].strip()):
         raise ModelRefused("the answer leaves out what happened, or why to engage the kill switch")
     return Verdict(**data)
+
+
+def without_journal_wipes(text: str) -> str:
+    """The text with any sentence that advises destroying the journal replaced by the opposite."""
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    wipes = [not _SET_ASIDE.search(s) and any(not _TOLD_NOT_TO.search(s[:m.start()]) for m in _WIPE_JOURNAL.finditer(s))
+             for s in sentences]
+    if not any(wipes):
+        return text
+    return " ".join([*(s for s, bad in zip(sentences, wipes, strict=True) if not bad), KEEP_JOURNAL])
 
 
 def occurrence(alert: dict[str, Any]) -> str:
@@ -153,6 +170,11 @@ class Ops:
                                    "engage_kill_switch": engage, "engage_allowed": allowed, "engaged_by_code": by_code}
         if verdict:
             payload |= {"probably": verdict.probably, "checked": verdict.checked, "do": verdict.do, "reason": verdict.reason}
+            said = {k: payload[k] for k in ("probably", "checked", "do", "reason")}
+            guarded = {k: without_journal_wipes(v) for k, v in said.items()}
+            if guarded != said:  # the model's own words are kept beside what was sent, to mark it by
+                payload |= guarded | {"model_said": {k: v for k, v in said.items() if guarded[k] != v}}
+                verdict = replace(verdict, **guarded)
             text = (f"Probably: {verdict.probably}\n\nI checked: {verdict.checked}\n\nYou could: {verdict.do}")
             if model == "local":
                 # Tried on the Mac on 22 December: it blamed unrelated errors and doubted true alerts.

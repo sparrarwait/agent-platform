@@ -107,7 +107,7 @@ items:
     kind: improve
     name: A harness for the ops agent
     state: Under way
-    decisions: [B263, B264]
+    decisions: [B263, B264, B265]
     partly: true
     what: Record why each answer fails, move what code can check out of the model, and keep it the same for any model. The model scout gets its test cases here.
   - id: model-gemma

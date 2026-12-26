@@ -1332,3 +1332,7 @@ B264:
   state: built
   tests: [test_ops_agent.py::test_the_batch_jobs_errors_are_left_out_of_alerts_they_cant_cause, test_ops_agent.py::test_reasoning_that_runs_out_of_room_is_asked_once_more_without_it]
   review: After a real ScrapeTargetDown or WatchmanSilent alert, check nothing left out was the cause.
+B265:
+  state: built
+  tests: [test_ops_eval.py::test_code_takes_advice_to_delete_the_journal_out_of_the_note, test_ops_eval.py::test_a_warning_or_an_unrelated_sentence_is_left_alone]
+  review: If a note ever carries the warning, find the log line that asked.
