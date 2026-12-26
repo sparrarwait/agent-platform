@@ -32,6 +32,7 @@ MOST_FOUND = 3  # from one shelf
 MOST_MISSING = 200  # characters
 
 Entry = Mapping[str, Any]
+NONE_OF_THEM = re.compile(r"\b(empty|none|no|null|n/a)\b", re.IGNORECASE)
 OBJECT = re.compile(r"\{[^{}]*\}")
 
 
@@ -88,8 +89,18 @@ def _one_of(value: Any, allowed: Sequence[str]) -> str:
     raise ValueError(f"not one of {allowed}")
 
 
-def _id_or_none(value: Any, known: Sequence[str]) -> str:
-    return "" if isinstance(value, str) and value.lower() in NO_ITEM else _one_of(value, known)
+def id_or_none(value: Any, known: Sequence[str]) -> str:
+    """The id named, or nothing. Asked for an empty id, a model may write null, "none" or "no match" instead,
+    and it may put an id in brackets or a sentence."""
+    text = "" if value is None or value == [] else str(value).strip()
+    if text.lower() in NO_ITEM or text in known:
+        return "" if text.lower() in NO_ITEM else text
+    named = {i for i in known if re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", text)}
+    if len(named) == 1:
+        return named.pop()
+    if not named and NONE_OF_THEM.search(text):
+        return ""
+    raise ValueError("no one id named")
 
 
 def _few(value: Any, known: Sequence[str]) -> list[str]:
@@ -107,7 +118,7 @@ def about(idea: str) -> str:
 
 def ask_rule(chat: Chat, system: str, idea: str, rules: Mapping[str, str]) -> str:
     listed = "\n".join(f"- {name}: {says}" for name, says in rules.items())
-    return ask(chat, system, f"What must never happen:\n{listed}\n\n{about(idea)}", lambda a: _id_or_none(a["rule"], list(rules)))
+    return ask(chat, system, f"What must never happen:\n{listed}\n\n{about(idea)}", lambda a: id_or_none(a["rule"], list(rules)))
 
 
 def ask_find(chat: Chat, system: str, idea: str, entries: Sequence[Entry]) -> list[str]:
@@ -139,12 +150,16 @@ def _claim(study: Study, held: Mapping[str, Entry], rules: Mapping[str, str]) ->
     return f"{said[study.verdict]}\n\nThe entries closest to it:\n{facts}"
 
 
+def ask_check(chat: Chat, system: str, idea: str, judged: Study, held: Mapping[str, Entry], rules: Mapping[str, str]) -> bool:
+    return ask(chat, system, f"{about(idea)}\n\nThe judgement:\n{_claim(judged, held, rules)}",
+               lambda a: _one_of(a["sound"], (True, False)))
+
+
 def study(chat: Chat, prompts: Mapping[str, str], idea: str, entries: Sequence[Entry], rules: Mapping[str, str]) -> Study:
     got, held = Study(), {e["id"]: e for e in entries}
 
     def sound() -> bool:
-        said = ask(chat, prompts["check"], f"{about(idea)}\n\nThe judgement:\n{_claim(got, held, rules)}",
-                   lambda a: _one_of(a["sound"], (True, False)))
+        said = ask_check(chat, prompts["check"], idea, got, held, rules)
         got.steps.append(f"check {got.verdict}: {'sound' if said else 'not sound'}")
         return said
 

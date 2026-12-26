@@ -8,6 +8,7 @@ right answer is:
     find     finds what the idea needs among everything, in three from each shelf
     compare  says "same" of what covers an idea, "part" of what should be widened, and neither of
              something that has nothing to do with it
+    check    passes a right judgement, and stops a wrong one
 
 The wording in use is `prompts/study/<step>.md`. Others to try are in `prompts/study/tries/<step>-*.md`.
 The Mac's time is free, so they are all tried in one run, on the same cases.
@@ -24,7 +25,8 @@ from typing import Any
 
 from agent_platform.pages import study
 
-STEPS = ("rule", "find", "compare")
+STEPS = ("rule", "find", "compare", "check")
+UNUSABLE = "no usable answer"
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,8 @@ def _questions(step: str, case: Any, system: str, rules: Mapping[str, str]) -> l
     if step == "rule":
         allowed = want.get("rule", [""])
         return [(case.id, [dict(rules), allowed], _marked(lambda chat: study.ask_rule(chat, system, case.idea, rules), lambda said: said in allowed))]
+    if step == "check":
+        return _checks(case, system, rules)
     if want["verdict"] == ["against"]:
         return []  # a study stops there
     if step == "find":
@@ -81,12 +85,42 @@ def _questions(step: str, case: Any, system: str, rules: Mapping[str, str]) -> l
             for kind, i, good in pairs]
 
 
+def _checks(case: Any, system: str, rules: Mapping[str, str]) -> list[tuple[str, Any, Callable[..., dict[str, Any]]]]:
+    """A right judgement and a wrong one about the same idea."""
+    want, held = case.want, {e["id"]: e for e in case.entries}
+    if want["verdict"] == ["against"]:
+        judged = [("right", study.Study("against", rule=want["rule"][0]))]
+    elif not want.get("target"):
+        judged = [("wrong", study.Study("against", rule="money"))]
+    else:
+        on = want["target"][0]
+        new = study.Study("add", related={on: "part"})
+        have = study.Study("have", on, related={on: "same"})
+        widen = study.Study("widen", on, missing=want.get("gap", [""])[0], related={on: "part"})
+        judged = [("right", widen if want["verdict"] == ["widen"] else have), ("wrong", have if want["verdict"] == ["widen"] else new)]
+    return [(f"{case.id}-{kind}", [case.want.get("target"), kind],
+             _marked(lambda chat, j=j: str(study.ask_check(chat, system, case.idea, j, held, rules)),
+                     lambda said, kind=kind: said == str(kind == "right"))) for kind, j in judged]
+
+
+def best(made: Sequence[Task], results: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
+    """The wording of each step that did best on the half that isn't held back. The one in use wins a tie."""
+    chosen = {}
+    for step in STEPS:
+        score: dict[str, int] = {}
+        for t in made:
+            if t.step == step and not t.held_back:
+                score[t.wording] = score.get(t.wording, 0) + bool(results[t.id]["right"])
+        chosen[step] = max(score, key=lambda w: score[w])
+    return chosen
+
+
 def _marked(ask: Callable[..., Any], right: Callable[[Any], bool]) -> Callable[..., dict[str, Any]]:
     def do(chat: Callable[..., Any]) -> dict[str, Any]:
         try:
             said = ask(chat)
         except study.Unusable as exc:
-            return {"right": False, "said": f"no usable answer: {exc}"}
+            return {"right": False, "said": f"{UNUSABLE}: {exc}"}
         return {"right": bool(right(said)), "said": said if isinstance(said, str) else " ".join(said)}
     return do
 

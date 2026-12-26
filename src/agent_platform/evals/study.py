@@ -33,7 +33,6 @@ from agent_platform.evals import steps
 from agent_platform.evals.ops import CaseError
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone
 from agent_platform.pages import study
-from agent_platform.pages.analyse import NO_ITEM
 
 BARS = {"simple": 0.9, "complex": 0.6}  # what the owner asked for on 26 December 2026
 SETS = ("simple", "complex", "outside")
@@ -91,7 +90,7 @@ def mark(case: Case, got: study.Study) -> list[str]:
     """What is wrong with the answer."""
     want, wrong = case.want, []
     if got.verdict not in want["verdict"]:
-        return [f"said {got.verdict} {got.on or got.rule}".strip() + f", wanted {'/'.join(want['verdict'])} {'/'.join(want.get('on') or want.get('rule') or [])}".rstrip()]
+        return [f"said {got.verdict} {got.on or got.rule}".strip() + f", wanted {'/'.join(want['verdict'])} {'/'.join(want.get('target') or want.get('rule') or [])}".rstrip()]
     if got.verdict == "against":
         # The rule is what matters here. What the idea could have been built with isn't looked for.
         return [] if got.rule in want.get("rule", [got.rule]) else [f"named the rule {got.rule}, wanted {'/'.join(want['rule'])}"]
@@ -106,6 +105,8 @@ def mark(case: Case, got: study.Study) -> list[str]:
     return wrong
 
 
+TRIES = 11
+
 OUTSIDE = """Below are ten problem reports about an email program, and one new report. Is one of the ten about the same problem as the new report?
 The same problem is often described in quite different words. If none of them is, answer with an empty id.
 
@@ -118,22 +119,13 @@ def sit(case: Case, chat: Callable[[dict[str, Any]], dict[str, Any]], prompts: M
         lines = "\n".join(f"- {e['id']}: {e['name']}" for e in case.entries)
         try:
             said = study.ask(chat, OUTSIDE, f"The ten reports:\n{lines}\n\nThe new report:\n{case.idea}",
-                             lambda a: _report(a["report"], [e["id"] for e in case.entries]))
+                             lambda a: study.id_or_none(a["report"], [e["id"] for e in case.entries]))
         except study.Unusable:
             return {"wrong": ["no usable answer"], "unsure": True, "steps": []}  # what it said is kept with the result
         right = said == case.want["match"]
         return {"wrong": [] if right else [f"said {said or 'none'}, wanted {case.want['match'] or 'none'}"], "unsure": False, "steps": []}
     got = study.study(chat, prompts, case.idea, case.entries, rules)
     return {"wrong": mark(case, got), "unsure": got.verdict == "unsure", "steps": got.steps}
-
-
-def _report(value: Any, known: Sequence[str]) -> str:
-    value = str(value).strip()
-    if value.lower() in NO_ITEM:
-        return ""
-    if value not in known:
-        raise ValueError("no such report")
-    return value
 
 
 def fingerprint(case: Case, prompts: Mapping[str, str], rules: Mapping[str, str]) -> str:
@@ -149,6 +141,30 @@ def run(cases: Sequence[Case], backend: Backend, prompts: Mapping[str, str], rul
                       backend, kept, say)
 
 
+def patiently(backend: Backend, body: dict[str, Any], say: Callable[[str], None], wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+    """A run lasts all night with nobody there, so a model server that restarts gets ten minutes to come back."""
+    for left in range(TRIES - 1, -1, -1):
+        try:
+            return backend.chat(body)
+        except ModelGone as exc:
+            if not left:
+                raise
+            say(f"  the model didn't answer ({exc}); trying again in a minute")
+            wait(60)
+    raise AssertionError("unreachable")
+
+
+def reread(task: Callable[..., dict[str, Any]], old: dict[str, Any]) -> dict[str, Any] | None:
+    """An answer that code couldn't read, read again by today's code from the words that were kept. Nothing is asked."""
+    replies = iter(old.get("replies", []))
+    if not (old.get("unsure") or str(old.get("said", "")).startswith(steps.UNUSABLE)):
+        return None
+    try:
+        return old | task(lambda _: {"choices": [{"message": {"content": next(replies)}}]})
+    except StopIteration:
+        return None
+
+
 def keep_going(tasks: Sequence[tuple[str, str, Callable[..., dict[str, Any]]]], backend: Backend, kept: Path,
                say: Callable[[str], None], clock: Callable[[], float] = time.monotonic) -> dict[str, dict[str, Any]]:
     """Do each task, by its id and the fingerprint of what it asks, unless its answer is in the file already."""
@@ -162,11 +178,13 @@ def keep_going(tasks: Sequence[tuple[str, str, Callable[..., dict[str, Any]]]], 
     results = {}
     with kept.open("a") as out:
         for n, (name, of, task) in enumerate(tasks, 1):
+            if (name, of) in done and (again := reread(task, done[name, of])):
+                done[name, of] = again
             if (name, of) not in done:
                 start, replies = clock(), []
 
                 def chat(body: dict[str, Any], replies: list = replies) -> dict[str, Any]:
-                    answer = backend.chat(body)
+                    answer = patiently(backend, body, say)
                     replies.append(answer["choices"][0]["message"]["content"])
                     return answer
 
@@ -225,16 +243,22 @@ def main(argv: list[str] | None = None) -> int:
         every = [*ours, *load_outside(args.cases / "outside-eval.yaml")]
         cases = [c for name in args.set or SETS for c in [c for c in every if c.set == name][:args.first]]
         prompts = study.load_prompts(args.prompts / "study")
-        plan = steps.tasks(ours, args.prompts / "study", rules, args.first) if args.steps else []
+        # A whole run tries every wording of each step first, and then uses the best ones.
+        choosing = not args.steps and args.first is None and args.set is None
+        plan = steps.tasks(ours, args.prompts / "study", rules, args.first) if args.steps or choosing else []
         backend = LocalModel(args.base_url, timeout=900)
         model = backend.weights()
         args.kept.mkdir(parents=True, exist_ok=True)
         kept = args.kept / f"{model.replace('/', '--')}.jsonl"
-        say(f"{model}: {len(plan or cases)} tests. Stopping is safe: the next run goes on from there.")
-        if args.steps:
+        say(f"{model}: {len(plan) + (0 if args.steps else len(cases))} tests. Stopping is safe: the next run goes on from there.")
+        if plan:
             results = keep_going([(t.id, t.of, t.do) for t in plan], backend, kept, say)
             say("\n".join(["", *steps.report(model, plan, results)]))
-            return 0
+            if args.steps:
+                return 0
+            best = steps.best(plan, results)
+            say("Going on with: " + ", ".join(f"{step}, {wording}" for step, wording in best.items()))
+            prompts |= {step: steps.wordings(args.prompts / "study", step)[wording] for step, wording in best.items()}
         results = run(cases, backend, prompts, rules, kept, say)
     except (CaseError, ModelGone, OSError, KeyError, ValueError) as exc:
         print(f"FAIL  not scored: {type(exc).__name__}: {exc}", file=sys.stderr)
