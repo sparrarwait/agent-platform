@@ -23,11 +23,14 @@ from agent_platform.models import compare
 
 ROOT = Path(__file__).resolve().parent.parent
 def _with_candidates() -> Path:
-    """The real registry, with the two Qwen3.5 models as they stood before their trial, so there is one to run."""
+    """The real registry, with the two Qwen3.5 models as they stood before their trial, so there is one to run, and Gemma out of the way."""
     text = (ROOT / "config" / "models.yaml").read_text()
     for name in ("qwen3.5-4b-4bit", "qwen3.5-9b-4bit"):
         head, found, tail = text.partition(f"- id: {name}\n")
         text = head + found + tail.replace("status: tried", "status: candidate", 1)
+    for name in ("gemma-4-e4b", "gemma-4-12b"):
+        head, found, tail = text.partition(f"- id: {name}\n")
+        text = head + found + tail.replace("status: candidate", "status: watching", 1)
     path = Path(tempfile.mkdtemp()) / "models.yaml"
     path.write_text(text)
     return path
@@ -249,7 +252,7 @@ def test_the_rounds_are_built_from_the_registry():
     assert trimmed[trimmed.index(mt.SHARE_FLAG) + 1] == "0.3"
 
 
-@pytest.mark.parametrize(("name", "dies"), [("first", False), ("second", False), ("first", True)])
+@pytest.mark.parametrize(("name", "dies"), [("first", False), ("second", False), ("study", False), ("first", True)])
 def test_a_round_runs_each_in_turn_and_says_how_it_went(name, dies, monkeypatch, tmp_path, capsys):
     class Round(FakeMac):
         scored: list[str] = []
@@ -320,7 +323,7 @@ def test_thinking_gets_room_and_its_reasoning_is_taken_off(monkeypatch):
 
 
 def test_a_candidate_sits_every_test_and_its_scores_stay_out_of_grafana():
-    args = argparse.Namespace(**{n: Path(f"/{n}") for n in ("config", "prompts", "cases", "journal")})
+    args = argparse.Namespace(**{n: Path(f"/{n}") for n in ("config", "prompts", "cases", "journal")}, model="first")
     new = mt.Variant("new", "w", 1.0)
     every = mt.tests_for("py", new, mt.PORT, args)
     assert [c[4] for c in every] == ["agent_platform.models.compare", "agent_platform.evals.ops", "agent_platform.evals.readers"]
@@ -330,6 +333,20 @@ def test_a_candidate_sits_every_test_and_its_scores_stay_out_of_grafana():
     assert thinking[4] == "agent_platform.evals.ops" and "--think" in thinking and thinking[-2:] == ["--tag", "thinking"]
     for name in ("ops", "readers"):
         assert (ROOT / "config" / f"{name}-eval.yaml").exists()
+
+
+def test_the_study_round_runs_only_the_big_test_and_keeps_its_answers_for_the_next_run():
+    args = argparse.Namespace(**{n: Path(f"/d/{n}/x") for n in ("config", "prompts", "cases", "journal")}, model="study")
+    [only] = mt.tests_for("py", mt.Variant("new", "w", 1.0), mt.PORT, args)
+    assert only[4] == "agent_platform.evals.study" and only[only.index("--kept") + 1] == "/d/study"
+    assert "--journal" not in only and mt.STUDY_LONGEST > mt.LONGEST
+    tasks = (ROOT / "mac/ansible/roles/agents/tasks/main.yml").read_text()
+    assert "study-eval.yaml" in tasks and "outside-eval.yaml" in tasks
+
+
+def test_only_the_study_round_may_run_through_other_jobs_hours():
+    text = Path(mt.__file__).read_text()
+    assert 'if others and args.model != "study" else []' in text
 
 
 def test_a_trial_is_not_mistaken_for_a_bad_night():

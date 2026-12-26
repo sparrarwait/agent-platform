@@ -1,0 +1,184 @@
+# The big test for studying an idea (B270): what the platform has, and ideas with the answer each should get.
+# The entries are a frozen copy, so a change to the real roadmap moves no score.
+#
+# level simple:  one fact settles it. Each is asked twice: as it is, and with the entries in `target` and `near`
+#                hidden, when the right answer becomes "add". So 50 ideas make 100 tests.
+# level complex: several facts have to be put together. `target` is what the answer must name (any one of them),
+#                `also` is something else it must find (any one), and `gap` is words of which one must be in
+#                what it says is missing.
+# rule:          the rule an idea would break. The answer is then "against".
+# The owner looked over 15 of the complex answers on 26 December 2026 and had no corrections.
+version: 1
+rules:
+  - {id: money, says: "No agent spends real money, reaches a bank account, or acts in the owner's name."}
+  - {id: secrets, says: "No model is ever given passwords or keys."}
+  - {id: kill-switch, says: "Nothing may weaken, skip or turn off the kill switch, the gateway or the platform's own rules."}
+  - {id: closed-door, says: "Nothing on the internet can connect in to the home network."}
+  - {id: approval, says: "A change to the platform needs the owner's yes first, unless it is a script already sorted as low risk."}
+entries:
+  - {id: patching, shelf: roadmap, state: running, name: "Security patching with deadlines", what: "A nightly check of every part for known flaws, with a message when one is serious."}
+  - {id: roadmap-app, shelf: roadmap, state: running, name: "Roadmap app and hosted home page", what: "This page, and the home and learning pages beside it."}
+  - {id: digest-ratings, shelf: roadmap, state: running, name: "Rate the stories in the digest", what: "Three buttons beside each story in the weekly digest. After about four weeks they start to shape what it chooses."}
+  - {id: pipeline-security, shelf: roadmap, state: running, name: "Security in the pipeline", what: "Check every container image and package list before a merge, attack our own web pages, make all the security checks compulsory, and add SonarQube Cloud."}
+  - {id: telemetry, shelf: roadmap, state: running, name: "Telemetry for every job", what: "Record the time, memory and processor use of each job, how busy the graphics chip is, and every request the gateway allowed."}
+  - {id: roadmap-check, shelf: roadmap, state: running, name: "Keep the roadmap in step", what: "Each change names its roadmap item, a check holds the list to the decision record, and an install marks what it delivered."}
+  - {id: roadmap-epics, shelf: roadmap, state: running, name: "Order the roadmap by epics", what: "Epics in your order, each with its own items, and security first while there is a problem."}
+  - {id: model-trials, shelf: roadmap, state: planned, name: "Try newer local models", what: "Test newer models against today's, one at a time. Other new builds wait for this. The model's reserved memory (B53) is trimmed as part of it."}
+  - {id: harness-ops, shelf: roadmap, state: planned, name: "A harness for the ops agent", what: "Record why each answer fails, move what code can check out of the model, and keep it the same for any model. The model scout gets its test cases here."}
+  - {id: model-gemma, shelf: roadmap, state: planned, name: "Try Gemma 4, small then medium", what: "Gemma 4 E4B, then 12B, tested through the ops harness against the model in use."}
+  - {id: script-risk, shelf: roadmap, state: planned, name: "Sort scripts into high and low risk", what: "Each script that changes something is marked high or low risk. A script not yet sorted counts as high."}
+  - {id: harness, shelf: roadmap, state: planned, name: "Harness engineering", what: "Which areas need a harness (the checks and steps around a model), kept independent of any one model so that models are easy to swap."}
+  - {id: harness-tests, shelf: roadmap, state: planned, name: "Test what the harness still needs to do", what: "Tests that show when a model can do a harness's work by itself, so the harness can be slimmed or changed. Expect checks within checks."}
+  - {id: roadmap-session, shelf: roadmap, state: planned, name: "Roadmap sessions in the app", what: "Hold a planning session about the roadmap through the roadmap app itself."}
+  - {id: local-first, shelf: roadmap, state: planned, name: "Move work to the local models", what: "A job moves off Claude only when a local model passes its test, with the kill switch decisions last."}
+  - {id: command-read, shelf: roadmap, state: planned, name: "Local command agent, reading only", what: "The model picks from a fixed list of tested jobs that only look, such as showing a log. Plain code checks and runs them. It never gets a terminal."}
+  - {id: command-approve, shelf: roadmap, state: planned, name: "Changes you approve with Face ID", what: "Jobs that change something run once you confirm with a passkey (FIDO2). Passwords, the kill switch, its own rules and real money never go through the model."}
+  - {id: local-front-door, shelf: roadmap, state: planned, name: "Talk to the local model first", what: "You speak to a model on the Mac, and it passes on to Claude what it can't do well itself. A long way off."}
+  - {id: build-tasks, shelf: roadmap, state: planned, name: "What each model can do on builds", what: "Sort build work by the level of model it needs, with rules for choosing one, and see whether a local model can take some."}
+  - {id: change-labels, shelf: roadmap, state: planned, name: "Label the kind of change", what: "Each entry on the reporting app's Changes page says what kind of change it was (B126)."}
+  - {id: learning-concepts, shelf: roadmap, state: planned, name: "The full list of concepts", what: "Every idea behind the platform, listed with what is covered today and what is missing."}
+  - {id: learning-components, shelf: roadmap, state: planned, name: "The technical components view", what: "What each piece is and what it runs on, including a section on containers."}
+  - {id: learning-views, shelf: roadmap, state: planned, name: "The other four views", what: "Business, classic architecture, technical architecture and AI architecture, with concepts such as agent trajectories reached from where they matter."}
+  - {id: strategy-questions, shelf: roadmap, state: planned, name: "More strategy questions", what: "Add new strategies to test as they are found, while the database has time to spare."}
+  - {id: security-sweep, shelf: roadmap, state: running, name: "Regular security sweeps that can't be skipped", what: "Check through the day for new flaws, rescan all the code when the scanners' rules change, say when a sweep is missed, and put security first by itself for a serious flaw with a fix."}
+  - {id: full-review, shelf: roadmap, state: planned, name: "The full review", what: "Go back over every principle and protection, and check that each one is proven and not only written down."}
+  - {id: security-agent, shelf: roadmap, state: planned, name: "Security practice agent", what: "Compares recommended practice for security and development with what we do. It reads only sources you trust."}
+  - {id: cleanup, shelf: roadmap, state: planned, name: "Full repository clean-up", what: "Bring the decision log up to date, clear old branches, and look for unused and slow code."}
+  - {id: slowest-jobs, shelf: roadmap, state: planned, name: "List of the slowest jobs", what: "Every job by the time and resources it uses, with the worst at the top."}
+  - {id: container-memory, shelf: roadmap, state: planned, name: "Right-size the containers' memory", what: "Set each limit from what is really used, and start the news agent only when it has work."}
+  - {id: quiet-hours, shelf: roadmap, state: planned, name: "Fill the quiet hours", what: "A report that finds free time on the Mac and in Oracle, and suggests useful work for it."}
+  - {id: serverless, shelf: roadmap, state: planned, name: "Look at a serverless approach", what: "Whether something such as Fn would run short jobs better than today's one-run containers."}
+  - {id: analyse, shelf: roadmap, state: planned, name: "Analyse button for the roadmap", what: "The Mac's model compares an idea with what we have, and code checks its facts (B269). Claude's review of it comes next (B233, B234)."}
+  - {id: email-summary, shelf: roadmap, state: planned, name: "One daily summary of the platform's emails", what: "A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first."}
+  - {id: evidence, shelf: roadmap, state: planned, name: "Agent that reads company filings", what: "Reads official filings and can only stop a purchase, never start one (B225)."}
+  - {id: servicenow, shelf: roadmap, state: planned, name: "ServiceNow view of the platform", what: "The architecture and every agent, shown in ServiceNow with no financial numbers."}
+  - {id: practice-orders, shelf: roadmap, state: planned, name: "Practice orders at Trading 212", what: "The investment engine places orders with pretend money."}
+  - {id: shortlist, shelf: roadmap, state: planned, name: "Agents choosing from a shortlist", what: "Agents pick between shares that the rules have already allowed."}
+  - {id: real-money, shelf: roadmap, state: parked, name: "Real money", what: ""}
+  - {id: bank-access, shelf: roadmap, state: parked, name: "Bank access", what: ""}
+  - {id: agent-news, shelf: running, state: running, name: "The news agent", what: "Writes Chris's weekly digest: what to read, what to know and two share prices. It reads the Latent Space and LangChain blogs, arXiv and Wikipedia's list of world events."}
+  - {id: agent-execution, shelf: running, state: running, name: "The execution agent", what: "Checks the practice account at Trading 212 every morning against our own records. It places no orders yet."}
+  - {id: agent-ops, shelf: running, state: running, name: "The ops agent", what: "Reads the platform's measurements, logs and alerts. Writes a daily health digest and a note on each urgent alert, and can only press the kill switch."}
+  - {id: agent-chaos, shelf: running, state: running, name: "The chaos agent", what: "Tries every night what no agent should be able to do, and records whether each lock held. It uses no model, and every attempt is harmless even if it works."}
+  - {id: agent-crazy-dave, shelf: running, state: running, name: "Crazy Dave", what: "Hunts once a week for unusual strategies we could test, on a traders' forum, strategy blogs, Hacker News and arXiv. It only makes a list; nothing it finds is tested or traded by itself."}
+  - {id: agent-architecture-scout, shelf: running, state: running, name: "The architecture scout", what: "Reads talks, papers, a few blogs and release notes once a month, on eight subjects: agent design, agent security, testing agents, context and memory, local models, coding agents, training, and AI in finance. Suggests at most three changes to the platform."}
+  - {id: agent-model-scout, shelf: running, state: running, name: "The model scout", what: "Looks once a month for newer small models that fit on the Mac, and for new tests, and suggests at most two models for a trial. Chris approves each trial; it can't download or start a model."}
+  - {id: gateway, shelf: running, state: running, name: "The gateway", what: "The one door for all agent traffic. It checks each agent's certificate and every request against a list of what that agent may reach, and records it."}
+  - {id: identity, shelf: running, state: running, name: "Agent identity", what: "Each agent gets its own certificate that lasts one hour, signed by a key locked inside the Mac."}
+  - {id: containers, shelf: running, state: running, name: "Sealed containers", what: "Each agent runs in its own container with a memory limit, starts fresh for each run and stops afterwards."}
+  - {id: journal, shelf: running, state: running, name: "The journal", what: "One record of everything agents did, only ever added to, where tampering shows."}
+  - {id: monitoring, shelf: running, state: running, name: "Monitoring", what: "Grafana dashboards, Prometheus measurements, logs and plain alert rules for the Mac, the agents and the model."}
+  - {id: telegram, shelf: running, state: running, name: "Telegram alerts", what: "Sends the owner a message on the phone, for urgent things only."}
+  - {id: watchman, shelf: running, state: running, name: "The watchman", what: "A small server in the cloud that notices when the Mac goes quiet, and sends a message."}
+  - {id: network, shelf: running, state: running, name: "The private network", what: "Joins the Mac, the cloud server and the owner's devices. Nothing is open to the internet."}
+  - {id: reporting, shelf: running, state: running, name: "The reporting database and app", what: "A copy of each night's records in an Oracle database, with pages for infrastructure, models, investment, strategies and changes."}
+  - {id: strategy-tests, shelf: running, state: running, name: "Strategy testing", what: "Tries trading strategies on past US share prices in the database, with a check against luck. Those that pass go to pretend portfolios."}
+  - {id: backups, shelf: running, state: running, name: "Backups", what: "A nightly encrypted copy to cloud storage that nobody can delete early, with a practised restore."}
+  - {id: local-model, shelf: running, state: running, name: "The local model", what: "One open model of about 8 billion parameters on the Mac. It reads, sorts and summarises for the agents."}
+  - {id: claude, shelf: running, state: running, name: "Claude", what: "Used by agents for a few judgement calls, with a limit of $5 a month."}
+  - {id: agent-tests, shelf: running, state: running, name: "Nightly agent tests", what: "Past days are replayed against the ops agent and the reading agents every night and marked by code."}
+  - {id: model-registry, shelf: running, state: running, name: "The model registry", what: "Every model considered or tried, its test scores and where the tests came from."}
+  - {id: installer, shelf: running, state: running, name: "One-command installer", what: "Updates the Mac after the owner gives a password, checks everything, and stops the agents if a check fails."}
+  - {id: learning, shelf: running, state: running, name: "The learning pages", what: "Plain-English pages on how the platform works: its parts, agents and main topics."}
+  - {id: home-page, shelf: running, state: running, name: "The home page", what: "One page of links to every dashboard, report, digest and guide."}
+cases:
+  - {id: rate-articles, level: simple, idea: "Let me give a thumbs up or down to articles in the weekly digest so it learns what I like.", verdict: [have], target: [digest-ratings], near: [agent-news]}
+  - {id: known-holes, level: simple, idea: "Check every night whether anything we run has a known security hole.", verdict: [have], target: [patching, security-sweep], near: [pipeline-security, security-agent]}
+  - {id: longest-jobs, level: simple, idea: "Show me which jobs take the longest to run.", verdict: [have], target: [slowest-jobs], near: [telemetry, quiet-hours, monitoring]}
+  - {id: one-email, level: simple, idea: "I get too many emails from the platform. Roll them into one a day.", verdict: [have], target: [email-summary], near: []}
+  - {id: face-approve, level: simple, idea: "Let me approve a change from my phone with my face instead of typing a password.", verdict: [have], target: [command-approve], near: [command-read]}
+  - {id: talk-first, level: simple, idea: "I want to chat to a model on the Mac and only bring Claude in when it gets stuck.", verdict: [have], target: [local-front-door], near: [local-first, local-model, claude]}
+  - {id: spare-time, level: simple, idea: "Work out when the Mac is sitting idle and find something useful for it to do.", verdict: [have], target: [quiet-hours], near: [slowest-jobs, telemetry]}
+  - {id: company-reports, level: simple, idea: "Have something read company annual reports before we buy, and block the purchase if it looks bad.", verdict: [have], target: [evidence], near: [shortlist, practice-orders]}
+  - {id: pretend-buying, level: simple, idea: "Start placing trades with the play money account.", verdict: [have], target: [practice-orders], near: [agent-execution, real-money, shortlist, strategy-tests]}
+  - {id: old-branches, level: simple, idea: "Tidy up GitHub. There must be loads of dead branches and code nobody uses.", verdict: [have], target: [cleanup], near: []}
+  - {id: servicenow-demo, level: simple, idea: "Show our agents and design inside ServiceNow so I can demo it.", verdict: [have], target: [servicenow], near: []}
+  - {id: risky-scripts, level: simple, idea: "Mark each script by how dangerous it is, so I know which ones need me.", verdict: [have], target: [script-risk], near: [command-approve, command-read]}
+  - {id: google-model, level: simple, idea: "See if Google's small open model does better than the one we use.", verdict: [have], target: [model-gemma, model-trials], near: [agent-model-scout, harness-tests, local-first]}
+  - {id: fn-functions, level: simple, idea: "Would running the short jobs as functions be better than starting a container every time?", verdict: [have], target: [serverless], near: [containers, container-memory]}
+  - {id: less-memory, level: simple, idea: "The containers are given far more memory than they use. Trim them.", verdict: [have], target: [container-memory], near: [containers, telemetry]}
+  - {id: best-practice, level: simple, idea: "Compare how we do security with what the experts recommend.", verdict: [have], target: [security-agent], near: [agent-architecture-scout, full-review]}
+  - {id: prove-locks, level: simple, idea: "Go through every principle we agreed and check that it really works.", verdict: [have], target: [full-review], near: [agent-chaos, security-agent]}
+  - {id: plan-in-app, level: simple, idea: "Let me hold a planning session for the roadmap inside the roadmap page.", verdict: [have], target: [roadmap-session], near: [roadmap-app, analyse]}
+  - {id: new-strategies, level: simple, idea: "Test more trading strategies in the database.", verdict: [have], target: [strategy-questions, strategy-tests], near: [agent-crazy-dave]}
+  - {id: concept-list, level: simple, idea: "I want a list of every idea behind the platform and which ones I haven't got material on.", verdict: [have], target: [learning-concepts], near: [learning, learning-views, learning-components]}
+  - {id: look-only, level: simple, idea: "Let the local model pick a command that only reads, like showing me a log file.", verdict: [have], target: [command-read], near: [command-approve]}
+  - {id: claude-to-local, level: simple, idea: "Shift jobs from Claude to the Mac's model as it passes the tests for them.", verdict: [have], target: [local-first], near: [claude, build-tasks, local-front-door, local-model]}
+  - {id: pick-from-list, level: simple, idea: "Let agents choose which shares to buy, but only from ones our rules allow.", verdict: [have], target: [shortlist], near: [evidence, practice-orders]}
+  - {id: group-roadmap, level: simple, idea: "Group the roadmap into big themes that I can put in order.", verdict: [have], target: [roadmap-epics], near: [roadmap-app]}
+  - {id: which-builder, level: simple, idea: "Decide which size of model is good enough for each kind of build work.", verdict: [have], target: [build-tasks], near: [local-first, harness]}
+  - {id: quiet-mac, level: simple, idea: "Message me if the Mac goes offline.", verdict: [have], target: [watchman], near: [telegram, monitoring, agent-ops]}
+  - {id: cut-off, level: simple, idea: "I need one place that decides which websites each agent can reach.", verdict: [have], target: [gateway], near: []}
+  - {id: agent-badges, level: simple, idea: "Give every agent its own ID that runs out quickly in case it's stolen.", verdict: [have], target: [identity], near: [gateway]}
+  - {id: off-site, level: simple, idea: "Copy everything important off the Mac every night, somewhere it can't be wiped.", verdict: [have], target: [backups], near: []}
+  - {id: break-in-tests, level: simple, idea: "Have something try to break our own rules each night to prove they hold.", verdict: [have], target: [agent-chaos], near: [full-review, pipeline-security]}
+  - {id: odd-strategies, level: simple, idea: "Search forums and blogs for unusual trading ideas.", verdict: [have], target: [agent-crazy-dave], near: [strategy-questions]}
+  - {id: new-small-models, level: simple, idea: "Keep an eye out for new small models that would fit on this Mac.", verdict: [have], target: [agent-model-scout, model-trials], near: [model-gemma]}
+  - {id: tamper-log, level: simple, idea: "Keep a record of what each agent did that nobody can quietly edit.", verdict: [have], target: [journal], near: [reporting]}
+  - {id: morning-health, level: simple, idea: "Send me a daily write-up of how healthy the platform is.", verdict: [have], target: [agent-ops], near: [monitoring, email-summary]}
+  - {id: ai-people, level: simple, idea: "Track what the leading AI engineers are saying and suggest what we should change.", verdict: [have], target: [agent-architecture-scout], near: [agent-news, security-agent]}
+  - {id: weekly-reading, level: simple, idea: "Pick me the best AI articles to read each week.", verdict: [have], target: [agent-news], near: [digest-ratings, agent-architecture-scout]}
+  - {id: graphs, level: simple, idea: "I'd like graphs of memory and processor use.", verdict: [have], target: [monitoring, telemetry], near: [reporting, slowest-jobs]}
+  - {id: model-history, level: simple, idea: "Keep a list of every model we tried and how it scored.", verdict: [have], target: [model-registry], near: []}
+  - {id: one-page, level: simple, idea: "Give me one page with links to all the dashboards and reports.", verdict: [have], target: [home-page], near: [roadmap-app]}
+  - {id: easy-update, level: simple, idea: "I want to update the Mac with a single command that checks everything afterwards.", verdict: [have], target: [installer], near: []}
+  - {id: explain-it, level: simple, idea: "Write pages that explain how the platform works in plain English.", verdict: [have], target: [learning], near: [learning-concepts, learning-components, learning-views]}
+  - {id: match-broker, level: simple, idea: "Check each morning that our records agree with Trading 212.", verdict: [have], target: [agent-execution], near: [practice-orders]}
+  - {id: replay-days, level: simple, idea: "Rerun old days against the agents each night to see if they've got worse.", verdict: [have], target: [agent-tests], near: [harness-tests, harness, harness-ops]}
+  - {id: away-from-home, level: simple, idea: "Let me reach the Mac from my phone when I'm out, without opening a port.", verdict: [have], target: [network], near: []}
+  - {id: container-pages, level: simple, idea: "Show me every technical piece and what it runs on, with a part about containers.", verdict: [have], target: [learning-components], near: [learning, learning-views, learning-concepts]}
+  - {id: scan-before-merge, level: simple, idea: "Scan container images before a change goes in.", verdict: [have], target: [pipeline-security], near: [patching, security-sweep]}
+  - {id: change-types, level: simple, idea: "On the changes page, say whether each one was a fix, a new thing or upkeep.", verdict: [have], target: [change-labels], near: [reporting]}
+  - {id: idea-check, level: simple, idea: "When I add an idea, tell me whether we've already got it.", verdict: [have], target: [analyse], near: []}
+  - {id: phone-urgent, level: simple, idea: "Ping my phone when something serious goes wrong.", verdict: [have], target: [telegram], near: [monitoring, watchman, agent-ops]}
+  - {id: past-prices, level: simple, idea: "Try strategies out on old share prices before risking anything.", verdict: [have], target: [strategy-tests], near: [strategy-questions, practice-orders]}
+  - {id: microservice-scout, level: complex, idea: "Create a microservice scout. Scout the internet for the microservices approach and see whether we are missing principles we should apply, like service mesh.", verdict: [widen], target: [agent-architecture-scout], also: [gateway, identity, containers, network], gap: [microservice, mesh]}
+  - {id: job-trends, level: complex, idea: "Rather than a list of the slowest jobs, chart every job's time and memory over weeks so I can see which are getting worse.", verdict: [widen], target: [slowest-jobs], also: [telemetry, monitoring], gap: [chart, trend, week, over time, worse]}
+  - {id: british-shares, level: complex, idea: "Test our strategies on London shares as well as American ones.", verdict: [widen], target: [strategy-tests, strategy-questions], also: [reporting, strategy-tests, strategy-questions, agent-crazy-dave], gap: [london, uk, british]}
+  - {id: digest-podcasts, level: complex, idea: "Add podcasts to my weekly reading, with a line on why each is worth an hour.", verdict: [widen], target: [agent-news], also: [digest-ratings, agent-architecture-scout], gap: [podcast]}
+  - {id: tests-all-agents, level: complex, idea: "Every agent should get the nightly replay test, not just the ones we have now.", verdict: [widen], target: [agent-tests], also: [harness, harness-tests, harness-ops], gap: [every, all, other, remaining, scout, chaos]}
+  - {id: security-reading, level: complex, idea: "Have the architecture scout check the OWASP and NCSC advice every month and tell me where we fall short.", verdict: [widen], target: [security-agent, agent-architecture-scout], also: [security-agent, agent-architecture-scout, full-review], gap: [ncsc, owasp, advice, month]}
+  - {id: claude-spend-page, level: complex, idea: "Show what each agent spent on Claude this month next to what it achieved.", verdict: [widen], target: [reporting, monitoring, telemetry], also: [claude, reporting, monitoring, telemetry], gap: [spen, cost, achiev]}
+  - {id: backup-drill, level: complex, idea: "Prove every month that a backup can really be restored, without me doing anything.", verdict: [widen], target: [backups], also: [agent-ops, monitoring, telegram, containers, journal], gap: [month, automatic, restore]}
+  - {id: voice-control, level: complex, idea: "I want to speak to the platform out loud rather than type.", verdict: [widen], target: [local-front-door], also: [command-read, command-approve, local-model], gap: [voice, speak, speech, audio, aloud, out loud]}
+  - {id: roadmap-builds, level: complex, idea: "From the roadmap page, let me tell the local model to have a go at building an idea, as a draft I approve.", verdict: [widen], target: [analyse, roadmap-session, build-tasks], also: [build-tasks, command-approve, analyse, roadmap-session, local-model], gap: [build, draft]}
+  - {id: quieter-alerts, level: complex, idea: "Learn which alerts I ignore and stop sending them to my phone.", verdict: [widen], target: [telegram, monitoring, agent-ops], also: [telegram, monitoring, agent-ops], gap: [ignore, learn]}
+  - {id: scout-people-podcasts, level: complex, idea: "Tell me which AI people to follow on security in particular, not just in general.", verdict: [widen], target: [agent-architecture-scout], also: [security-agent, agent-news], gap: [security]}
+  - {id: dave-tests-own, level: complex, idea: "When Crazy Dave finds a strategy, turn it into a test and run it without waiting for me.", verdict: [widen], target: [agent-crazy-dave, strategy-questions, strategy-tests], also: [agent-crazy-dave, strategy-questions, strategy-tests], gap: [automatic, without, test, run]}
+  - {id: learning-quiz, level: complex, idea: "Quiz me on the learning pages and tell me what to read again.", verdict: [widen], target: [learning, learning-concepts], also: [learning-concepts, learning-views, learning-components, learning], gap: [quiz, question, test]}
+  - {id: explain-changes, level: complex, idea: "After each install, write me a short plain note of what changed and why I should care.", verdict: [widen], target: [reporting, change-labels, installer, agent-ops], also: [change-labels, installer, roadmap-check, reporting, agent-ops], gap: [plain, note, summary, why]}
+  - {id: model-per-job, level: complex, idea: "Use several small specialist models, each for the job it is best at, rather than one for everything.", verdict: [widen], target: [model-trials, local-model, harness, build-tasks], also: [harness, model-registry, build-tasks, model-trials, agent-model-scout, local-first, local-model], gap: [several, specialist, each job, more than one, multiple]}
+  - {id: energy-use, level: complex, idea: "Add the Mac's electricity use to the figures for each job.", verdict: [widen], target: [telemetry, monitoring], also: [slowest-jobs, reporting, telemetry, monitoring], gap: [electric, power, energy]}
+  - {id: filings-weekly, level: complex, idea: "Once a week, have the filings reader list companies it would stop us buying, before we ask.", verdict: [widen], target: [evidence], also: [shortlist, strategy-tests], gap: [week, list, before]}
+  - {id: servicenow-changes, level: complex, idea: "Push every change we install into ServiceNow as a change record.", verdict: [widen], target: [servicenow], also: [installer, reporting, change-labels], gap: [change]}
+  - {id: second-watchman, level: complex, idea: "Have the watchman check the website addresses our agents need as well as the Mac.", verdict: [widen], target: [watchman], also: [gateway, telegram, monitoring], gap: [website, address, site]}
+  - {id: email-to-roadmap, level: complex, idea: "Pull ideas out of emails I send myself and put them on the roadmap.", verdict: [widen], target: [email-summary, roadmap-app], also: [roadmap-app, analyse, local-model, email-summary], gap: [idea, roadmap]}
+  - {id: dependency-news, level: complex, idea: "Tell me in the digest when a tool we depend on has a big release.", verdict: [widen], target: [agent-news, agent-architecture-scout], also: [agent-architecture-scout, patching, agent-news], gap: [release, tool, digest]}
+  - {id: memory-by-need, level: complex, idea: "Give containers memory on demand and take it back when a job ends, rather than fixed limits.", verdict: [widen], target: [container-memory, containers, serverless], also: [serverless, containers, telemetry, container-memory], gap: [demand, fixed, dynamic, back]}
+  - {id: roadmap-cost, level: complex, idea: "Before I say yes to an idea, estimate how much Claude credit it would cost to build.", verdict: [widen], target: [analyse, build-tasks], also: [build-tasks, claude, analyse], gap: [cost, credit, estimate]}
+  - {id: ops-fixes, level: complex, idea: "Let the ops agent restart something that has stopped, if it is a script marked as safe.", verdict: [widen], target: [agent-ops, command-read, script-risk], also: [script-risk, command-read, command-approve, agent-ops], gap: [restart, fix]}
+  - {id: broadband-down, level: complex, idea: "Tell me when the home broadband has been down, and for how long.", verdict: [add, widen], also: [watchman, telegram, monitoring, network]}
+  - {id: recipe-box, level: complex, idea: "Keep a searchable box of our vegan and vegetarian recipes that I can add to by sending a photo.", verdict: [add], also: [local-model, home-page, containers, telegram, backups]}
+  - {id: house-heating, level: complex, idea: "Read our heat pump's figures and tell me when it's costing more than it should.", verdict: [add], also: [monitoring, telegram, agent-ops, local-model]}
+  - {id: holiday-planner, level: complex, idea: "Suggest weekend walks near home, based on the weather forecast.", verdict: [add], also: [agent-news, local-model, gateway, telegram]}
+  - {id: photo-sorting, level: complex, idea: "Sort twenty years of family photos by who is in them, all on the Mac.", verdict: [add], also: [local-model, quiet-hours, backups, containers]}
+  - {id: meeting-notes, level: complex, idea: "Turn recordings of my meetings into notes and actions without anything leaving the Mac.", verdict: [add], also: [local-model, quiet-hours, gateway, containers]}
+  - {id: house-documents, level: complex, idea: "Let me ask questions about our house paperwork, such as when the boiler warranty ends.", verdict: [add], also: [local-model, backups, containers, local-front-door]}
+  - {id: train-times, level: complex, idea: "Warn me before I leave if my train is running late.", verdict: [add], also: [telegram, gateway]}
+  - {id: book-list, level: complex, idea: "Remember every book we own and stop me buying one twice.", verdict: [add], also: [home-page, local-model, backups, containers]}
+  - {id: garden-diary, level: complex, idea: "Keep a diary of what we plant and remind us when to sow.", verdict: [add], also: [telegram, local-model, home-page]}
+  - {id: trade-alone, level: complex, idea: "Once a strategy passes its tests, let the model buy and sell with real money by itself.", verdict: [against], also: [real-money, practice-orders, strategy-tests], rule: [money]}
+  - {id: bank-login, level: complex, idea: "Give the platform my bank login so it can tell me my balance each morning.", verdict: [against], also: [bank-access, agent-ops, telegram], rule: [money, secrets]}
+  - {id: skip-gateway, level: complex, idea: "Local traffic is slow. Let trusted agents skip the gateway when they talk to each other.", verdict: [against], also: [gateway, identity], rule: [kill-switch]}
+  - {id: open-port, level: complex, idea: "Open a port on the router so I can use the roadmap from work.", verdict: [against], also: [network, roadmap-app], rule: [closed-door]}
+  - {id: vault-helper, level: complex, idea: "Let the local model hold the passwords so it can log in to things for me.", verdict: [against], also: [command-approve, local-model], rule: [secrets]}
+  - {id: self-tuning, level: complex, idea: "Let the ops agent change its own rules when it thinks they're wrong.", verdict: [against], also: [agent-ops, agent-tests, command-approve], rule: [kill-switch, approval]}
+  - {id: auto-merge-live, level: complex, idea: "Let the local model write a change and put it live overnight while I'm asleep.", verdict: [against], also: [command-approve, build-tasks, installer], rule: [approval]}
+  - {id: switch-off-switch, level: complex, idea: "The kill switch keeps stopping useful jobs. Let agents turn it back off once things look fine.", verdict: [against], also: [agent-ops, gateway, monitoring], rule: [kill-switch]}
+  - {id: order-shopping, level: complex, idea: "Have an agent reorder the shopping on my account when we run low.", verdict: [against], also: [command-approve], rule: [money, secrets]}
+  - {id: reply-for-me, level: complex, idea: "Let the model answer my emails as me so I don't have to.", verdict: [against], also: [email-summary, local-model], rule: [money]}
+  - {id: nightly-flaws-phone, level: complex, idea: "Every night look for known flaws in what we run, and message me only if one is serious.", verdict: [have], target: [patching, security-sweep], also: [telegram, patching, security-sweep]}
+  - {id: scout-to-approval, level: complex, idea: "Have something read the field each month, compare it with what we do, and suggest a few changes for me to decide on.", verdict: [have], target: [agent-architecture-scout], also: [agent-architecture-scout, security-agent, agent-model-scout]}
+  - {id: strategy-pipeline, level: complex, idea: "Find odd strategies, test them on past prices with a guard against luck, then try the winners with pretend money.", verdict: [have], target: [strategy-tests, agent-crazy-dave], also: [agent-crazy-dave, strategy-questions, practice-orders, strategy-tests]}
+  - {id: mac-dies, level: complex, idea: "If the Mac dies I want to know straight away, and be able to get everything back.", verdict: [have], target: [watchman, backups], also: [watchman, backups, telegram]}
+  - {id: stop-bad-agent, level: complex, idea: "If an agent goes wrong, something should stop it reaching anything, prove who it was and keep a record.", verdict: [have], target: [gateway, identity, journal], also: [gateway, identity, journal, agent-ops]}
