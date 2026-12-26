@@ -23,6 +23,7 @@ from agent_platform.identity import registry
 from agent_platform.pages import analyse as analyse_job
 
 ROUNDS = 3
+ROADMAP = Path("roadmap/items.yaml")  # this checkout's, which harness.sh starts in
 BAR = 7 / 8  # of a job's cases, with the harness, in every round: 14 of the ops agent's 16
 
 
@@ -110,7 +111,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="every job's cases, several times over, against one bar")
     parser.add_argument("--config", type=Path, default=Path("config"))
     parser.add_argument("--prompts", type=Path, default=Path("prompts"))
-    parser.add_argument("--roadmap", type=Path, default=Path("roadmap/items.yaml"))
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
     parser.add_argument("--job", action="append", help="only this job; may be given more than once")
@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("at least one round")
     try:
         backend = LocalModel(args.base_url, timeout=900)
-        chosen = [j for j in jobs(args.config, args.prompts, backend, args.roadmap) if not args.job or j.name in args.job]
+        chosen = [j for j in jobs(args.config, args.prompts, backend, ROADMAP) if not args.job or j.name in args.job]
         if not chosen:
             parser.error("no job of that name")
         model = backend.weights()
