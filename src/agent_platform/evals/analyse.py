@@ -44,10 +44,13 @@ def load(path: Path) -> list[Case]:
     return cases
 
 
-def mark(case: Case, said: str) -> list[str]:
+def mark(case: Case, said: str, *, harness: bool = False) -> list[str]:
+    """What is wrong with the model's choice, or with `harness` with what code then makes of it."""
     got, problem = analyse.read(said, case.items)
     if got is None:
         return [f"no usable answer: {problem}"]
+    if harness:
+        got = analyse.settle(got, case.items)
     if (got.verdict, got.item) == (case.verdict, case.item):
         return []
     return [f"said {got.verdict} {got.item}".strip() + f", wanted {case.verdict} {case.item}".rstrip()]
@@ -58,9 +61,10 @@ def run_case(case: Case, backend: Backend, system: str, clock: Callable[[], floa
     try:
         answer = backend.chat(analyse.body(system, analyse.question(case.idea, case.items)))
         said = str(answer["choices"][0]["message"]["content"] or "")
-        failed = mark(case, said)
+        failed, after = mark(case, said), mark(case, said, harness=True)
     except ModelGone:
         raise
     except Exception as exc:  # noqa: BLE001 - a strange answer fails the case, not the run
-        failed = [f"crashed: {type(exc).__name__}: {exc}"]
-    return ops.Result(case.id, case.sha256, tuple(failed), said[-ops.MOST_ANSWER:], round(clock() - start, 1))
+        failed = after = [f"crashed: {type(exc).__name__}: {exc}"]
+    return ops.Result(case.id, case.sha256, tuple(failed), said[-ops.MOST_ANSWER:], round(clock() - start, 1),
+                      harness=tuple(after))

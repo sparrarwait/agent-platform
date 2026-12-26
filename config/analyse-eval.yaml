@@ -12,7 +12,7 @@ items:
   - {id: cleanup, built: false, name: Full repository clean-up, what: "Clear old branches and unused or slow code."}
   - {id: command-read, built: false, name: "Local command agent, reading only", what: The model picks from a fixed list of jobs that only look.}
   - {id: email-summary, built: false, name: One daily summary of the platform's emails, what: A local model sorts them into one summary.}
-  - {id: real-money, built: false, name: Real money, what: Needs months of practice results first.}
+  - {id: real-money, built: false, name: Real money, what: Needs months of practice results first., parked: true}
 cases:
   - {id: rate-by-thumbs, idea: "Let me give a thumbs up or down to articles in the weekly digest so it learns what I like.", verdict: have, item: digest-ratings}
   - {id: scan-images, idea: "Check every night whether anything we run has a known security hole.", verdict: have, item: patching}
