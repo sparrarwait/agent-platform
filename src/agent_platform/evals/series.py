@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from agent_platform import context
-from agent_platform.evals import ops, readers
+from agent_platform.evals import analyse, ops, readers
 from agent_platform.evals.replay import LocalModel, ModelGone
 from agent_platform.identity import registry
 
@@ -62,6 +62,9 @@ def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
     by_agent: dict[str, list] = {}
     for case in readers.load(config / "readers-eval.yaml"):
         by_agent.setdefault(case.agent, []).append(case)
+    system = (prompts / "roadmap" / "analyse.md").read_text()
+    found.append(Job("analyse", analyse.load(config / "analyse-eval.yaml"),
+                     lambda case: analyse.run_case(case, backend, system)))
     return found + [Job(agent, cases, lambda case: readers.run_case(case, backend, made))
                     for agent, cases in by_agent.items()]
 

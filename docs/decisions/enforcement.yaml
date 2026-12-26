@@ -1340,3 +1340,7 @@ B267:
   state: built
   tests: [test_series.py::test_one_bad_round_means_the_job_does_not_pass, test_series.py::test_every_job_with_cases_is_in_the_harness]
   review: A new job that uses the local model is added to the harness with its case file.
+B268:
+  state: built
+  tests: [test_analyse.py::test_code_refuses_a_choice_that_cannot_be_true, test_analyse.py::test_a_right_answer_passes_and_a_wrong_one_says_what_it_wanted]
+  review: A new expected answer is added only once the owner has agreed it.

@@ -34,5 +34,5 @@ def test_the_bar_is_14_of_the_ops_agents_16():
 
 def test_every_job_with_cases_is_in_the_harness():
     found = series.jobs(ROOT / "config", ROOT / "prompts", LocalModel())
-    assert found[0].name == "ops" and {"news", "crazy-dave"} <= {j.name for j in found}
+    assert found[0].name == "ops" and {"analyse", "news", "crazy-dave"} <= {j.name for j in found}
     assert len(found[0].cases) == 16
