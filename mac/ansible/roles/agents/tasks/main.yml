@@ -222,8 +222,8 @@
     src: "{{ playbook_dir }}/../../config/{{ item }}"
     dest: "{{ deploy_root }}/config/{{ item }}"
     owner: root
-    group: wheel
-    mode: "0644"
+    group: staff
+    mode: "0640"
   loop: [study-eval.yaml, outside-eval.yaml]
   become: true
 
