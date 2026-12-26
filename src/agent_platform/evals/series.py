@@ -64,7 +64,7 @@ def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
         by_agent.setdefault(case.agent, []).append(case)
     system = (prompts / "roadmap" / "analyse.md").read_text()
     found.append(Job("analyse", analyse.load(config / "analyse-eval.yaml"),
-                     lambda case: analyse.run_case(case, backend, system)))
+                     lambda case: analyse.run_case(case, backend, system), code_adds=True))
     return found + [Job(agent, cases, lambda case: readers.run_case(case, backend, made))
                     for agent, cases in by_agent.items()]
 

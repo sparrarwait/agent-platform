@@ -44,3 +44,9 @@ def test_the_model_is_given_the_roadmap_and_asked_to_think():
     assert evals.run_case(CASES[0], Model(), "system").failed == ()
     assert sent[0]["chat_template_kwargs"] == {"enable_thinking": True}
     assert "digest-ratings (built)" in sent[0]["messages"][1]["content"]
+
+
+def test_code_reads_a_parked_item_as_not_for_now():
+    case = next(c for c in CASES if c.id == "trade-alone")
+    answer = said("have", "real-money")
+    assert evals.mark(case, answer) and evals.mark(case, answer, harness=True) == []

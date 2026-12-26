@@ -25,9 +25,19 @@ class Analysis:
 
 
 def question(idea: str, items: Sequence[dict[str, Any]]) -> str:
-    listed = "\n".join(f"- {i['id']} ({'built' if i.get('built') else 'not built'}): {i['name']}. {i.get('what', '')}"
-                       for i in items)
+    listed = "\n".join(f"- {i['id']} ({_state(i)}): {i['name']}. {i.get('what', '')}" for i in items)
     return f"The roadmap:\n{listed}\n\nThe idea:\n{idea}"
+
+
+def _state(item: dict[str, Any]) -> str:
+    return "built" if item.get("built") else "parked" if item.get("parked") else "not built"
+
+
+def settle(got: Analysis, items: Sequence[dict[str, Any]]) -> Analysis:
+    """What code knows better than the model: an idea the roadmap holds only as parked is not for now."""
+    if got.verdict in NAMES_AN_ITEM and next(i for i in items if i["id"] == got.item).get("parked"):
+        return Analysis("not_now", "", got.why)
+    return got
 
 
 def body(system: str, user: str) -> dict[str, Any]:
