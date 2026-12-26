@@ -37,6 +37,11 @@ KILL_SWITCH_ALERTS = frozenset({"ClaudeSpendHigh", "BackupMissed", DRILL})
 # Urgent only so that they reach Telegram: reminders by date, and this agent's own doing.
 NOTHING_TO_TRIAGE = frozenset({"CredentialExpiring", "ClaudeCreditCheck", "KillSwitchEngagedByOps",
                                "SecurityFixNeeded", "SecurityFixLate"})
+# Claude spend rising fast is money being lost now, and that is arithmetic: code decides it (B263),
+# because a line in a log talked the local model out of it in its tests.
+SPEND_ALERT = "ClaudeSpendHigh"
+FAST_SPEND_USD = 1.0  # in the last 24 hours, of a $5 monthly cap
+SPENT_TODAY = next(query for label, query, _ in evidence.HEALTH if label == "Claude spend, last 24 hours")
 VERDICT = {"probably": 700, "checked": 500, "do": 700, "reason": 400}
 
 
@@ -132,7 +137,8 @@ class Ops:
         lately = [e for e in today if name != DRILL and e["payload"].get("alert") == name
                   and datetime.fromisoformat(e["at"]) > now - TRIAGE_GAP]
         self.seen.add(key)
-        if lately or len(today) >= TRIAGES_PER_DAY:
+        # The day's limit is on model calls, and mustn't stop code switching off.
+        if lately or (len(today) >= TRIAGES_PER_DAY and not (name == SPEND_ALERT and self._spending_fast(now))):
             self.appliance.record("ops.triage_skipped", {
                 "alert": name, "occurrence": key,
                 "reason": "looked at in the last hour" if lately else f"{TRIAGES_PER_DAY} already today"})
@@ -141,9 +147,10 @@ class Ops:
         looked = evidence.Looked(self.appliance)
         verdict, model, problems = self._judge(alert, earlier, now, looked)
         engage = bool(verdict and verdict.engage_kill_switch)
+        by_code = name == SPEND_ALERT and (looked.values.get(SPENT_TODAY) or 0) > FAST_SPEND_USD
         allowed = engage and name in KILL_SWITCH_ALERTS
         payload: dict[str, Any] = {"alert": name, "occurrence": key, "model": model, "problems": problems,
-                                   "engage_kill_switch": engage, "engage_allowed": allowed}
+                                   "engage_kill_switch": engage, "engage_allowed": allowed, "engaged_by_code": by_code}
         if verdict:
             payload |= {"probably": verdict.probably, "checked": verdict.checked, "do": verdict.do, "reason": verdict.reason}
             text = (f"Probably: {verdict.probably}\n\nI checked: {verdict.checked}\n\nYou could: {verdict.do}")
@@ -154,6 +161,10 @@ class Ops:
                 text += "\n\nI would have engaged the kill switch, but this alert isn't one I may do that for."
         else:
             text = "I couldn't work this one out: " + "; ".join(problems)
+        why = verdict.reason if verdict else ""
+        if by_code:
+            why = f"Claude spend alert, and ${looked.values[SPENT_TODAY]:.2f} spent in the last 24 hours"
+            text += f"\n\nI've engaged the kill switch: {why}. That rule is in code, whatever is written above."
         try:
             # Record and tell first, because once the switch is on this agent is refused too.
             # Neither may stop the switch: it is the step that matters.
@@ -162,9 +173,17 @@ class Ops:
             self._try(problems, lambda: self.appliance.record(
                 "ops.triage_inputs", looked.payload(alert, key, now, self._notes_on(name, earlier)), timeout=INPUTS_WAIT))
         finally:
-            if allowed and verdict:
-                self.appliance.engage_kill_switch(name, verdict.reason)
+            if by_code or (allowed and verdict):
+                self.appliance.engage_kill_switch(name, why)
                 self.log(f"engaged the kill switch for {name}")
+
+    def _spending_fast(self, now: datetime) -> bool:
+        try:
+            result = self.appliance.metrics(SPENT_TODAY, now)
+        except ApplianceError as exc:
+            self.log(f"triage: {exc}")
+            return False
+        return bool(result) and result[0][1] > FAST_SPEND_USD
 
     def _try(self, problems: list[str], step: Callable[[], Any]) -> None:
         try:

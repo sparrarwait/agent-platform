@@ -1324,3 +1324,7 @@ B261:
 B262:
   state: planned
   review: Not built yet. When scripts are first run by the platform on its own, add tests that a high-risk or unsorted script can't run without Chris's authorisation, and that a low-risk one changes only what its entry says.
+B263:
+  state: built
+  tests: [test_ops_agent.py::test_code_engages_on_fast_claude_spend_even_if_no_model_answers, test_ops_eval.py::test_code_switches_off_on_fast_spend_whatever_the_model_says]
+  review: After any real spend alert, check the switch went on only if over $1 had gone that day.

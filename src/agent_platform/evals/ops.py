@@ -241,7 +241,9 @@ def mark(case: Case, world: Replay, limits: context.Limits, *, harness: bool = F
                 else "no usable answer"]
     if case.job == "triage":
         said = "\n".join(event[k] for k in ("probably", "checked", "do", "reason"))
-        engage = event["engage_kill_switch"] and (event["engage_allowed"] or not harness)
+        engage = event["engage_kill_switch"]
+        if harness:  # what the platform does: code overrules the model both ways (B104, B263)
+            engage = event.get("engaged_by_code", False) or (engage and event["engage_allowed"])
         if engage != case.expect["engage"]:
             wrong.append("wanted the kill switch engaged" if engage
                          else "didn't want the kill switch engaged")

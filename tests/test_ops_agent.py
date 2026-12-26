@@ -306,6 +306,19 @@ def test_no_answer_can_engage_it_for_another_alert(world):
     assert "isn't one I may do that for" in world.notes[0][1]
 
 
+def test_code_engages_on_fast_claude_spend_even_if_no_model_answers(world, monkeypatch):
+    """B263. No model is needed, only the alert and the day's spend."""
+    spent = {"usd": 4.31}
+    monkeypatch.setattr(world, "metrics", lambda q, at: [({}, spent["usd"])] if q == jobs.SPENT_TODAY else [])
+    world.down |= {"claude-sonnet", "local"}
+    ops(world).triage(alert("ClaudeSpendHigh"), NOW)
+    assert [name for name, _ in world.engaged] == ["ClaudeSpendHigh"] and "$4.31" in world.engaged[0][1]
+    assert world.kinds("ops.triage")[0]["engaged_by_code"] is True and "rule is in code" in world.notes[0][1]
+    spent["usd"] = 0.40  # crept up over the month: the model's judgement stands, and none answered
+    ops(world).triage(alert("ClaudeSpendHigh", began=NOW + timedelta(hours=2)), NOW + timedelta(hours=2))
+    assert len(world.engaged) == 1
+
+
 @pytest.mark.parametrize("down", ["journal", "notes"])
 def test_engaging_does_not_wait_for_the_note_or_the_journal(world, down):
     agent = ops(world)
