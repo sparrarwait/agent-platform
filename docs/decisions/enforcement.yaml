@@ -1343,4 +1343,4 @@ B267:
 B268:
   state: built
   tests: [test_analyse.py::test_code_refuses_a_choice_that_cannot_be_true, test_analyse.py::test_a_right_answer_passes_and_a_wrong_one_says_what_it_wanted]
-  review: The expected answers are a draft until the owner has agreed them.
+  review: A new expected answer is added only once the owner has agreed it.
