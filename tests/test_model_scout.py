@@ -73,7 +73,10 @@ class FakeWeb:
         if "/api/models?" in url:
             return json.dumps(self.models)
         if "/api/models/" in url:
-            return json.dumps({"usedStorage": self.sizes.get(url.rsplit("/", 1)[1], 3_100_000_000), "gated": False})
+            if "/tree/main" in url:  # the files as they are now, which is what a download takes
+                name = url.split("/tree/main")[0].rsplit("/", 1)[1]
+                return json.dumps([{"type": "directory", "size": 0}, {"type": "file", "size": self.sizes.get(name, 3_100_000_000)}])
+            return json.dumps({"usedStorage": 99_000_000_000, "gated": False})  # every version ever uploaded
         return CARD
 
 

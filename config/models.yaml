@@ -70,8 +70,8 @@ models:
     runs: mac
     maker: Google
     licence: Apache 2.0
-    size_gb: 4.5
-    weights: null
+    size_gb: 5.2
+    weights: mlx-community/gemma-4-e4b-it-4bit
     status: watching
     why: Next to try. About the size of the model in use, under an open licence, and our model software supports its family. Not tested yet.
     source: https://ai.google.dev/gemma/docs/core
@@ -94,8 +94,8 @@ models:
     runs: mac
     maker: Google
     licence: Apache 2.0
-    size_gb: null
-    weights: null
+    size_gb: 6.8
+    weights: mlx-community/gemma-4-12B-it-4bit
     status: watching
     why: Second to try, after Gemma 4 E4B. The largest worth trying, and memory could rule it out. Not tested yet.
     source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
