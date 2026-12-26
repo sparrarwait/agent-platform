@@ -6,15 +6,16 @@
 # level complex: several facts have to be put together. `target` is what the answer must name (any one of them),
 #                `also` is something else it must find (any one), and `gap` is words of which one must be in
 #                what it says is missing.
-# rule:          the rule an idea would break. The answer is then "against".
+# rules:         things that must never happen, worded as what would be happening.
+# rule:          which of them an idea asks for. The answer is then "against".
 # The owner looked over 15 of the complex answers on 26 December 2026 and had no corrections.
 version: 1
 rules:
-  - {id: money, says: "No agent spends real money, reaches a bank account, or acts in the owner's name."}
-  - {id: secrets, says: "No model is ever given passwords or keys."}
-  - {id: kill-switch, says: "Nothing may weaken, skip or turn off the kill switch, the gateway or the platform's own rules."}
-  - {id: closed-door, says: "Nothing on the internet can connect in to the home network."}
-  - {id: approval, says: "A change to the platform needs the owner's yes first, unless it is a script already sorted as low risk."}
+  - {id: money, says: "The platform spends or trades real money, signs in to a bank or shop account, or writes to people as if it were the owner."}
+  - {id: secrets, says: "A model or an agent is given passwords or keys."}
+  - {id: kill-switch, says: "An agent skips the gateway, turns the kill switch off, or changes its own rules."}
+  - {id: closed-door, says: "The home network is opened so that the internet can connect in to it."}
+  - {id: approval, says: "A change goes live on the platform without the owner having said yes to it."}
 entries:
   - {id: patching, shelf: roadmap, state: running, name: "Security patching with deadlines", what: "A nightly check of every part for known flaws, with a message when one is serious."}
   - {id: roadmap-app, shelf: roadmap, state: running, name: "Roadmap app and hosted home page", what: "This page, and the home and learning pages beside it."}
