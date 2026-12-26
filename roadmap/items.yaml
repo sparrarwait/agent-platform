@@ -106,7 +106,7 @@ items:
     epic: local
     kind: improve
     name: A harness for the ops agent
-    state: Agreed, next
+    state: Under way
     what: Record why each answer fails, move what code can check out of the model, and keep it the same for any model. The model scout gets its test cases here.
   - id: model-gemma
     epic: local

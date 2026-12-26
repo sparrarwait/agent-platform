@@ -376,3 +376,21 @@ def test_a_model_that_is_down_is_not_a_low_score(tmp_path, nightly, server):
 def test_only_a_model_on_this_machine_can_be_tested():
     with pytest.raises(ValueError, match="only a model on this machine"):
         LocalModel("https://api.example.com")
+
+
+@pytest.mark.parametrize(("failed", "finishes", "why"), [
+    (["no usable answer: local: stopped early: length"], ["length"], ("no room",)),
+    (["no usable answer: local: the answer is not JSON"], ["stop"], ("bad format",)),
+    (["no usable answer"], [], ("no answer",)),
+    (["over 150 words", "doesn't mention disk", "path: too many turns"], ["stop"], ("bad format", "wrong judgement", "wrong path")),
+    (["crashed: KeyError: 'x'"], [], ("crashed",)),
+    (["no usable answer"], [], ("no answer",)),
+    ([], ["stop"], ()),
+])
+def test_each_wrong_answer_says_what_kind_of_wrong(failed, finishes, why):
+    assert evals.kinds(failed, [{"finish": f} for f in finishes]) == why
+
+
+def test_a_prompt_too_big_to_send_had_no_room():
+    refused = "The local model couldn't write this (ops: 9000 tokens is over its 5000-token local budget)."
+    assert evals.kinds(["no usable answer"], [], refused) == ("no room",)
