@@ -1356,3 +1356,13 @@ B269:
     - test_analyst.py::test_a_question_waits_for_the_kill_switch_and_then_gives_up
     - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
   review: Before it goes live, the harness's `analyse-full` job, which uses the whole of today's roadmap, passes on the Mac.
+B270:
+  state: built
+  tests:
+    - test_study.py::test_code_puts_the_answer_together
+    - test_study.py::test_an_entry_that_does_not_exist_is_never_named
+    - test_study.py::test_a_model_that_gives_nothing_usable_is_unsure_and_not_wrong_with_confidence
+    - test_study.py::test_there_are_as_many_as_agreed_and_half_are_held_back
+    - test_study.py::test_the_report_counts_unsure_apart_and_keeps_quiet_about_the_held_back_half
+    - test_model_trial.py::test_the_study_round_runs_only_the_big_test_and_keeps_its_answers_for_the_next_run
+  review: The analyst still answers the old way (B268, B269). It moves to these steps once a model reaches the bars.

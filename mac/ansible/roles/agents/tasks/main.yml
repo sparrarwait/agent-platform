@@ -216,6 +216,17 @@
     mode: "0644"
   become: true
 
+# The big test of ideas, which only a model trial runs (B270).
+- name: The big test of ideas
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../config/{{ item }}"
+    dest: "{{ deploy_root }}/config/{{ item }}"
+    owner: root
+    group: wheel
+    mode: "0644"
+  loop: [study-eval.yaml, outside-eval.yaml]
+  become: true
+
 - name: Test the web-reading agents every night
   ansible.builtin.include_role:
     name: common

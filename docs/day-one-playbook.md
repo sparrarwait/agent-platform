@@ -385,7 +385,8 @@ Each is a single increment through the same loop, added when it serves the frame
   and the Models page shows the models with their scores. `model-scout` stays off until its threat card's
   `before_live` list is empty. A trial of a new model is
   `./scripts/model-trial.sh`, one model at a time, each with Chris's yes. `first` and `second` run a
-  round of them one after another.
+  round of them one after another. `study` (B270) runs only the big test of ideas, about five hours for
+  each model, and the jobs that need the usual model go without it meanwhile.
 - **`analyst`** (B269): answers the Analyse button on Chris's own ideas in the roadmap app. A new agent
   changes the gateway's settings, so the install follows the usual order: kill switch on, playbook,
   `scripts/gateway-test.sh`, kill switch off. **Pass:** add an idea, press Analyse, and an answer shows

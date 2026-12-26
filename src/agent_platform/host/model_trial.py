@@ -16,6 +16,9 @@ For the model in use it only runs the three general tests on it where it is, so 
 Instead of one id, a round runs several in turn, with the usual model back between them:
     first   every test on the model in use, then on each candidate, set up as the model in use is
     second  the ops days with thinking on, for each of those, then the model in use with less memory set aside
+    study   only the big test of ideas (B270), on the model in use and then on each candidate. It takes hours
+            for each, day and night, and the jobs that need the usual model go without it meanwhile: Chris
+            agreed to that on 26 December 2026. Stopping is safe, as the next run goes on from there
 A run with other settings is scored under the model's name with the setting after it.
 Nothing here changes which model the agents use: that is a reviewed change to the playbook's settings.
 It needs root to stop and start the usual model's launchd job. The candidate and the tests run as the
@@ -71,10 +74,11 @@ SPARE_GB = 20
 # Where the deployed code is. The tests are started with `-m`, which finds it only from here: every
 # launchd job that runs one has this as its working directory.
 CODE = Path(__file__).resolve().parents[2]
-ROUNDS = ("first", "second")
+ROUNDS = ("first", "second", "study")
+STUDY_LONGEST = timedelta(hours=14)  # for one model
 TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
 SHARE_FLAG = "--gpu-memory-utilization"
-SCORED = ("PASS  scored ", " passed, p50 ")  # the lines where a test gives its result
+SCORED = ("PASS  scored ", " passed, p50 ", "wrong  ")  # the lines where a test gives its result
 WEIGHTS = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")  # a repository's name, never an option to the server
 
 
@@ -172,7 +176,7 @@ def plan(path: Path, name: str, usual: str) -> list[Variant]:
     if not base:
         raise TrialError("the model in use isn't in the registry")
     models = base + [m for m in mac if m["status"] == "candidate" and m["weights"] != usual]
-    if name == "first":
+    if name in ("first", "study"):
         return _named([Variant(m["id"], m["weights"], m["size_gb"]) for m in models])
     return _named([*(Variant(m["id"], m["weights"], m["size_gb"], think=True) for m in models),
                    Variant(base[0]["id"], usual, base[0]["size_gb"], share=TRIM_SHARE)])
@@ -274,6 +278,7 @@ class Mac:
     scored: list[str] = field(default_factory=list)  # each test's own last word, for the summary
     held_gb: float | None = None
     journal: Path | None = None
+    quiet: timedelta = LONGEST  # how long the alert about a missing model may be held back
 
     def _as_user(self) -> dict[str, Any]:
         import pwd  # noqa: PLC0415
@@ -338,7 +343,8 @@ class Mac:
         return served(port)
 
     def hold_alert(self) -> str | None:
-        return hold_alert(datetime.now(UTC))
+        now = datetime.now(UTC)
+        return hold_alert(now, now + self.quiet)
 
     def release_alert(self, held: str, *, back: bool) -> None:
         now = datetime.now(UTC)
@@ -421,6 +427,9 @@ def tests_for(python: str, variant: Variant, port: int, args: argparse.Namespace
         return [*start, f"agent_platform.evals.{name}", "--cases", str(args.cases / f"{name}-eval.yaml"), "--config", str(args.config),
                 "--prompts", str(args.prompts), "--base-url", base, "--journal", str(args.journal), *extra, *tag]
 
+    if args.model == "study":
+        return [[*start, "agent_platform.evals.study", "--cases", str(args.cases), "--prompts", str(args.prompts), "--base-url", base,
+                 "--kept", str(args.journal.parent.parent / "study")]]
     if variant.think:  # reasoning is what is in question, and the ops days are where it shows. All tests would take hours
         return [evals("ops", "--think")]
     general = [*start, "agent_platform.models.compare", "run", "--label", variant.label, "--base-url", f"{base}/v1",
@@ -472,10 +481,12 @@ def main(argv: list[str] | None = None) -> int:
         env = {**plist["EnvironmentVariables"], "PATH": "/opt/homebrew/bin:/usr/bin:/bin"}
         mac = Mac(plist["UserName"], env, plist["WorkingDirectory"], say, journal=args.journal)
         variants = plan(args.models, args.model, usual)
+        if args.model == "study":
+            mac.quiet = STUDY_LONGEST
         if mac.served(8000) != usual:
             raise TrialError("the usual model isn't answering, so this isn't the time")
         others = [v for v in variants if v.weights != usual or v.share]  # these take the usual model's place
-        slots = schedule(PLIST.parent, args.config / "news.yaml") if others else []
+        slots = schedule(PLIST.parent, args.config / "news.yaml") if others and args.model != "study" else []
         if due := clash(slots, datetime.now(UTC)):
             raise TrialError(f"not now: {due}")
         if wanted := {v.weights: v.size_gb for v in variants if v.weights != usual}:

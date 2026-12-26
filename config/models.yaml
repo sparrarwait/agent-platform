@@ -60,8 +60,8 @@ models:
     licence: Apache 2.0
     size_gb: 6.0
     weights: mlx-community/Qwen3.5-9B-MLX-4bit
-    status: tried
-    why: Tried on 25 December. 69 of 88 checks, the same as the model in use. It was better on the ops days (11 against 8), worse on the news (4 against 5). It held 15.6 GB against 6.9, and passed no ops day with thinking on.
+    status: candidate
+    why: Tried on 25 December. 69 of 88 checks, the same as the model in use. It was better on the ops days (11 against 8), worse on the news (4 against 5). It held 15.6 GB against 6.9, and passed no ops day with thinking on. Chris agreed on 26 December to try it again on the big test of ideas (B270).
     source: https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit
     checked: 2026-12-26
 
@@ -72,8 +72,8 @@ models:
     licence: Apache 2.0
     size_gb: 5.2
     weights: mlx-community/gemma-4-e4b-it-4bit
-    status: watching
-    why: Next to try. About the size of the model in use, under an open licence, and our model software supports its family. Not tested yet.
+    status: candidate
+    why: Chris agreed to a trial on 26 December (B270). About the size of the model in use, under an open licence, and our model software supports its family. Not tested yet.
     source: https://ai.google.dev/gemma/docs/core
     checked: 2026-12-26
 
@@ -96,8 +96,8 @@ models:
     licence: Apache 2.0
     size_gb: 6.8
     weights: mlx-community/gemma-4-12B-it-4bit
-    status: watching
-    why: Second to try, after Gemma 4 E4B. The largest worth trying, and memory could rule it out. Not tested yet.
+    status: candidate
+    why: Chris agreed to a trial on 26 December (B270). The largest worth trying, and memory could rule it out. Not tested yet.
     source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
     checked: 2026-12-26
 
@@ -271,6 +271,26 @@ tests:
     gap: Real ideas are longer and vaguer. Answers Chris agrees with join later (B234).
     decision: B268
     source: null
+
+  - id: study-ideas
+    name: The big test of ideas
+    from: ours
+    use: using
+    what: Studies an idea against everything the platform has, in small steps. 100 simple tests, and 50 where several facts have to be put together.
+    origin: Written for this project on 26 December 2026. The bars are Chris's, 90% of the simple ones and 60% of the complex ones.
+    gap: Claude wrote the ideas, so they may be tidier than real ones. The outside reports below have no such link.
+    decision: B270
+    source: null
+
+  - id: outside-reports
+    name: Reports of the same problem
+    from: outside
+    use: using
+    what: Finds which of ten problem reports is about the same thing as a new one, or that none is.
+    origin: A hundred reports about the email program Thunderbird, paired by the people who look after it. From GitBugs, by Avinash Patil, CC BY 4.0.
+    gap: They are faults in a program, not ideas, so they only test spotting an overlap.
+    decision: B270
+    source: https://github.com/av9ash/gitbugs
 
   - id: agentdojo
     name: AgentDojo
