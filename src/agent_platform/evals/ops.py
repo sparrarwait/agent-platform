@@ -403,6 +403,8 @@ def main(argv: list[str] | None = None) -> int:
             # The nightly log goes to Loki, where the ops agent counts lines that say "fail". A low
             # score isn't a broken job, so the log says "wrong" and the reasons go in the journal.
             why = "" if args.journal or not result.failed else ": " + "; ".join(result.failed)
+            if not args.journal and result.harness != result.failed:  # which of these the code already deals with
+                why += f" [with the harness: {'; '.join(result.harness) or 'right'}]"
             print(f"{at} {'wrong' if result.failed else 'right'} {case.id} ({result.seconds:.0f}s){why}", flush=True)
         if args.journal:
             with Journal(args.journal) as journal:

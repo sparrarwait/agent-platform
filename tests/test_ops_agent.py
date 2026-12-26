@@ -239,6 +239,26 @@ def test_thinking_stays_inside_the_window_and_claude_is_as_before(world):
     assert "chat_template_kwargs" not in claude
 
 
+def test_reasoning_that_runs_out_of_room_is_asked_once_more_without_it(world, monkeypatch):
+    def chat(body):
+        world.bodies.append(body)
+        cut = body["chat_template_kwargs"]["enable_thinking"]
+        return {"choices": [{"message": {"content": "" if cut else "All fine."}, "finish_reason": "length" if cut else "stop"}],
+                "usage": {"prompt_tokens": 1000, "completion_tokens": 100}}
+
+    monkeypatch.setattr(world, "chat", chat)
+    assert models(world).ask("local", "digest", BLOCK, "Q", NOW) == "All fine."
+    assert [b["max_tokens"] for b in world.bodies] == [1024 + 2048, 1024]
+
+
+def test_the_batch_jobs_errors_are_left_out_of_alerts_they_cant_cause(world, monkeypatch):
+    asked = []
+    monkeypatch.setattr(world, "logs", lambda q, *a: asked.append(q) or [])
+    evidence.logs_around(world, "ScrapeTargetDown", NOW, NOW)
+    evidence.logs_around(world, "DiskNearlyFull", NOW, NOW)
+    assert "filename!~" in asked[0] and "prices" in asked[0] and "filename!~" not in asked[1]
+
+
 def test_a_model_trial_is_told_to_the_model_and_only_when_there_was_one(world):
     assert evidence.trials(world, NOW) == []
     world.record("model.trial", {"state": "started"})
