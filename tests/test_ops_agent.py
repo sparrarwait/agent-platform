@@ -239,6 +239,14 @@ def test_thinking_stays_inside_the_window_and_claude_is_as_before(world):
     assert "chat_template_kwargs" not in claude
 
 
+def test_a_model_trial_is_told_to_the_model_and_only_when_there_was_one(world):
+    assert evidence.trials(world, NOW) == []
+    world.record("model.trial", {"state": "started"})
+    world.record("model.trial", {"state": "finished", "usual_model_back": False})
+    [block] = evidence.trials(world, NOW)
+    assert "stopped on purpose" in block.text and "did NOT come back" in block.text
+
+
 # --- triage ------------------------------------------------------------------------------------------------
 
 

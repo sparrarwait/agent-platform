@@ -1124,6 +1124,8 @@ B219:
     - test_model_trial.py::test_a_test_that_dies_is_named_in_the_summary
     - test_model_trial.py::test_a_trial_keeps_clear_of_what_is_scheduled
     - test_model_trial.py::test_every_timed_job_says_whether_it_needs_the_model
+    - test_model_trial.py::test_the_trial_leaves_a_note_and_the_alert_stays_quiet_a_little_longer
+    - test_ops_agent.py::test_a_model_trial_is_told_to_the_model_and_only_when_there_was_one
   review: The first trial on the Mac shows whether launchd, the download and the way back work as the tests assume.
 B225:
   state: planned

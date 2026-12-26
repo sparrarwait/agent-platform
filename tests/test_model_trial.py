@@ -97,8 +97,12 @@ class FakeMac:
         self.did.append("hold")
         return "id"
 
-    def release_alert(self, held):
+    def release_alert(self, held, *, back):
         self.did.append("release")
+        self.released_back = back
+
+    def note(self, what):
+        self.notes = [*getattr(self, "notes", []), what["state"]]
 
     def sleep(self, seconds):
         pass
@@ -124,6 +128,24 @@ def test_the_usual_model_comes_back_whatever_goes_wrong(mac, error):
     with pytest.raises(error):
         run(mac)
     assert mac.up and mac.process is None and mac.did[-2:] == ["release", "PASS"]
+
+
+def test_the_trial_leaves_a_note_and_the_alert_stays_quiet_a_little_longer(monkeypatch, tmp_path):
+    mac = FakeMac()
+    run(mac)
+    assert mac.notes == ["started", "finished"] and mac.released_back
+
+    sent = []
+    monkeypatch.setattr(mt, "_alertmanager", lambda method, path, body=None: sent.append((method, path, body)) or "id")
+    real = mt.Mac("nobody", {}, str(tmp_path), print, journal=tmp_path / "journal.db")
+    real.note({"state": "started"})
+    with mt.Journal(real.journal) as journal:
+        assert [(e.actor, e.kind) for e in journal.events(kind="model.trial")] == [(mt.ACTOR, "model.trial")]
+    real.release_alert("abc", back=True)
+    real.release_alert("abc", back=False)
+    (post, _, body), (delete, path, _) = sent
+    ends = datetime.fromisoformat(body["endsAt"]) - datetime.fromisoformat(body["startsAt"])
+    assert (post, body["id"], ends, delete, path) == ("POST", "abc", mt.SETTLE, "DELETE", "/silence/abc")
 
 
 def test_if_it_does_not_come_back_the_person_is_told():
@@ -232,7 +254,7 @@ def test_a_round_runs_each_in_turn_and_says_how_it_went(name, dies, monkeypatch,
     plist = tmp_path / "vllm.plist"
     plist.write_bytes(plistlib.dumps(PLIST | {"UserName": "p", "WorkingDirectory": str(tmp_path)}))
     monkeypatch.setattr(mt, "PLIST", plist)
-    monkeypatch.setattr(mt, "Mac", lambda *a: mac)
+    monkeypatch.setattr(mt, "Mac", lambda *a, **k: mac)
     monkeypatch.setattr(mt, "schedule", lambda daemons, config: [])
     monkeypatch.setattr(mt, "server_python", lambda path: "py")
     monkeypatch.setattr(mt.signal, "signal", lambda *a: signal.SIG_DFL)
