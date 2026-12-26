@@ -81,6 +81,12 @@ class Result:
     failed: tuple[str, ...]  # what was wrong, empty for a pass
     answer: str
     seconds: float
+    why: tuple[str, ...] = ()  # the kinds of thing that were wrong, from WHY
+
+
+# Why an answer is wrong, for the harness: each kind has a different remedy.
+NO_ROOM, BAD_FORMAT, JUDGEMENT, PATH, NO_ANSWER, CRASHED = WHY = (
+    "no room", "bad format", "wrong judgement", "wrong path", "no answer", "crashed")
 
 
 # --- the case file --------------------------------------------------------------------------------
@@ -257,10 +263,34 @@ def mark(case: Case, world: Replay, limits: context.Limits) -> list[str]:
     return wrong
 
 
+def kinds(failed: Sequence[str], calls: Sequence[dict[str, Any]], refused: str = "") -> tuple[str, ...]:
+    """What `failed` comes down to. An answer cut off for length, or a prompt too big to send, had no room;
+    one that arrived whole and couldn't be used was in the wrong shape. `refused` is what the agent wrote
+    down about a model call that gave it nothing."""
+    found = set()
+    for wrong in failed:
+        if wrong.startswith("crashed:"):
+            found.add(CRASHED)
+        elif wrong.startswith("path:"):
+            found.add(PATH)
+        elif wrong.startswith("no usable answer"):
+            ends = [c.get("finish") for c in calls]
+            if "length" in ends or "tokens is over its" in refused:
+                found.add(NO_ROOM)
+            else:
+                found.add(BAD_FORMAT if "stop" in ends else NO_ANSWER)
+        elif wrong.startswith("over ") and wrong.endswith(" words"):
+            found.add(BAD_FORMAT)
+        else:
+            found.add(JUDGEMENT)
+    return tuple(k for k in WHY if k in found)
+
+
 def run_with_calls(case: Case, route: str, backend: Backend, limits: context.Limits, budget_usd: float, prompts: Path,
                    clock: Callable[[], float] = time.monotonic) -> tuple[Result, list[dict[str, Any]]]:
     """The result, and what each model call used."""
     start, calls = clock(), []
+    world = None
     try:
         world = play(case, route, backend, limits, budget_usd, prompts)
         calls = world.recorded("ops.model_call")
@@ -269,7 +299,12 @@ def run_with_calls(case: Case, route: str, backend: Backend, limits: context.Lim
         raise
     except Exception as exc:  # noqa: BLE001 - an agent that crashes fails the case, not the run
         failed, answer = [f"crashed: {type(exc).__name__}: {exc}"], ""
-    return Result(case.id, case.sha256, tuple(failed), answer[:MOST_ANSWER], round(clock() - start, 1)), calls
+    if world is not None:  # a call that was refused is recorded even when marking it then crashed
+        calls = world.recorded("ops.model_call")
+    events = world.recorded(f"ops.{case.job}") if world is not None else []
+    refused = " ".join(str(e.get("problems") or e.get("text")) for e in events if e.get("model") is None)
+    return Result(case.id, case.sha256, tuple(failed), answer[:MOST_ANSWER], round(clock() - start, 1),
+                  kinds(failed, calls, refused)), calls
 
 
 def run_case(case: Case, route: str, backend: Backend, limits: context.Limits, budget_usd: float,
@@ -302,7 +337,8 @@ def payload(results: Sequence[Result], route: str, weights: str, prompts: Path, 
         words.update(path.name.encode() + b"\0" + path.read_bytes())
     return {"agent": agent, "route": route, "model": weights, "prompts_sha256": words.hexdigest(),
             "passed": sum(not r.failed for r in results), "total": len(results), "slipped": slips,
-            "cases": [{"id": r.id, "sha256": r.sha256, "failed": list(r.failed), "answer": r.answer,
+            "wrong_by": {k: n for k in WHY if (n := sum(k in r.why for r in results))},
+            "cases": [{"id": r.id, "sha256": r.sha256, "failed": list(r.failed), "why": list(r.why), "answer": r.answer,
                        "seconds": r.seconds} for r in results]}
 
 
@@ -367,7 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     except (CaseError, ModelGone, JournalError, OSError, KeyError, ValueError) as exc:
         print(f"{at} FAIL  not scored: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
-    print(f"{at} PASS  scored {sum(not r.failed for r in results)} of {len(results)}")
+    by = ", ".join(f"{k} {n}" for k in WHY if (n := sum(k in r.why for r in results)))
+    print(f"{at} PASS  scored {sum(not r.failed for r in results)} of {len(results)}" + (f" (wrong by: {by})" if by else ""))
     return 0
 
 

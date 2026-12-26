@@ -102,13 +102,34 @@ items:
     state: Under way
     partly: true
     what: Test newer models against today's, one at a time. Other new builds wait for this. The model's reserved memory (B53) is trimmed as part of it.
+  - id: harness-ops
+    epic: local
+    kind: improve
+    name: A harness for the ops agent
+    state: Under way
+    what: Record why each answer fails, move what code can check out of the model, and keep it the same for any model. The model scout gets its test cases here.
+  - id: model-gemma
+    epic: local
+    kind: improve
+    name: Try Gemma 4, small then medium
+    state: After the Learning first view
+    what: Gemma 4 E4B, then 12B, tested through the ops harness against the model in use.
+    needs: [harness-ops, learning-components]
+  - id: script-risk
+    epic: local
+    decisions: [B262]
+    kind: safe
+    name: Sort scripts into high and low risk
+    state: After the Gemma trials
+    what: Each script that changes something is marked high or low risk. A script not yet sorted counts as high.
+    needs: [model-gemma]
   - id: harness
     epic: local
     kind: improve
     name: Harness engineering
     state: After the trial
     what: Which areas need a harness (the checks and steps around a model), kept independent of any one model so that models are easy to swap.
-    needs: [model-trials]
+    needs: [harness-ops]
   - id: harness-tests
     epic: local
     kind: improve
@@ -134,9 +155,9 @@ items:
     epic: local
     kind: new
     name: Local command agent, reading only
-    state: After the trial
+    state: After sorting the scripts
     what: The model picks from a fixed list of tested jobs that only look, such as showing a log. Plain code checks and runs them. It never gets a terminal.
-    needs: [model-trials]
+    needs: [script-risk]
   - id: command-approve
     epic: local
     kind: new
@@ -171,7 +192,7 @@ items:
     name: The full list of concepts
     state: Agreed, after the trial and sweeps
     what: Every idea behind the platform, listed with what is covered today and what is missing.
-    needs: [model-trials, security-sweep]
+    needs: [harness-ops]
   - id: learning-components
     epic: learning
     kind: new
