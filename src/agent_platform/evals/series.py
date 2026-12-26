@@ -43,6 +43,7 @@ class Score:
     alone: tuple[int, ...]  # passed by the model alone, round by round
     harness: tuple[int, ...]  # and by what the platform does with its answer
     wrong: tuple[tuple[str, int, str], ...]  # case, rounds it failed with the harness, the last reason
+    second: tuple[tuple[str, int, str], ...] = ()  # case, rounds it passed on the second answer, which
 
     @property
     def needed(self) -> int:
@@ -71,7 +72,7 @@ def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
 
 
 def sit(job: Job, rounds: int, said: Callable[[str], None]) -> Score:
-    alone, harness, wrong = [], [], {}
+    alone, harness, wrong, second = [], [], {}, {}
     for number in range(1, rounds + 1):
         results = []
         for case in job.cases:
@@ -81,11 +82,14 @@ def sit(job: Job, rounds: int, said: Callable[[str], None]) -> Score:
         alone.append(sum(not r.failed for r in results))
         harness.append(sum(not failed for failed in after))
         for result, failed in zip(results, after, strict=True):
+            if result.second:
+                second[result.id] = (second.get(result.id, (0, ""))[0] + 1, result.second)
             if failed:
                 wrong[result.id] = (wrong.get(result.id, (0, ""))[0] + 1, "; ".join(failed))
         said(f"  {job.name} round {number}: {harness[-1]} of {len(results)}")
     return Score(job.name, len(job.cases), tuple(alone), tuple(harness),
-                 tuple((case, times, why) for case, (times, why) in wrong.items()))
+                 tuple((case, times, why) for case, (times, why) in wrong.items()),
+                 tuple((case, times, which) for case, (times, which) in second.items()))
 
 
 def report(model: str, scores: Sequence[Score], rounds: int) -> str:
@@ -94,6 +98,8 @@ def report(model: str, scores: Sequence[Score], rounds: int) -> str:
         lines.append(f"{'PASS' if s.passes else 'not yet'}  {s.name}: {', '.join(map(str, s.harness))} of {s.total} "
                      f"(needs {s.needed} every round; model alone {', '.join(map(str, s.alone))})")
         lines += [f"    {case} wrong {times} of {rounds}: {why}" for case, times, why in s.wrong]
+        lines += [f"    {case} passed {times} of {rounds} only by the second accepted answer, {which}"
+                  for case, times, which in s.second]
     return "\n".join(lines)
 
 

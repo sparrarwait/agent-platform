@@ -64,3 +64,12 @@ def test_a_right_answer_passes_and_code_reads_a_parked_item_as_not_for_now():
     parked = evals.run_case(case("trade-alone"), Model({"yes": False}, {"item": "real-money"}, {"relation": "same"}),
                             PROMPTS)
     assert parked.failed and parked.harness == ()
+
+
+def test_a_second_fair_answer_passes_and_is_marked_as_such():
+    answers = ({"yes": False}, {"item": "security-sweep"}, {"relation": "same"})
+    got = evals.run_case(case("scan-images"), Model(*answers), PROMPTS)
+    assert got.failed == () and got.second == "security-sweep"
+    first = evals.run_case(case("scan-images"), Model({"yes": False}, {"item": "patching"}, {"relation": "same"}),
+                           PROMPTS)
+    assert first.second == ""
