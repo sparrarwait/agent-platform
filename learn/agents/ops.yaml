@@ -27,6 +27,9 @@ steps:
   - name: It may stop everything
     decision: B104
     text: Only for a few alerts where money or data is at risk, and only after writing down why. For any other alert, a model that says "stop" is recorded and ignored.
+  - name: Fast spending is decided by code
+    decision: B263
+    text: If the spend alert fires and more than a dollar went in the last day, code stops the agents. No model is asked, so nothing written in a log can talk it out of it.
   - name: At seven each morning, the digest
     decision: B150
     text: Code writes the opening, which lists the alerts, the errors that kept repeating and anything that wasn't measured. The local model describes what else was unusual. The facts are kept beside its words.
