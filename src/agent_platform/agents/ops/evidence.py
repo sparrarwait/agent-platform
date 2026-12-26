@@ -44,6 +44,13 @@ LOG_FOR_ALERT = {
 }
 
 
+# Batch jobs that fetch prices and copy results. They use the platform and can't take part of it
+# down, but their errors sat beside these alerts and the local model blamed them for both (B264).
+BATCH_LOGS = ("investment-check", "paper", "practice-orders", "prices", "reporting-check", "reporting-export",
+              "reporting-facts")
+BATCH_CANT_CAUSE = frozenset({"ScrapeTargetDown", "WatchmanSilent"})
+
+
 def _percent(v: float) -> str:
     return f"{v:.0%}"
 
@@ -287,8 +294,11 @@ def unusual(found: Errors, health: Block) -> str:
 
 def logs_around(appliance: Appliance | Looked, alertname: str, began: datetime, now: datetime) -> list[Block]:
     start = max(began - timedelta(minutes=30), now - timedelta(hours=24))
-    blocks = [_log_block("Log lines mentioning errors", appliance.logs(
-        f'{{host="mac"}} {ERRORS} {NOT_OURS}', start, now, MAX_LOG_LINES + 1), now)]
+    where, title = 'host="mac"', "Log lines mentioning errors"
+    if alertname in BATCH_CANT_CAUSE:
+        where += f', filename!~"{LOGS}/({"|".join(BATCH_LOGS)})[.]log"'
+        title += ", leaving out the price and reporting jobs, which can't cause this alert"
+    blocks = [_log_block(title, appliance.logs(f"{{{where}}} {ERRORS} {NOT_OURS}", start, now, MAX_LOG_LINES + 1), now)]
     name = LOG_FOR_ALERT.get(alertname)
     if name:
         blocks.append(_log_block(f"The end of {name}", appliance.logs(

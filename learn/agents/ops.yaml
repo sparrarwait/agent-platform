@@ -27,6 +27,9 @@ steps:
   - name: It may stop everything
     decision: B104
     text: Only for a few alerts where money or data is at risk, and only after writing down why. For any other alert, a model that says "stop" is recorded and ignored.
+  - name: Code tidies what the model reads, and catches a silence
+    decision: B264
+    text: Errors from the price and reporting jobs are left out of alerts they can't cause. If the model thinks until it runs out of room, it is asked once more to answer without thinking.
   - name: Fast spending is decided by code
     decision: B263
     text: If the spend alert fires and more than a dollar went in the last day, code stops the agents. No model is asked, so nothing written in a log can talk it out of it.

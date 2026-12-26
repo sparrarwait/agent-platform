@@ -104,7 +104,26 @@ class Models:
             raise ModelRefused(str(exc)) from exc
         except ApplianceError as exc:
             raise ModelRefused(f"{model}: {exc}") from exc
+        try:
+            return self._finish(model, route, task, system, user, tokens, answer)
+        except ModelRefused:
+            if not (thinking and self._cut_off(answer) and self.turn < self.limits.agents[self.agent].max_turns):
+                raise
+        # It reasoned until the room ran out and never answered. Ask once more without the reasoning (B264).
+        self.turn += 1
+        try:
+            answer = self.appliance.chat(self._body(
+                model, route, system, user, self.limits.output_reserve_tokens[route], False))
+        except ApplianceError as exc:
+            raise ModelRefused(f"{model}: {exc}") from exc
         return self._finish(model, route, task, system, user, tokens, answer)
+
+    @staticmethod
+    def _cut_off(answer: dict[str, Any]) -> bool:
+        try:
+            return answer["choices"][0].get("finish_reason") == "length"
+        except (KeyError, IndexError, TypeError, AttributeError):
+            return False
 
     def _check_money(self, model: str, tokens: int, reserve: int, now: datetime) -> None:
         price = PRICES[model]

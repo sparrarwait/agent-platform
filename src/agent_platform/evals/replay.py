@@ -24,6 +24,7 @@ _FILENAME = re.compile(r'\{filename="[^"]*/([^"/]+)"\}')
 # room, up to what the server's window has left (local_model_max_len).
 THINKING_TOKENS, WINDOW, SPARE_TOKENS = 2048, 8192, 64
 THINKING_WAIT = 900
+_NOT_FILES = re.compile(r'filename!~"([^"]*)"')
 _MATCH, _EXCLUDE = re.compile(r'\|~ "((?:[^"\\]|\\.)*)"'), re.compile(r'!~ "((?:[^"\\]|\\.)*)"')
 
 
@@ -132,8 +133,10 @@ class Replay:
         self._asked("logs", logql)
         file, match, exclude = (p.search(logql) for p in (_FILENAME, _MATCH, _EXCLUDE))
         wanted, unwanted = (re.compile(json.loads(f'"{m[1]}"')) if m else None for m in (match, exclude))
+        left_out = _NOT_FILES.search(logql)
         found = [(at, text) for at, name, text in sorted(self.lines)
                  if start <= at <= end and (file is None or name == file[1])
+                 and not (left_out and re.fullmatch(left_out[1], f"/host/log/{name}"))
                  and (wanted is None or wanted.search(text)) and not (unwanted and unwanted.search(text))]
         return found[-limit:]
 
