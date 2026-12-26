@@ -83,6 +83,7 @@ class Result:
     seconds: float
     why: tuple[str, ...] = ()  # the kinds of thing that were wrong, from WHY
     harness: tuple[str, ...] = ()  # what is still wrong once the agent's own code has had its say
+    second: str = ""  # a pass that needed the case's second accepted answer: which one
 
 
 # Why an answer is wrong, for the harness: each kind has a different remedy.

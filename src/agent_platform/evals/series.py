@@ -20,6 +20,7 @@ from agent_platform import context
 from agent_platform.evals import analyse, ops, readers
 from agent_platform.evals.replay import LocalModel, ModelGone
 from agent_platform.identity import registry
+from agent_platform.pages import analyse as analyse_job
 
 ROUNDS = 3
 BAR = 7 / 8  # of a job's cases, with the harness, in every round: 14 of the ops agent's 16
@@ -42,6 +43,7 @@ class Score:
     alone: tuple[int, ...]  # passed by the model alone, round by round
     harness: tuple[int, ...]  # and by what the platform does with its answer
     wrong: tuple[tuple[str, int, str], ...]  # case, rounds it failed with the harness, the last reason
+    second: tuple[tuple[str, int, str], ...] = ()  # case, rounds it passed on the second answer, which
 
     @property
     def needed(self) -> int:
@@ -62,15 +64,15 @@ def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
     by_agent: dict[str, list] = {}
     for case in readers.load(config / "readers-eval.yaml"):
         by_agent.setdefault(case.agent, []).append(case)
-    system = (prompts / "roadmap" / "analyse.md").read_text()
+    asked = analyse_job.load_prompts(prompts / "roadmap")
     found.append(Job("analyse", analyse.load(config / "analyse-eval.yaml"),
-                     lambda case: analyse.run_case(case, backend, system), code_adds=True))
+                     lambda case: analyse.run_case(case, backend, asked), code_adds=True))
     return found + [Job(agent, cases, lambda case: readers.run_case(case, backend, made))
                     for agent, cases in by_agent.items()]
 
 
 def sit(job: Job, rounds: int, said: Callable[[str], None]) -> Score:
-    alone, harness, wrong = [], [], {}
+    alone, harness, wrong, second = [], [], {}, {}
     for number in range(1, rounds + 1):
         results = []
         for case in job.cases:
@@ -80,11 +82,14 @@ def sit(job: Job, rounds: int, said: Callable[[str], None]) -> Score:
         alone.append(sum(not r.failed for r in results))
         harness.append(sum(not failed for failed in after))
         for result, failed in zip(results, after, strict=True):
+            if result.second:
+                second[result.id] = (second.get(result.id, (0, ""))[0] + 1, result.second)
             if failed:
                 wrong[result.id] = (wrong.get(result.id, (0, ""))[0] + 1, "; ".join(failed))
         said(f"  {job.name} round {number}: {harness[-1]} of {len(results)}")
     return Score(job.name, len(job.cases), tuple(alone), tuple(harness),
-                 tuple((case, times, why) for case, (times, why) in wrong.items()))
+                 tuple((case, times, why) for case, (times, why) in wrong.items()),
+                 tuple((case, times, which) for case, (times, which) in second.items()))
 
 
 def report(model: str, scores: Sequence[Score], rounds: int) -> str:
@@ -93,6 +98,8 @@ def report(model: str, scores: Sequence[Score], rounds: int) -> str:
         lines.append(f"{'PASS' if s.passes else 'not yet'}  {s.name}: {', '.join(map(str, s.harness))} of {s.total} "
                      f"(needs {s.needed} every round; model alone {', '.join(map(str, s.alone))})")
         lines += [f"    {case} wrong {times} of {rounds}: {why}" for case, times, why in s.wrong]
+        lines += [f"    {case} passed {times} of {rounds} only by the second accepted answer, {which}"
+                  for case, times, which in s.second]
     return "\n".join(lines)
 
 

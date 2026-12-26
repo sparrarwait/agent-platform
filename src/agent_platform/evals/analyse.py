@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -25,6 +25,7 @@ class Case:
     item: str
     items: tuple[dict[str, Any], ...]
     sha256: str
+    or_item: str = ""  # a second item that is just as fair an answer
 
 
 def load(path: Path) -> list[Case]:
@@ -34,7 +35,8 @@ def load(path: Path) -> list[Case]:
     items, known = tuple(data["items"]), {i["id"] for i in data["items"]}
     cases = []
     for raw in data["cases"]:
-        if set(raw) != {"id", "idea", "verdict", "item"} or raw["verdict"] not in analyse.VERDICTS \
+        if set(raw) - {"or_item"} != {"id", "idea", "verdict", "item"} or raw["verdict"] not in analyse.VERDICTS \
+                or ("or_item" in raw and (raw["or_item"] not in known or not raw["item"])) \
                 or (raw["item"] in known) != (raw["verdict"] in analyse.NAMES_AN_ITEM):
             raise ops.CaseError(f"a case needs id, idea, verdict and a matching item: {str(raw)[:80]}")
         sha = hashlib.sha256(json.dumps([raw, list(items)], sort_keys=True).encode()).hexdigest()
@@ -44,27 +46,29 @@ def load(path: Path) -> list[Case]:
     return cases
 
 
-def mark(case: Case, said: str, *, harness: bool = False) -> list[str]:
+def mark(case: Case, got: analyse.Analysis, *, harness: bool = False) -> list[str]:
     """What is wrong with the model's choice, or with `harness` with what code then makes of it."""
-    got, problem = analyse.read(said, case.items)
-    if got is None:
-        return [f"no usable answer: {problem}"]
     if harness:
         got = analyse.settle(got, case.items)
-    if (got.verdict, got.item) == (case.verdict, case.item):
+    if got.verdict == case.verdict and got.item in (case.item, case.or_item or case.item):
         return []
     return [f"said {got.verdict} {got.item}".strip() + f", wanted {case.verdict} {case.item}".rstrip()]
 
 
-def run_case(case: Case, backend: Backend, system: str, clock: Callable[[], float] = time.monotonic) -> ops.Result:
-    start, said = clock(), ""
+def run_case(case: Case, backend: Backend, prompts: Mapping[str, str],
+             clock: Callable[[], float] = time.monotonic) -> ops.Result:
+    start, said, second = clock(), [], ""
     try:
-        answer = backend.chat(analyse.body(system, analyse.question(case.idea, case.items)))
-        said = str(answer["choices"][0]["message"]["content"] or "")
-        failed, after = mark(case, said), mark(case, said, harness=True)
+        got = analyse.analyse(backend.chat, prompts, case.idea, case.items, said)
+        failed, after = mark(case, got), mark(case, got, harness=True)
+        if not after and case.or_item and got.item == case.or_item:
+            second = case.or_item
     except ModelGone:
         raise
     except Exception as exc:  # noqa: BLE001 - a strange answer fails the case, not the run
-        failed = after = [f"crashed: {type(exc).__name__}: {exc}"]
-    return ops.Result(case.id, case.sha256, tuple(failed), said[-ops.MOST_ANSWER:], round(clock() - start, 1),
-                      harness=tuple(after))
+        failed = after = [f"crashed: {type(exc).__name__}: {exc}"
+                          if not isinstance(exc, analyse.Unusable) else str(exc)]
+    if after:  # which question went wrong
+        after = [f"{after[0]} [{', '.join(said)}]"]
+    return ops.Result(case.id, case.sha256, tuple(failed), "; ".join(said)[:ops.MOST_ANSWER],
+                      round(clock() - start, 1), harness=tuple(after), second=second)
