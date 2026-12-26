@@ -29,6 +29,7 @@ from typing import Any
 
 import yaml
 
+from agent_platform.evals import steps
 from agent_platform.evals.ops import CaseError
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone
 from agent_platform.pages import study
@@ -119,7 +120,7 @@ def sit(case: Case, chat: Callable[[dict[str, Any]], dict[str, Any]], prompts: M
             said = study.ask(chat, OUTSIDE, f"The ten reports:\n{lines}\n\nThe new report:\n{case.idea}",
                              lambda a: _report(a["report"], [e["id"] for e in case.entries]))
         except study.Unusable:
-            return {"wrong": ["no usable answer"], "unsure": True, "steps": []}
+            return {"wrong": ["no usable answer"], "unsure": True, "steps": []}  # what it said is kept with the result
         right = said == case.want["match"]
         return {"wrong": [] if right else [f"said {said or 'none'}, wanted {case.want['match'] or 'none'}"], "unsure": False, "steps": []}
     got = study.study(chat, prompts, case.idea, case.entries, rules)
@@ -143,7 +144,14 @@ def fingerprint(case: Case, prompts: Mapping[str, str], rules: Mapping[str, str]
 
 
 def run(cases: Sequence[Case], backend: Backend, prompts: Mapping[str, str], rules: Mapping[str, str], kept: Path,
-        say: Callable[[str], None], clock: Callable[[], float] = time.monotonic) -> dict[str, dict[str, Any]]:
+        say: Callable[[str], None]) -> dict[str, dict[str, Any]]:
+    return keep_going([(c.id, fingerprint(c, prompts, rules), lambda chat, c=c: sit(c, chat, prompts, rules)) for c in cases],
+                      backend, kept, say)
+
+
+def keep_going(tasks: Sequence[tuple[str, str, Callable[..., dict[str, Any]]]], backend: Backend, kept: Path,
+               say: Callable[[str], None], clock: Callable[[], float] = time.monotonic) -> dict[str, dict[str, Any]]:
+    """Do each task, by its id and the fingerprint of what it asks, unless its answer is in the file already."""
     done: dict[tuple[str, str], dict[str, Any]] = {}
     for line in kept.read_text().splitlines() if kept.exists() else []:
         try:
@@ -153,9 +161,8 @@ def run(cases: Sequence[Case], backend: Backend, prompts: Mapping[str, str], rul
             continue
     results = {}
     with kept.open("a") as out:
-        for n, case in enumerate(cases, 1):
-            key = case.id, fingerprint(case, prompts, rules)
-            if key not in done:
+        for n, (name, of, task) in enumerate(tasks, 1):
+            if (name, of) not in done:
                 start, replies = clock(), []
 
                 def chat(body: dict[str, Any], replies: list = replies) -> dict[str, Any]:
@@ -163,13 +170,13 @@ def run(cases: Sequence[Case], backend: Backend, prompts: Mapping[str, str], rul
                     replies.append(answer["choices"][0]["message"]["content"])
                     return answer
 
-                got = sit(case, chat, prompts, rules)
-                done[key] = {"id": key[0], "of": key[1], **got, "seconds": round(clock() - start, 1), "replies": replies}
-                out.write(json.dumps(done[key], ensure_ascii=False) + "\n")
+                got = task(chat)
+                done[name, of] = {"id": name, "of": of, **got, "seconds": round(clock() - start, 1), "replies": replies}
+                out.write(json.dumps(done[name, of], ensure_ascii=False) + "\n")
                 out.flush()
-            results[case.id] = done[key]
+            results[name] = done[name, of]
             if n % 25 == 0:
-                say(f"  {n} of {len(cases)} done")
+                say(f"  {n} of {len(tasks)} done")
     return results
 
 
@@ -194,6 +201,8 @@ def report(model: str, cases: Sequence[Case], results: Mapping[str, Mapping[str,
     if detail:
         lines += [f"wrong  {c.id}: {'; '.join(results[c.id]['wrong'])} [{' | '.join(results[c.id]['steps'])}]"
                   for c in cases if c.set != "outside" and not c.held_back and results[c.id]["wrong"]]
+        lines += [f"wrong  {c.id}: no usable answer: {' '.join(str(results[c.id]['replies'][-1]).split())[-100:]}"
+                  for c in cases if c.set == "outside" and results[c.id]["unsure"] and results[c.id].get("replies")]
     return lines
 
 
@@ -204,6 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--kept", type=Path, required=True, help="a folder for the answers")
     parser.add_argument("--set", action="append", choices=SETS, help="only this set; may be given more than once")
+    parser.add_argument("--steps", action="store_true", help="each step by itself, in every wording there is")
     parser.add_argument("--first", type=int, help="only this many of each set, for a quick look")
     args = parser.parse_args(argv)
 
@@ -215,11 +225,17 @@ def main(argv: list[str] | None = None) -> int:
         every = [*ours, *load_outside(args.cases / "outside-eval.yaml")]
         cases = [c for name in args.set or SETS for c in [c for c in every if c.set == name][:args.first]]
         prompts = study.load_prompts(args.prompts / "study")
+        plan = steps.tasks(ours, args.prompts / "study", rules, args.first) if args.steps else []
         backend = LocalModel(args.base_url, timeout=900)
         model = backend.weights()
         args.kept.mkdir(parents=True, exist_ok=True)
-        say(f"{model}: {len(cases)} tests. Stopping is safe: the next run goes on from there.")
-        results = run(cases, backend, prompts, rules, args.kept / f"{model.replace('/', '--')}.jsonl", say)
+        kept = args.kept / f"{model.replace('/', '--')}.jsonl"
+        say(f"{model}: {len(plan or cases)} tests. Stopping is safe: the next run goes on from there.")
+        if args.steps:
+            results = keep_going([(t.id, t.of, t.do) for t in plan], backend, kept, say)
+            say("\n".join(["", *steps.report(model, plan, results)]))
+            return 0
+        results = run(cases, backend, prompts, rules, kept, say)
     except (CaseError, ModelGone, OSError, KeyError, ValueError) as exc:
         print(f"FAIL  not scored: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

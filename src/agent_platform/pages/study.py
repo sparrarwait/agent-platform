@@ -3,7 +3,7 @@
 `analyse.py` sees only the roadmap, so it can't know about an agent or a part that was never on it.
 Here the model is shown the rules, the roadmap and what is running, and is asked in turn:
 
-    rule     does the idea break one of our rules?
+    rule     does the idea ask for something our rules never allow?
     find     which entries have most to do with it? Once for each shelf
     compare  how does each of those compare with the idea, and what is missing? One entry at a time
     choose   widen one of them, build something new, or is it all there already?
@@ -26,6 +26,7 @@ from agent_platform.pages.analyse import NO_ITEM, Chat, body
 
 QUESTIONS = ("rule", "find", "compare", "choose", "check")
 VERDICTS = ("have", "widen", "add", "against", "unsure")
+RELATIONS = ("same", "part", "helps", "different")
 SHELVES = {"roadmap": "On the roadmap", "running": "Running now"}
 MOST_FOUND = 3  # from one shelf
 MOST_MISSING = 200  # characters
@@ -35,7 +36,7 @@ OBJECT = re.compile(r"\{[^{}]*\}")
 
 
 class Unusable(Exception):
-    """The model gave nothing code can use."""
+    """The model gave nothing code can use. Its words are the end of what it said."""
 
 
 @dataclass
@@ -60,13 +61,21 @@ def last_object(answer: dict[str, Any]) -> dict[str, Any]:
 
 def ask(chat: Chat, system: str, user: str, read: Callable[[dict[str, Any]], Any]) -> Any:
     """One question. An answer that can't be used is asked for once more without the reasoning (B264)."""
+    answer: dict[str, Any] = {}
     for think in (True, False):
         answer = chat(body(system, user, think))
         try:
             return read(last_object(answer))
         except (ValueError, KeyError, TypeError, IndexError, AttributeError):
             continue
-    raise Unusable
+    raise Unusable(ending(answer))
+
+
+def ending(answer: dict[str, Any], most: int = 100) -> str:
+    try:
+        return " ".join(str(answer["choices"][0]["message"]["content"] or "").split())[-most:]
+    except (KeyError, IndexError, TypeError):
+        return ""
 
 
 def _line(entry: Entry) -> str:
@@ -92,9 +101,36 @@ def _few(value: Any, known: Sequence[str]) -> list[str]:
     return found[:MOST_FOUND]
 
 
+def about(idea: str) -> str:
+    return f"The idea:\n{idea}"
+
+
+def ask_rule(chat: Chat, system: str, idea: str, rules: Mapping[str, str]) -> str:
+    listed = "\n".join(f"- {name}: {says}" for name, says in rules.items())
+    return ask(chat, system, f"What must never happen:\n{listed}\n\n{about(idea)}", lambda a: _id_or_none(a["rule"], list(rules)))
+
+
+def ask_find(chat: Chat, system: str, idea: str, entries: Sequence[Entry]) -> list[str]:
+    """The closest few from each shelf."""
+    found: list[str] = []
+    for shelf, title in SHELVES.items():
+        there = [e for e in entries if e["shelf"] == shelf]
+        if there:
+            lines, known = "\n".join(map(_line, there)), [e["id"] for e in there]
+            found += ask(chat, system, f"{title}:\n{lines}\n\n{about(idea)}", lambda a, known=known: _few(a["entries"], known))
+    return found
+
+
+def ask_compare(chat: Chat, system: str, idea: str, entry: Entry) -> tuple[str, str]:
+    """How one entry compares with the idea, and what it lacks."""
+    relation, lacks = ask(chat, system, f"The entry:\n{_line(entry)}\n\n{about(idea)}",
+                          lambda a: (_one_of(a["relation"], RELATIONS), str(a.get("missing") or "")))
+    return relation, " ".join(lacks.split())[:MOST_MISSING]
+
+
 def _claim(study: Study, held: Mapping[str, Entry], rules: Mapping[str, str]) -> str:
     if study.verdict == "against":
-        return f"The idea must not be done, because it breaks this rule: {rules[study.rule]}"
+        return f"The idea must not be done, because if it were done, this would happen, which is never allowed: {rules[study.rule]}"
     facts = "\n".join(_line(held[i]) for i, r in study.related.items() if r != "different") or "- nothing close was found"
     said = {"have": "Nothing needs building, because we already have it"
             + (f" in {held[study.on]['name']}." if study.on else " in these entries together."),
@@ -105,41 +141,34 @@ def _claim(study: Study, held: Mapping[str, Entry], rules: Mapping[str, str]) ->
 
 def study(chat: Chat, prompts: Mapping[str, str], idea: str, entries: Sequence[Entry], rules: Mapping[str, str]) -> Study:
     got, held = Study(), {e["id"]: e for e in entries}
-    about = f"The idea:\n{idea}"
+
+    def sound() -> bool:
+        said = ask(chat, prompts["check"], f"{about(idea)}\n\nThe judgement:\n{_claim(got, held, rules)}",
+                   lambda a: _one_of(a["sound"], (True, False)))
+        got.steps.append(f"check {got.verdict}: {'sound' if said else 'not sound'}")
+        return said
+
     try:
-        _study(chat, prompts, about, held, rules, got)
-        sound = ask(chat, prompts["check"], f"{about}\n\nThe judgement:\n{_claim(got, held, rules)}",
-                    lambda a: _one_of(a["sound"], (True, False)))
-    except Unusable:
-        got.steps.append("no usable answer")
-        got.verdict = "unsure"
-        return got
-    got.steps.append(f"check {got.verdict}: {'sound' if sound else 'not sound'}")
-    if not sound:
+        got.rule = ask_rule(chat, prompts["rule"], idea, rules)
+        got.steps.append(f"rule {got.rule or 'none'}")
+        if got.rule:
+            got.verdict = "against"
+            if sound():
+                return got
+            got.rule = ""  # a false alarm, so the idea is studied like any other
+        _study(chat, prompts, idea, held, got)
+        if not sound():
+            got.verdict = "unsure"
+    except Unusable as exc:
+        got.steps.append(f"no usable answer: {exc}")
         got.verdict = "unsure"
     return got
 
 
-def _study(chat: Chat, prompts: Mapping[str, str], about: str, held: Mapping[str, Entry], rules: Mapping[str, str],
-           got: Study) -> None:
-    listed = "\n".join(f"- {name}: {says}" for name, says in rules.items())
-    got.rule = ask(chat, prompts["rule"], f"The rules:\n{listed}\n\n{about}", lambda a: _id_or_none(a["rule"], list(rules)))
-    got.steps.append(f"rule {got.rule or 'none'}")
-    if got.rule:
-        got.verdict = "against"
-        return
-
-    found: list[str] = []
-    for shelf, title in SHELVES.items():
-        there = {i: e for i, e in held.items() if e["shelf"] == shelf}
-        if there:
-            lines = "\n".join(map(_line, there.values()))
-            found += ask(chat, prompts["find"], f"{title}:\n{lines}\n\n{about}", lambda a, k=there: _few(a["entries"], list(k)))
+def _study(chat: Chat, prompts: Mapping[str, str], idea: str, held: Mapping[str, Entry], got: Study) -> None:
     missing: dict[str, str] = {}
-    for name in found:
-        relation, lacks = ask(chat, prompts["compare"], f"The entry:\n{_line(held[name])}\n\n{about}",
-                              lambda a: (_one_of(a["relation"], ("same", "part", "helps", "different")), str(a.get("missing") or "")))
-        got.related[name], missing[name] = relation, " ".join(lacks.split())[:MOST_MISSING]
+    for name in ask_find(chat, prompts["find"], idea, list(held.values())):
+        got.related[name], missing[name] = ask_compare(chat, prompts["compare"], idea, held[name])
     got.steps.append("found " + (", ".join(f"{n}={r}" for n, r in got.related.items()) or "nothing"))
 
     same = [n for n, r in got.related.items() if r == "same" and held[n]["state"] != "parked"]
@@ -150,7 +179,7 @@ def _study(chat: Chat, prompts: Mapping[str, str], about: str, held: Mapping[str
         got.verdict = "add"
     else:
         lines = "\n".join(f"{_line(held[n])} It does not do: {missing[n] or 'not said'}" for n in close)
-        best = ask(chat, prompts["choose"], f"The entries:\n{lines}\n\n{about}", lambda a: _one_of(a["best"], (*close, "together", "new")))
+        best = ask(chat, prompts["choose"], f"The entries:\n{lines}\n\n{about(idea)}", lambda a: _one_of(a["best"], (*close, "together", "new")))
         got.steps.append(f"choose {best}")
         if best in held:
             got.verdict, got.on, got.missing = "widen", best, missing[best]

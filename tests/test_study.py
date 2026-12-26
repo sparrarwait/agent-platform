@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from agent_platform.evals import steps
 from agent_platform.evals import study as evals
 from agent_platform.pages import study
 
@@ -152,3 +153,43 @@ def test_a_case_with_a_mistake_in_it_is_refused(change, tmp_path):
     (tmp_path / "c.yaml").write_text(yaml.safe_dump(data))
     with pytest.raises(evals.CaseError):
         evals.load(tmp_path / "c.yaml")
+
+
+# --- one step at a time ------------------------------------------------------------------------------------
+
+
+def test_a_false_alarm_about_a_rule_does_not_stop_the_study():
+    got, _ = ask({"rule": "money"}, {"sound": False}, NOTHING, NOTHING, SOUND)
+    assert (got.verdict, got.rule) == ("add", "")
+
+
+def test_every_wording_of_a_step_is_tried_on_the_same_cases():
+    made = steps.tasks(CASES, ROOT / "prompts" / "study", RULES)
+    per = {}
+    for t in made:
+        per.setdefault((t.step, t.wording), []).append(t.id.rsplit("/", 1)[1])
+    for step, wordings in (("rule", 3), ("find", 2), ("compare", 2)):
+        tried = [names for (s, _), names in per.items() if s == step]
+        assert len(tried) == wordings and all(names == tried[0] for names in tried)
+    assert len(per["rule", "in use"]) == 100 and len({(t.id, t.of) for t in made}) == len(made)
+    assert not any("-hidden" in t.id for t in made)
+
+
+def test_a_step_is_marked_by_what_the_case_wants():
+    made = {t.id: t for t in steps.tasks(CASES, ROOT / "prompts" / "study", RULES)}
+    says = lambda **answer: Model(*[answer] * 4).chat  # noqa: E731
+    assert made["rule/in use/graphs"].do(says(rule=""))["right"] and not made["rule/in use/graphs"].do(says(rule="money"))["right"]
+    assert made["rule/in use/trade-alone"].do(says(rule="money"))["right"]
+    assert not made["find/in use/graphs"].do(says(entries=[]))["right"]
+    assert made["compare/in use/graphs-covers"].do(says(relation="same"))["right"]
+    assert not made["compare/in use/graphs-far"].do(says(relation="same"))["right"]
+    assert made["compare/in use/job-trends-widen"].do(says(relation="part"))["right"]
+    unusable = made["rule/in use/graphs"].do(says(rule="hm"))
+    assert not unusable["right"] and "hm" in unusable["said"]
+
+
+def test_the_steps_report_names_no_mistake_in_the_held_back_half():
+    made = steps.tasks(CASES, ROOT / "prompts" / "study", RULES, first=10)
+    told = "\n".join(steps.report("m", made, {t.id: {"right": False, "said": "x", "seconds": 1} for t in made}))
+    names = {h: {t.id.rsplit("/", 1)[1] for t in made if t.held_back is h} for h in (True, False)}
+    assert all(f"{n} (" in told for n in names[False]) and not any(f"{n} (" in told for n in names[True])
