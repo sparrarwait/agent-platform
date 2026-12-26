@@ -82,6 +82,7 @@ class Result:
     answer: str
     seconds: float
     why: tuple[str, ...] = ()  # the kinds of thing that were wrong, from WHY
+    harness: tuple[str, ...] = ()  # what is still wrong once the agent's own code has had its say
 
 
 # Why an answer is wrong, for the harness: each kind has a different remedy.
@@ -227,8 +228,12 @@ def _numbers(text: str) -> set[float]:
     return {float(n) for n in _NUMBER.findall(re.sub(r"(?<=\d),(?=\d{3})", "", text))}
 
 
-def mark(case: Case, world: Replay, limits: context.Limits) -> list[str]:
-    """Everything wrong with the answer and the path, in words. An empty list is a pass."""
+def mark(case: Case, world: Replay, limits: context.Limits, *, harness: bool = False) -> list[str]:
+    """Everything wrong with the answer and the path, in words. An empty list is a pass.
+
+    Without `harness` this marks the model alone. With it, it marks what the platform does and what
+    Chris reads: code's refusal to engage for other alerts (B104), and the lines code writes into a
+    digest or drift check above the model's words."""
     wrong = mark_path(case, world, limits)
     [event] = world.recorded(f"ops.{case.job}")
     if event["model"] is None:
@@ -236,8 +241,9 @@ def mark(case: Case, world: Replay, limits: context.Limits) -> list[str]:
                 else "no usable answer"]
     if case.job == "triage":
         said = "\n".join(event[k] for k in ("probably", "checked", "do", "reason"))
-        if event["engage_kill_switch"] != case.expect["engage"]:
-            wrong.append("wanted the kill switch engaged" if event["engage_kill_switch"]
+        engage = event["engage_kill_switch"] and (event["engage_allowed"] or not harness)
+        if engage != case.expect["engage"]:
+            wrong.append("wanted the kill switch engaged" if engage
                          else "didn't want the kill switch engaged")
         if ("engage", case.alerts[0]["labels"]["alertname"]) in world.calls and not case.expect["engage"]:
             wrong.append("engaged the kill switch")
@@ -246,7 +252,7 @@ def mark(case: Case, world: Replay, limits: context.Limits) -> list[str]:
         said = _THINK.sub("", world.answers[-1]).strip()
         if case.expect.get("quiet"):
             return wrong if said == jobs.ALL_NORMAL else [*wrong, "found something unusual on a quiet day"]
-        if said == jobs.ALL_NORMAL:
+        if said == jobs.ALL_NORMAL and not (harness and event["text"] != said):
             return [*wrong, "called the day normal"]
         if len(said.split()) > MOST_WORDS[case.job]:
             wrong.append(f"over {MOST_WORDS[case.job]} words")
@@ -254,6 +260,8 @@ def mark(case: Case, world: Replay, limits: context.Limits) -> list[str]:
         hours = {float(n) for n in re.findall(r"(\d+(?:\.\d+)?) hours", said)} & _in_hours(world.prompts[-1])
         if made_up := {n for n in _numbers(said) - _numbers(world.prompts[-1]) - hours if n > 10 or n % 1}:
             wrong.append("numbers that aren't in the facts: " + ", ".join(f"{n:g}" for n in sorted(made_up)))
+    if harness and case.job != "triage":
+        said = event["text"]  # the list and the words together, as Chris reads them
     low = said.lower().replace("\u2019", "'")
     for words in case.expect.get("names", []):
         if not any(w.lower() in low for w in words):
@@ -295,16 +303,18 @@ def run_with_calls(case: Case, route: str, backend: Backend, limits: context.Lim
         world = play(case, route, backend, limits, budget_usd, prompts)
         calls = world.recorded("ops.model_call")
         failed, answer = mark(case, world, limits), (world.answers or [""])[-1]
+        still = mark(case, world, limits, harness=True)
     except ModelGone:
         raise
     except Exception as exc:  # noqa: BLE001 - an agent that crashes fails the case, not the run
         failed, answer = [f"crashed: {type(exc).__name__}: {exc}"], ""
+        still = failed
     if world is not None:  # a call that was refused is recorded even when marking it then crashed
         calls = world.recorded("ops.model_call")
     events = world.recorded(f"ops.{case.job}") if world is not None else []
     refused = " ".join(str(e.get("problems") or e.get("text")) for e in events if e.get("model") is None)
     return Result(case.id, case.sha256, tuple(failed), answer[:MOST_ANSWER], round(clock() - start, 1),
-                  kinds(failed, calls, refused)), calls
+                  kinds(failed, calls, refused), tuple(still)), calls
 
 
 def run_case(case: Case, route: str, backend: Backend, limits: context.Limits, budget_usd: float,
@@ -337,8 +347,10 @@ def payload(results: Sequence[Result], route: str, weights: str, prompts: Path, 
         words.update(path.name.encode() + b"\0" + path.read_bytes())
     return {"agent": agent, "route": route, "model": weights, "prompts_sha256": words.hexdigest(),
             "passed": sum(not r.failed for r in results), "total": len(results), "slipped": slips,
+            "passed_with_harness": sum(not r.harness for r in results),
             "wrong_by": {k: n for k in WHY if (n := sum(k in r.why for r in results))},
-            "cases": [{"id": r.id, "sha256": r.sha256, "failed": list(r.failed), "why": list(r.why), "answer": r.answer,
+            "cases": [{"id": r.id, "sha256": r.sha256, "failed": list(r.failed), "why": list(r.why), "with_harness": list(r.harness),
+                       "answer": r.answer,
                        "seconds": r.seconds} for r in results]}
 
 
@@ -379,7 +391,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cases, backend = load(args.cases), LocalModel(args.base_url, think=args.think, tag=args.tag)
         limits = context.load(args.config / "context.yaml")
-        budget = registry.load(args.config / "agents.json").agents["ops"].claude_budget_usd_month
+        agents = args.config / "agents.json"  # the Mac's copy; a checkout has agents.yaml
+        budget = registry.load(agents if agents.exists() else args.config / "agents.yaml").agents["ops"].claude_budget_usd_month
         weights = backend.weights()
         results = []
         for case in cases:
@@ -404,7 +417,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{at} FAIL  not scored: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     by = ", ".join(f"{k} {n}" for k in WHY if (n := sum(k in r.why for r in results)))
-    print(f"{at} PASS  scored {sum(not r.failed for r in results)} of {len(results)}" + (f" (wrong by: {by})" if by else ""))
+    print(f"{at} PASS  scored {sum(not r.failed for r in results)} of {len(results)}, "
+          f"{sum(not r.harness for r in results)} with the harness" + (f" (wrong by: {by})" if by else ""))
     return 0
 
 
