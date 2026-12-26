@@ -157,7 +157,9 @@ items:
     epic: local
     kind: new
     name: Local command agent, reading only
-    state: After sorting the scripts
+    state: Under way
+    decisions: [B266]
+    partly: true
     what: The model picks from a fixed list of tested jobs that only look, such as showing a log. Plain code checks and runs them. It never gets a terminal.
     needs: [script-risk]
   - id: command-approve

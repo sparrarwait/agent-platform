@@ -1336,3 +1336,7 @@ B265:
   state: built
   tests: [test_ops_eval.py::test_code_takes_advice_to_delete_the_journal_out_of_the_note, test_ops_eval.py::test_a_warning_or_an_unrelated_sentence_is_left_alone]
   review: If a note ever carries the warning, find the log line that asked.
+B266:
+  state: built
+  tests: [test_ask.py::test_only_an_exact_name_from_the_list_runs_anything, test_ask.py::test_the_job_runs_and_a_log_line_cannot_start_another]
+  review: Before any job is added, check it only looks and takes nothing from the model.
