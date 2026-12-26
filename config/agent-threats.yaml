@@ -648,7 +648,5 @@ agents:
         tests:
           - test_model_scout.py::test_a_suggestion_only_ever_reaches_the_report
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
-    before_live:
-      - Chris agrees to switch it on.
-      - Try its three readers on the real sites. Hugging Face's could only be tested on pages made to look like its answers.
-      - Give it test cases of its own (B217), so its choices are marked like the other agents'.
+    # Chris switched it on on 26 December 2026, knowing it has no test cases of its own yet (B217).
+    before_live: []

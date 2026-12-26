@@ -114,8 +114,8 @@ def test_it_can_read_two_sites_and_write_its_own_journal_and_nothing_more(world)
     assert {b["model"] for b in world.bodies} == {"local"}
 
 
-def test_it_is_switched_off_until_chris_agrees():
-    assert not ME.live and yaml.safe_load((ROOT / "config/agent-threats.yaml").read_text())["agents"]["model-scout"]["before_live"]
+def test_it_is_on_as_chris_agreed_and_still_has_no_claude_budget():
+    assert ME.live and ME.claude_budget_usd_month == 0
 
 
 def test_a_suggestion_only_ever_reaches_the_report(world):
