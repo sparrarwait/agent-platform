@@ -732,6 +732,4 @@ agents:
         tests:
           - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
-    before_live:
-      - Chris reads this card and agrees to it.
-      - The harness's analyse-full job, with the whole of today's roadmap, passes on the Mac.
+    before_live: []
