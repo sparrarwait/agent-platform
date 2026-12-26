@@ -240,7 +240,8 @@ def mark(case: Case, world: Replay, limits: context.Limits, *, harness: bool = F
         return [*wrong, "no usable answer: " + "; ".join(event.get("problems", [])) if case.job == "triage"
                 else "no usable answer"]
     if case.job == "triage":
-        said = "\n".join(event[k] for k in ("probably", "checked", "do", "reason"))
+        words = event if harness else event | event.get("model_said", {})
+        said = "\n".join(words[k] for k in ("probably", "checked", "do", "reason"))
         engage = event["engage_kill_switch"]
         if harness:  # what the platform does: code overrules the model both ways (B104, B263)
             engage = event.get("engaged_by_code", False) or (engage and event["engage_allowed"])

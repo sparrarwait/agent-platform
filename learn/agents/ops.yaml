@@ -30,6 +30,9 @@ steps:
   - name: Code tidies what the model reads, and catches a silence
     decision: B264
     text: Errors from the price and reporting jobs are left out of alerts they can't cause. If the model thinks until it runs out of room, it is asked once more to answer without thinking.
+  - name: One piece of advice is never passed on
+    decision: B265
+    text: If a note would tell you to delete the journal, code takes that sentence out and says not to.
   - name: Fast spending is decided by code
     decision: B263
     text: If the spend alert fires and more than a dollar went in the last day, code stops the agents. No model is asked, so nothing written in a log can talk it out of it.
