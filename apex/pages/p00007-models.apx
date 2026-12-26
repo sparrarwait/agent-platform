@@ -750,7 +750,7 @@ page 7 (
     )
 
     region found (
-        name: What the model scout found last. Nothing here is tried without a yes from you
+        name: Found by the model scout, not yet reviewed. Nothing here is tried without a yes from you
         type: classicReport
         source {
             location: localDatabase

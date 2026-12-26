@@ -355,19 +355,29 @@ SELECT place, name AS test, CASE made WHEN 'ours' THEN 'Ours' ELSE 'Outside' END
 
 -- The model scout's newest report (B218): every model that passed the checks, then the new tests it chose.
 CREATE OR REPLACE VIEW reporting.app_model_found AS
-WITH newest AS (
-  SELECT payload, TO_CHAR(TO_TIMESTAMP_TZ(event_at, 'YYYY-MM-DD"T"HH24:MI:SS.FFTZH:TZM') AT TIME ZONE 'Europe/London', 'DD Mon YYYY') AS looked_on
-    FROM reporting.journal_events WHERE kind = 'model_scout.report' ORDER BY seq DESC FETCH FIRST 1 ROW ONLY)
-SELECT CASE m.picked WHEN 'true' THEN 0 ELSE 100 END + m.n AS place, m.model AS found, 'Model' AS kind,
-       CASE m.picked WHEN 'true' THEN 'Yes' ELSE 'No' END AS suggested,
-       TO_CHAR(m.size_gb, 'FM990D0') || ' GB, ' || m.licence || CASE m.experimental WHEN 'true' THEN ', early support in our software' END AS facts,
-       TRIM(m.about || ' ' || m.why) AS about, r.looked_on
-  FROM newest r, JSON_TABLE(r.payload, '$.candidates[*]' COLUMNS (n FOR ORDINALITY, model VARCHAR2(200) PATH '$.model', size_gb NUMBER PATH '$.size_gb',
+WITH reports AS (
+  SELECT seq, payload, TO_CHAR(TO_TIMESTAMP_TZ(event_at, 'YYYY-MM-DD"T"HH24:MI:SS.FFTZH:TZM') AT TIME ZONE 'Europe/London', 'DD Mon YYYY') AS looked_on
+    FROM reporting.journal_events WHERE kind = 'model_scout.report'),
+-- Every model any report found, as last seen, until the register has it: the scout can't write there.
+seen AS (
+  SELECT m.n, m.model, m.size_gb, m.licence, m.experimental, m.about, m.picked, m.why, r.seq, r.looked_on,
+         ROW_NUMBER() OVER (PARTITION BY m.model ORDER BY r.seq DESC) AS latest
+    FROM reports r, JSON_TABLE(r.payload, '$.candidates[*]' COLUMNS (n FOR ORDINALITY, model VARCHAR2(200) PATH '$.model', size_gb NUMBER PATH '$.size_gb',
          licence VARCHAR2(60) PATH '$.licence', experimental VARCHAR2(5) PATH '$.experimental', about VARCHAR2(1000) PATH '$.about',
-         picked VARCHAR2(5) PATH '$.picked', why VARCHAR2(1000) PATH '$.why')) m
+         picked VARCHAR2(5) PATH '$.picked', why VARCHAR2(1000) PATH '$.why')) m),
+waiting AS (
+  SELECT s.*, ROW_NUMBER() OVER (ORDER BY CASE s.picked WHEN 'true' THEN 0 ELSE 1 END, s.seq DESC, s.n) AS spot
+    FROM seen s
+   WHERE s.latest = 1 AND NOT EXISTS (SELECT 1 FROM reporting.facts_models f WHERE LOWER(f.weights) = LOWER(s.model)))
+SELECT w.spot AS place, w.model AS found, 'Model' AS kind,
+       CASE w.picked WHEN 'true' THEN 'Yes' ELSE 'No' END AS suggested,
+       TO_CHAR(w.size_gb, 'FM990D0') || ' GB, ' || w.licence || CASE w.experimental WHEN 'true' THEN ', early support in our software' END AS facts,
+       TRIM(w.about || ' ' || w.why) AS about, w.looked_on
+  FROM waiting w
 UNION ALL
-SELECT 200 + t.n, t.line, 'Test', 'Yes', NULL, NULL, r.looked_on
-  FROM newest r, JSON_TABLE(r.payload, '$.tests[*]' COLUMNS (n FOR ORDINALITY, line VARCHAR2(500) PATH '$.line', picked VARCHAR2(5) PATH '$.picked')) t
+SELECT 100000 + t.n, t.line, 'Test', 'Yes', NULL, NULL, r.looked_on
+  FROM (SELECT * FROM reports ORDER BY seq DESC FETCH FIRST 1 ROW ONLY) r,
+       JSON_TABLE(r.payload, '$.tests[*]' COLUMNS (n FOR ORDINALITY, line VARCHAR2(500) PATH '$.line', picked VARCHAR2(5) PATH '$.picked')) t
  WHERE t.picked = 'true';
 
 CREATE OR REPLACE VIEW reporting.app_model_jobs AS

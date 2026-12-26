@@ -1110,8 +1110,7 @@ B218:
     - test_model_scout.py::test_code_drops_what_cannot_be_used
     - test_model_scout.py::test_each_page_is_read_alone_by_the_macs_own_model
     - test_model_scout.py::test_the_report_holds_the_whole_list_and_the_suggestions
-    - test_model_scout.py::test_it_is_switched_off_until_chris_agrees
-  review: Its reader for Hugging Face is tested on made-up answers only. Check it against the real site before switching it on.
+    - test_model_scout.py::test_it_is_on_as_chris_agreed_and_still_has_no_claude_budget
 B219:
   state: built
   tests:

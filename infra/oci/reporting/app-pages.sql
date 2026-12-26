@@ -3076,7 +3076,7 @@ p_escape_on_http_output => 'Y' );
 
 l_source := 'pages/p00007-models.apx:752:4:region';
 wwv_flow_imp_page.create_page_plug( p_id=>wwv_imp_util.create_id(5110,wwv_flow_t_varchar2('found'),null,wwv_flow_imp_page.current_page_id,null),p_page_id=>wwv_flow_imp_page.current_page_id,
-p_plug_name => 'What the model scout found last. Nothing here is tried without a yes from you', 
+p_plug_name => 'Found by the model scout, not yet reviewed. Nothing here is tried without a yes from you', 
 p_plug_source_type => 'NATIVE_SQL_REPORT', 
 p_apexlang_location => 'LOCAL', 
 p_query_type => 'SQL', 

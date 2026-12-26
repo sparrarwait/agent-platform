@@ -50,7 +50,7 @@ def test_the_live_agents_as_they_stand():
     """Changes when a job gains a test or moves, which is the point."""
     now = {a.name: catalogue.standing(HELD, a)[0] for a in REG.agents.values() if a.live}
     assert now == {"ops": catalogue.MEETS, "crazy-dave": catalogue.MEETS, "news": catalogue.MEETS,
-                   "architecture-scout": catalogue.NOT_YET,  # nothing tests its suggestions yet
+                   "model-scout": catalogue.MEETS, "architecture-scout": catalogue.NOT_YET,  # nothing tests its suggestions yet
                    "chaos": catalogue.NO_MODEL, "execution": catalogue.NO_MODEL}
 
 

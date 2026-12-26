@@ -86,7 +86,7 @@ def test_an_agent_that_is_off_is_not_shown():
 def test_without_the_reports_address_the_page_says_so():
     page = build.page(None)
     assert "report_host isn&#x27;t set" in page
-    assert "/ords/" not in page and len(hrefs(page)) == len(hrefs(PAGE)) - len(build.report_pages())
+    assert "/ords/" not in page and len(hrefs(page)) == len(hrefs(PAGE)) - sum(link["to"].startswith("report:") for link in LINKS)
 
 
 def test_the_page_needs_no_network():
