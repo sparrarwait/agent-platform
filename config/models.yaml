@@ -48,10 +48,10 @@ models:
     licence: Apache 2.0
     size_gb: 3.0
     weights: mlx-community/Qwen3.5-4B-MLX-4bit
-    status: candidate
-    why: Newer and smaller than the one in use, and our model software supports its family. Its maker's scores are good, but they are the maker's own.
+    status: tried
+    why: Tried on 25 December. 70 of 88 checks against 69 for the model in use, and the quickest, but it held 15.6 GB against 6.9. With thinking on it passed none of the 16 ops days, which looks like a fault still to be explained.
     source: https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit
-    checked: 2026-12-23
+    checked: 2026-12-26
 
   - id: qwen3.5-9b-4bit
     name: Qwen3.5 9B, 4-bit
@@ -60,22 +60,22 @@ models:
     licence: Apache 2.0
     size_gb: 6.0
     weights: mlx-community/Qwen3.5-9B-MLX-4bit
-    status: candidate
-    why: Newer than the one in use and slightly larger. The trial is to see whether it judges better.
+    status: tried
+    why: Tried on 25 December. 69 of 88 checks, the same as the model in use. It was better on the ops days (11 against 8), worse on the news (4 against 5). It held 15.6 GB against 6.9, and passed no ops day with thinking on.
     source: https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit
-    checked: 2026-12-23
+    checked: 2026-12-26
 
   - id: gemma-4-e4b
     name: Gemma 4 E4B
     runs: mac
     maker: Google
     licence: Apache 2.0
-    size_gb: 4.5
-    weights: null
+    size_gb: 5.2
+    weights: mlx-community/gemma-4-e4b-it-4bit
     status: watching
-    why: The right size, and our model software supports its family. Next in line if neither Qwen3.5 model wins.
+    why: Next to try. About the size of the model in use, under an open licence, and our model software supports its family. Not tested yet.
     source: https://ai.google.dev/gemma/docs/core
-    checked: 2026-12-23
+    checked: 2026-12-26
 
   - id: granite-4.1-8b
     name: Granite 4.1 8B
@@ -89,6 +89,66 @@ models:
     source: https://huggingface.co/ibm-granite/granite-4.1-8b
     checked: 2026-12-23
 
+  - id: gemma-4-12b
+    name: Gemma 4 12B
+    runs: mac
+    maker: Google
+    licence: Apache 2.0
+    size_gb: 6.8
+    weights: mlx-community/gemma-4-12B-it-4bit
+    status: watching
+    why: Second to try, after Gemma 4 E4B. The largest worth trying, and memory could rule it out. Not tested yet.
+    source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
+    checked: 2026-12-26
+
+  - id: qwen3.6-and-3.8
+    name: Qwen3.6 and Qwen3.8
+    runs: mac
+    maker: Alibaba
+    licence: Various
+    size_gb: null
+    weights: null
+    status: turned down
+    why: Their smallest open versions are 27B, too big for the Mac.
+    source: https://www.thinkfacility.com/blog/qwen-models-explained-qwen3-8-max-flash-27b/
+    checked: 2026-12-26
+
+  - id: lfm2.5
+    name: LFM2.5
+    runs: mac
+    maker: Liquid AI
+    licence: Its maker's own, not checked
+    size_gb: null
+    weights: null
+    status: watching
+    why: Our model software supports it. Its licence and sizes need checking before it is worth a trial.
+    source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
+    checked: 2026-12-26
+
+  - id: ministral-3
+    name: Ministral 3
+    runs: mac
+    maker: Mistral
+    licence: Not checked
+    size_gb: null
+    weights: null
+    status: turned down
+    why: Our model software says it fails to load.
+    source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
+    checked: 2026-12-26
+
+  - id: older-small-families
+    name: Phi, SmolLM3, Llama 3 and Mistral 7B
+    runs: mac
+    maker: Various
+    licence: Various
+    size_gb: null
+    weights: null
+    status: turned down
+    why: Older than the families being tried. Not tested here, so this is a judgement and not a result.
+    source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
+    checked: 2026-12-26
+
   - id: local-14b-and-larger
     name: Any local model of 14B or more
     runs: mac
@@ -97,7 +157,7 @@ models:
     size_gb: null
     weights: null
     status: turned down
-    why: Too big for the 16 GB of memory the Mac can spare for models (B53).
+    why: Too big for the 16 GB of memory the Mac can spare for models (B53). This covers gpt-oss-20b and Mistral Small 24B.
     source: https://github.com/sparrarwait/agent-platform/blob/main/DECISIONS.md
     checked: 2026-12-07
 

@@ -16,4 +16,4 @@ largest_gb: 7
 licences: [apache-2.0, mit]
 
 # Words in a name that mean it was made for something else.
-not_for_us: [coder, code, math, ocr, vl, audio, tts, asr, speech, image, embed, embedding, reranker, guard, base, draft, translate, medical, d3]
+not_for_us: [coder, code, math, ocr, vl, audio, tts, asr, speech, image, embed, embedding, reranker, guard, base, draft, translate, medical, d3, uncensored, heretic, abliterated]

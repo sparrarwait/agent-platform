@@ -83,11 +83,21 @@ def _listed(entry: Any, publisher: str) -> Listed | None:
 
 
 def size_gb(get: Callable[[str], str], weights: str) -> float | None:
-    """The size of its files, or None if anyone must sign something to get them."""
+    """The size of its files, or None if anyone must sign something to get them.
+
+    Added up file by file: the site's `usedStorage` counts every version ever uploaded, which made a
+    5 GB model look like 10 and a 7 GB one like 50.
+    """
     data = _json(get(f"{HUB}/api/models/{weights}"), "huggingface.co")
-    if not isinstance(data, dict) or type(data.get("usedStorage")) is not int:
+    if not isinstance(data, dict) or "gated" not in data:
+        raise SiteError(f"huggingface.co: no details for {weights}")
+    if data["gated"] is not False:
+        return None
+    files = _json(get(f"{HUB}/api/models/{weights}/tree/main?recursive=true"), "huggingface.co")
+    sizes = [f.get("size") for f in files if isinstance(f, dict) and f.get("type") == "file"] if isinstance(files, list) else []
+    if not sizes or not all(type(n) is int for n in sizes):
         raise SiteError(f"huggingface.co: no size for {weights}")
-    return round(data["usedStorage"] / 1e9, 1) if data.get("gated") is False else None
+    return round(sum(sizes) / 1e9, 1)
 
 
 def card(get: Callable[[str], str], model: Listed) -> str:

@@ -6,6 +6,7 @@ import argparse
 import os
 import plistlib
 import re
+import tempfile
 import signal
 import sys
 from datetime import UTC, datetime
@@ -21,7 +22,18 @@ from agent_platform.identity import registry
 from agent_platform.models import compare
 
 ROOT = Path(__file__).resolve().parent.parent
-MODELS = ROOT / "config" / "models.yaml"
+def _with_candidates() -> Path:
+    """The real registry, with the two Qwen3.5 models as they stood before their trial, so there is one to run."""
+    text = (ROOT / "config" / "models.yaml").read_text()
+    for name in ("qwen3.5-4b-4bit", "qwen3.5-9b-4bit"):
+        head, found, tail = text.partition(f"- id: {name}\n")
+        text = head + found + tail.replace("status: tried", "status: candidate", 1)
+    path = Path(tempfile.mkdtemp()) / "models.yaml"
+    path.write_text(text)
+    return path
+
+
+MODELS = _with_candidates()
 USUAL, NEW = "mlx-community/Qwen3-8B-4bit", "mlx-community/Qwen3.5-4B-MLX-4bit"
 VARS = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
 PLIST = plistlib.loads(re.sub(r"\{\{.*?\}\}", lambda m: {"local_model_port": "8000", "homebrew_prefix": "/opt/homebrew"}.get(

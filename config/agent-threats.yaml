@@ -585,7 +585,7 @@ agents:
         accepted: A page can still talk its own model onto the list of two. A trial would show it up.
       ASI02:
         defence: >-
-          The model has no tools. Code asks two fixed hosts, about 30 pages a month, and follows no
+          The model has no tools. Code asks two fixed hosts, about 40 pages a month, and follows no
           redirect; Envoy and OPA allow only those hosts.
         tests:
           - test_model_scout.py::test_it_can_read_two_sites_and_write_its_own_journal_and_nothing_more
