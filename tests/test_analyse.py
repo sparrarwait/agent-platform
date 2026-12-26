@@ -73,3 +73,8 @@ def test_a_second_fair_answer_passes_and_is_marked_as_such():
     first = evals.run_case(case("scan-images"), Model({"yes": False}, {"item": "patching"}, {"relation": "same"}),
                            PROMPTS)
     assert first.second == ""
+
+
+@pytest.mark.parametrize("word", ["", "empty", "None"])
+def test_a_word_for_no_item_is_read_as_no_item(word):
+    assert verdict({"yes": False}, {"item": word}) == ("add", "")

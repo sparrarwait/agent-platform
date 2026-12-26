@@ -27,6 +27,7 @@ class Analysis:
 
 Chat = Callable[[dict[str, Any]], dict[str, Any]]
 QUESTIONS = ("money", "closest", "relation")
+NO_ITEM = ("", "empty", "none")  # the model writes the word as often as it leaves the id empty
 
 
 class Unusable(Exception):
@@ -71,8 +72,8 @@ def analyse(chat: Chat, prompts: Mapping[str, str], idea: str, items: Sequence[d
     known = {i["id"]: i for i in items}
     listed = "\n".join(map(_line, items))
     closest = _ask(chat, prompts["closest"], f"The roadmap:\n{listed}\n\nThe idea:\n{idea}", "item",
-                   lambda v: isinstance(v, str) and (v == "" or v in known), said)
-    if not closest:
+                   lambda v: isinstance(v, str) and (v in known or v.lower() in NO_ITEM), said)
+    if closest not in known:
         return Analysis("add", "", "Nothing on the roadmap is about this.")
     item = known[closest]
     relation = _ask(chat, prompts["relation"], f"The item:\n{_line(item)}\n\nThe idea:\n{idea}", "relation",
