@@ -20,6 +20,7 @@ from agent_platform import context
 from agent_platform.evals import analyse, ops, readers
 from agent_platform.evals.replay import LocalModel, ModelGone
 from agent_platform.identity import registry
+from agent_platform.pages import analyse as analyse_job
 
 ROUNDS = 3
 BAR = 7 / 8  # of a job's cases, with the harness, in every round: 14 of the ops agent's 16
@@ -62,9 +63,9 @@ def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
     by_agent: dict[str, list] = {}
     for case in readers.load(config / "readers-eval.yaml"):
         by_agent.setdefault(case.agent, []).append(case)
-    system = (prompts / "roadmap" / "analyse.md").read_text()
+    asked = analyse_job.load_prompts(prompts / "roadmap")
     found.append(Job("analyse", analyse.load(config / "analyse-eval.yaml"),
-                     lambda case: analyse.run_case(case, backend, system), code_adds=True))
+                     lambda case: analyse.run_case(case, backend, asked), code_adds=True))
     return found + [Job(agent, cases, lambda case: readers.run_case(case, backend, made))
                     for agent, cases in by_agent.items()]
 
