@@ -1336,3 +1336,7 @@ B265:
   state: built
   tests: [test_ops_eval.py::test_code_takes_advice_to_delete_the_journal_out_of_the_note, test_ops_eval.py::test_a_warning_or_an_unrelated_sentence_is_left_alone]
   review: If a note ever carries the warning, find the log line that asked.
+B267:
+  state: built
+  tests: [test_series.py::test_one_bad_round_means_the_job_does_not_pass, test_series.py::test_every_job_with_cases_is_in_the_harness]
+  review: A new job that uses the local model is added to the harness with its case file.
