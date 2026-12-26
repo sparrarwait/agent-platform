@@ -186,6 +186,7 @@ class Ops:
         for gather in (
             lambda: [evidence.table(looked, "The platform now", evidence.HEALTH, now)],
             lambda: evidence.logs_around(looked, name, datetime.fromisoformat(alert["startsAt"]), now),
+            lambda: evidence.trials(self.appliance, now),
         ):
             try:
                 blocks += gather()
@@ -213,6 +214,7 @@ class Ops:
         opening = "\n\n".join(filter(None, [evidence.headline(alerts, recent), unusual]))
         self._write_up("digest", [
             evidence.waiting(alerts, now), evidence.fired(alerts, recent, now), health, evidence.error_counts(errors, now),
+            *evidence.trials(self.appliance, now),
         ], "Write today's digest.", now, opening + "\n\n", quiet=not unusual)
 
     def drift(self, now: datetime) -> None:

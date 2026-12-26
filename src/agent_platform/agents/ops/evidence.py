@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block
@@ -300,6 +301,22 @@ def _log_block(source: str, lines: list[tuple[datetime, str]], now: datetime) ->
     if len(lines) > MAX_LOG_LINES:
         shown.insert(0, "[older lines left out]")
     return Block(source, now, "\n".join(shown) or "None.")
+
+
+def trials(appliance: Appliance, now: datetime) -> list[Block]:
+    """A model trial stops the local model on purpose (B219). Said only when there was one in the last day."""
+    events, _ = appliance.events("model.trial", now - timedelta(days=1), 20)
+    if not events:
+        return []
+    said = {"started": "a trial began: the local model server (vllm) was stopped on purpose",
+            "finished": "that part of the trial ended"}
+    lines = []
+    for event in events:
+        line = said.get(event["payload"].get("state"), "a trial note")
+        if event["payload"].get("usual_model_back") is False:
+            line += ", but the usual model did NOT come back"
+        lines.append(f"- {datetime.fromisoformat(event['at']).astimezone(ZoneInfo('Europe/London')):%a %H:%M}: {line}")
+    return [Block("Model trials in the last day", now, "\n".join(lines))]
 
 
 def alert_block(alert: dict[str, Any], now: datetime) -> Block:

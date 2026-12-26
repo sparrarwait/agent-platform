@@ -31,6 +31,7 @@ import plistlib
 import re
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import time
@@ -44,6 +45,7 @@ from zoneinfo import ZoneInfo
 
 from agent_platform.agents.news import jobs as news
 from agent_platform.agents.ops import jobs as ops_jobs
+from agent_platform.journal import Journal, JournalError
 from agent_platform.models import catalogue
 
 LABEL = "dev.agent-platform.vllm"
@@ -60,6 +62,10 @@ OTHER_JOBS = frozenset({"attest", "backup", "chaos", "image-pins", "investment-c
                         "reporting-facts", "secrets", "telemetry-day"})
 NEEDED = timedelta(hours=2)  # the longest one model's tests have been allowed for
 LONGEST = timedelta(hours=3)
+# How much longer the alert stays quiet once the model is back. Prometheus has to scrape it again first,
+# and in a round the next model may stop it within seconds.
+SETTLE = timedelta(minutes=10)
+ACTOR, NOTE = "spiffe://platform/system/model-trial", "model.trial"  # in the journal, where `ops` reads it
 START_WAIT, BACK_WAIT = 600, 600  # seconds
 SPARE_GB = 20
 # Where the deployed code is. The tests are started with `-m`, which finds it only from here: every
@@ -215,11 +221,12 @@ def served(port: int, timeout: float = 5) -> str | None:
         return None
 
 
-def hold_alert(now: datetime) -> str | None:
-    """Tell Alertmanager that the model is meant to be down. It ends by itself, so a crash can't leave it."""
-    body = {"matchers": [{"name": n, "value": v, "isRegex": False, "isEqual": True}
+def hold_alert(now: datetime, until: datetime | None = None, held: str | None = None) -> str | None:
+    """Tell Alertmanager that the model is meant to be down. It ends by itself, so a crash can't leave it.
+    With `held`, the note already there is given a new end."""
+    body = {**({"id": held} if held else {}),"matchers": [{"name": n, "value": v, "isRegex": False, "isEqual": True}
                          for n, v in (("alertname", "ScrapeTargetDown"), ("job", "vllm"))],
-            "startsAt": now.isoformat(), "endsAt": (now + LONGEST).isoformat(), "createdBy": "model-trial",
+            "startsAt": now.isoformat(), "endsAt": (until or now + LONGEST).isoformat(), "createdBy": "model-trial",
             "comment": "A model trial is running (B219)"}
     return _alertmanager("POST", "/silences", body)
 
@@ -266,6 +273,7 @@ class Mac:
     say: Callable[[str], None]
     scored: list[str] = field(default_factory=list)  # each test's own last word, for the summary
     held_gb: float | None = None
+    journal: Path | None = None
 
     def _as_user(self) -> dict[str, Any]:
         import pwd  # noqa: PLC0415
@@ -332,8 +340,21 @@ class Mac:
     def hold_alert(self) -> str | None:
         return hold_alert(datetime.now(UTC))
 
-    def release_alert(self, held: str) -> None:
-        _alertmanager("DELETE", f"/silence/{held}")
+    def release_alert(self, held: str, *, back: bool) -> None:
+        now = datetime.now(UTC)
+        # A model that didn't come back should be heard about at once.
+        if not back or hold_alert(now, now + SETTLE, held) is None:
+            _alertmanager("DELETE", f"/silence/{held}")
+
+    def note(self, what: dict[str, Any]) -> None:
+        """So that `ops` knows a stopped model was stopped on purpose. A trial goes on without it."""
+        if self.journal is None:
+            return
+        try:
+            with Journal(self.journal) as journal:
+                journal.append(ACTOR, NOTE, what)
+        except (JournalError, OSError, sqlite3.Error) as exc:
+            self.say(f"The journal didn't take the note that a trial is running: {exc}")
 
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)
@@ -363,6 +384,7 @@ def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log:
         mac.say("Alertmanager didn't take the note, so expect one alert that the model is down.")
     try:
         mac.say("Stopping the usual model. The agents have no local model from now.")
+        mac.note({"state": "started", "weights": command[2]})
         mac.unload()
         if not _wait(mac, lambda: not mac.loaded() and mac.served(8000) is None, 180):
             raise TrialError("the usual model didn't stop")
@@ -382,7 +404,8 @@ def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log:
         mac.say("Putting the usual model back.")
         back = put_back(mac, usual)
         if held:
-            mac.release_alert(held)
+            mac.release_alert(held, back=back)
+        mac.note({"state": "finished", "usual_model_back": back})
         mac.say("PASS  the usual model is back and answering." if back else
                 f"FAILED  the usual model isn't answering yet. Run: sudo launchctl bootstrap system {PLIST}")
         for sig, handler in before.items():  # a round goes on to the next model, and must stay stoppable
@@ -447,7 +470,7 @@ def main(argv: list[str] | None = None) -> int:
         plist = plistlib.loads(PLIST.read_bytes())
         usual = plist["ProgramArguments"][2]
         env = {**plist["EnvironmentVariables"], "PATH": "/opt/homebrew/bin:/usr/bin:/bin"}
-        mac = Mac(plist["UserName"], env, plist["WorkingDirectory"], say)
+        mac = Mac(plist["UserName"], env, plist["WorkingDirectory"], say, journal=args.journal)
         variants = plan(args.models, args.model, usual)
         if mac.served(8000) != usual:
             raise TrialError("the usual model isn't answering, so this isn't the time")
