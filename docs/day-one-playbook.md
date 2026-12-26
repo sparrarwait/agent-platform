@@ -142,6 +142,7 @@ build.
 | | `crazy-dave`, the strategy hunter | B200 to B203 | built |
 | | `architecture-scout`, the map of the field | B210 to B214 | built |
 | | The model registry, its tests, `model-scout` and model trials | B215 to B219 | built |
+| | `analyst`, behind the roadmap's Analyse button | B268, B269 | built |
 | | `newsletter`, more SRE agents | none agreed yet | planned |
 | 8 The loop | Fitness functions, optimise, recurse | | not started |
 
@@ -385,6 +386,10 @@ Each is a single increment through the same loop, added when it serves the frame
   `before_live` list is empty. A trial of a new model is
   `./scripts/model-trial.sh`, one model at a time, each with Chris's yes. `first` and `second` run a
   round of them one after another.
+- **`analyst`** (B269): answers the Analyse button on Chris's own ideas in the roadmap app. A new agent
+  changes the gateway's settings, so the install follows the usual order: kill switch on, playbook,
+  `scripts/gateway-test.sh`, kill switch off. **Pass:** add an idea, press Analyse, and an answer shows
+  within a few minutes. `/var/log/agent-platform/analyst.log` says `1 answered`.
 - **Later ideas**, each through a decision first: signed actions for bank access,
   the spend recommendation engine, ServiceNow.
 

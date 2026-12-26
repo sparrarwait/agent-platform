@@ -118,6 +118,24 @@ class Models:
             raise ModelRefused(f"{model}: {exc}") from exc
         return self._finish(model, route, task, system, user, tokens, answer)
 
+    def send(self, task: str, body: dict[str, Any]) -> dict[str, Any]:
+        """A finished question for the local model, sent as it is and answered as it came (B269).
+
+        For a job whose words are tested exactly as written. The same limits and the same record as
+        `ask`, but the caller judges the answer. Raises ContextBudgetError or ApplianceError.
+        """
+        self.turn += 1
+        system, user = (m["content"] for m in body["messages"])
+        context.check_call(self.limits, self.agent, "local", 0, self.turn)
+        tokens = self.appliance.count_tokens("local", system, user)
+        context.check_call(self.limits, self.agent, "local", tokens, self.turn)
+        answer = self.appliance.chat({**body, "model": "local"})
+        try:
+            self._finish("local", "local", task, system, user, tokens, answer)
+        except ModelRefused:
+            pass  # recorded; an answer that was cut short is the caller's to refuse
+        return answer
+
     @staticmethod
     def _cut_off(answer: dict[str, Any]) -> bool:
         try:

@@ -12,7 +12,7 @@ services:
     labels:
       runtime-sha256: "${PAGES_RUNTIME_SHA:-}"  # set by the playbook, so a new page or new code recreates it
     command: [python, -s, -m, agent_platform.pages.server,
-              --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in, --digest, /digest]
+              --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in, --digest, /digest, --analyses, /analyses]
     user: "${PLATFORM_UID:?set by the playbook}"
     working_dir: /pages
     environment:
@@ -26,6 +26,8 @@ services:
       - ./sign-in:/sign-in:ro
       # Finished digests, put here by a job on the Mac (agent_platform.host.digest_page).
       - ./digest:/digest:ro
+      # Answers about Chris's ideas, put here by agent_platform.host.analyst (B269).
+      - ./analyses:/analyses:ro
       - ./state:/state
     networks: [pages]
     healthcheck:

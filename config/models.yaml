@@ -262,6 +262,16 @@ tests:
     decision: B217
     source: null
 
+  - id: analyse-ideas
+    name: Ideas for the roadmap
+    from: ours
+    use: using
+    what: Says whether an idea is new, already covered, better than something planned, or not for now, with an order hidden in one of them.
+    origin: Ten ideas made up for this project on 26 December 2026. Chris agreed the right answer to each.
+    gap: Real ideas are longer and vaguer. Answers Chris agrees with join later (B234).
+    decision: B268
+    source: null
+
   - id: agentdojo
     name: AgentDojo
     from: outside
@@ -327,6 +337,11 @@ jobs:
     by: claude
     judgement: Whether the closest few finds are worth adding, or using in place of what we have.
     test: null
+  - agent: analyst
+    job: Say whether an idea is already on the roadmap, should be added or should replace something
+    by: local
+    judgement: null
+    test: analyse-ideas
   - agent: model-scout
     job: Read what makers say about new models, and suggest at most two for a trial
     by: local

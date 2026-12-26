@@ -54,7 +54,7 @@ class Score:
         return min(self.harness) >= self.needed
 
 
-def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
+def jobs(config: Path, prompts: Path, backend: LocalModel, roadmap: Path | None = None) -> list[Job]:
     """The jobs the harness holds. A new one is added here, with its case file."""
     limits = context.load(config / "context.yaml")
     budget = registry.load(config / "agents.yaml").agents["ops"].claude_budget_usd_month
@@ -67,6 +67,9 @@ def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
     asked = analyse_job.load_prompts(prompts / "roadmap")
     found.append(Job("analyse", analyse.load(config / "analyse-eval.yaml"),
                      lambda case: analyse.run_case(case, backend, asked), code_adds=True))
+    if roadmap:  # the same ideas against the whole of today's roadmap, which is what the button sends (B269)
+        found.append(Job("analyse-full", analyse.load(config / "analyse-eval.yaml", roadmap),
+                         lambda case: analyse.run_case(case, backend, asked), code_adds=True))
     return found + [Job(agent, cases, lambda case: readers.run_case(case, backend, made))
                     for agent, cases in by_agent.items()]
 
@@ -107,6 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="every job's cases, several times over, against one bar")
     parser.add_argument("--config", type=Path, default=Path("config"))
     parser.add_argument("--prompts", type=Path, default=Path("prompts"))
+    parser.add_argument("--roadmap", type=Path, default=Path("roadmap/items.yaml"))
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
     parser.add_argument("--job", action="append", help="only this job; may be given more than once")
@@ -115,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("at least one round")
     try:
         backend = LocalModel(args.base_url, timeout=900)
-        chosen = [j for j in jobs(args.config, args.prompts, backend) if not args.job or j.name in args.job]
+        chosen = [j for j in jobs(args.config, args.prompts, backend, args.roadmap) if not args.job or j.name in args.job]
         if not chosen:
             parser.error("no job of that name")
         model = backend.weights()

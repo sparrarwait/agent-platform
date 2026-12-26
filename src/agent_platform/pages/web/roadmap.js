@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const KINDS = {new: 'New', improve: 'Improve', safe: 'Keep safe'};
 const VERDICTS = {happy: 'Happy with it', change: 'Needs a change', unsure: 'Not sure yet'};
+const SAYS = {add: 'Add it', have: 'We already have it', replace: 'Do this instead', not_now: 'Not now', none: 'No answer'};
 const day = at => new Date(at).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'});
 
 let V = null;        // the roadmap, as the service last sent it
@@ -12,7 +13,7 @@ let open = null;     // the item shown in full
 let only = null;     // the one kind being shown
 let mode = {};       // what is being done to the open item: plan, review, thought, park, drop, edit
 let drafts = {};     // words typed but not yet kept, by the id of their box, so a redraw can't lose them
-let flash = null, busy = false, timer;
+let flash = null, busy = false, timer, looking;
 
 const item = id => V.items[id];
 const gate = id => item(id).kind === 'gate';
@@ -43,7 +44,8 @@ async function change(what, after) {
     if (got.roadmap) V = got.roadmap;
     if (ok && after) after();
     draw();
-    say(ok ? got.said : got.error, ok && what.do !== 'undo');
+    say(ok ? got.said : got.error, ok && !['undo', 'analyse'].includes(what.do));
+    lookAgain();
     return ok;
   } catch {
     say('The roadmap isn’t answering, so nothing was changed. Try again in a minute.', false);
@@ -59,6 +61,7 @@ async function load() {
     $('wait').hidden = $('enter').hidden = true;
     $('app').hidden = $('tools').hidden = false;
     draw();
+    lookAgain();
   } catch { $('wait').hidden = false; $('wait').textContent = 'The roadmap isn’t answering. Reload this page in a minute.'; }
 }
 
@@ -114,6 +117,30 @@ function noteHtml([key, n]) {
   return `<div class="note">${words}</div>`;
 }
 
+function analysis(id) {
+  if (!item(id).own) return '';
+  if (V.analyse.waiting[id]) return '<p class="soft">The Mac’s model is looking at this. It usually takes a minute or two, and longer if it’s busy or the kill switch is on.</p>';
+  const a = V.analyse.answers[id];
+  if (!a) return '';
+  const now = `${item(id).name}. ${item(id).what || ''}`.trim();
+  return `<h3>What the Mac’s model says</h3><div class="note"><p class="verdict">${SAYS[a.verdict] || SAYS.none}</p><p class="words">${E(a.why)}</p>
+    <p class="soft">${day(a.at)}. ${a.idea === now ? '' : 'You have changed the words since. '}${a.verdict === 'none' ? '' : 'A first opinion from a small model, so check it. Nothing on the roadmap has changed.'}</p></div>`;
+}
+
+// While an idea is being looked at, ask for the answer now and then. A question older than ten minutes
+// is held up by something, so the page stops asking and a reload shows the answer.
+function lookAgain() {
+  clearTimeout(looking);
+  if (!Object.values(V.analyse.waiting).some(at => Date.now() - new Date(at) < 600000)) return;
+  looking = setTimeout(async () => {
+    try {
+      const {ok, got} = await ask('/api/roadmap');
+      if (ok && !busy && V && got.rev >= V.rev && !document.querySelector('.drag')) { V = got; draw(); }
+    } catch { /* the next try may work */ }
+    if (V) lookAgain();
+  }, 5000);
+}
+
 function doing(id) {
   const x = item(id);
   switch (mode.what) {
@@ -129,6 +156,7 @@ function doing(id) {
     ? `<button class="btn main" type="button" data-gate="${id}">${V.opened[id] ? 'Close this gate' : 'Open this gate'}</button>`
     : `<button class="btn main" type="button" data-mode="plan">Ask for a plan</button><button class="btn" type="button" data-mode="review">Review it</button>`}
     <button class="btn" type="button" data-mode="thought">Add a thought</button>
+    ${x.own && !gate(id) && V.analyse.ready && !V.analyse.waiting[id] ? `<button class="btn" type="button" data-analyse="${id}">${V.analyse.answers[id] ? 'Analyse again' : 'Analyse'}</button>` : ''}
     ${x.own ? '<button class="btn" type="button" data-mode="edit">Change the words</button>' : ''}
     <button class="btn" type="button" data-mode="park">Park</button><button class="btn" type="button" data-mode="drop">Drop</button></div>`;
 }
@@ -138,7 +166,7 @@ function row(id, i, L, held) {
   const early = needs(id).filter(n => V.epic_of[n] === V.epic_of[id] && V.order.indexOf(n) > V.order.indexOf(id));
   const away = needs(id).filter(n => n in V.parked || n in V.dropped);
   const said = notes(id);
-  const state = g ? (opened ? `Open since ${day(opened)}` : 'Closed. It holds everything below it in this epic.') : V.asked[id] ? 'Plan asked for' : x.own ? 'Your idea' : x.state;
+  const state = g ? (opened ? `Open since ${day(opened)}` : 'Closed. It holds everything below it in this epic.') : V.analyse.waiting[id] ? 'Being analysed' : V.asked[id] ? 'Plan asked for' : x.own ? 'Your idea' : x.state;
   return `<li class="it${g ? ' gate' : ''}${opened ? ' open' : ''}${flash === id ? ' flash' : ''}" data-id="${id}"><div class="top">
     <button class="grip" type="button" data-grip="${id}" aria-hidden="true" tabindex="-1" title="Drag to move"><svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor"><path d="M2 3h3v3H2zM9 3h3v3H9zM2 10h3v3H2zM9 10h3v3H9zM2 17h3v3H2zM9 17h3v3H9z"/></svg></button>
     ${g ? '' : `<span class="no">${rank(id)}</span>`}
@@ -146,7 +174,7 @@ function row(id, i, L, held) {
     <span class="mv"><button type="button" data-up="${id}" aria-label="Move ${E(x.name)} up" ${i ? '' : 'disabled'}>↑</button><button type="button" data-down="${id}" aria-label="Move ${E(x.name)} down" ${i < L.length - 1 ? '' : 'disabled'}>↓</button></span></div>
     ${early.length ? `<p class="warn">This comes before ${E(list(early))}, which it waits for. <button class="link" type="button" data-fix="${id}">Move it back below</button></p>` : ''}
     ${away.length ? `<p class="warn">It waits for ${E(list(away))}, which you put aside.</p>` : ''}
-    ${full ? `<div class="body">${x.what ? `<p class="words">${E(x.what)}</p>` : ''}${needs(id).length ? `<p class="soft">Waits for ${E(list(needs(id)))}.</p>` : ''}${doing(id)}${said.length ? `<h3>What you wrote</h3>${said.map(noteHtml).join('')}` : ''}</div>` : ''}</li>`;
+    ${full ? `<div class="body">${x.what ? `<p class="words">${E(x.what)}</p>` : ''}${needs(id).length ? `<p class="soft">Waits for ${E(list(needs(id)))}.</p>` : ''}${doing(id)}${analysis(id)}${said.length ? `<h3>What you wrote</h3>${said.map(noteHtml).join('')}` : ''}</div>` : ''}</li>`;
 }
 
 function section(e, i, all) {
@@ -247,6 +275,7 @@ document.addEventListener('click', e => {
   if (d.problem) return change({do: 'problem', open: d.problem === '1'});
   if (d.unepic) return change({do: 'remove-epic', epic: d.unepic});
   if (d.gate) return change({do: 'gate', id: d.gate, open: !V.opened[d.gate]});
+  if (d.analyse) return change({do: 'analyse', id: d.analyse});
   if (d.back) return change({do: 'back', id: d.back}, () => setTimeout(() => reveal(d.back)));
   if (d.mode) {
     clean();

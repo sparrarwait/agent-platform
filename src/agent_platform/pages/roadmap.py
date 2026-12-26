@@ -23,6 +23,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from agent_platform.pages.asks import MOST_WAITING, Asks, listed
+
 KINDS = ("new", "improve", "safe")
 NOTES = ("review", "thought")
 VERDICTS = ("happy", "change", "unsure")
@@ -124,8 +126,9 @@ def headings(epics: Any, items: list[dict[str, Any]]) -> list[dict[str, str]]:
 class Roadmap:
     def __init__(self, items: list[dict[str, Any]], path: Path,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-                 delivered: Path | None = None, epics: Any = (), security: Path | None = None) -> None:
-        self.delivered, self.security = delivered, security
+                 delivered: Path | None = None, epics: Any = (), security: Path | None = None,
+                 asks: Asks | None = None) -> None:
+        self.delivered, self.security, self.asks = delivered, security, asks
         self.items = {item["id"]: item for item in catalogue(items)}
         self.epics = {e["id"]: e for e in headings(epics, items)}
         self.path, self.clock, self.lock = path, clock, threading.Lock()
@@ -272,6 +275,7 @@ class Roadmap:
                 "opened": data["opened"],
                 "asked": data["asked"],
                 "notes": data["notes"],
+                "analyse": self.asks.view() if self.asks else {"ready": False, "waiting": {}, "answers": {}},
                 "log": data["log"][:60],
                 "undo": data["undo"][-1]["said"] if data["undo"] else None,
             }
@@ -292,7 +296,7 @@ class Roadmap:
             data = copy.deepcopy(self.data)
             said = known[0](self, data, **rest)
             now = self.clock().isoformat(timespec="seconds")
-            if asked["do"] != "undo":
+            if asked["do"] not in ("undo", "analyse"):  # a question that has been asked can't be taken back
                 data["undo"] = [*data["undo"], {"said": said, "was": _difference(self.data, data)}][-MOST_UNDO:]
             data["log"] = [{"at": now, "said": said}, *data["log"]][:MOST_LOG]
             data["rev"] += 1
@@ -432,6 +436,28 @@ class Roadmap:
         data["asked"][name] = self.clock().isoformat(timespec="seconds")
         return f"Copied a request for a plan for {self._called(data, name)}"
 
+    def _analyse(self, data: dict[str, Any], id: Any) -> str:
+        """Leave a question about one of Chris's own ideas for the Mac's model (B269)."""
+        name = self._name(data, id, "own")
+        if name not in data["order"]:
+            raise Refused("Bring the idea back first")
+        held = self.asks.view() if self.asks else {"ready": False}
+        if not held["ready"]:
+            raise Refused("Nothing on the Mac is set up to answer yet")
+        if name in held["waiting"]:
+            raise Refused("The Mac's model is already looking at that one")
+        if len(held["waiting"]) >= MOST_WAITING:
+            raise Refused(f"{MOST_WAITING} ideas are waiting already. Try again when one is answered")
+        own = data["own"][name]
+        others = [self.item(n, data) for n in (*self.items, *data["own"]) if n != name and n not in data["dropped"]]
+        run = _random()
+        self.asks.folder.mkdir(mode=0o700, exist_ok=True)
+        keep(self.asks.folder / f"{run}.json", json.dumps({
+            "run": run, "id": name, "at": self.clock().isoformat(timespec="seconds"),
+            "idea": f"{own['name']}. {own['what']}".strip(),
+            "items": listed([{**i, "parked": i["id"] in data["parked"]} for i in others])}, ensure_ascii=False))
+        return f"Asked the Mac's model about {self._called(data, name)}"
+
     def _note(self, data: dict[str, Any], on: Any, kind: Any, verdict: Any, text: Any) -> str:
         if on is not None and (not isinstance(on, str) or on not in {*self.items, *data["own"]}):
             raise Refused("That item isn't there any more")
@@ -478,6 +504,7 @@ class Roadmap:
         "drop": (_drop, {"id", "why"}),
         "back": (_back, {"id"}),
         "asked": (_asked, {"id"}),
+        "analyse": (_analyse, {"id"}),
         "note": (_note, {"on", "kind", "verdict", "text"}),
         "edit-note": (_edit_note, {"id", "text"}),
         "remove-note": (_remove_note, {"id"}),

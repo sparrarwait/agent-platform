@@ -1163,7 +1163,7 @@ B232:
   review: The Analyse button (B233, B234) and the scout's way to pass an item on are not built yet.
 B233:
   state: planned
-  review: Not built yet. When built, add tests that no request can start a build or reach an agent, that an analysis asks Claude at most once, and that the app holds no key that can start Claude.
+  review: The first half is built as B269, without Claude. For the rest, add tests that no request can start a build, that an analysis asks Claude at most once, and that the app holds no key that can start Claude.
 B234:
   state: planned
   review: Not built yet. When built, add tests that Claude's review never changes a score, that an analysis Chris hasn't agreed with is never proposed as a test, that at most three are proposed a week, and that some of Claude's answers are made without the model's.
@@ -1344,3 +1344,15 @@ B268:
   state: built
   tests: [test_analyse.py::test_code_makes_the_verdict_from_the_answers, test_analyse.py::test_an_item_that_is_not_on_the_roadmap_is_refused, test_analyse.py::test_a_right_answer_passes_and_code_reads_a_parked_item_as_not_for_now]
   review: A new expected answer is added only once the owner has agreed it.
+B269:
+  state: built
+  tests:
+    - test_analyst.py::test_it_reaches_no_site_and_no_claude_and_writes_only_its_own_journal
+    - test_analyst.py::test_neither_container_can_see_the_others_folders
+    - test_analyst.py::test_a_question_goes_to_the_model_word_for_word_as_tested
+    - test_analyst.py::test_the_journal_never_holds_the_words_of_an_idea
+    - test_analyst.py::test_an_answer_the_journal_does_not_have_is_not_shown
+    - test_analyst.py::test_everything_a_later_review_needs_is_kept
+    - test_analyst.py::test_a_question_waits_for_the_kill_switch_and_then_gives_up
+    - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
+  review: Before it goes live, the harness's `analyse-full` job, which uses the whole of today's roadmap, passes on the Mac.

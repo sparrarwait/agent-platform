@@ -169,7 +169,7 @@ def judge(report: dict[str, Any]) -> tuple[list[str], list[str]]:
 
 def fill(tmp: Path) -> None:
     """The folders the playbook would make on the Mac."""
-    for folder in ("runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest", "zap"):
+    for folder in ("runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest", "analyses", "zap"):
         (tmp / folder).mkdir(parents=True)
     lib = tmp / "runtime/lib/agent_platform"
     shutil.copy(ROOT / "src/agent_platform/__init__.py", lib)
@@ -202,7 +202,7 @@ def run(tmp: Path, tag: str) -> list[str]:
            "--memory", memory, "--memory-swap", memory, "--pids-limit", str(PAGES["pids_limit"]),
            *(a for k, v in PAGES["environment"].items() for a in ("-e", f"{k}={v}")), "-w", "/pages",
            "-v", f"{tmp}/runtime:/pages:ro", "-v", f"{tmp}/sign-in:/sign-in:ro", "-v", f"{tmp}/state:/state",
-           "-v", f"{tmp}/digest:/digest:ro", PAGES["image"], command[0], "-s", "-c", START, *command[module + 1:])
+           "-v", f"{tmp}/digest:/digest:ro", "-v", f"{tmp}/analyses:/analyses:ro", PAGES["image"], command[0], "-s", "-c", START, *command[module + 1:])
     for _ in range(40):
         if "ready" in docker("logs", tag, check=False):
             break

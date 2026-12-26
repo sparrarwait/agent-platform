@@ -54,7 +54,7 @@ def gateway(tmp_path_factory):
         pytest.skip("docker not available")
     tmp, tag = tmp_path_factory.mktemp("pages"), f"pages-test-{uuid.uuid4().hex[:8]}"
     render.write(tmp / "generated", load(), "10.20.1.10")
-    for folder in ("trust", "broker", "runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest"):
+    for folder in ("trust", "broker", "runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest", "analyses"):
         (tmp / folder).mkdir(parents=True)
     lib = tmp / "runtime/lib/agent_platform"  # as mac/ansible/roles/pages copies it
     shutil.copy(ROOT / "src/agent_platform/__init__.py", lib)
@@ -77,7 +77,8 @@ def gateway(tmp_path_factory):
         docker("run", "-d", "--name", names["service"], "--network", names["pages"], "--network-alias", "pages", *LOCKED,
                "--user", "65534", "--memory", PAGES["mem_limit"], "--memory-swap", PAGES["mem_limit"], "--pids-limit", str(PAGES["pids_limit"]),
                *(a for k, v in PAGES["environment"].items() for a in ("-e", f"{k}={v}")), "-w", "/pages", "-v", f"{tmp}/runtime:/pages:ro",
-               "-v", f"{tmp}/sign-in:/sign-in:ro", "-v", f"{tmp}/state:/state", "-v", f"{tmp}/digest:/digest:ro", PAGES["image"], *PAGES["command"])
+               "-v", f"{tmp}/sign-in:/sign-in:ro", "-v", f"{tmp}/state:/state", "-v", f"{tmp}/digest:/digest:ro",
+               "-v", f"{tmp}/analyses:/analyses:ro", PAGES["image"], *PAGES["command"])
         docker("create", "--name", names["envoy"], "--network", names["egress"], *LOCKED,
                "--add-host", "host.docker.internal:host-gateway",
                "-p", f"127.0.0.1::{ROADMAP_PORT}", "-p", f"127.0.0.1::{HOME_PORT}", "-p", f"127.0.0.1::{DIGEST_PORT}",
@@ -163,6 +164,6 @@ def test_the_service_has_no_way_out_and_can_write_only_its_own_folder(gateway):
     out = docker("exec", gateway["service"], "python", "-c", TRY, "1.1.1.1:443", "example.com:80", "192.168.5.2:8000",
                  "envoy:10000", "envoy:10001", "envoy:10002", f"envoy:{render.METRICS_PORT}")
     assert "ANSWERED" not in out and out.count("nothing") == 7
-    write = "import sys\nfor p in ('/pages/x', '/sign-in/x', '/digest/x', '/x', '/tmp/x'):\n try: open(p, 'w'); print('WROTE', p)\n except OSError: print('no')"
-    assert docker("exec", gateway["service"], "python", "-c", write).split() == ["no"] * 5
+    write = "import sys\nfor p in ('/pages/x', '/sign-in/x', '/digest/x', '/analyses/x', '/x', '/tmp/x'):\n try: open(p, 'w'); print('WROTE', p)\n except OSError: print('no')"
+    assert docker("exec", gateway["service"], "python", "-c", write).split() == ["no"] * 6
     assert docker("inspect", gateway["service"], "--format", "{{.State.OOMKilled}} {{.RestartCount}}") == "false 0"

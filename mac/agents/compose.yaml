@@ -178,6 +178,32 @@ services:
     pids_limit: 64
     restart: "no"
 
+  # One run for each question from the roadmap page, then gone (B269). agent_platform.host.analyst starts
+  # it, and carries the question in and the answer out: this can see no folder of the page's.
+  analyst:
+    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    profiles: [asked]
+    command: ["python", "-s", "-m", "agent_platform.agents.analyst"]
+    user: "${PLATFORM_UID:?set by the playbook}"
+    working_dir: /agent
+    environment:
+      PYTHONPATH: /agent/lib:/agent/site
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./runtime:/agent:ro
+      - ./analyst/identity/request:/identity/request
+      - ./analyst/identity/issued:/identity/issued:ro
+      - ./analyst/ask:/ask:ro
+      - ./analyst/answer:/answer
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    networks: [agents]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 128m
+    pids_limit: 64
+    restart: "no"
+
 networks:
   agents:
     # Created, internal, by mac/appliance/compose.yaml.

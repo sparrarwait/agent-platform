@@ -274,12 +274,12 @@ items:
     needs: [container-memory]
   - id: analyse
     epic: platform
-    decisions: [B233, B234, B268]
+    decisions: [B233, B234, B268, B269]
     partly: true
     kind: new
     name: Analyse button for the roadmap
     state: Under way
-    what: The Mac's model compares an idea with what we have, code checks its facts, and Claude reviews it (B233, B234).
+    what: The Mac's model compares an idea with what we have, and code checks its facts (B269). Claude's review of it comes next (B233, B234).
     needs: [roadmap-app]
   - id: email-summary
     epic: local

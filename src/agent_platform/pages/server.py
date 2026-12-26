@@ -1,6 +1,7 @@
 """The web service behind the Mac's own pages (decisions B232 and B240).
 
-    python -m agent_platform.pages.server --items items.json --site DIR --state DIR --sign-in DIR --digest DIR
+    python -m agent_platform.pages.server --items items.json --site DIR --state DIR --sign-in DIR --digest DIR \\
+        --analyses DIR
 
 It runs in a container of its own that only Envoy can reach, and Envoy publishes it on 127.0.0.1.
 It has three doors. A browser treats each port as a separate site, so a page behind one can't read or
@@ -30,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_platform.pages import DIGEST_PORT, DIGEST_ROUTES, HOME_PORT, HOME_ROUTES, ROADMAP_PORT, ROADMAP_ROUTES
+from agent_platform.pages.asks import Asks
 from agent_platform.pages.digest import Digests
 from agent_platform.pages.roadmap import Refused, Roadmap, Stale
 from agent_platform.pages.signin import IDLE, SignIn, TooMany
@@ -280,12 +282,14 @@ def main() -> None:
     parser.add_argument("--state", type=Path, required=True, help="the one folder this may write to")
     parser.add_argument("--sign-in", type=Path, required=True, help="where password.json is")
     parser.add_argument("--digest", type=Path, required=True, help="where the finished digests are")
+    parser.add_argument("--analyses", type=Path, required=True, help="where the answers about Chris's ideas are")
     args = parser.parse_args()
     password = args.sign_in / "password.json"
     roadmap = Roadmap(json.loads(args.items.read_text()), args.state / "roadmap.json",
                       delivered=args.items.with_name("delivered.json"),
                       epics=json.loads(args.items.with_name("epics.json").read_text()),
-                      security=args.items.with_name("security.json"))
+                      security=args.items.with_name("security.json"),
+                      asks=Asks(args.state / "asks", args.analyses / "analyses.json"))
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
     for door in (HomeDoor(args.site), DigestDoor(digests, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
