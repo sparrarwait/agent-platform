@@ -1,7 +1,7 @@
 # Ideas for the roadmap's Analyse button, and the answer each should get (B268). The roadmap here is a
 # frozen copy, so a change to the real one moves no score. The owner agreed these expected answers on
 # 26 December 2026; only an answer the owner agrees with stays a test (B234). `or_item` is a second item
-# that is just as fair. The two below were widened later that day, for the owner to confirm: the harness
+# that is just as fair. The two below were widened later that day and the owner agreed: the harness
 # lists every pass that needed one, so it is never read as the model doing better.
 version: 1
 items:
