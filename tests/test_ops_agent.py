@@ -120,7 +120,7 @@ def test_ops_has_no_way_out_and_a_small_claude_budget():
     assert set(OPS.services) == set(SERVICES) - {"journal-own"}  # it has the whole journal
     assert {n: a.services for n, a in REGISTRY.agents.items() if n != "ops" and a.services} == {
         "execution": ("journal",), "news": ("journal-own",), "chaos": ("journal-own",), "crazy-dave": ("journal-own",),
-        "architecture-scout": ("journal-own",), "model-scout": ("journal-own",)}
+        "architecture-scout": ("journal-own",), "model-scout": ("journal-own",), "analyst": ("journal-own",)}
 
 
 @pytest.mark.parametrize("name", ["ops", "news", "crazy-dave", "architecture-scout", "model-scout"])

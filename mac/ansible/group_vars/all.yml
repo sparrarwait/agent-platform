@@ -134,6 +134,7 @@ agents_dir: "{{ platform_home }}/agents"
 backup_when_there:
   - "{{ pages_dir }}/state/roadmap.json"
   - "{{ pages_dir }}/state/ratings.json" # of the digest's stories (B241)
+  - "{{ pages_dir }}/analyses-kept/analyses.jsonl" # what the Mac's model said about Chris's ideas (B269)
 backup_settings_dir: "{{ platform_home }}/backup-settings"
 backup_settings_files:
   - mac/ansible/host_vars/localhost.yml

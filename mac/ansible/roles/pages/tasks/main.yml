@@ -15,6 +15,9 @@
     - { path: runtime/lib/agent_platform, mode: "0755" }
     - { path: runtime/site, mode: "0755" }
     - { path: state, mode: "0700" } # what Chris writes. It is on no other machine but the backup
+    - { path: state/asks, mode: "0700" } # questions for the Mac's model (B269)
+    - { path: analyses, mode: "0700" } # its latest answers, for the page to show
+    - { path: analyses-kept, mode: "0700" } # every question and answer. No container can see it
     - { path: digest, mode: "0700" } # finished digests, for the page to show
     - { path: sign-in, mode: "0700" } # scripts/roadmap-password.sh puts the password's hash here
   become: true
@@ -91,6 +94,16 @@
   vars:
     daemon_name: digest-page
     daemon_template: "{{ playbook_dir }}/roles/pages/templates/digest-page.plist.j2"
+
+# In this role, because it needs the folders above. It starts the agent, which the agents role installed.
+- name: Take the page's questions to the analyst agent, and its answers back (B269)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: analyst
+    daemon_template: "{{ playbook_dir }}/roles/pages/templates/analyst.plist.j2"
+  when: appliance_missing | length == 0
 
 - name: Start the pages
   ansible.builtin.command:

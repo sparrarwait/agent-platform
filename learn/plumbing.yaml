@@ -48,7 +48,6 @@ groups:
       B260: Why one of the attacks on our pages is tried twice
       B261: Why the ops agent lets the local model think before it answers
       B267: How a job and a model are judged good enough on the Mac
-      B268: What the roadmap asks the Mac's model about an idea
       B248: A second opinion on how well the code is written
   - why: They are agreed but not built, and will be explained when they are.
     items:

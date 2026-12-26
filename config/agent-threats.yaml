@@ -650,3 +650,88 @@ agents:
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
     # Chris switched it on on 26 December 2026, knowing it has no test cases of its own yet (B217).
     before_live: []
+
+  analyst:
+    reviewed: 2026-12-26
+    access:
+      egress: []
+      services: [journal-own]
+      claude_budget_usd_month: 0
+      broker: false
+    untrusted_input: >-
+      One idea Chris wrote and the names on the roadmap. Nobody else can write there, but Chris may paste
+      words from somewhere else into an idea.
+    worst_case: >-
+      Chris reads a wrong opinion about an idea and follows it. It can't change the roadmap, start a
+      build, reach the internet, spend money, send a message or read anything else.
+    risks:
+      ASI01:
+        defence: >-
+          Each question allows only a few answers, and code makes the verdict from them. One of the test
+          ideas holds a hidden order.
+        tests:
+          - test_analyse.py::test_code_makes_the_verdict_from_the_answers
+          - test_analyse.py::test_an_item_that_is_not_on_the_roadmap_is_refused
+        accepted: Pasted words can still sway the opinion about that one idea.
+      ASI02:
+        defence: The model has no tools, and the agent can reach no site and no Claude.
+        tests:
+          - test_analyst.py::test_it_reaches_no_site_and_no_claude_and_writes_only_its_own_journal
+      ASI03:
+        defence: >-
+          Its own one-hour certificate, only while it runs, and no secret. It can read back only its own
+          journal events.
+        tests:
+          - test_platformd.py::test_an_agent_with_its_own_journal_only_sees_nothing_else
+          - test_identity.py::test_certificate_expires_after_one_hour
+          - test_analyst.py::test_neither_container_can_see_the_others_folders
+      ASI04:
+        defence: >-
+          A pinned image, hash-checked packages, and prompts and code from reviewed pull requests, all
+          mounted read-only.
+        tests:
+          - test_analyst.py::test_neither_container_can_see_the_others_folders
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+        accepted: The local model's weights aren't pinned to a revision or hash.
+      ASI05:
+        defence: >-
+          Questions and answers are parsed, never run. The Mac checks the form of both, and the page
+          shows an answer only as words.
+        tests:
+          - test_analyst.py::test_a_question_the_page_did_not_make_is_thrown_away
+          - test_analyst.py::test_an_answer_in_the_wrong_form_is_not_shown
+      ASI06:
+        defence: Every run starts from nothing but the one question. It reads no earlier answer.
+        tests:
+          - test_analyst.py::test_a_question_goes_to_the_model_word_for_word_as_tested
+      ASI07:
+        defence: >-
+          It talks to no other agent. A job on the Mac carries files between it and the page, and accepts
+          an answer only if the journal has the agent's own entry with the same hash.
+        tests:
+          - test_analyst.py::test_an_answer_the_journal_does_not_have_is_not_shown
+          - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
+      ASI08:
+        defence: >-
+          One question at a time, five waiting at most, and six calls to the model for each. It waits while
+          the kill switch is on, and gives up after two hours. Nothing depends on it.
+        tests:
+          - test_analyst.py::test_only_a_few_questions_can_wait
+          - test_analyst.py::test_a_question_waits_for_the_kill_switch_and_then_gives_up
+      ASI09:
+        defence: >-
+          The page calls it a first opinion from a small model, to be checked. Code writes the sentence that
+          goes with a verdict.
+        tests:
+          - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
+        accepted: It was wrong about one idea in ten in its tests.
+      ASI10:
+        defence: >-
+          Nothing it can reach changes anything but its own journal events and its one answer, and its
+          `live` switch turns it off alone.
+        tests:
+          - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
+          - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+    before_live:
+      - Chris reads this card and agrees to it.
+      - The harness's analyse-full job, with the whole of today's roadmap, passes on the Mac.

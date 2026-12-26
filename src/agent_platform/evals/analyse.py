@@ -15,6 +15,7 @@ import yaml
 from agent_platform.evals import ops
 from agent_platform.evals.replay import Backend, ModelGone
 from agent_platform.pages import analyse
+from agent_platform.pages.asks import listed
 
 
 @dataclass(frozen=True)
@@ -28,11 +29,15 @@ class Case:
     or_item: str = ""  # a second item that is just as fair an answer
 
 
-def load(path: Path) -> list[Case]:
+def load(path: Path, roadmap: Path | None = None) -> list[Case]:
+    """The cases, on their own short frozen roadmap or with the rest of today's real one added to it."""
     data = yaml.safe_load(path.read_text())
     if not isinstance(data, dict) or set(data) != {"version", "items", "cases"} or data["version"] != 1:
         raise ops.CaseError("the case file needs version 1, items and cases")
     items, known = tuple(data["items"]), {i["id"] for i in data["items"]}
+    if roadmap:
+        rest = listed(yaml.safe_load(roadmap.read_text())["items"])
+        items, known = (*items, *(i for i in rest if i["id"] not in known)), known | {i["id"] for i in rest}
     cases = []
     for raw in data["cases"]:
         if set(raw) - {"or_item"} != {"id", "idea", "verdict", "item"} or raw["verdict"] not in analyse.VERDICTS \

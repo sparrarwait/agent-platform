@@ -133,6 +133,18 @@ agents:
     services: [journal-own]
     live: true
 
+  - name: analyst
+    area: platform
+    permission_level: 1
+    description: >-
+      Says what the Mac's model makes of an idea on the roadmap when Chris presses Analyse: add it, we
+      already have it, do it in place of something, or not now. It changes nothing on the roadmap.
+    egress: []
+    claude_budget_usd_month: 0
+    broker: false
+    services: [journal-own]
+    live: false
+
 # The gateway's own route to Trading 212 demo (B163). While `live` is false it doesn't exist, and
 # `execution` reaches the demo host through an encrypted tunnel, holding the key itself. When it is
 # true the gateway holds the key, reads every request, and refuses the tunnel.

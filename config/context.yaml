@@ -71,6 +71,13 @@ agents:
     input_tokens: {local: 6000, claude: 0}
     max_turns: 1
     max_tool_result_tokens: 1500
+  analyst:
+    # Up to three short questions about one idea, each asked once more without reasoning if it has to be
+    # (B268, B269). The longest holds the whole roadmap, and the window has to fit the reasoning too.
+    input_tokens: {local: 5800, claude: 0}
+    max_turns: 6
+    max_tool_result_tokens: 1500
+    thinking_tokens: 2048
   model-scout:
     # The local model reads one maker's page at a time, then chooses among the few that code kept (B218).
     input_tokens: {local: 6000, claude: 0}

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/pages). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.analyst</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DOCKER_HOST</key>
+    <string>{{ platform_docker_env.DOCKER_HOST }}</string>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>PATH</key>
+    <string>{{ homebrew_prefix }}/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ venv_python }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.host.analyst</string>
+    <string>--registry</string>
+    <string>{{ deploy_root }}/config/agents.json</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--killswitch</string>
+    <string>{{ appliance_dir }}/state/killswitch/data.json</string>
+    <string>--agents-dir</string>
+    <string>{{ agents_dir }}</string>
+    <string>--asks</string>
+    <string>{{ pages_dir }}/state/asks</string>
+    <string>--kept</string>
+    <string>{{ pages_dir }}/analyses-kept/analyses.jsonl</string>
+    <string>--page</string>
+    <string>{{ pages_dir }}/analyses/analyses.json</string>
+    <string>--docker-compose</string>
+    <string>{{ homebrew_prefix }}/bin/docker-compose</string>
+  </array>
+  <!-- As soon as the page leaves a question, and every 5 minutes in case that was missed or the last
+       try failed (B269). -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>WatchPaths</key>
+  <array>
+    <string>{{ pages_dir }}/state/asks</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/analyst.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/analyst.log</string>
+</dict>
+</plist>

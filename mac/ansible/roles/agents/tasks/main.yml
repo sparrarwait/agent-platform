@@ -36,6 +36,12 @@
     - model-scout/identity
     - model-scout/identity/request
     - model-scout/identity/issued
+    - analyst
+    - analyst/ask
+    - analyst/answer
+    - analyst/identity
+    - analyst/identity/request
+    - analyst/identity/issued
     - execution
     - execution/identity
     - execution/identity/request

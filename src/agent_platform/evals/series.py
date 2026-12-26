@@ -23,6 +23,7 @@ from agent_platform.identity import registry
 from agent_platform.pages import analyse as analyse_job
 
 ROUNDS = 3
+ROADMAP = Path("roadmap/items.yaml")  # this checkout's, which harness.sh starts in
 BAR = 7 / 8  # of a job's cases, with the harness, in every round: 14 of the ops agent's 16
 
 
@@ -54,7 +55,7 @@ class Score:
         return min(self.harness) >= self.needed
 
 
-def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
+def jobs(config: Path, prompts: Path, backend: LocalModel, roadmap: Path | None = None) -> list[Job]:
     """The jobs the harness holds. A new one is added here, with its case file."""
     limits = context.load(config / "context.yaml")
     budget = registry.load(config / "agents.yaml").agents["ops"].claude_budget_usd_month
@@ -67,6 +68,9 @@ def jobs(config: Path, prompts: Path, backend: LocalModel) -> list[Job]:
     asked = analyse_job.load_prompts(prompts / "roadmap")
     found.append(Job("analyse", analyse.load(config / "analyse-eval.yaml"),
                      lambda case: analyse.run_case(case, backend, asked), code_adds=True))
+    if roadmap:  # the same ideas against the whole of today's roadmap, which is what the button sends (B269)
+        found.append(Job("analyse-full", analyse.load(config / "analyse-eval.yaml", roadmap),
+                         lambda case: analyse.run_case(case, backend, asked), code_adds=True))
     return found + [Job(agent, cases, lambda case: readers.run_case(case, backend, made))
                     for agent, cases in by_agent.items()]
 
@@ -115,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("at least one round")
     try:
         backend = LocalModel(args.base_url, timeout=900)
-        chosen = [j for j in jobs(args.config, args.prompts, backend) if not args.job or j.name in args.job]
+        chosen = [j for j in jobs(args.config, args.prompts, backend, ROADMAP) if not args.job or j.name in args.job]
         if not chosen:
             parser.error("no job of that name")
         model = backend.weights()

@@ -1,0 +1,75 @@
+"""The analyst's one job (decisions B233, B268 and B269).
+
+It reads one idea and the roadmap, both handed to it as a file, and asks the Mac's own model the
+questions in pages/analyse.py. Everything it asked and was told goes in one file for the Mac to
+keep. The journal gets the verdict and that file's hash and none of the words, because a copy of
+the journal leaves the Mac every night and Chris's ideas don't.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from agent_platform import context
+from agent_platform.agents.appliance import Appliance, record_patiently
+from agent_platform.agents.model import Models
+from agent_platform.pages import analyse
+from agent_platform.pages.roadmap import keep
+
+NAME = "analyst"
+ANALYSIS = "analyst.analysis"
+ASK, ANSWER = "ask.json", "answer.json"
+NO_VERDICT = "none"
+MOST_REPLY = 12_000  # characters kept of one reply, which has room for all the model's reasoning
+
+
+@dataclass
+class Analyst:
+    appliance: Appliance
+    limits: context.Limits
+    prompts: Path
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    log: Callable[[str], None] = lambda line: print(line, flush=True)
+
+    def run(self, ask: dict[str, Any], out: Path) -> None:
+        prompts = analyse.load_prompts(self.prompts / "roadmap")
+        names = {system: name for name, system in prompts.items()}
+        models = Models(NAME, self.appliance, self.limits, 0, self.prompts, record_as="local_call")
+        said: list[str] = []
+        replies: list[dict[str, Any]] = []
+
+        def chat(body: dict[str, Any]) -> dict[str, Any]:
+            question = names[body["messages"][0]["content"]]
+            answer = models.send(question, body)
+            replies.append({"question": question, "thinking": body["chat_template_kwargs"]["enable_thinking"],
+                            "text": _words(answer)[-MOST_REPLY:]})
+            return answer
+
+        try:
+            got = analyse.settle(analyse.analyse(chat, prompts, ask["idea"], ask["items"], said), ask["items"])
+        except analyse.Unusable:
+            got = analyse.Analysis(NO_VERDICT, "", "The model gave no answer that could be used. Try putting the idea in other words.")
+        except context.ContextBudgetError:
+            got = analyse.Analysis(NO_VERDICT, "", "The roadmap and this idea are too long for the Mac's model to read together.")
+        text = json.dumps({
+            "run": ask["run"], "at": self.clock().isoformat(timespec="seconds"), "verdict": got.verdict, "item": got.item,
+            "why": got.why, "said": said, "replies": replies,
+            "prompts": {name: hashlib.sha256(system.encode()).hexdigest() for name, system in prompts.items()},
+        }, ensure_ascii=False)
+        keep(out, text)
+        record_patiently(self.appliance, ANALYSIS, {
+            "run": ask["run"], "verdict": got.verdict, "sha256": hashlib.sha256(text.encode()).hexdigest()})
+        self.log(f"{ask['run']}: {got.verdict}")
+
+
+def _words(answer: dict[str, Any]) -> str:
+    try:
+        return str(answer["choices"][0]["message"]["content"] or "")
+    except (KeyError, IndexError, TypeError):
+        return ""

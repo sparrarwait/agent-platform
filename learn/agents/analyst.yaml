@@ -1,0 +1,45 @@
+id: analyst
+name: analyst
+title: analyst, the one that answers the Analyse button
+what: Looks at one of your ideas beside the whole roadmap, and says whether to add it, whether we already have it, whether it should replace something, or not now.
+about: [local-model, gateway, journal]
+short:
+  - heading: Think of it as
+    text: A colleague with the whole list in front of them who says "isn't that the same as number twelve?" before you spend an evening on it.
+  - heading: What goes wrong without it
+    text: The same idea goes on the list twice in different words, or a better one sits beside the weaker one it should replace.
+  - heading: The idea to take away
+    text: A small model is poor at one big question and good at three narrow ones. Code asks them in turn and puts the verdict together.
+card: "2026-12-26"  # the threat card this was written from; read it again when the two dates differ
+reads: Your own ideas and the roadmap. Nobody else's words, unless you paste them into an idea.
+worst: It gives you a wrong opinion and you believe it. It can't change the roadmap, start a build, spend money, message you or reach the internet.
+steps_heading: What happens when you press Analyse
+steps:
+  - name: The page leaves a note
+    decision: B269
+    text: The page can't reach a model. It writes the question in its own folder, and that is all it does.
+  - name: A job on the Mac carries it across
+    decision: B269
+    text: It checks the question's form and starts the agent for one run. The page and the agent never see each other's folders.
+  - name: The model answers three narrow questions
+    decision: B268
+    text: Does it involve money or accounts? Which item is closest? How do the two compare? The agent asks through the gateway, so the kill switch stops it like any other.
+  - name: Code makes the verdict
+    decision: B268
+    text: An item that isn't on the roadmap is refused, and an idea that rests on something parked is read as not now.
+  - name: The answer is checked and kept
+    decision: B269
+    text: It is shown only if its fingerprint is in the journal. The full record stays on the Mac, so that Claude can mark it later and good answers can become tests.
+decisions:
+  - id: B269
+    question: How should a web page ask the model something?
+    chose: Through a small agent of its own, with the page as shut in as before.
+    gave_up: Speed. Starting the agent takes some seconds each time.
+    otherwise: The page would need a pass and a way out. A page is where trouble is likeliest to get in, so it should be able to do the least.
+what_if:
+  - q: It says we already have something, and you don't agree. Who is right?
+    a: You are. It is a first opinion from a small model that got nine of ten test ideas right. Your disagreement is useful, because a corrected answer can become a test.
+  - q: You press Analyse and nothing comes back. What should you look at first?
+    a: The kill switch. While it is on, the question waits. After two hours the page says that nobody answered, and you can ask again.
+  - q: Why not ask Claude, who would do better?
+    a: Claude costs money for every question, and most ideas need only a quick look at the list. Later, Claude marks some of these answers, which is how you will know whether the small model is good enough.
