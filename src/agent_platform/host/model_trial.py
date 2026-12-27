@@ -16,8 +16,8 @@ For the model in use it only runs the three general tests on it where it is, so 
 Instead of one id, a round runs several in turn, with the usual model back between them:
     first   every test on the model in use, then on each candidate, set up as the model in use is
     second  the ops days with thinking on, for each of those, then the model in use with less memory set aside
-    study   only the big test of ideas (B270), on the model in use and then on each candidate. It takes hours
-            for each, day and night, and the jobs that need the usual model go without it meanwhile: Chris
+    study   only the big test of ideas (B270), on each candidate, with the wordings in use. The model in use
+            sits it from a checkout instead (scripts/study.sh). It takes hours for each, day and night, and the jobs that need the usual model go without it meanwhile: Chris
             agreed to that on 26 December 2026. Stopping is safe, as the next run goes on from there
 A run with other settings is scored under the model's name with the setting after it.
 Nothing here changes which model the agents use: that is a reviewed change to the playbook's settings.
@@ -176,8 +176,8 @@ def plan(path: Path, name: str, usual: str) -> list[Variant]:
     if not base:
         raise TrialError("the model in use isn't in the registry")
     models = base + [m for m in mac if m["status"] == "candidate" and m["weights"] != usual]
-    if name in ("first", "study"):
-        return _named([Variant(m["id"], m["weights"], m["size_gb"]) for m in models])
+    if name in ("first", "study"):  # the model in use sits the big test from a checkout
+        return _named([Variant(m["id"], m["weights"], m["size_gb"]) for m in models if name == "first" or m not in base])
     return _named([*(Variant(m["id"], m["weights"], m["size_gb"], think=True) for m in models),
                    Variant(base[0]["id"], usual, base[0]["size_gb"], share=TRIM_SHARE)])
 
@@ -429,7 +429,7 @@ def tests_for(python: str, variant: Variant, port: int, args: argparse.Namespace
 
     if args.model == "study":
         return [[*start, "agent_platform.evals.study", "--cases", str(args.cases), "--prompts", str(args.prompts), "--base-url", base,
-                 "--kept", str(args.journal.parent.parent / "study")]]
+                 "--kept", str(args.journal.parent.parent / "study"), "--as-is"]]
     if variant.think:  # reasoning is what is in question, and the ops days are where it shows. All tests would take hours
         return [evals("ops", "--think")]
     general = [*start, "agent_platform.models.compare", "run", "--label", variant.label, "--base-url", f"{base}/v1",

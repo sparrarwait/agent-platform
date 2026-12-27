@@ -233,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--kept", type=Path, required=True, help="a folder for the answers")
     parser.add_argument("--set", action="append", choices=SETS, help="only this set; may be given more than once")
     parser.add_argument("--steps", action="store_true", help="each step by itself, in every wording there is")
+    parser.add_argument("--as-is", action="store_true", help="straight to the whole test, with the wordings in use")
     parser.add_argument("--first", type=int, help="only this many of each set, for a quick look")
     args = parser.parse_args(argv)
 
@@ -245,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
         cases = [c for name in args.set or SETS for c in [c for c in every if c.set == name][:args.first]]
         prompts = study.load_prompts(args.prompts / "study")
         # A whole run tries every wording of each step first, and then uses the best ones.
-        choosing = not args.steps and args.first is None and args.set is None
+        choosing = not args.steps and not args.as_is and args.first is None and args.set is None
         plan = steps.tasks(ours, args.prompts / "study", rules, args.first) if args.steps or choosing else []
         backend = LocalModel(args.base_url, timeout=900)
         model = backend.weights()

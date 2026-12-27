@@ -248,6 +248,7 @@ def test_the_rounds_are_built_from_the_registry():
     second = mt.plan(MODELS, "second", USUAL)
     assert [v.label for v in second] == [*(f"{v.label}.think" for v in first), "qwen3-8b-4bit.share-0.3"]
     assert all(compare.LABEL.match(v.label) for v in first + second)
+    assert [v.label for v in mt.plan(MODELS, "study", USUAL)] == ["qwen3.5-4b-4bit", "qwen3.5-9b-4bit"], "the one in use sits it from a checkout"
     trimmed = mt.candidate_command(PLIST, USUAL, "0.3")
     assert trimmed[trimmed.index(mt.SHARE_FLAG) + 1] == "0.3"
 
@@ -339,7 +340,7 @@ def test_the_study_round_runs_only_the_big_test_and_keeps_its_answers_for_the_ne
     args = argparse.Namespace(**{n: Path(f"/d/{n}/x") for n in ("config", "prompts", "cases", "journal")}, model="study")
     [only] = mt.tests_for("py", mt.Variant("new", "w", 1.0), mt.PORT, args)
     assert only[4] == "agent_platform.evals.study" and only[only.index("--kept") + 1] == "/d/study"
-    assert "--journal" not in only and mt.STUDY_LONGEST > mt.LONGEST
+    assert "--as-is" in only and "--journal" not in only and mt.STUDY_LONGEST > mt.LONGEST
     tasks = (ROOT / "mac/ansible/roles/agents/tasks/main.yml").read_text()
     assert "study-eval.yaml" in tasks and "outside-eval.yaml" in tasks
 

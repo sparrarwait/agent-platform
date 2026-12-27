@@ -265,3 +265,11 @@ def test_a_model_server_that_restarts_does_not_end_the_night():
     server.down = 99
     with pytest.raises(evals.ModelGone):
         evals.patiently(server, {}, print, waited.append)
+
+
+def test_as_is_goes_straight_to_the_whole_test(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(evals, "LocalModel", lambda *_, **__: Backend())
+    monkeypatch.setattr(Backend, "weights", lambda _: "org/fake", raising=False)
+    assert evals.main(["--cases", str(ROOT / "config"), "--prompts", str(ROOT / "prompts"), "--kept", str(tmp_path), "--as-is"]) == 0
+    told = capsys.readouterr().out
+    assert "250 tests" in told and "Going on with" not in told and "org/fake simple:" in told
