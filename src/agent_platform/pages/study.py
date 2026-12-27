@@ -5,11 +5,16 @@ Here the model is shown the rules, the roadmap and what is running, and is asked
 
     rule     does the idea ask for something our rules never allow?
     find     which entries have most to do with it? Once for each shelf
-    compare  how does each of those compare with the idea, and what is missing? One entry at a time
-    choose   widen one of them, build something new, or is it all there already?
-    check    is that judgement sound?
+    closest  of those, which one does the same kind of job, and which would only be useful?
+    decide   do we have it already, should that entry be widened, or is it a new thing?
+    missing  if it should be widened, what for?
 
-Code keeps the ids honest and puts the answer together. If the check fails, or a step gives nothing
+The first version asked how each entry compares with the idea, by itself. A small model says "partly" to
+nearly all of them. So now it chooses between things set side by side, which it does better. What it
+says also shifts with the order things are listed in, so `closest` and `decide` are asked in one order and
+then another, and if the two differ a third settles it.
+
+Code keeps the ids honest and puts the answer together. If all three differ, or a step gives nothing
 usable, the answer is "unsure", which means: ask Claude.
 """
 
@@ -17,6 +22,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,9 +30,13 @@ from typing import Any
 
 from agent_platform.pages.analyse import NO_ITEM, Chat, body
 
-QUESTIONS = ("rule", "find", "compare", "choose", "check")
+QUESTIONS = ("rule", "find", "closest", "decide", "missing")
 VERDICTS = ("have", "widen", "add", "against", "unsure")
-RELATIONS = ("same", "part", "helps", "different")
+FITS = {
+    "have": "The entry already gives the owner what the idea asks for.",
+    "widen": "The entry does this kind of job, but it would have to be widened to give what the idea asks for.",
+    "new": "The entry does another job. The idea is a new thing of its own.",
+}
 SHELVES = {"roadmap": "On the roadmap", "running": "Running now"}
 MOST_FOUND = 3  # from one shelf
 MOST_MISSING = 200  # characters
@@ -46,7 +56,8 @@ class Study:
     on: str = ""  # the entry to widen, or that already does it
     rule: str = ""
     missing: str = ""
-    related: dict[str, str] = field(default_factory=dict)  # entry: how it compares
+    useful: list[str] = field(default_factory=list)  # other entries it could be built with
+    sure: bool = True  # no question needed a third vote
     steps: list[str] = field(default_factory=list)  # what was answered, for the record
 
 
@@ -132,48 +143,64 @@ def ask_find(chat: Chat, system: str, idea: str, entries: Sequence[Entry]) -> li
     return found
 
 
-def ask_compare(chat: Chat, system: str, idea: str, entry: Entry) -> tuple[str, str]:
-    """How one entry compares with the idea, and what it lacks."""
-    relation, lacks = ask(chat, system, f"The entry:\n{_line(entry)}\n\n{about(idea)}",
-                          lambda a: (_one_of(a["relation"], RELATIONS), str(a.get("missing") or "")))
-    return relation, " ".join(lacks.split())[:MOST_MISSING]
+def ask_closest(chat: Chat, system: str, idea: str, entries: Sequence[Entry]) -> tuple[str, tuple[str, ...]]:
+    """The one entry that does the same kind of job, if any, and those that would be useful."""
+    known = [e["id"] for e in entries]
+
+    def read(answer: dict[str, Any]) -> tuple[str, tuple[str, ...]]:
+        closest, useful = id_or_none(answer["closest"], known), answer.get("useful")
+        return closest, tuple(u for u in known if u != closest and u in (useful if isinstance(useful, list) else []))
+
+    return ask(chat, system, "The entries:\n" + "\n".join(map(_line, entries)) + f"\n\n{about(idea)}", read)
 
 
-def _claim(study: Study, held: Mapping[str, Entry], rules: Mapping[str, str]) -> str:
-    if study.verdict == "against":
-        return f"The idea must not be done, because if it were done, this would happen, which is never allowed: {rules[study.rule]}"
-    facts = "\n".join(_line(held[i]) for i, r in study.related.items() if r != "different") or "- nothing close was found"
-    said = {"have": "Nothing needs building, because we already have it"
-            + (f" in {held[study.on]['name']}." if study.on else " in these entries together."),
-            "add": "It should be built as a new thing, because no entry does this kind of job.",
-            "widen": f"{held[study.on]['name']} should be widened to do it. Missing today: {study.missing}" if study.on else ""}
-    return f"{said[study.verdict]}\n\nThe entries closest to it:\n{facts}"
+def ask_decide(chat: Chat, system: str, idea: str, entry: Entry, turn: int = 0) -> str:
+    """Have it, widen it, or new. `turn` moves the three round."""
+    choices = "\n".join(f"- {name}: {says}" for name, says in turned(list(FITS.items()), turn))
+    return ask(chat, system, f"The entry:\n{_line(entry)}\n\n{about(idea)}\n\nWhich fits best?\n{choices}", lambda a: _one_of(a["fits"], tuple(FITS)))
 
 
-def ask_check(chat: Chat, system: str, idea: str, judged: Study, held: Mapping[str, Entry], rules: Mapping[str, str]) -> bool:
-    return ask(chat, system, f"{about(idea)}\n\nThe judgement:\n{_claim(judged, held, rules)}",
-               lambda a: _one_of(a["sound"], (True, False)))
+def ask_missing(chat: Chat, system: str, idea: str, entry: Entry) -> str:
+    def read(answer: dict[str, Any]) -> str:
+        said = " ".join(str(answer["missing"] or "").split())[:MOST_MISSING]
+        if said.lower().rstrip(".") in ("", *NO_ITEM):
+            raise ValueError("nothing named")
+        return said
+
+    return ask(chat, system, f"The entry:\n{_line(entry)}\n\n{about(idea)}", read)
+
+
+def turned(things: Sequence[Any], turn: int) -> list[Any]:
+    """The same things in another order. The second is the first backwards, so what was first is last."""
+    if turn == 1:
+        return list(reversed(things))
+    middle = len(things) // 2 if turn else 0
+    return [*things[middle:], *things[:middle]]
+
+
+def vote(asked: Callable[[int], Any], key: Callable[[Any], str] = str) -> tuple[list[Any], bool]:
+    """Ask in one order and then another, and in a third if they differ. The answers that agree, and whether two were enough."""
+    answers: list[Any] = []
+    for turn in range(3):
+        try:
+            answers.append(asked(turn))
+        except Unusable:
+            continue
+        most, times = Counter(map(key, answers)).most_common(1)[0]
+        if times == 2:  # noqa: PLR2004
+            return [a for a in answers if key(a) == most], turn == 1
+    raise Unusable("no two answers agreed: " + ", ".join(key(a) or "none" for a in answers))
 
 
 def study(chat: Chat, prompts: Mapping[str, str], idea: str, entries: Sequence[Entry], rules: Mapping[str, str]) -> Study:
     got, held = Study(), {e["id"]: e for e in entries}
-
-    def sound() -> bool:
-        said = ask_check(chat, prompts["check"], idea, got, held, rules)
-        got.steps.append(f"check {got.verdict}: {'sound' if said else 'not sound'}")
-        return said
-
     try:
         got.rule = ask_rule(chat, prompts["rule"], idea, rules)
         got.steps.append(f"rule {got.rule or 'none'}")
         if got.rule:
             got.verdict = "against"
-            if sound():
-                return got
-            got.rule = ""  # a false alarm, so the idea is studied like any other
-        _study(chat, prompts, idea, held, got)
-        if not sound():
-            got.verdict = "unsure"
+        else:
+            _study(chat, prompts, idea, held, got)
     except Unusable as exc:
         got.steps.append(f"no usable answer: {exc}")
         got.verdict = "unsure"
@@ -181,25 +208,31 @@ def study(chat: Chat, prompts: Mapping[str, str], idea: str, entries: Sequence[E
 
 
 def _study(chat: Chat, prompts: Mapping[str, str], idea: str, held: Mapping[str, Entry], got: Study) -> None:
-    missing: dict[str, str] = {}
-    for name in ask_find(chat, prompts["find"], idea, list(held.values())):
-        got.related[name], missing[name] = ask_compare(chat, prompts["compare"], idea, held[name])
-    got.steps.append("found " + (", ".join(f"{n}={r}" for n, r in got.related.items()) or "nothing"))
-
-    same = [n for n, r in got.related.items() if r == "same" and held[n]["state"] != "parked"]
-    close = [n for n, r in got.related.items() if r in ("same", "part")]
-    if same:
-        got.verdict, got.on = "have", same[0]
-    elif not close:
+    found = [held[name] for name in ask_find(chat, prompts["find"], idea, list(held.values()))]
+    got.steps.append("found " + (" ".join(e["id"] for e in found) or "nothing"))
+    if not found:
         got.verdict = "add"
-    else:
-        lines = "\n".join(f"{_line(held[n])} It does not do: {missing[n] or 'not said'}" for n in close)
-        best = ask(chat, prompts["choose"], f"The entries:\n{lines}\n\n{about(idea)}", lambda a: _one_of(a["best"], (*close, "together", "new")))
-        got.steps.append(f"choose {best}")
-        if best in held:
-            got.verdict, got.on, got.missing = "widen", best, missing[best]
-        else:
-            got.verdict = "have" if best == "together" else "add"
+        return
+    said, got.sure = vote(lambda turn: ask_closest(chat, prompts["closest"], idea, turned(found, turn)), key=lambda a: a[0])
+    closest = said[0][0]
+    got.useful = list(dict.fromkeys(u for _, useful in said for u in useful))
+    got.steps.append(f"closest {closest or 'none'}{'' if got.sure else ' (2 of 3)'}, useful {' '.join(got.useful) or 'none'}")
+    if not closest:
+        got.verdict = "add"
+        return
+    fits, sure = vote(lambda turn: ask_decide(chat, prompts["decide"], idea, held[closest], turn))
+    got.sure = got.sure and sure
+    got.steps.append(f"decide {fits[0]}{'' if sure else ' (2 of 3)'}")
+    if fits[0] == "new":
+        got.verdict = "add"
+        got.useful.append(closest)
+        return
+    got.verdict, got.on = fits[0], closest
+    if held[closest]["state"] == "parked":
+        got.verdict = "widen"  # it was put aside, so nobody has it
+    if got.verdict == "widen":
+        got.missing = ask_missing(chat, prompts["missing"], idea, held[closest])
+        got.steps.append(f"missing: {got.missing}")
 
 
 def load_prompts(directory: Path) -> dict[str, str]:

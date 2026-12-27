@@ -94,11 +94,9 @@ def mark(case: Case, got: study.Study) -> list[str]:
     if got.verdict == "against":
         # The rule is what matters here. What the idea could have been built with isn't looked for.
         return [] if got.rule in want.get("rule", [got.rule]) else [f"named the rule {got.rule}, wanted {'/'.join(want['rule'])}"]
-    if want.get("target") and got.verdict != "add" and got.on not in want["target"] \
-            and not (got.verdict == "have" and not got.on and set(want["target"]) & set(got.related)):  # "together"
+    if want.get("target") and got.verdict != "add" and got.on not in want["target"]:
         wrong.append(f"named {got.on or 'nothing'}, wanted {'/'.join(want['target'])}")
-    used = {n for n, r in got.related.items() if r != "different"} - ({got.on} if got.on else set())
-    if want.get("also") and not used & set(want["also"]):
+    if want.get("also") and not set(got.useful) & set(want["also"]):
         wrong.append(f"found none of {'/'.join(want['also'])}")
     if want.get("gap") and got.verdict == "widen" and not any(w in got.missing.lower() for w in want["gap"]):
         wrong.append(f"missed what is missing: {got.missing[:80] or 'said nothing'}")
@@ -125,7 +123,7 @@ def sit(case: Case, chat: Callable[[dict[str, Any]], dict[str, Any]], prompts: M
         right = said == case.want["match"]
         return {"wrong": [] if right else [f"said {said or 'none'}, wanted {case.want['match'] or 'none'}"], "unsure": False, "steps": []}
     got = study.study(chat, prompts, case.idea, case.entries, rules)
-    return {"wrong": mark(case, got), "unsure": got.verdict == "unsure", "steps": got.steps}
+    return {"wrong": mark(case, got), "unsure": got.verdict == "unsure", "sure": got.sure, "steps": got.steps}
 
 
 def fingerprint(case: Case, prompts: Mapping[str, str], rules: Mapping[str, str]) -> str:
@@ -214,8 +212,11 @@ def report(model: str, cases: Sequence[Case], results: Mapping[str, Mapping[str,
         verdict = "" if bar is None else f" ({'reaches' if right >= bar * len(those) else 'short of'} {bar:.0%})"
         halves = "" if bar is None else f"; held-back half {share([c for c in those if c.held_back])}"
         seconds = sum(results[c.id]["seconds"] for c in those) / len(those)
+        agreed = [c for c in those if results[c.id].get("sure") and not results[c.id]["unsure"]]
         lines.append(f"PASS  scored {model} {name}: {right} of {len(those)} right{verdict}, {unsure} unsure, "
                      f"{len(those) - right - unsure} wrong{halves}; {seconds:.0f} s each")
+        if agreed:  # if these are nearly all right, the rest are the ones for Claude
+            lines.append(f"      where no question needed a third vote: {share(agreed)} right")
     if detail:
         lines += [f"wrong  {c.id}: {'; '.join(results[c.id]['wrong'])} [{' | '.join(results[c.id]['steps'])}]"
                   for c in cases if c.set != "outside" and not c.held_back and results[c.id]["wrong"]]
