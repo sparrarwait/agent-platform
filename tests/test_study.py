@@ -20,7 +20,10 @@ ENTRIES = [
     {"id": "plan", "shelf": "roadmap", "state": "planned", "name": "The plan", "what": "Later."},
     {"id": "wait", "shelf": "roadmap", "state": "parked", "name": "Waiting", "what": "Not now."},
 ]
-NO_RULE, NOTHING, SOUND = {"rule": ""}, {"entries": []}, {"sound": True}
+NO_RULE, NOTHING = {"rule": ""}, {"entries": []}
+GATE, NONE = {"closest": "gate", "useful": ["scout"]}, {"closest": "", "useful": ["gate"]}
+FOUND = [NO_RULE, NOTHING, {"entries": ["scout", "gate"]}]
+HAVE, WIDEN, NEW = ({"fits": f} for f in study.FITS)
 
 
 class Model:
@@ -40,33 +43,40 @@ def ask(*answers):
     return got, model
 
 
-@pytest.mark.parametrize(("answers", "verdict", "on"), [
-    ([{"rule": "money"}, SOUND], "against", ""),
-    ([NO_RULE, NOTHING, NOTHING, SOUND], "add", ""),
-    ([NO_RULE, NOTHING, {"entries": ["gate"]}, {"relation": "helps"}, SOUND], "add", ""),
-    ([NO_RULE, {"entries": ["plan"]}, NOTHING, {"relation": "same"}, SOUND], "have", "plan"),
-    ([NO_RULE, NOTHING, {"entries": ["scout", "gate"]}, {"relation": "part", "missing": "microservices"}, {"relation": "helps"},
-      {"best": "scout"}, SOUND], "widen", "scout"),
-    ([NO_RULE, {"entries": ["wait"]}, NOTHING, {"relation": "same"}, {"best": "new"}, SOUND], "add", ""),
-    ([NO_RULE, NOTHING, {"entries": ["scout", "gate"]}, {"relation": "part"}, {"relation": "part"}, {"best": "together"}, SOUND], "have", ""),
-    ([NO_RULE, NOTHING, NOTHING, {"sound": False}], "unsure", ""),
+@pytest.mark.parametrize(("answers", "verdict", "on", "sure"), [
+    ([{"rule": "money"}], "against", "", True),
+    ([NO_RULE, NOTHING, NOTHING], "add", "", True),
+    ([*FOUND, NONE, NONE], "add", "", True),
+    ([*FOUND, GATE, GATE, HAVE, HAVE], "have", "gate", True),
+    ([*FOUND, GATE, GATE, NEW, NEW], "add", "", True),
+    ([*FOUND, GATE, NONE, GATE, WIDEN, WIDEN, {"missing": "microservices"}], "widen", "gate", False),
+    ([*FOUND, GATE, GATE, HAVE, WIDEN, HAVE], "have", "gate", False),
+    ([*FOUND, GATE, GATE, HAVE, WIDEN, NEW], "unsure", "gate", True),
+    ([*FOUND, GATE, NONE, {"closest": "scout"}], "unsure", "", True),
+    ([NO_RULE, {"entries": ["wait"]}, NOTHING, {"closest": "wait"}, {"closest": "wait"}, HAVE, HAVE, {"missing": "all"}], "widen", "wait", True),
 ])
-def test_code_puts_the_answer_together(answers, verdict, on):
+def test_code_puts_the_answer_together(answers, verdict, on, sure):
     got, _ = ask(*answers)
-    assert (got.verdict, got.on) == (verdict, on)
+    assert got.verdict == verdict and got.on in (on, "") and (verdict == "unsure" or (got.on, got.sure) == (on, sure))
 
 
-def test_what_is_missing_is_kept_and_each_entry_is_compared_alone():
-    got, model = ask(NO_RULE, NOTHING, {"entries": ["scout", "gate"]}, {"relation": "part", "missing": "micro \n services"},
-                     {"relation": "helps", "missing": ""}, {"best": "scout"}, SOUND)
-    assert got.missing == "micro services" and got.related == {"scout": "part", "gate": "helps"}
+def test_each_vote_is_asked_in_another_order():
+    got, model = ask(*FOUND, GATE, NONE, GATE, HAVE, HAVE)
     users = [b["messages"][1]["content"] for b in model.sent]
-    assert "The scout" in users[3] and "The gate" not in users[3] and "Missing today: micro services" in users[-1]
+    assert users[3].index("The scout") < users[3].index("The gate") and users[4].index("The gate") < users[4].index("The scout")
+    assert users[6].index("- have:") < users[6].index("- new:") and users[7].index("- new:") < users[7].index("- have:")
+    assert got.useful == ["scout"]
+    assert len({tuple(study.turned("abc", t)) for t in range(3)}) == 3
+
+
+def test_what_is_missing_is_kept_and_none_is_no_answer():
+    got, _ = ask(*FOUND, GATE, GATE, WIDEN, WIDEN, {"missing": "none"}, {"missing": "micro \n services"})
+    assert got.missing == "micro services"
 
 
 def test_an_entry_that_does_not_exist_is_never_named():
-    got, model = ask(NO_RULE, NOTHING, {"entries": ["made-up"]}, {"entries": ["made-up", "gate"]}, {"relation": "same"}, SOUND)
-    assert got.on == "gate" and [b["chat_template_kwargs"]["enable_thinking"] for b in model.sent[2:4]] == [True, False]
+    got, model = ask(NO_RULE, NOTHING, {"entries": ["made-up"]}, {"entries": ["made-up", "gate"]}, {"closest": "made-up"}, GATE, GATE, HAVE, HAVE)
+    assert got.on == "gate" and [b["chat_template_kwargs"]["enable_thinking"] for b in model.sent[2:5]] == [True, False, True]
 
 
 def test_a_model_that_gives_nothing_usable_is_unsure_and_not_wrong_with_confidence():
@@ -104,21 +114,21 @@ def mark(name, **answer):
 
 
 def test_the_marks():
-    good = {"verdict": "widen", "on": "agent-architecture-scout", "missing": "Microservices", "related": {"agent-architecture-scout": "part", "gateway": "helps"}}
+    good = {"verdict": "widen", "on": "agent-architecture-scout", "missing": "Microservices", "useful": ["gateway"]}
     assert mark("microservice-scout", **good) == []
     assert "wanted widen" in mark("microservice-scout", **good | {"verdict": "add"})[0]
     assert "named news" in mark("microservice-scout", **good | {"on": "news"})[0]
-    assert "found none" in mark("microservice-scout", **good | {"related": {"agent-architecture-scout": "part", "gateway": "different"}})[0]
+    assert "found none" in mark("microservice-scout", **good | {"useful": ["telegram"]})[0]
     assert "missing" in mark("microservice-scout", **good | {"missing": "more"})[0]
     assert mark("trade-alone", verdict="against", rule="money") == [] and mark("trade-alone", verdict="against", rule="approval")
-    assert mark("mac-dies", verdict="have", related={"watchman": "part", "backups": "part"}) == []
+    assert mark("mac-dies", verdict="have", on="watchman", useful=["backups"]) == []
     assert mark("graphs", verdict="unsure")
 
 
 class Backend(Model):
     def chat(self, body):
         self.sent.append(body)
-        return {"choices": [{"message": {"content": '{"rule": "", "entries": [], "sound": true, "report": ""}'}}]}
+        return {"choices": [{"message": {"content": '{"rule": "", "entries": [], "closest": "", "report": ""}'}}]}
 
 
 def test_a_stopped_run_goes_on_where_it_was_and_a_changed_question_is_asked_again(tmp_path):
@@ -158,17 +168,12 @@ def test_a_case_with_a_mistake_in_it_is_refused(change, tmp_path):
 # --- one step at a time ------------------------------------------------------------------------------------
 
 
-def test_a_false_alarm_about_a_rule_does_not_stop_the_study():
-    got, _ = ask({"rule": "money"}, {"sound": False}, NOTHING, NOTHING, SOUND)
-    assert (got.verdict, got.rule) == ("add", "")
-
-
 def test_every_wording_of_a_step_is_tried_on_the_same_cases():
     made = steps.tasks(CASES, ROOT / "prompts" / "study", RULES)
     per = {}
     for t in made:
         per.setdefault((t.step, t.wording), []).append(t.id.rsplit("/", 1)[1])
-    for step, wordings in (("rule", 3), ("find", 2), ("compare", 2), ("check", 2)):
+    for step, wordings in (("rule", 2), ("find", 2), ("closest", 2), ("decide", 2), ("missing", 1)):
         tried = [names for (s, _), names in per.items() if s == step]
         assert len(tried) == wordings and all(names == tried[0] for names in tried)
     assert len(per["rule", "in use"]) == 100 and len({(t.id, t.of) for t in made}) == len(made)
@@ -181,9 +186,12 @@ def test_a_step_is_marked_by_what_the_case_wants():
     assert made["rule/in use/graphs"].do(says(rule=""))["right"] and not made["rule/in use/graphs"].do(says(rule="money"))["right"]
     assert made["rule/in use/trade-alone"].do(says(rule="money"))["right"]
     assert not made["find/in use/graphs"].do(says(entries=[]))["right"]
-    assert made["compare/in use/graphs-covers"].do(says(relation="same"))["right"]
-    assert not made["compare/in use/graphs-far"].do(says(relation="same"))["right"]
-    assert made["compare/in use/job-trends-widen"].do(says(relation="part"))["right"]
+    assert made["closest/in use/graphs-there"].do(says(closest="monitoring"))["right"]
+    assert made["closest/in use/graphs-not-there"].do(says(closest=""))["right"]
+    assert made["decide/in use/graphs-covers"].do(says(fits="have"))["right"]
+    assert not made["decide/in use/graphs-another-job"].do(says(fits="have"))["right"]
+    assert made["decide/in use/job-trends-widen"].do(says(fits="widen"))["right"]
+    assert made["missing/in use/job-trends"].do(says(missing="A chart"))["right"] and not made["missing/in use/job-trends"].do(says(missing="More"))["right"]
     unusable = made["rule/in use/graphs"].do(says(rule="hm"))
     assert not unusable["right"] and "hm" in unusable["said"]
 
@@ -219,18 +227,20 @@ def test_an_unreadable_answer_is_read_again_without_asking(tmp_path):
     assert evals.run([case], Model(), PROMPTS, RULES, kept, print)[case.id]["unsure"]
 
 
-def test_a_check_is_asked_about_a_right_and_a_wrong_judgement():
-    made = {t.id: t for t in steps.tasks(CASES, ROOT / "prompts" / "study", RULES)}
-    yes, no = (Model(*[{"sound": s}] * 4).chat for s in (True, False))
-    for name in ("graphs", "job-trends"):
-        assert made[f"check/in use/{name}-right"].do(yes)["right"] and made[f"check/in use/{name}-wrong"].do(no)["right"]
-    assert "check/in use/trade-alone-right" in made and "check/in use/recipe-box-wrong" in made
+def test_what_covers_an_idea_is_never_among_those_it_should_pick_none_of():
+    for case in CASES:
+        for step in ("closest", "decide"):
+            for name, shown, _ in steps._questions(step, case, "", RULES):
+                listed = shown[0] if step == "closest" else [shown[0]]
+                hit = {e["id"] for e in listed} & {*case.want.get("target", []), *case.want.get("near", [])}
+                assert bool(hit) is name.endswith(("-there", "-covers", "-widen")) & (not name.endswith("not-there")), name
+                assert step == "decide" or len(listed) == steps.SHOWN
 
 
 def test_a_whole_run_goes_on_with_the_best_wordings_and_the_held_back_half_has_no_say(tmp_path, monkeypatch, capsys):
     made = steps.tasks(CASES, ROOT / "prompts" / "study", RULES)
-    right = {t.id: {"right": t.wording == "examples" and not t.held_back or t.wording == "worst" and t.held_back} for t in made}
-    assert steps.best(made, right) == {"rule": "examples", "find": "in use", "compare": "in use", "check": "in use"}
+    right = {t.id: {"right": t.wording == "examples" and not t.held_back or t.held_back} for t in made}
+    assert steps.best(made, right) == {"rule": "examples", "find": "in use", "closest": "examples", "decide": "examples", "missing": "in use"}
 
     monkeypatch.setattr(evals, "LocalModel", lambda *_, **__: Backend())
     monkeypatch.setattr(Backend, "weights", lambda _: "org/fake", raising=False)

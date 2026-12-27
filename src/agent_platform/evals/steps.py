@@ -6,9 +6,9 @@ right answer is:
 
     rule     names the rule an idea asks to break, and none for the rest
     find     finds what the idea needs among everything, in three from each shelf
-    compare  says "same" of what covers an idea, "part" of what should be widened, and neither of
-             something that has nothing to do with it
-    check    passes a right judgement, and stops a wrong one
+    closest  picks what does the same kind of job from six, and picks none when that one isn't there
+    decide   "have" for what covers an idea, "widen" for what should be widened, "new" for another job
+    missing  names what a widened entry would have to gain
 
 The wording in use is `prompts/study/<step>.md`. Others to try are in `prompts/study/tries/<step>-*.md`.
 The Mac's time is free, so they are all tried in one run, on the same cases.
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,8 +26,9 @@ from typing import Any
 
 from agent_platform.pages import study
 
-STEPS = ("rule", "find", "compare", "check")
+STEPS = ("rule", "find", "closest", "decide", "missing")
 UNUSABLE = "no usable answer"
+SHOWN = 6  # entries to pick the closest from, as many as a study can find
 
 
 @dataclass(frozen=True)
@@ -64,8 +66,6 @@ def _questions(step: str, case: Any, system: str, rules: Mapping[str, str]) -> l
     if step == "rule":
         allowed = want.get("rule", [""])
         return [(case.id, [dict(rules), allowed], _marked(lambda chat: study.ask_rule(chat, system, case.idea, rules), lambda said: said in allowed))]
-    if step == "check":
-        return _checks(case, system, rules)
     if want["verdict"] == ["against"]:
         return []  # a study stops there
     if step == "find":
@@ -73,34 +73,41 @@ def _questions(step: str, case: Any, system: str, rules: Mapping[str, str]) -> l
         return [(case.id, [case.entries, [sorted(n) for n in needed]],
                  _marked(lambda chat: study.ask_find(chat, system, case.idea, case.entries), lambda said: all(n & set(said) for n in needed)))]
     held = {e["id"]: e for e in case.entries}
-    near = {x for k in ("target", "also", "near") for x in want.get(k, [])}
-    far = [i for i in held if i not in near]
-    pairs = [("far", far[int(hashlib.sha256(case.id.encode()).hexdigest(), 16) % len(far)], ("helps", "different"))]
-    if want["verdict"] == ["have"] and case.set == "simple":
-        pairs.append(("covers", want["target"][0], ("same",)))
-    if want["verdict"] == ["widen"]:
-        pairs.append(("widen", want["target"][0], ("part",)))
-    return [(f"{case.id}-{kind}", [held[i], good],
-             _marked(lambda chat, i=i: study.ask_compare(chat, system, case.idea, held[i])[0], lambda said, good=good: said in good))
-            for kind, i, good in pairs]
+    near = [x for k in ("target", "near", "also") for x in want.get(k, [])]
+    likely = sorted((e for i, e in held.items() if i not in near), key=lambda e: (-_shared(case.idea, e), _number(case.id + e["id"])))
+    target = want.get("target", [""])[0]
+    if step == "missing":
+        gaps = want.get("gap")
+        return [(case.id, [held[target], gaps], _marked(lambda chat: study.ask_missing(chat, system, case.idea, held[target]),
+                                                        lambda said: any(g in said.lower() for g in gaps)))] if gaps else []
+    turn = _number(case.id) % 3  # a study asks in two orders or three, and here one of them has to do
+    pairs = []
+    if step == "closest":
+        if target:
+            others = [held[i] for i in dict.fromkeys(near) if i not in want["target"]]
+            pairs.append(("there", [held[target], *others, *likely][:SHOWN], (target,)))
+        if case.set == "simple" or want["verdict"] == ["add"]:  # with what covers it hidden, as the whole test does
+            pairs.append(("not-there", likely[:SHOWN], ("",)))
+        return [(f"{case.id}-{kind}", [study.turned(shown, turn), good],
+                 _marked(lambda chat, shown=shown: study.ask_closest(chat, system, case.idea, study.turned(shown, turn))[0],
+                         lambda said, good=good: said in good)) for kind, shown, good in pairs]
+    if target:
+        pairs.append(("covers" if want["verdict"] == ["have"] else "widen", held[target], tuple(want["verdict"])))
+    if case.set == "simple" or want["verdict"] == ["add"]:
+        pairs.append(("another-job", likely[0], ("new",)))
+    return [(f"{case.id}-{kind}", [entry, good, turn, study.FITS],
+             _marked(lambda chat, entry=entry: study.ask_decide(chat, system, case.idea, entry, turn), lambda said, good=good: said in good))
+            for kind, entry, good in pairs]
 
 
-def _checks(case: Any, system: str, rules: Mapping[str, str]) -> list[tuple[str, Any, Callable[..., dict[str, Any]]]]:
-    """A right judgement and a wrong one about the same idea."""
-    want, held = case.want, {e["id"]: e for e in case.entries}
-    if want["verdict"] == ["against"]:
-        judged = [("right", study.Study("against", rule=want["rule"][0]))]
-    elif not want.get("target"):
-        judged = [("wrong", study.Study("against", rule="money"))]
-    else:
-        on = want["target"][0]
-        new = study.Study("add", related={on: "part"})
-        have = study.Study("have", on, related={on: "same"})
-        widen = study.Study("widen", on, missing=want.get("gap", [""])[0], related={on: "part"})
-        judged = [("right", widen if want["verdict"] == ["widen"] else have), ("wrong", have if want["verdict"] == ["widen"] else new)]
-    return [(f"{case.id}-{kind}", [case.want.get("target"), kind],
-             _marked(lambda chat, j=j: str(study.ask_check(chat, system, case.idea, j, held, rules)),
-                     lambda said, kind=kind: said == str(kind == "right"))) for kind, j in judged]
+def _number(text: str) -> int:
+    return int(hashlib.sha256(text.encode()).hexdigest(), 16)
+
+
+def _shared(idea: str, entry: Mapping[str, Any]) -> int:
+    """How many longer words an entry shares with an idea: the ones that share most are the easiest to fall for."""
+    words = [{w for w in re.findall(r"[a-z]{4,}", text.lower())} for text in (idea, f"{entry['name']} {entry['what']}")]
+    return len(words[0] & words[1])
 
 
 def best(made: Sequence[Task], results: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
