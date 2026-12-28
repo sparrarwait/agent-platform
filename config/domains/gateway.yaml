@@ -1,0 +1,137 @@
+# The Gateway domain: what is true about it and written down nowhere else (B271). The owner approves the
+# wording. The cards a small model reads, and the whole page, are made from this file and from the
+# learning pages by `agent_platform.pages.domain`; nobody edits those.
+#
+# does / does_not: what a reader can't work out from the entry's one line, checked against the decision named.
+# examples:        an idea, and what the answer would be. Never one of the trial's own ideas.
+version: 1
+id: gateway
+name: The gateway
+page: gateway  # its learning page, which holds the parts, what happens when one fails, and why it is built so
+purpose: >-
+  Everything an agent asks for passes one guarded door. The door decides by who is asking and what for,
+  refuses when in doubt, and writes down what happened. No agent is trusted to limit itself.
+principles:
+  - {says: "The rules start from no. A request gets through only if a rule says yes.", decision: B7}
+  - {says: "Any doubt counts as no: a missing file, a strange answer or no answer at all.", decision: B49}
+  - {says: "An agent can turn the kill switch on. Only the owner can turn it off.", decision: B150}
+  - {says: "What an agent may reach is written in one reviewed file, and changes only through a reviewed change and an install.", decision: B47}
+cards:
+  - id: gateway
+    does:
+      - Checks each request to a model, a website or one of the Mac's own services against what that one agent may use.
+      - Refuses everything while the kill switch is on, and closes connections that are already open.
+      - Limits Claude's cost to one shared total of $5 a month.
+    does_not:
+      - Read or judge what is said to a model, or what a website sends back.
+      - Limit how much or how often one agent uses the Mac's own model.
+      - Control people, phones or anything else in the house. It is only for the platform's agents.
+    examples:
+      - {idea: "Block one agent from a website it no longer needs", answer: "have: each agent has its own list of websites"}
+      - {idea: "Slow an agent down when it asks too often", answer: "extend: it sees every request, but counts none"}
+    decisions: [B7, B49, B50, B242]
+  - id: identity
+    does:
+      - Gives each agent that is switched on a pass with its name on it, which runs out after an hour.
+      - Refuses a pass to an agent that is switched off or not in the register.
+    does_not:
+      - Prove who a person is. The owner's sign-ins and Face ID are not part of it.
+      - Decide what an agent may do. The gateway does that.
+    examples:
+      - {idea: "Stop a stolen agent key from working next week", answer: "have: a pass lasts an hour"}
+      - {idea: "Let me sign in to the dashboards with my fingerprint", answer: "new: this is for agents, not people"}
+    decisions: [B6, B165]
+  - id: containers
+    does:
+      - Keeps each agent on a network where the gateway is the only thing it can reach.
+      - Starts an agent clean for each run, with nothing left over from the last one.
+    does_not:
+      - Hold anything an agent should remember. That goes in the journal.
+    examples:
+      - {idea: "Make sure an agent can't read another agent's files", answer: "have: each runs sealed off by itself"}
+    decisions: [B49, B114]
+  - id: journal
+    does:
+      - Records what every agent did, under a name the agent can't change.
+      - Shows an agent that reads the web only its own entries.
+    does_not:
+      - Prove that what an agent wrote was true, only that nobody changed it afterwards.
+      - Hold the measurements and program logs. Monitoring does.
+    examples:
+      - {idea: "Show me everything one agent did last Tuesday", answer: "extend: it is all recorded, but there is no page that shows it that way"}
+    decisions: [B39, B166]
+  - id: monitoring
+    does:
+      - Measures the Mac, the agents, the model and every request that the gateway allowed or refused.
+      - Raises alerts by plain rules, with no model involved.
+    does_not:
+      - Stop or change anything. It only tells.
+      - Follow one request through every part it touches.
+    examples:
+      - {idea: "Tell me when an agent is refused far more than usual", answer: "have: an alert already watches for it"}
+    decisions: [B8, B99]
+  - id: network
+    does:
+      - Lets the owner's own devices reach the Mac's pages from anywhere.
+    does_not:
+      - Let anyone else in, or open anything to the internet.
+      - Carry the agents' requests. Those go through the gateway.
+    examples:
+      - {idea: "Look at the home page from my phone on a train", answer: "have: the phone is on the private network"}
+    decisions: []
+  - id: claude
+    does:
+      - Answers the few questions that need better judgement, for agents that were given a budget.
+    does_not:
+      - Spend past $5 a month. There is one limit at the gateway and another at Anthropic.
+      - Build the platform. That is Claude Code, on the owner's own plan.
+    examples:
+      - {idea: "Give each agent its own daily limit for Claude", answer: "extend: the limit at the gateway is one shared total"}
+    decisions: [B50]
+  - id: local-model
+    does:
+      - Answers any agent that is switched on, through the gateway, with nothing leaving the Mac.
+    does_not:
+      - Use tools, open files or reach the internet. It only reads what it is sent and answers.
+      - Remember anything from one question to the next.
+      - Read more than about 4,500 words at once.
+    examples:
+      - {idea: "Have the model read my notes and pull out the actions", answer: "new: the model could do the reading, but nothing gives it the notes"}
+    decisions: [B53, B113]
+  - id: agent-ops
+    does:
+      - Says what probably happened when an alert goes off, and writes a health digest at seven each morning.
+      - Turns on the kill switch for a few alerts where money or data is at risk. Fast spending is decided by code.
+    does_not:
+      - Repair, restart or change anything.
+      - Turn the kill switch off.
+    examples:
+      - {idea: "Explain an alert in plain English when it arrives", answer: "have: it writes a note on each urgent alert"}
+      - {idea: "Have it clear old files when the disk is nearly full", answer: "extend: it notices the disk, but changes nothing"}
+    decisions: [B103, B104, B263]
+  - id: agent-chaos
+    does:
+      - Tries every night to get past the gateway, the passes, the containers and the kill switch, and reports a lock that gave way.
+    does_not:
+      - Break working things to see how the platform copes. That is a later step the owner has to agree first.
+      - Test the owner's own devices, web pages or accounts.
+    examples:
+      - {idea: "Prove each night that an agent can't switch the kill switch off", answer: "have: it is one of the doors it tries"}
+    decisions: [B185, B186]
+  - id: command-read
+    does:
+      - Lets the model pick a job from a fixed, tested list that only looks. Plain code runs it.
+    does_not:
+      - Change anything, or run a command the model made up.
+    examples:
+      - {idea: "Ask the Mac how full the disk is", answer: "have: it is planned as a look-only job"}
+    decisions: []
+  - id: command-approve
+    does:
+      - Runs a job that changes something, once the owner has confirmed that exact job with Face ID or a passkey.
+    does_not:
+      - Handle passwords, the kill switch, its own rules or real money.
+      - Approve anything by itself.
+    examples:
+      - {idea: "Restart a stuck program from my phone with my face", answer: "have: it is planned, as a job you approve"}
+    decisions: []

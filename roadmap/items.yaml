@@ -274,7 +274,7 @@ items:
     needs: [container-memory]
   - id: analyse
     epic: platform
-    decisions: [B233, B234, B268, B269, B270]
+    decisions: [B233, B234, B268, B269, B270, B271]
     partly: true
     kind: new
     name: Analyse button for the roadmap

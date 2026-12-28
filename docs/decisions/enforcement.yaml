@@ -1366,3 +1366,10 @@ B270:
     - test_study.py::test_the_report_counts_unsure_apart_and_keeps_quiet_about_the_held_back_half
     - test_model_trial.py::test_the_study_round_runs_only_the_big_test_and_keeps_its_answers_for_the_next_run
   review: The analyst still answers the old way (B268, B269). It moves to these steps once a model reaches the bars.
+B271:
+  state: built
+  tests:
+    - test_domain.py::test_every_card_is_about_a_real_entry_and_a_real_decision
+    - test_domain.py::test_a_past_correction_on_the_same_idea_is_never_shown
+    - test_domain.py::test_an_answer_that_names_nothing_real_is_unsure
+    - test_domain.py::test_everything_a_review_needs_is_kept
