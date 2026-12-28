@@ -3,7 +3,10 @@
 ## Reporting a vulnerability
 
 Please use GitHub's private vulnerability reporting ("Report a vulnerability" on the
-Security tab). Do not open a public issue.
+Security tab):
+<https://github.com/sparrarwait/agent-platform/security/advisories/new>
+
+Do not open a public issue.
 
 ## If a credential leaks, or anything else goes wrong
 
