@@ -80,9 +80,11 @@ class Marks:
         key = hashlib.sha256(json.dumps([rubric, case.message, case.expected, answer]).encode()).hexdigest()[:16]
         if key not in self.given:
             self.pending[key] = {"key": key, "rubric": rubric, "message": case.message, "points": case.expected, "answer": answer}
-            return (NOT_MARKED,)
-        mark = self.given[key]
-        return () if mark["passed"] else (f"Claude marked it wrong: {mark.get('why', '')}"[:200],)
+            wrong = [NOT_MARKED]
+        else:
+            mark = self.given[key]
+            wrong = [] if mark["passed"] else [f"Claude marked it wrong: {mark.get('why', '')}"[:200]]
+        return tuple(wrong)
 
     def write(self) -> Path:
         path = self.folder / TO_MARK
