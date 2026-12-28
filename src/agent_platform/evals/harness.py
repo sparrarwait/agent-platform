@@ -1,7 +1,7 @@
 """The one harness: every job's cases, marked by code, three ways side by side (decisions B267 and B274).
 
     ./scripts/harness.sh                          on the Mac's model, three rounds
-    ./scripts/harness.sh --ask /tmp/ask.jsonl     also write down what Claude hasn't been asked yet
+    ./scripts/harness.sh --ask                    also write down what Claude hasn't been asked yet
 
 A job brings four things: its cases, the steps that answer one, how an answer is marked, and what happens
 when the model is unsure. Each case is then answered with no AI, by the Mac's model, and by Claude. The
@@ -18,7 +18,8 @@ file in `config/evals/`, so a new one takes cases and no code:
 
 Nothing here reaches Claude. Claude's replies are written in a project session, on the plan's usage, and
 kept in a file: `--ask` writes the questions it has no reply for, and never the expected answers. A reply
-counts only for the very question it was given to. The run records nothing and sends nothing.
+counts only for the very question it was given to. The run records nothing and sends nothing. The questions
+go to ~/platform-study/claude-questions.jsonl.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ from agent_platform.models import compare
 
 ROUNDS = 3
 CLAUDE = Path("config/claude-answers.jsonl")  # this checkout's, which harness.sh starts in
+ASK = Path("platform-study/claude-questions.jsonl")  # in the home folder
 NO_ANSWER = "no usable answer"  # how a marker says the model gave nothing code could use
 BAR = 7 / 8  # of a job's cases, with the harness, in every round: 14 of the ops agent's 16
 
@@ -297,8 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
     parser.add_argument("--job", action="append", help="only this job; may be given more than once")
-    parser.add_argument("--claude", type=Path, default=CLAUDE, help="Claude's kept replies")
-    parser.add_argument("--ask", type=Path, help="write the questions Claude has no reply for to this file")
+    parser.add_argument("--ask", action="store_true", help=f"write the questions Claude has no reply for to ~/{ASK}")
     args = parser.parse_args(argv)
     if args.rounds < 1:
         parser.error("at least one round")
@@ -307,12 +308,14 @@ def main(argv: list[str] | None = None) -> int:
         chosen = [j for j in jobs(args.config, args.prompts) if not args.job or j.name in args.job]
         if not chosen:
             parser.error("no job of that name")
-        claude = Claude(args.claude)
+        claude = Claude(CLAUDE)
         model = backend.weights()
         print(f"{datetime.now(UTC).isoformat(timespec='seconds')} started; this takes a while", flush=True)
         scores = [sit(job, backend, args.rounds, claude, lambda line: print(line, flush=True)) for job in chosen]
         if args.ask:
-            args.ask.write_text("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in claude.asked.values()))
+            asked = Path.home() / ASK
+            asked.parent.mkdir(parents=True, exist_ok=True)
+            asked.write_text("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in claude.asked.values()))
     except (ops.CaseError, compare.SuiteError, ModelGone, OSError, KeyError, ValueError) as exc:
         print(f"FAIL  not scored: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
