@@ -129,7 +129,9 @@ items:
     epic: local
     kind: improve
     name: Harness engineering
-    state: After the trial
+    state: Under way
+    decisions: [B272]
+    partly: true
     what: Which areas need a harness (the checks and steps around a model), kept independent of any one model so that models are easy to swap.
     needs: [harness-ops]
   - id: harness-tests

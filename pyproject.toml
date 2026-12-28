@@ -17,6 +17,10 @@ dev = [
     "pytest>=8",
     "pyyaml>=6.0.5",
 ]
+# Only for the trial of three steps on the Mac (B272): a spelling checker with no AI in it.
+trial = [
+    "pyspellchecker>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]
