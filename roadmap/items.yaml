@@ -130,7 +130,7 @@ items:
     kind: improve
     name: Harness engineering
     state: Under way
-    decisions: [B272, B273, B274, B275]
+    decisions: [B272, B273, B274, B275, B276]
     partly: true
     what: Which areas need a harness (the checks and steps around a model), kept independent of any one model so that models are easy to swap.
     needs: [harness-ops]

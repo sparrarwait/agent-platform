@@ -78,7 +78,7 @@ def test_a_new_job_is_a_file_of_cases_and_is_scored_three_ways(tmp_path):
     assert score.code == harness.Tally(right=2, wrong=1), "always the commonest answer, with no AI"
     assert score.claude == harness.Tally(not_asked=3), "no reply is not a wrong reply"
     told = harness.report("m", [score], 1)
-    assert "not asked" in told and "Then nothing is bought." in told and "2 of 3" in told
+    assert "not asked" in told and "Then nothing is bought." in told and "2 of 3" in told and "1 of 2, sure of 67%" in told
 
 
 def test_claude_is_asked_without_the_answers_and_only_for_the_very_question(tmp_path):

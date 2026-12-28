@@ -1396,3 +1396,7 @@ B274:
 B275:
   state: planned
   review: Nothing builds these cases yet. When a batch is made, its one-in-ten sample and the owner's marks are kept with it, and the batch is left out if fewer than nine in ten agree.
+B276:
+  state: planned
+  tests: [test_harness.py::test_a_new_job_is_a_file_of_cases_and_is_scored_three_ways]
+  review: The harness shows both figures. Claude's marking of written answers and the figures a job must reach are not built. When marking is, the owner's sample of it is kept with the marks.

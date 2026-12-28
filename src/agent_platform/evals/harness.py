@@ -264,7 +264,8 @@ def _right(t: Tally | None, total: int) -> str:
 
 
 def _sure(t: Tally | None) -> str:
-    return f"{t.right} of {t.sure}" if t and t.sure else "-"
+    """Right of those it was sure about, and how much of what it was asked that was (B276)."""
+    return f"{t.right} of {t.sure}, sure of {t.sure / (t.sure + t.unsure):.0%}" if t and t.sure else "-"
 
 
 def table(rows: Sequence[Sequence[str]]) -> list[str]:
@@ -277,7 +278,7 @@ def report(model: str, scores: Sequence[Score], rounds: int) -> str:
     lines += table([("job", "no AI", "Mac's model, each round", "Claude"),
                     *((s.name, _right(s.code, s.total), f"{', '.join(map(str, s.harness))} of {s.total}",
                        _right(s.claude, s.total)) for s in scores)])
-    lines += ["", "Right when sure (it gave an answer code could use):"]
+    lines += ["", "Right when sure, and how much it was sure about (it gave an answer code could use):"]
     lines += table([("job", "no AI", "Mac's model, all rounds", "Claude"),
                     *((s.name, _sure(s.code), _sure(s.local), _sure(s.claude)) for s in scores)])
     lines.append("")
