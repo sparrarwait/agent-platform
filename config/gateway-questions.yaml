@@ -1,0 +1,26 @@
+# Questions about the Gateway, to see whether the Mac's model can answer from the file (B273). Claude wrote
+# them from the same file, in everyday words rather than the file's, as a person would ask. `parts` are the parts that hold the
+# answer, any one of which will do; `expect` is what a right answer says. A question with no parts is one the
+# file can't answer, and the right reply is that it doesn't know.
+version: 1
+questions:
+  - {id: q01, question: "If an agent hits the emergency stop, can it undo that itself?", parts: [principle-B150], expect: "Only the owner. An agent can turn it on but not off."}
+  - {id: q02, question: "Something the guard relies on has gone missing. Do agents still get through?", parts: [principle-B49, why-B49], expect: "It is refused."}
+  - {id: q03, question: "The front door software crashes overnight. Would I still hear about problems?", parts: [fails-envoy-stops], expect: "Yes. Alerts don't pass through it. Agents can't reach anything."}
+  - {id: q04, question: "Where does the secret for paying Anthropic get attached?", parts: [part-litellm], expect: "LiteLLM."}
+  - {id: q05, question: "Could the thing that holds the rules phone home to the outside world?", parts: [part-open-policy-agent-opa], expect: "No."}
+  - {id: q06, question: "What's the most the agents can cost me in a month?", parts: [why-B50, part-litellm, card-claude, card-gateway], expect: "$5 a month."}
+  - {id: q07, question: "We can't tell whether the stop button is pressed. What then?", parts: [fails-the-kill-switch-can-t-be-read], expect: "On, so everything is refused and open connections are closed."}
+  - {id: q08, question: "I press stop while something is halfway through downloading. Does it carry on?", parts: [why-B242, fails-the-kill-switch-can-t-be-read, card-gateway, part-the-kill-switch-reader], expect: "Yes, within a few seconds."}
+  - {id: q09, question: "How soon does a stolen agent pass become useless?", parts: [card-identity], expect: "One hour."}
+  - {id: q10, question: "Is anyone checking the words we send to the AI for anything nasty?", parts: [card-gateway], expect: "No. It doesn't read or judge it."}
+  - {id: q11, question: "One agent is being daft. How do I bench just that one?", parts: [why-B165], expect: "Its own on and off setting, which takes a reviewed change and an install."}
+  - {id: q12, question: "Are buy and sell requests being vetted today?", parts: [why-B163], expect: "No. It is built and switched off."}
+  - {id: q13, question: "If the model router dies, is my morning health report any use?", parts: [fails-litellm-stops], expect: "Read, record and send notes, without the explanation."}
+  - {id: q14, question: "I want an agent to visit a new website. What has to happen?", parts: [principle-B47], expect: "Through a reviewed change to one file and an install."}
+  - {id: q15, question: "How many calls a second could it cope with?", parts: [], expect: ""}
+  - {id: q16, question: "What release of the proxy software are we on?", parts: [], expect: ""}
+  - {id: q17, question: "What did Anthropic bill us in November?", parts: [], expect: ""}
+  - {id: q18, question: "How far back can I look through what was allowed and refused?", parts: [], expect: ""}
+  - {id: q19, question: "Does someone get pinged if an agent can't get its pass?", parts: [], expect: ""}
+  - {id: q20, question: "Can my wife lift the emergency stop from her mobile?", parts: [principle-B150], expect: "No. Only the owner can turn it off."}
