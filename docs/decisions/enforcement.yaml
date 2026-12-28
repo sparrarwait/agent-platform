@@ -1406,3 +1406,11 @@ B277:
     - test_harness.py::test_a_job_that_does_not_state_its_loop_is_refused
     - test_harness.py::test_every_job_with_cases_is_in_the_harness
   review: A new job's four statements are read in its pull request to see that they are true of it.
+B278:
+  state: built
+  tests:
+    - test_one_part.py::test_there_are_enough_questions_and_the_new_ones_are_held_back
+    - test_one_part.py::test_each_part_is_asked_about_by_itself_and_the_first_yes_wins
+    - test_one_part.py::test_saying_it_does_not_know_is_unsure_where_the_file_answers_and_right_where_not
+    - test_one_part.py::test_it_is_left_out_of_a_run_unless_named
+  review: Chris runs it on the Mac after the run of the other jobs, and Claude marks the written answers.
