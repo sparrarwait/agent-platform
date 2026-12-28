@@ -104,11 +104,12 @@ def _named(said: str) -> list[str] | None:
 def _entries(expected: dict[str, list[str]], said: str) -> tuple[str, ...]:
     got = _named(said)
     if got is None:
-        return (NO_ANSWER,)
-    must, may = set(expected["must"]), set(expected["may"])
-    if must <= set(got) <= must | may and len(got) <= MOST_ENTRIES:
-        return ()
-    return (f"named {', '.join(got) or 'nothing'}"[:200],)
+        wrong = [NO_ANSWER]
+    else:
+        must, may = set(expected["must"]), set(expected["may"])
+        right = must <= set(got) <= must | may and len(got) <= MOST_ENTRIES
+        wrong = [] if right else [f"named {', '.join(got) or 'nothing'}"[:200]]
+    return tuple(wrong)
 
 
 def _words(text: str) -> set[str]:
