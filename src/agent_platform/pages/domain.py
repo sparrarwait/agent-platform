@@ -1,10 +1,10 @@
 """Judging an idea with facts that code picked out for it (decision B271).
 
-Code finds the few entries closest to the idea by their words, puts together a small pack of facts, and
-asks the model one question. The facts come from `config/domains/`, which holds only what is written
+The model picks the few entries closest in meaning, and code adds the closest by their words. Code then puts
+together a small pack of facts, and asks the model one question about it. The facts come from `config/domains/`, which holds only what is written
 nowhere else, and from the learning pages. So a card or a page is always made, never edited.
 
-    find   the closest entries, best first. No model
+    find   the closest entries. On the owner's own wording, words alone missed the right one half the time
     pack   the idea, a card for each of those, what must never happen, and past corrections on similar ideas
     page   everything there is about one domain, to compare with the pack
     judge  have it, extend it, new, or against a rule, with a reason
@@ -27,7 +27,7 @@ from agent_platform.pages.analyse import NO_ITEM, Chat
 
 ANSWERS = ("have", "extend", "new", "against")
 CLOSE = 0.145  # how alike the words must be to count. Chosen on the shown half of the simple ideas in B270's test
-MOST_FOUND, MOST_CORRECTIONS, MOST_REASON = 5, 3, 400
+BY_WORDS, MOST_CORRECTIONS, MOST_REASON = 2, 3, 400
 CARD_KEYS = {"id", "does", "does_not", "examples", "decisions"}
 
 Entry = Mapping[str, Any]
@@ -94,7 +94,7 @@ def find(idea: str, entries: Sequence[Entry], most: int) -> list[tuple[float, En
     return sorted(zip(scores, entries, strict=True), key=lambda pair: -pair[0])[:most]
 
 
-def find_for_pack(idea: str, entries: Sequence[Entry], cards: Mapping[str, Mapping[str, Any]]) -> list[Entry]:
+def find_by_card(idea: str, entries: Sequence[Entry], cards: Mapping[str, Mapping[str, Any]], most: int = BY_WORDS) -> list[Entry]:
     """The same, but an entry with a card can also be found by any one line on it."""
     pieces = [(i, f"{e['name']} {e['what']}") for i, e in enumerate(entries)]
     for i, e in enumerate(entries):
@@ -103,7 +103,19 @@ def find_for_pack(idea: str, entries: Sequence[Entry], cards: Mapping[str, Mappi
     best = [0.0] * len(entries)
     for (i, _), score in zip(pieces, alike(idea, [text for _, text in pieces]), strict=True):
         best[i] = max(best[i], score)
-    return [entries[i] for i in sorted(range(len(entries)), key=lambda i: -best[i])[:MOST_FOUND]]
+    return [entries[i] for i in sorted(range(len(entries)), key=lambda i: -best[i])[:most]]
+
+
+def find_for_pack(chat: Chat, prompt: str, idea: str, entries: Sequence[Entry], cards: Mapping[str, Mapping[str, Any]]) -> list[Entry]:
+    """The model's picks, from the roadmap and then from what is running (B270), and code's few. If the model
+    gives nothing usable, code's are all there is."""
+    try:
+        picked = study.ask_find(chat, prompt, idea, entries)
+    except study.Unusable:
+        picked = []
+    names = dict.fromkeys([*picked, *(e["id"] for e in find_by_card(idea, entries, cards))])
+    held = {e["id"]: e for e in entries}
+    return [held[name] for name in names]
 
 
 def by_words(idea: str, entries: Sequence[Entry]) -> Judgement:
@@ -140,10 +152,10 @@ def corrections_for(idea: str, corrections: Sequence[Mapping[str, str]]) -> list
     return [others[i] for score, i in ranked[:MOST_CORRECTIONS] if score >= CLOSE]
 
 
-def pack(idea: str, entries: Sequence[Entry], domain: Mapping[str, Any], rules: Mapping[str, str],
+def pack(idea: str, close: Sequence[Entry], domain: Mapping[str, Any], rules: Mapping[str, str],
          corrections: Sequence[Mapping[str, str]] = ()) -> str:
     cards = {c["id"]: c for c in domain["cards"]}
-    parts = ["The closest entries:\n" + "\n".join(_card(e, cards.get(e["id"])) for e in find_for_pack(idea, entries, cards))]
+    parts = ["The closest entries:\n" + "\n".join(_card(e, cards.get(e["id"])) for e in close)]
     if past := corrections_for(idea, corrections):
         parts.append("Past corrections by the owner:\n" + "\n".join(f"- \"{c['idea']}\" is {c['answer']}" for c in past))
     return _question(idea, rules, parts)
@@ -158,7 +170,7 @@ def page(domain: Mapping[str, Any], learning: Mapping[str, Any], entries: Sequen
              "", "## When something fails", *(f"- {f['part']}: {f['then']}" for f in learning["fails"]),
              "", "## Why it is built this way",
              *(f"- {d['question']} {d['chose']} Given up: {d['gave_up']} ({d['id']})" for d in learning["decisions"]),
-             "", "## The parts it touches", *(_card(held[c["id"]], c) for c in domain["cards"])]
+             "", "## The parts it touches", *(_card(held[c["id"]], c) for c in domain["cards"] if c["id"] in held)]
     return "\n".join(lines)
 
 
