@@ -338,3 +338,9 @@ items:
     kind: new
     name: Bank access
     parked: It is close to real money, so it needs a decision of its own.
+  - id: licence
+    epic: platform
+    kind: new
+    name: The freest licence possible for the code
+    state: Idea
+    what: A LICENSE file asking as little of anyone as possible. MIT-0 sets no conditions at all, so it goes further than Apache 2 or the GPL.
