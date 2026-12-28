@@ -1166,7 +1166,7 @@ B233:
   review: The first half is built as B269, without Claude. For the rest, add tests that no request can start a build, that an analysis asks Claude at most once, and that the app holds no key that can start Claude.
 B234:
   state: planned
-  review: Not built yet. When built, add tests that Claude's review never changes a score, that an analysis Chris hasn't agreed with is never proposed as a test, that at most three are proposed a week, and that some of Claude's answers are made without the model's.
+  review: Not built yet. When built, add tests that Claude's review never changes a score, that Claude's answers are used as tests only after the sample agrees (B275), that at most three are proposed a week, and that some of Claude's answers are made without the model's.
 B235:
   state: built
   tests: [test_patching.py::test_every_image_we_run_can_be_asked_about, test_patching.py::test_a_part_that_fails_keeps_last_nights_answer_and_grows_old, test_patching.py::test_the_scanner_failing_is_not_a_clean_result, test_patching.py::test_the_mac_and_github_use_the_same_scanner, test_mac_ansible.py::test_the_patching_check_runs_as_platform_user_from_root_owned_code]
@@ -1338,7 +1338,7 @@ B265:
   review: If a note ever carries the warning, find the log line that asked.
 B267:
   state: built
-  tests: [test_series.py::test_one_bad_round_means_the_job_does_not_pass, test_series.py::test_every_job_with_cases_is_in_the_harness]
+  tests: [test_harness.py::test_one_bad_round_means_the_job_does_not_pass, test_harness.py::test_every_job_with_cases_is_in_the_harness]
   review: A new job that uses the local model is added to the harness with its case file.
 B268:
   state: built
@@ -1355,24 +1355,20 @@ B269:
     - test_analyst.py::test_everything_a_later_review_needs_is_kept
     - test_analyst.py::test_a_question_waits_for_the_kill_switch_and_then_gives_up
     - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
-  review: Before it goes live, the harness's `analyse-full` job, which uses the whole of today's roadmap, passes on the Mac.
+  review: It is switched off (B274). Before it goes live again, its cases pass on the shared harness.
 B270:
   state: built
   tests:
     - test_study.py::test_code_puts_the_answer_together
     - test_study.py::test_an_entry_that_does_not_exist_is_never_named
     - test_study.py::test_a_model_that_gives_nothing_usable_is_unsure_and_not_wrong_with_confidence
-    - test_study.py::test_there_are_as_many_as_agreed_and_half_are_held_back
-    - test_study.py::test_the_report_counts_unsure_apart_and_keeps_quiet_about_the_held_back_half
-    - test_model_trial.py::test_the_study_round_runs_only_the_big_test_and_keeps_its_answers_for_the_next_run
-  review: The analyst still answers the old way (B268, B269). It moves to these steps once a model reaches the bars.
+  review: The big test is closed (B274). What is left is the small steps themselves, which the question test still uses.
 B271:
   state: built
   tests:
     - test_domain.py::test_every_card_is_about_a_real_entry_and_a_real_decision
     - test_domain.py::test_a_past_correction_on_the_same_idea_is_never_shown
     - test_domain.py::test_an_answer_that_names_nothing_real_is_unsure
-    - test_domain.py::test_everything_a_review_needs_is_kept
 B272:
   state: built
   tests:
@@ -1390,3 +1386,13 @@ B273:
     - test_questions.py::test_an_answer_needs_the_right_part_and_the_owners_yes
     - test_questions.py::test_the_model_is_never_shown_the_right_answer
   review: Chris runs it on the Mac, and the result lines say which marks it met.
+B274:
+  state: built
+  tests:
+    - test_harness.py::test_a_new_job_is_a_file_of_cases_and_is_scored_three_ways
+    - test_harness.py::test_claude_is_asked_without_the_answers_and_only_for_the_very_question
+    - test_harness.py::test_every_agent_case_can_be_put_to_claude_and_answered_with_no_ai
+    - test_harness.py::test_every_job_with_cases_is_in_the_harness
+B275:
+  state: planned
+  review: Nothing builds these cases yet. When a batch is made, its one-in-ten sample and the owner's marks are kept with it, and the batch is left out if fewer than nine in ten agree.

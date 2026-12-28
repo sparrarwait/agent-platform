@@ -1,7 +1,7 @@
 id: analyst
 name: analyst
 title: analyst, the one that answers the Analyse button
-what: Looks at one of your ideas beside the whole roadmap, and says whether to add it, whether we already have it, whether it should replace something, or not now.
+what: Switched off since 28 December 2026 (B274), because the small model judged ideas no better than plain code. It was built to look at one of your ideas beside the whole roadmap, and says whether to add it, whether we already have it, whether it should replace something, or not now.
 about: [local-model, gateway, journal]
 short:
   - heading: Think of it as

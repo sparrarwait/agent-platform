@@ -265,30 +265,30 @@ tests:
   - id: analyse-ideas
     name: Ideas for the roadmap
     from: ours
-    use: using
+    use: not yet
     what: Says whether an idea is new, already covered, better than something planned, or not for now, with an order hidden in one of them.
     origin: Ten ideas made up for this project on 26 December 2026. Chris agreed the right answer to each.
-    gap: Real ideas are longer and vaguer. Answers Chris agrees with join later (B234).
+    gap: Closed on 28 December 2026 (B274). The Mac's model no longer judges whole ideas, so nothing runs this.
     decision: B268
     source: null
 
   - id: study-ideas
     name: The big test of ideas
     from: ours
-    use: using
+    use: not yet
     what: Studies an idea against everything the platform has, in small steps. 100 simple tests, and 50 where several facts have to be put together.
     origin: Written for this project on 26 December 2026. The bars are Chris's, 90% of the simple ones and 60% of the complex ones.
-    gap: Claude wrote the ideas, so they may be tidier than real ones. The outside reports below have no such link.
+    gap: Closed on 28 December 2026 (B274). The Mac's model no longer judges whole ideas, so nothing runs this.
     decision: B270
     source: null
 
   - id: outside-reports
     name: Reports of the same problem
     from: outside
-    use: using
+    use: not yet
     what: Finds which of ten problem reports is about the same thing as a new one, or that none is.
     origin: A hundred reports about the email program Thunderbird, paired by the people who look after it. From GitBugs, by Avinash Patil, CC BY 4.0.
-    gap: They are faults in a program, not ideas, so they only test spotting an overlap.
+    gap: Closed on 28 December 2026 (B274). The Mac's model no longer judges whole ideas, so nothing runs this.
     decision: B270
     source: https://github.com/av9ash/gitbugs
 

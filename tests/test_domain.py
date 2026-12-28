@@ -1,4 +1,4 @@
-"""Judging an idea with facts that code picked out for it, and the trial of it (B271)."""
+"""Judging an idea with facts that code picked out for it, (B271)."""
 
 import json
 from pathlib import Path
@@ -111,33 +111,3 @@ def test_a_hidden_entry_is_shown_nowhere(trial):
     assert all("gateway (running)" not in text and "Slow an agent down" not in text for text in asked.values())
     with pytest.raises(ValueError, match="no real entry"):
         trial.questions(ONE | {"hide": ["gatway"]}, [])
-
-
-class Model:
-    asked = 0
-
-    def __init__(self, *_, **__):
-        pass
-
-    def weights(self):
-        return "org/fake"
-
-    def chat(self, _):
-        Model.asked += 1
-        return reply(entries=["journal"], answer="new", on="", rule="", reason="Nothing does it.")
-
-
-def test_everything_a_review_needs_is_kept(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(path, "LocalModel", Model)
-    (tmp_path / "ideas.json").write_text(json.dumps({"ideas": [{"id": "i01", "idea": IDEA}]}))
-    argv = [str(tmp_path / "ideas.json"), "--root", str(ROOT), "--kept", str(tmp_path / "kept")]
-    assert path.main(argv) == 0
-    assert path.main(argv) == 0
-    assert Model.asked == 4, "two to find and two to judge, and a second run asks nothing again"
-    (kept,) = [json.loads(line) for line in (tmp_path / "kept/gateway--org--fake.jsonl").read_text().splitlines()]
-    assert all(IDEA in kept[way]["question"] and kept[way]["reason"] for way in path.WAYS)
-    assert len(kept["replies"]) == 4
-    assert "gateway" in kept["found"]
-    printed = capsys.readouterr().out
-    assert '"id": "i01"' in printed
-    assert "What must never happen" not in printed
