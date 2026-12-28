@@ -1373,3 +1373,12 @@ B271:
     - test_domain.py::test_a_past_correction_on_the_same_idea_is_never_shown
     - test_domain.py::test_an_answer_that_names_nothing_real_is_unsure
     - test_domain.py::test_everything_a_review_needs_is_kept
+B272:
+  state: built
+  tests:
+    - test_chain.py::test_every_step_is_recorded_and_the_result_counts_the_marks
+    - test_chain.py::test_the_owners_own_objectives_come_first_and_no_model_sees_them
+    - test_chain.py::test_the_two_kinds_of_question_look_alike
+    - test_chain.py::test_a_stopped_run_goes_on_and_keeps_what_was_marked
+    - test_chain.py::test_the_runner_knows_nothing_about_epics
+  review: Chris runs it on the Mac, and the result lines say which pass marks it met.
