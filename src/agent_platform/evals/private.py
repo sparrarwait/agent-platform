@@ -87,6 +87,7 @@ class Marks:
         return tuple(wrong)
 
     def write(self) -> Path:
+        self.folder.mkdir(parents=True, exist_ok=True)
         path = self.folder / TO_MARK
         path.write_text("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in self.pending.values()))
         return path

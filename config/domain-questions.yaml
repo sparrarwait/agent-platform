@@ -1,0 +1,46 @@
+# The second set of questions about the Gateway, for asking about one part of its file at a time (B278).
+# Claude wrote them after the first 20 (config/gateway-questions.yaml) had been run. They are held back:
+# the harness counts them and never says which were wrong, so nobody words a prompt to suit them.
+# `parts` and `expect` are as in the first set; a question with no parts is one the file can't answer.
+version: 1
+questions:
+  - {id: f01, question: "If nothing says an agent may do something, is it allowed?", parts: [principle-B7, purpose], expect: "No. It gets through only if a rule says yes."}
+  - {id: f02, question: "Do we trust the agents to hold themselves back?", parts: [purpose], expect: "No agent is trusted to limit itself."}
+  - {id: f03, question: "Which program actually makes the yes or no call?", parts: [part-open-policy-agent-opa, part-envoy], expect: "Open Policy Agent, the rule keeper."}
+  - {id: f04, question: "Where does every request from an agent land first?", parts: [part-envoy, fails-envoy-stops], expect: "Envoy."}
+  - {id: f05, question: "What is the little program that only says whether the stop button is on?", parts: [part-the-kill-switch-reader], expect: "The kill switch reader."}
+  - {id: f06, question: "Who counts up the money we pay for the clever AI?", parts: [part-litellm], expect: "LiteLLM."}
+  - {id: f07, question: "If the rule keeper crashes, can agents carry on as usual?", parts: [fails-the-rule-keeper-stops], expect: "No. Everything is refused."}
+  - {id: f08, question: "The dashboards are down. Is anything still being blocked?", parts: [fails-monitoring-stops], expect: "Yes. Refusals still happen, they just can't be seen until it is back."}
+  - {id: f09, question: "What did we give up by putting a gateway in at all?", parts: [why-B7], expect: "Simplicity: four more programs to run."}
+  - {id: f10, question: "What's the downside of refusing whenever something is unclear?", parts: [why-B49], expect: "Some availability: one fault stops all of the agents."}
+  - {id: f11, question: "Why are there two spending caps rather than one?", parts: [why-B50], expect: "If one fails, the other still holds."}
+  - {id: f12, question: "If the gateway restarts, does it remember what has been spent?", parts: [why-B50], expect: "No. Its count starts again, so Anthropic's limit is the firm stop."}
+  - {id: f13, question: "Once I press stop, do new requests get refused straight away?", parts: [why-B151], expect: "Yes. The switch is looked at for every request."}
+  - {id: f14, question: "What is the longest an open line to the outside can live?", parts: [why-B242], expect: "Two minutes."}
+  - {id: f15, question: "Once trading begins, who holds the key to the broker?", parts: [why-B163], expect: "The gateway."}
+  - {id: f16, question: "Can an agent that has been switched off still get a pass?", parts: [card-identity], expect: "No. It is refused."}
+  - {id: f17, question: "Does an agent remember its last run by itself?", parts: [card-containers], expect: "No. It starts clean; what should be kept goes in the journal."}
+  - {id: f18, question: "Would I be able to tell if someone had edited the record of what an agent did?", parts: [card-journal], expect: "Yes. Tampering shows."}
+  - {id: f19, question: "Will the graphs stop a misbehaving agent for me?", parts: [card-monitoring], expect: "No. They only tell."}
+  - {id: f20, question: "Can a stranger on the internet get to my pages?", parts: [card-network, rule-closed-door], expect: "No."}
+  - {id: f21, question: "Can the model on the Mac go and look something up online?", parts: [card-local-model], expect: "No. It only reads what it is sent."}
+  - {id: f22, question: "Is it able to repair something that has broken overnight, the daily report agent?", parts: [card-agent-ops], expect: "No. It doesn't repair, restart or change anything."}
+  - {id: f23, question: "How do we know the locks still work from one night to the next?", parts: [card-agent-chaos], expect: "The chaos agent tries them every night and records whether each held."}
+  - {id: f24, question: "Once I can ask the Mac to run things, will I have to confirm with my face before it changes anything?", parts: [card-command-approve], expect: "Yes, with Face ID or a passkey."}
+  - {id: f25, question: "Would the look-only helper ever run a command the AI invented?", parts: [card-command-read], expect: "No. Only from a fixed, tested list."}
+  - {id: f26, question: "Where would I find how much memory last night's jobs took?", parts: [card-telemetry], expect: "Telemetry records it for every job."}
+  - {id: f27, question: "Does anything check our code again when the scanners learn new tricks?", parts: [card-security-sweep], expect: "Yes, the regular security sweeps."}
+  - {id: f28, question: "Is an agent ever allowed to be handed a password?", parts: [rule-secrets], expect: "No. That must never happen."}
+  - {id: f29, question: "What colour is the Mac's case?", parts: [], expect: ""}
+  - {id: f30, question: "Which port does the gateway listen on?", parts: [], expect: ""}
+  - {id: f31, question: "How many requests were refused yesterday?", parts: [], expect: ""}
+  - {id: f32, question: "How long before a dashboard signs me out?", parts: [], expect: ""}
+  - {id: f33, question: "When does the Anthropic key run out?", parts: [], expect: ""}
+  - {id: f34, question: "How much electricity does the whole setup use?", parts: [], expect: ""}
+  - {id: f35, question: "What happens to the agents during a power cut?", parts: [], expect: ""}
+  - {id: f36, question: "How big is the journal now?", parts: [], expect: ""}
+  - {id: f37, question: "Which person wrote the rules the gateway enforces?", parts: [], expect: ""}
+  - {id: f38, question: "How often is the gateway software updated?", parts: [], expect: ""}
+  - {id: f39, question: "What would it cost to run all this on a rented server instead?", parts: [], expect: ""}
+  - {id: f40, question: "How long did the last kill switch press take to cut everything off?", parts: [], expect: ""}

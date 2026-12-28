@@ -89,6 +89,7 @@ class Job:
     code: Callable[[Any], ops.Result] | None = None  # the same case and marking with no AI
     code_adds: bool = False  # whether its results say what code did with the answer
     hidden: frozenset[str] = frozenset()  # cases the report counts and never names
+    only_when_named: bool = False  # a long job, left out unless --job asks for it
 
 
 @dataclass(frozen=True)
@@ -381,10 +382,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         backend = LocalModel(args.base_url, timeout=900)
         own, marks = private.load(args.private, args.prompts)
+        from agent_platform.evals import one_part  # it builds a `Job`, so it can't be imported above
+
         every = jobs(args.config, args.prompts) + [private_job(found) for found in own]
+        every.append(one_part.job(args.config.resolve().parent, args.prompts, marks))
         if len({j.name for j in every}) != len(every):
             raise ops.CaseError("a private job has the name of another job")
-        chosen = [j for j in every if not args.job or j.name in args.job]
+        chosen = [j for j in every if (j.name in args.job if args.job else not j.only_when_named)]
         if not chosen:
             parser.error("no job of that name")
         claude = Claude(CLAUDE)

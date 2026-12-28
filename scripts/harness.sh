@@ -2,6 +2,7 @@
 # Put the Mac's model through every job's harness test, three rounds, from this checkout, and set it
 # beside no AI and Claude (B267, B274). It records nothing and sends nothing. Run `git pull` first.
 #   ./scripts/harness.sh
+#   ./scripts/harness.sh --job domain-questions --rounds 1     a long job, run only when named (B278)
 set -eu
 cd "$(dirname "$0")/.."
 export PYTHONPATH="$PWD/src"
