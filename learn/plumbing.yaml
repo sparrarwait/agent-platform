@@ -51,6 +51,7 @@ groups:
       B270: The big test that decides which local model studies your ideas
       B271: The trial of one domain on your own ideas, to see what a model adds to plain code
       B272: A trial of three steps on your own rough epics, keeping a record of each
+      B273: Whether the Mac's model can answer questions from one domain's file
       B248: A second opinion on how well the code is written
   - why: They are agreed but not built, and will be explained when they are.
     items:
