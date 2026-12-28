@@ -287,6 +287,12 @@ items:
     name: One daily summary of the platform's emails
     state: Idea
     what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first.
+  - id: licence
+    epic: platform
+    kind: safe
+    name: Open the code under the freest licence
+    state: Idea
+    what: A licence file that lets anyone use the code with as few conditions as possible. MIT-0 asks for nothing; Apache 2.0 keeps a notice and adds patent cover. GPL adds more conditions.
   - id: gate-settled
     epic: investing
     kind: gate
