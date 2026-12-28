@@ -3,14 +3,19 @@
     ./scripts/harness.sh                          on the Mac's model, three rounds
     ./scripts/harness.sh --ask                    also write down what Claude hasn't been asked yet
 
-A job brings four things: its cases, the steps that answer one, how an answer is marked, and what happens
-when the model is unsure. Each case is then answered with no AI, by the Mac's model, and by Claude. The
+A job brings its cases, the steps that answer one and how an answer is marked, and it states its loop
+(B277): what starts it, how the work is checked, the most tries it gets and when it hands over to the owner.
+The report prints these. They are statements: the limits on a live agent are its own. Each case is then answered with no AI, by the Mac's model, and by Claude. The
 steps and the marking are the same for both models. A job that only needs one question for each case is a
 file in `config/evals/`, so a new one takes cases and no code:
 
     version: 1
     system: The instructions.
-    unsure: What happens to a case the model can't answer.      # optional
+    loop:
+      trigger: What starts the job.
+      check: How its work is checked.
+      tries: 1
+      hands_over: When it goes to the owner, and what happens meanwhile.
     cases:
       - {id: a-case, prompt: The question., check: equals, expected: yes}
 
@@ -54,15 +59,30 @@ BAR = 7 / 8  # of a job's cases, with the harness, in every round: 14 of the ops
 
 
 @dataclass(frozen=True)
+class Loop:
+    """What starts a job, how its work is checked, when it stops and when a person takes over (B277)."""
+
+    trigger: str
+    check: str
+    tries: int  # the most for one piece of work
+    hands_over: str
+
+    def __post_init__(self) -> None:
+        if not all(isinstance(v, str) and v.strip() for v in (self.trigger, self.check, self.hands_over)) \
+                or type(self.tries) is not int or self.tries < 1:
+            raise ops.CaseError("a job states its trigger, its check, at least one try and when it hands over")
+
+
+@dataclass(frozen=True)
 class Job:
     """What a job brings to the harness."""
 
     name: str
     cases: Sequence
     run: Callable[[Any, Backend], ops.Result]  # the job's steps on one case with this model, and the marking
+    loop: Loop
     code: Callable[[Any], ops.Result] | None = None  # the same case and marking with no AI
     code_adds: bool = False  # whether its results say what code did with the answer
-    unsure: str = "nothing acts on it"  # what happens when the model gives nothing usable
 
 
 @dataclass(frozen=True)
@@ -90,7 +110,7 @@ class Score:
     local: Tally = Tally()  # every round of the Mac's model added up
     code: Tally | None = None  # None where the job has no way without a model
     claude: Tally = Tally()
-    unsure: str = ""
+    loop: Loop | None = None
 
     @property
     def needed(self) -> int:
@@ -161,10 +181,14 @@ def _answer(case: compare.Case, said: str, suite: compare.Suite, seconds: float)
     return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
 
 
-def file_job(name: str, path: Path) -> Job:
+def file_job(name: str, path: Path, loop: Loop | None = None) -> Job:
     """A job from a file of cases. With no AI, the commonest right answer is given to every case."""
     data = yaml.safe_load(path.read_text())
-    unsure = data.pop("unsure", Job.unsure) if isinstance(data, dict) else Job.unsure
+    if loop is None:
+        stated = data.pop("loop", None) if isinstance(data, dict) else None
+        if not isinstance(stated, dict) or set(stated) != {"trigger", "check", "tries", "hands_over"}:
+            raise ops.CaseError(f"{path.name} needs a loop with a trigger, a check, tries and hands_over")
+        loop = Loop(**stated)
     suite = compare.parse(data)
 
     def run(case: compare.Case, backend: Backend) -> ops.Result:
@@ -185,7 +209,7 @@ def file_job(name: str, path: Path) -> Job:
     def code(case: compare.Case) -> ops.Result:
         return _answer(case, common if case.check == "equals" else "", suite, 0)
 
-    return Job(name, suite.cases, run, code if labels else None, unsure=unsure)
+    return Job(name, suite.cases, run, loop, code if labels else None)
 
 
 # --- the jobs ----------------------------------------------------------------------------------------
@@ -200,18 +224,30 @@ def jobs(config: Path, prompts: Path) -> list[Job]:
     def ops_case(case: ops.Case, backend: Backend) -> ops.Result:
         return ops.run_case(case, "local", backend, limits, budget, prompts)
 
-    found = [Job("ops", ops.load(config / "ops-eval.yaml"), ops_case, lambda case: ops_case(case, Silent()), code_adds=True,
-                 unsure="the facts go out without the model's words, and only code can stop spending")]
+    found = [Job("ops", ops.load(config / "ops-eval.yaml"), ops_case,
+                 Loop("an urgent alert, the daily digest or the weekly drift check",
+                      "code marks the kill switch answer, the cause named and every number", limits.agents["ops"].max_turns,
+                      "the facts reach you without the model's words, and urgent alerts reach Telegram anyway"),
+                 lambda case: ops_case(case, Silent()), code_adds=True)]
     by_agent: dict[str, list] = {}
     for case in readers.load(config / "readers-eval.yaml"):
         by_agent.setdefault(case.agent, []).append(case)
-    found += [Job(agent, cases, lambda case, backend: readers.run_case(case, backend, made), readers.without_a_model,
-                  unsure="the item is left out of that week's list") for agent, cases in by_agent.items()]
+    loops = {
+        "news": Loop("Sunday 07:00, for the weekly digest", "code refuses a number or link that isn't in the text", 1,
+                     "never during a run: the item is left out, and you read the digest"),
+        "crazy-dave": Loop("Saturday 08:00, each week", "code wants the post's own words for an idea and throws out one about a single company", 1,
+                           "never during a run: the post is left out, and you read the list"),
+    }
+    found += [Job(agent, cases, lambda case, backend: readers.run_case(case, backend, made), loops[agent],
+                  readers.without_a_model) for agent, cases in by_agent.items()]
     files = {"short-questions": config / "model-eval.yaml",
              **{p.stem: p for p in sorted((config / "evals").glob("*.yaml"))}}
     if taken := {j.name for j in found} & set(files):
         raise ops.CaseError(f"a file of cases has the name of a job: {', '.join(sorted(taken))}")
-    return found + [file_job(name, path) for name, path in files.items()]
+    # The short questions' file is also read by the model comparison, which takes no other keys.
+    short = Loop("a harness run or a model trial", "code compares each answer with the expected one", 1,
+                 "never: it is only a test, and its score is for you to read")
+    return found + [file_job(name, path, short if name == "short-questions" else None) for name, path in files.items()]
 
 
 # --- sitting it --------------------------------------------------------------------------------------
@@ -252,7 +288,7 @@ def sit(job: Job, backend: Backend, rounds: int, claude: Claude, said: Callable[
                  tuple((case, times, why) for case, (times, why) in wrong.items()),
                  tuple((case, times, which) for case, (times, which) in second.items()),
                  Tally(**counts), tally(job, job.code) if job.code else None,
-                 tally(job, lambda case: job.run(case, claude)), job.unsure)
+                 tally(job, lambda case: job.run(case, claude)), job.loop)
 
 
 def _right(t: Tally | None, total: int) -> str:
@@ -264,7 +300,8 @@ def _right(t: Tally | None, total: int) -> str:
 
 
 def _sure(t: Tally | None) -> str:
-    return f"{t.right} of {t.sure}" if t and t.sure else "-"
+    """Right of those it was sure about, and how much of what it was asked that was (B276)."""
+    return f"{t.right} of {t.sure}, sure of {t.sure / (t.sure + t.unsure):.0%}" if t and t.sure else "-"
 
 
 def table(rows: Sequence[Sequence[str]]) -> list[str]:
@@ -277,7 +314,7 @@ def report(model: str, scores: Sequence[Score], rounds: int) -> str:
     lines += table([("job", "no AI", "Mac's model, each round", "Claude"),
                     *((s.name, _right(s.code, s.total), f"{', '.join(map(str, s.harness))} of {s.total}",
                        _right(s.claude, s.total)) for s in scores)])
-    lines += ["", "Right when sure (it gave an answer code could use):"]
+    lines += ["", "Right when sure, and how much it was sure about (it gave an answer code could use):"]
     lines += table([("job", "no AI", "Mac's model, all rounds", "Claude"),
                     *((s.name, _sure(s.code), _sure(s.local), _sure(s.claude)) for s in scores)])
     lines.append("")
@@ -288,7 +325,10 @@ def report(model: str, scores: Sequence[Score], rounds: int) -> str:
         lines += [f"    {case} passed {times} of {rounds} only by the second accepted answer, {which}"
                   for case, times, which in s.second]
         if s.local.unsure:
-            lines.append(f"    unsure {s.local.unsure} times. Then {s.unsure}.")
+            lines.append(f"    unsure {s.local.unsure} times")
+        if s.loop:
+            lines += [f"    starts: {s.loop.trigger}", f"    checked: {s.loop.check}", f"    most tries: {s.loop.tries}",
+                      f"    hands over: {s.loop.hands_over}"]
     return "\n".join(lines)
 
 

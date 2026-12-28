@@ -54,6 +54,8 @@ groups:
       B273: Whether the Mac's model can answer questions from one domain's file
       B274: One harness for every test, and why the Mac's model no longer judges ideas
       B275: When Claude's answers can be used as tests without you approving each one
+      B276: Who marks written answers, and what a job is judged on
+      B277: What every job states about when it starts, stops and asks you
       B248: A second opinion on how well the code is written
   - why: They are agreed but not built, and will be explained when they are.
     items:
