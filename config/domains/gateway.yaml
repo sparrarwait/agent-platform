@@ -67,6 +67,7 @@ cards:
     does_not:
       - Stop or change anything. It only tells.
       - Follow one request through every part it touches.
+      - Judge the steps an agent took to reach its answer. It measures time, memory and requests.
     examples:
       - {idea: "Tell me when an agent is refused far more than usual", answer: "have: an alert already watches for it"}
     decisions: [B8, B99]
@@ -135,3 +136,20 @@ cards:
     examples:
       - {idea: "Restart a stuck program from my phone with my face", answer: "have: it is planned, as a job you approve"}
     decisions: []
+  # The next two are not part of the gateway. They are here because ideas about it were mistaken for them.
+  - id: telemetry
+    does:
+      - Measures how long each job took and what memory and processor time it used.
+    does_not:
+      - Look at the steps an agent took, or say whether they were sensible or wasted.
+    examples:
+      - {idea: "Which job used the most memory last night", answer: "have: every job's memory is recorded"}
+    decisions: [B250]
+  - id: security-sweep
+    does:
+      - Looks for known flaws in our code and in the software we use, again whenever the scanners' rules change.
+    does_not:
+      - Compare how we work with what experts recommend, or read about new practice.
+    examples:
+      - {idea: "Check our code again when a scanner learns a new trick", answer: "have: it rescans when the rules change"}
+    decisions: [B256]
