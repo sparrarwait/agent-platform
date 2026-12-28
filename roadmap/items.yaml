@@ -130,7 +130,7 @@ items:
     kind: improve
     name: Harness engineering
     state: Under way
-    decisions: [B272, B273]
+    decisions: [B272, B273, B274, B275]
     partly: true
     what: Which areas need a harness (the checks and steps around a model), kept independent of any one model so that models are easy to swap.
     needs: [harness-ops]
@@ -276,12 +276,12 @@ items:
     needs: [container-memory]
   - id: analyse
     epic: platform
-    decisions: [B233, B234, B268, B269, B270, B271]
+    decisions: [B233, B234, B268, B269, B270, B271, B274]
     partly: true
     kind: new
     name: Analyse button for the roadmap
-    state: Under way
-    what: The Mac's model compares an idea with what we have, and code checks its facts (B269). Claude's review of it comes next (B233, B234).
+    state: Built, switched off
+    what: The Mac's model judged ideas no better than plain code, so the button is off until it is rebuilt with Claude giving the verdict (B274).
     needs: [roadmap-app]
   - id: email-summary
     epic: local

@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -24,6 +26,7 @@ _FILENAME = re.compile(r'\{filename="[^"]*/([^"/]+)"\}')
 # room, up to what the server's window has left (local_model_max_len).
 THINKING_TOKENS, WINDOW, SPARE_TOKENS = 2048, 8192, 64
 THINKING_WAIT = 900
+TRIES = 11  # of a question in a long run, a minute apart
 _NOT_FILES = re.compile(r'filename!~"([^"]*)"')
 _MATCH, _EXCLUDE = re.compile(r'\|~ "((?:[^"\\]|\\.)*)"'), re.compile(r'!~ "((?:[^"\\]|\\.)*)"')
 
@@ -96,6 +99,20 @@ class LocalModel:
         except (KeyError, IndexError, TypeError):
             pass  # the agent's own code refuses a strange answer
         return answer
+
+
+def patiently(backend: Backend, body: dict[str, Any], say: Callable[[str], None],
+              wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
+    """A long run has nobody watching, so a model server that restarts gets ten minutes to come back."""
+    for left in range(TRIES - 1, -1, -1):
+        try:
+            return backend.chat(body)
+        except ModelGone as exc:
+            if not left:
+                raise
+            say(f"  the model didn't answer ({exc}); trying again in a minute")
+            wait(60)
+    raise AssertionError("unreachable")
 
 
 @dataclass

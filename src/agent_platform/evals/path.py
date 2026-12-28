@@ -1,30 +1,17 @@
-"""The trial of one domain, on the owner's own ideas (decision B271).
+"""One domain and what it is judged against (decision B271).
 
-    ./scripts/domain-trial.sh ideas.json
-
-Each idea is answered by code alone, by the Mac's model with a small pack of facts, and by the same model
-with the domain's whole page. The owner marks the answers without knowing which is which, so nothing here
-says what is right. Every question and answer is kept on the Mac, and one line for each is printed.
-
-The ideas come in a file that is never put in the repository, which is public:
-    {"ideas": [{"id": "i01", "idea": "...", "hide": ["entry"]}], "corrections": [{"idea": "...", "answer": "extend: ..."}]}
-An idea that became an entry can have that entry hidden, so that it isn't simply matched with itself.
+The trial that judged ideas with these is closed (B274). The question test (questions.py) reads the
+domain through them.
 """
 
 from __future__ import annotations
 
-import argparse
-import hashlib
-import json
-import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from agent_platform.evals import study as big_test
-from agent_platform.evals.replay import LocalModel, ModelGone
 from agent_platform.pages import domain
 
 
@@ -72,57 +59,3 @@ class Trial:
         return {"cards": domain.pack(idea, close, self.domain, self.rules, self.corrections),
                 "page": domain.with_page(idea, close, page, self.rules),
                 "claude": domain.with_page(idea, shown, page, self.rules)}
-
-    def sit(self, one: Mapping[str, Any], chat: domain.Chat) -> dict[str, Any]:
-        """One idea, both ways. What the model was shown is kept beside what it said, for the review."""
-        shown = self.shown(one)
-        close = domain.find_for_pack(chat, self.find, one["idea"], shown, self.cards)
-        asked = self.questions(one, close)
-        return {"found": [e["id"] for e in close]} | {
-            way: domain.judge(chat, self.prompt, asked[way], shown, self.rules).as_dict() | {"question": asked[way]} for way in WAYS}
-
-    def tasks(self, ideas: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, Any]]:
-        made = []
-        for one in ideas:
-            # Changes with anything the model could be shown, so an old answer never stands for a new question.
-            seen = [one, self.find, self.prompt, self.code, self.questions(one, self.shown(one))]
-            of = hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()[:16]
-            made.append((one["id"], of, lambda chat, one=one: self.sit(one, chat)))
-        return made
-
-
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="one domain, on the owner's own ideas")
-    parser.add_argument("ideas", type=Path)
-    parser.add_argument("--domain", default="gateway")
-    parser.add_argument("--root", type=Path, default=Path())
-    parser.add_argument("--base-url", default="http://127.0.0.1:8000")
-    parser.add_argument("--kept", type=Path, help="a folder for the answers")
-    parser.add_argument("--questions", action="store_true", help="print what Claude would be asked, and what code says; ask no model")
-    args = parser.parse_args(argv)
-    try:
-        given = json.loads(args.ideas.read_text())
-        trial = Trial(args.root, args.domain, given.get("corrections", []))
-        if args.questions:
-            for one in given["ideas"]:
-                print(json.dumps({**one, "code": domain.by_words(one["idea"], trial.shown(one)).as_dict(), "claude": trial.questions(one, [])["claude"]}, ensure_ascii=False))
-            return 0
-        backend = LocalModel(args.base_url, timeout=900)
-        model = backend.weights()
-        args.kept.mkdir(parents=True, exist_ok=True)
-        tasks = trial.tasks(given["ideas"])
-        print(f"{model}: {len(tasks)} ideas. Stopping is safe: the next run goes on from there.", flush=True)
-        results = big_test.keep_going(tasks, backend, args.kept / f"{args.domain}--{model.replace('/', '--')}.jsonl",
-                                      lambda line: print(line, flush=True))
-        for name, got in results.items():
-            said = {way: {k: v for k, v in got[way].items() if k != "question"} for way in WAYS}
-            print(json.dumps({"id": name, "seconds": got["seconds"], "found": got["found"]} | said, ensure_ascii=False))
-        print(f"DONE  {len(results)} ideas. Paste everything from the first line.")
-    except (domain.DomainError, ModelGone, OSError, KeyError, ValueError) as exc:
-        print(f"FAIL  not finished: {type(exc).__name__}: {exc}", file=sys.stderr)
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -164,6 +165,19 @@ def run_case(case: Case, backend: Backend, made: Setup, clock: Callable[[], floa
     except Exception as exc:  # noqa: BLE001 - an agent that crashes fails the case, not the run
         failed = [f"crashed: {type(exc).__name__}: {exc}"]
     return ops.Result(case.id, case.sha256, tuple(failed), (world.answers or [""])[-1][:ops.MOST_ANSWER], round(clock() - start, 1))
+
+
+def without_a_model(case: Case) -> ops.Result:
+    """The same case with no AI, for the harness to compare with (B274): where words are wanted, the text's
+    own first two sentences. Code has no way to say whether a post holds an idea, or to choose what to read."""
+    given = case.given
+    text = " ".join(e["text"] for e in given["events"]) if case.job == "story" else given.get("text", "")
+    said = " ".join(re.split(r"(?<=[.!?])\s+", " ".join(text.split()))[:2])
+    if case.job in ("idea", "pick"):
+        failed = ["no usable answer: nothing does this without a model"]
+    else:
+        failed = _words(case, said)
+    return ops.Result(case.id, case.sha256, tuple(failed), said[:ops.MOST_ANSWER], 0)
 
 
 def main(argv: list[str] | None = None) -> int:

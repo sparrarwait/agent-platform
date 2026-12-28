@@ -732,4 +732,5 @@ agents:
         tests:
           - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
-    before_live: []
+    before_live:
+      - It is rebuilt on the shared harness (B274), and its cases pass there.

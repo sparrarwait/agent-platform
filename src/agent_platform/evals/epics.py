@@ -27,8 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_platform.evals import chain
-from agent_platform.evals.replay import LocalModel, ModelGone
-from agent_platform.evals.study import patiently
+from agent_platform.evals.replay import LocalModel, ModelGone, patiently
 from agent_platform.pages import study
 from agent_platform.pages.analyse import Chat
 
