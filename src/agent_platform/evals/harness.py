@@ -21,6 +21,10 @@ file in `config/evals/`, so a new one takes cases and no code:
 
 `check` is one of those in agent_platform.models.compare.
 
+Cases made from the owner's own words are never in this repository. They are read from a folder on the Mac
+(`--private`, ~/platform-study/cases), where Claude's marks of written answers are kept too: see
+agent_platform.evals.private.
+
 Nothing here reaches Claude. Claude's replies are written in a project session, on the plan's usage, and
 kept in a file: `--ask` writes the questions it has no reply for, and never the expected answers. A reply
 counts only for the very question it was given to. The run records nothing and sends nothing. The questions
@@ -46,7 +50,7 @@ import yaml
 
 from agent_platform import context
 from agent_platform.agents.ops.jobs import ALL_NORMAL
-from agent_platform.evals import ops, readers
+from agent_platform.evals import ops, private, readers
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone
 from agent_platform.identity import registry
 from agent_platform.models import compare
@@ -54,7 +58,8 @@ from agent_platform.models import compare
 ROUNDS = 3
 CLAUDE = Path("config/claude-answers.jsonl")  # this checkout's, which harness.sh starts in
 ASK = Path("platform-study/claude-questions.jsonl")  # in the home folder
-NO_ANSWER = "no usable answer"  # how a marker says the model gave nothing code could use
+PRIVATE = Path("platform-study/cases")  # in the home folder
+NO_ANSWER = private.NO_ANSWER  # how a marker says the model gave nothing code could use
 BAR = 7 / 8  # of a job's cases, with the harness, in every round: 14 of the ops agent's 16
 
 
@@ -83,6 +88,7 @@ class Job:
     loop: Loop
     code: Callable[[Any], ops.Result] | None = None  # the same case and marking with no AI
     code_adds: bool = False  # whether its results say what code did with the answer
+    hidden: frozenset[str] = frozenset()  # cases the report counts and never names
 
 
 @dataclass(frozen=True)
@@ -93,6 +99,7 @@ class Tally:
     wrong: int = 0
     unsure: int = 0
     not_asked: int = 0
+    unmarked: int = 0  # written answers Claude has not marked yet
 
     @property
     def sure(self) -> int:
@@ -111,6 +118,8 @@ class Score:
     code: Tally | None = None  # None where the job has no way without a model
     claude: Tally = Tally()
     loop: Loop | None = None
+    hidden: frozenset[str] = frozenset()
+    held: Tally = Tally()  # the Mac's model on the hidden cases, every round
 
     @property
     def needed(self) -> int:
@@ -250,12 +259,26 @@ def jobs(config: Path, prompts: Path) -> list[Job]:
     return found + [file_job(name, path, short if name == "short-questions" else None) for name, path in files.items()]
 
 
+def private_job(found: private.Found) -> Job:
+    return Job(found.name, found.cases, found.run, Loop(**found.loop), found.code,
+               hidden=frozenset(c.id for c in found.cases if c.hidden))
+
+
 # --- sitting it --------------------------------------------------------------------------------------
 
 
 def after(job: Job, result: ops.Result) -> tuple[str, ...]:
     """What is wrong once code has had its say. A job with nothing for code to add is marked once."""
     return result.harness if job.code_adds else result.failed
+
+
+def mark_of(failed: tuple[str, ...]) -> str:
+    """Which of a tally's counts an answer goes in."""
+    if not failed:
+        return "right"
+    if failed[0] == private.NOT_MARKED:
+        return "unmarked"
+    return "unsure" if failed[0].startswith(NO_ANSWER) else "wrong"
 
 
 def tally(job: Job, run: Callable[[Any], ops.Result]) -> Tally:
@@ -266,29 +289,35 @@ def tally(job: Job, run: Callable[[Any], ops.Result]) -> Tally:
         except NotAsked:
             counts["not_asked"] += 1
             continue
-        counts["right" if not failed else "unsure" if failed[0].startswith(NO_ANSWER) else "wrong"] += 1
+        counts[mark_of(failed)] += 1
     return Tally(**counts)
 
 
 def sit(job: Job, backend: Backend, rounds: int, claude: Claude, said: Callable[[str], None]) -> Score:
-    alone, harness, wrong, second, counts = [], [], {}, {}, Counter()
+    alone, harness, wrong, second, counts, held = [], [], {}, {}, Counter(), Counter()
     for number in range(1, rounds + 1):
-        results = [job.run(case, backend) for case in job.cases]
+        results = []
+        for case in job.cases:
+            results.append(job.run(case, backend))
+            if len(results) % 25 == 0:
+                said(f"    {len(results)} of {len(job.cases)}")
         alone.append(sum(not r.failed for r in results))
         harness.append(sum(not after(job, r) for r in results))
         for result in results:
             failed = after(job, result)
-            counts["right" if not failed else "unsure" if failed[0].startswith(NO_ANSWER) else "wrong"] += 1
+            counts[mark_of(failed)] += 1
+            if result.id in job.hidden:
+                held[mark_of(failed)] += 1
             if result.second:
                 second[result.id] = (second.get(result.id, (0, ""))[0] + 1, result.second)
-            if failed:
+            if failed and mark_of(failed) != "unmarked":
                 wrong[result.id] = (wrong.get(result.id, (0, ""))[0] + 1, "; ".join(failed))
         said(f"  {job.name} round {number}: {harness[-1]} of {len(results)}")
     return Score(job.name, len(job.cases), tuple(alone), tuple(harness),
                  tuple((case, times, why) for case, (times, why) in wrong.items()),
                  tuple((case, times, which) for case, (times, which) in second.items()),
                  Tally(**counts), tally(job, job.code) if job.code else None,
-                 tally(job, lambda case: job.run(case, claude)), job.loop)
+                 tally(job, lambda case: job.run(case, claude)), job.loop, job.hidden, Tally(**held))
 
 
 def _right(t: Tally | None, total: int) -> str:
@@ -296,7 +325,8 @@ def _right(t: Tally | None, total: int) -> str:
         return "no way"
     if t.not_asked == total:
         return "not asked"
-    return f"{t.right} of {total}" + (f" ({t.not_asked} not asked)" if t.not_asked else "")
+    waiting = [f"{n} {what}" for n, what in ((t.not_asked, "not asked"), (t.unmarked, "to mark")) if n]
+    return f"{t.right} of {total}" + (f" ({', '.join(waiting)})" if waiting else "")
 
 
 def _sure(t: Tally | None) -> str:
@@ -321,9 +351,13 @@ def report(model: str, scores: Sequence[Score], rounds: int) -> str:
     for s in scores:
         lines.append(f"{'PASS' if s.passes else 'not yet'}  {s.name}: {', '.join(map(str, s.harness))} of {s.total} "
                      f"(needs {s.needed} every round; model alone {', '.join(map(str, s.alone))})")
-        lines += [f"    {case} wrong {times} of {rounds}: {why}" for case, times, why in s.wrong]
+        lines += [f"    {case} wrong {times} of {rounds}: {why}" for case, times, why in s.wrong if case not in s.hidden]
         lines += [f"    {case} passed {times} of {rounds} only by the second accepted answer, {which}"
                   for case, times, which in s.second]
+        if s.hidden:
+            lines.append(f"    hidden cases, never named: right {_sure(s.held)}")
+        if s.local.unmarked:
+            lines.append(f"    {s.local.unmarked} answers waiting for Claude's mark, counted as not right until then")
         if s.local.unsure:
             lines.append(f"    unsure {s.local.unsure} times")
         if s.loop:
@@ -336,6 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="every job's cases, with no AI, the Mac's model and Claude")
     parser.add_argument("--config", type=Path, default=Path("config"))
     parser.add_argument("--prompts", type=Path, default=Path("prompts"))
+    parser.add_argument("--private", type=Path, default=Path.home() / PRIVATE, help="the folder of the owner's own cases")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
     parser.add_argument("--job", action="append", help="only this job; may be given more than once")
@@ -345,13 +380,22 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("at least one round")
     try:
         backend = LocalModel(args.base_url, timeout=900)
-        chosen = [j for j in jobs(args.config, args.prompts) if not args.job or j.name in args.job]
+        own, marks = private.load(args.private, args.prompts)
+        every = jobs(args.config, args.prompts) + [private_job(found) for found in own]
+        if len({j.name for j in every}) != len(every):
+            raise ops.CaseError("a private job has the name of another job")
+        chosen = [j for j in every if not args.job or j.name in args.job]
         if not chosen:
             parser.error("no job of that name")
         claude = Claude(CLAUDE)
+        claude.replies.update(Claude(args.private / private.REPLIES).replies)
         model = backend.weights()
         print(f"{datetime.now(UTC).isoformat(timespec='seconds')} started; this takes a while", flush=True)
-        scores = [sit(job, backend, args.rounds, claude, lambda line: print(line, flush=True)) for job in chosen]
+        scores, to_mark = [], None
+        for job in chosen:
+            scores.append(sit(job, backend, args.rounds, claude, lambda line: print(line, flush=True)))
+            if marks.pending:
+                to_mark = marks.write()  # after each job, so that a run that stops keeps them
         if args.ask:
             asked = Path.home() / ASK
             asked.parent.mkdir(parents=True, exist_ok=True)
@@ -360,6 +404,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL  not scored: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     print("\n" + report(model, scores, args.rounds))
+    if to_mark:
+        print(f"\n{len(marks.pending)} written answers for Claude to mark: {to_mark}")
     return 0
 
 
