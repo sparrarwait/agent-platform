@@ -1400,3 +1400,9 @@ B276:
   state: planned
   tests: [test_harness.py::test_a_new_job_is_a_file_of_cases_and_is_scored_three_ways]
   review: The harness shows both figures. Claude's marking of written answers and the figures a job must reach are not built. When marking is, the owner's sample of it is kept with the marks.
+B277:
+  state: built
+  tests:
+    - test_harness.py::test_a_job_that_does_not_state_its_loop_is_refused
+    - test_harness.py::test_every_job_with_cases_is_in_the_harness
+  review: A new job's four statements are read in its pull request to see that they are true of it.

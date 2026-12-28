@@ -20,8 +20,11 @@ def sit(job, rounds=1, claude=None):
     return harness.sit(job, None, rounds, claude or harness.Claude(Path("none")), lambda line: None)
 
 
+LOOP = harness.Loop("a test", "code", 1, "never")
+
+
 def job(run, **more):
-    return harness.Job("ops", ["a", "b"], run, **more)
+    return harness.Job("ops", ["a", "b"], run, LOOP, **more)
 
 
 def test_one_bad_round_means_the_job_does_not_pass():
@@ -36,8 +39,8 @@ def test_one_bad_round_means_the_job_does_not_pass():
 
 def test_what_code_puts_right_counts_only_for_a_job_that_has_code_to_add():
     one = result("a", failed=("model wrong",), harness=())
-    assert sit(harness.Job("ops", ["a"], lambda case, backend: one, code_adds=True)).passes
-    assert not sit(harness.Job("news", ["a"], lambda case, backend: one)).passes
+    assert sit(harness.Job("ops", ["a"], lambda case, backend: one, LOOP, code_adds=True)).passes
+    assert not sit(harness.Job("news", ["a"], lambda case, backend: one, LOOP)).passes
 
 
 def test_the_bar_is_14_of_the_ops_agents_16():
@@ -47,14 +50,17 @@ def test_the_bar_is_14_of_the_ops_agents_16():
 def test_every_job_with_cases_is_in_the_harness():
     found = harness.jobs(ROOT / "config", ROOT / "prompts")
     assert [j.name for j in found] == ["ops", "crazy-dave", "news", "short-questions"]
-    assert len(found[0].cases) == 16 and all(j.code and j.unsure for j in found)
+    assert len(found[0].cases) == 16 and all(j.code and j.loop.trigger and j.loop.tries for j in found)
 
 
-def cases(tmp_path, extra=""):
+STATED = "loop: {trigger: a new filing, check: code, tries: 2, hands_over: nothing is bought}\n"
+
+
+def cases(tmp_path, loop=STATED):
     path = tmp_path / "shares.yaml"
     path.write_text("""version: 1
 system: Say rise or fall.
-""" + extra + """cases:
+""" + loop + """cases:
   - {id: a, prompt: Profits doubled., check: equals, expected: rise}
   - {id: b, prompt: Sales slumped., check: equals, expected: fall}
   - {id: c, prompt: Orders are up., check: equals, expected: rise}
@@ -71,14 +77,22 @@ class Says:
 
 
 def test_a_new_job_is_a_file_of_cases_and_is_scored_three_ways(tmp_path):
-    made = cases(tmp_path, "unsure: nothing is bought\n")
+    made = cases(tmp_path)
     claude = harness.Claude(tmp_path / "claude.jsonl")
     score = harness.sit(made, Says("rise", "rise", ""), 1, claude, lambda line: None)
     assert score.harness == (1,) and score.local == harness.Tally(right=1, wrong=1, unsure=1)
     assert score.code == harness.Tally(right=2, wrong=1), "always the commonest answer, with no AI"
     assert score.claude == harness.Tally(not_asked=3), "no reply is not a wrong reply"
     told = harness.report("m", [score], 1)
-    assert "not asked" in told and "Then nothing is bought." in told and "2 of 3" in told and "1 of 2, sure of 67%" in told
+    assert "not asked" in told and "hands over: nothing is bought" in told and "most tries: 2" in told and "2 of 3" in told and "1 of 2, sure of 67%" in told
+
+
+@pytest.mark.parametrize("loop", ["", "loop: {trigger: x, check: y, hands_over: z}\n",
+                                  "loop: {trigger: x, check: y, tries: 0, hands_over: z}\n",
+                                  "loop: {trigger: x, check: '', tries: 1, hands_over: z}\n"])
+def test_a_job_that_does_not_state_its_loop_is_refused(tmp_path, loop):
+    with pytest.raises(ops.CaseError):
+        cases(tmp_path, loop)
 
 
 def test_claude_is_asked_without_the_answers_and_only_for_the_very_question(tmp_path):
