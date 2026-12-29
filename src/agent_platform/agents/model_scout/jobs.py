@@ -25,7 +25,7 @@ from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block, ModelRefused, Models
 from agent_platform.agents.model_scout import sources
 from agent_platform.agents.model_scout.sources import Family, Listed
-from agent_platform.agents.news.digest import checked
+from agent_platform.agents.reading import checked
 from agent_platform.agents.web import SiteError
 
 NAME = "model-scout"

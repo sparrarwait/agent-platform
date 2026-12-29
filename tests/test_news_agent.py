@@ -15,7 +15,7 @@ from test_ops_agent import FakeAppliance
 from agent_platform import context
 from agent_platform.agents.appliance import ApplianceError
 from agent_platform.agents.model import ModelRefused
-from agent_platform.agents import web
+from agent_platform.agents import reading, web
 from agent_platform.agents.news import __main__ as entry
 from agent_platform.agents.news import digest, jobs, sources
 from agent_platform.agents.news.sources import Event, Item
@@ -563,7 +563,7 @@ def test_an_article_cannot_add_a_link_or_a_source_of_its_own(world):
 
 
 def test_numbers_match_however_they_are_written():
-    assert digest.numbers("1,250 staff, forty-three people, twelve, $3.50") == {"1250", "43", "12", "3.50"}
+    assert reading.numbers("1,250 staff, forty-three people, twelve, $3.50") == {"1250", "43", "12", "3.50"}
 
 
 # --- the prices (B168) ------------------------------------------------------------------------------------------

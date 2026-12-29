@@ -16,20 +16,17 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
-
-import yaml
 
 from agent_platform import context
 from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block, ModelRefused, Models
+from agent_platform.agents import reading
 from agent_platform.agents.news import digest, sources
 from agent_platform.agents.news.sources import Event, Item
 from agent_platform.agents.web import SiteError
 
-UK = ZoneInfo("Europe/London")
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-WEEK = timedelta(days=7)
+WEEK = reading.WEEK
 RETRY = timedelta(minutes=30)
 TRIES = 3  # with Claude, for one digest
 MAX_ITEMS, MAX_EVENTS = 40, 160
@@ -60,9 +57,7 @@ class Config:
 
 
 def load_config(path: Path) -> Config:
-    data = yaml.safe_load(path.read_text())
-    if not isinstance(data, dict) or set(data) != {"version", *Config.__dataclass_fields__} or data["version"] != 1:
-        raise ConfigError("news.yaml has the wrong keys or version")
+    data = reading.settings(path, Config.__dataclass_fields__, "news.yaml", ConfigError)
     for name, low, high in (("run_hour_uk", 0, 23), ("most_minutes", 30, 300), ("words_a_minute", 100, 500),
                             ("paper_minutes", 5, 120)):
         if type(data[name]) is not int or not low <= data[name] <= high:
@@ -108,10 +103,7 @@ class News:
 
     def due(self, now: datetime) -> datetime:
         """The last time a digest should have been written."""
-        local = now.astimezone(UK)
-        back = (local.weekday() - DAYS.index(self.config.run_day)) % 7
-        at = (local - timedelta(days=back)).replace(hour=self.config.run_hour_uk, minute=0, second=0, microsecond=0)
-        return at if at <= local else at - WEEK
+        return reading.weekly(now, DAYS.index(self.config.run_day), self.config.run_hour_uk)
 
     def tick(self) -> None:
         now = self.clock()
@@ -140,7 +132,7 @@ class News:
             try:
                 picks = self.ask_chooser(items, events, shown, now)
             except ModelRefused as exc:
-                self._stop_if_refused(exc)
+                reading.stop_if_refused(exc)
                 if self.tries < TRIES and not isinstance(exc.__cause__, context.ContextBudgetError):
                     raise  # tick tries again in half an hour
                 problems.append(f"{NO_CLAUDE}{exc}")
@@ -153,7 +145,7 @@ class News:
             notes.append(f"{unread} thing{'s' * (unread != 1)} couldn't be read, so something may be missing.")
         page = self.comment(picks, items, events, shown, now)
         prices = digest.shares(self.prices, self.config.shares, now)
-        text = digest.write(now.astimezone(UK), page, prices, notes)
+        text = digest.write(now.astimezone(reading.UK), page, prices, notes)
         self.appliance.record(DIGEST, {
             "run": now.isoformat(), "text": text, "minutes": sum(i.minutes for i, _ in page.read),
             "read": [i.url for i, _ in page.read], "listen": [i.url for i, _ in page.listen],
@@ -222,14 +214,11 @@ class News:
     def write_locally(self, task: str, blocks: Callable[[], list[Block]], question: str, source: str, now: datetime) -> str:
         """A checked sentence or two from the Mac's own model, or nothing."""
         try:
-            # A new `Models` each time: one subject, one clean context (B115). Its calls are free,
-            # so they are kept apart from the ones that count towards the budget.
-            answer = Models("news", self.appliance, self.limits, 0, self.prompts, record_as="local_call").ask(
-                "local", task, blocks(), question, now)
+            answer = reading.ask_local("news", self.appliance, self.limits, self.prompts, task, blocks(), question, now)
         except ModelRefused as exc:
-            self._stop_if_refused(exc)
+            reading.stop_if_refused(exc)
             return ""
-        return digest.checked(answer, source)
+        return reading.checked(answer, source)
 
     def comment(self, picks: digest.Picks, items: dict[str, Item], events: dict[str, Event], shown: dict[str, str],
                 now: datetime) -> digest.Page:
@@ -321,13 +310,6 @@ class News:
             else:
                 self.log(f"left out a world event of {tokens} tokens: too long")
         return blocks
-
-    @staticmethod
-    def _stop_if_refused(exc: ModelRefused) -> None:
-        """403 from the gateway is the kill switch: stop, rather than carry on without a model."""
-        cause = exc.__cause__
-        if isinstance(cause, ApplianceError) and cause.status == 403:
-            raise cause from exc
 
 
 def _without_claude(event: dict[str, Any]) -> bool:
