@@ -724,3 +724,17 @@ scripts:
   does: Prints what the report shows about the code.
   risk: none
   undo: nothing to undo
+- id: infrastructure-check
+  command: python -m agent_platform.host.infrastructure
+  file: src/agent_platform/host/infrastructure.py
+  group: Mac, jobs that already run by themselves
+  does: Looks at the machine under the containers, the private network and GitHub's protection, and records it.
+  risk: low
+  undo: Partly. What it records stays.
+- id: shortlist
+  command: python -m agent_platform.evals.shortlist <cases.json>
+  file: src/agent_platform/evals/shortlist.py
+  group: Tests and builders (from a copy of the code)
+  does: Prints totals for how good a shortlist made by code is.
+  risk: none
+  undo: nothing to undo
