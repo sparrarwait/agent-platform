@@ -50,6 +50,13 @@ def weekly(now: datetime, weekday: int, hour: int) -> datetime:
     return at if at <= local else at - WEEK
 
 
+def monthly(now: datetime, day: int, hour: int) -> datetime:
+    """The last time a monthly run should have happened, in UK time. `day` is one every month has."""
+    local = now.astimezone(UK)
+    at = local.replace(day=day, hour=hour, minute=0, second=0, microsecond=0)
+    return at if at <= local else (at.replace(day=1) - timedelta(days=1)).replace(day=day)
+
+
 # --- the Mac's own model ----------------------------------------------------------------------------
 
 

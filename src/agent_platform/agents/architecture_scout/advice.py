@@ -9,13 +9,12 @@ isn't in what it was shown.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from agent_platform.agents.architecture_scout.sources import Item
-from agent_platform.agents.reading import checked
+from agent_platform.agents.reading import checked, unfence
 
 CHANGES, OTHERS = ("add", "replace"), ("already", "not")
 MOST_CHANGES, MOST_OTHERS = 3, 4
@@ -45,7 +44,7 @@ class Match:
 
 def _object(answer: str) -> dict[str, Any]:
     try:
-        data = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", answer.strip()))
+        data = json.loads(unfence(answer))
     except ValueError as exc:
         raise Rejected("not JSON") from exc
     if not isinstance(data, dict):
