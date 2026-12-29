@@ -229,8 +229,24 @@
   become: true
   when: appliance_missing | length == 0
 
-# Docker can't change a network's options in place, and won't remove one that is in use. Once, on the
-# first install that needs it, the containers on the old one go; the next tasks start them again.
+# Docker can't change a network's options in place, and won't remove one that is in use. So when the
+# network differs from what compose.yaml asks for, the containers on it go and it is removed; the next
+# tasks make both again. It works in either direction, so taking the setting out again is enough to go back.
+- name: Read what compose.yaml asks of the agents' network
+  ansible.builtin.slurp:
+    src: "{{ appliance_dir }}/compose.yaml"
+  register: appliance_compose
+  become: true
+  when: appliance_missing | length == 0
+
+- name: Note the gateway mode it asks for, if any
+  ansible.builtin.set_fact:
+    appliance_network_mode: >-
+      {{ (appliance_compose.content | b64decode | from_yaml).networks.agents.driver_opts
+      | default({}) | dict2items | selectattr('key', 'search', 'gateway_mode_ipv4')
+      | map(attribute='value') | first | default('') }}
+  when: appliance_missing | length == 0
+
 - name: Read the agents' network settings
   ansible.builtin.command:
     argv: [docker, network, inspect, agents, --format, '{%raw%}{{index .Options "com.docker.network.bridge.gateway_mode_ipv4"}}{%endraw%}']
@@ -250,13 +266,13 @@
   environment: "{{ platform_docker_env }}"
   become: true
   become_user: "{{ platform_user }}"
-  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != 'isolated'
+  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != appliance_network_mode
 
 - name: Stop before anything changes if Docker is too old for this setting
   ansible.builtin.assert:
-    that: appliance_docker.stdout is version('28.0', '>=')
+    that: appliance_network_mode != 'isolated' or appliance_docker.stdout is version('28.0', '>=')
     fail_msg: Docker {{ appliance_docker.stdout }} is too old for the agents' network setting. Nothing was changed.
-  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != 'isolated'
+  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != appliance_network_mode
 
 - name: Find what is on the old network
   ansible.builtin.command: docker ps --all --quiet --filter network=agents
@@ -265,7 +281,7 @@
   environment: "{{ platform_docker_env }}"
   become: true
   become_user: "{{ platform_user }}"
-  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != 'isolated'
+  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != appliance_network_mode
 
 - name: Remove the containers on the old network
   ansible.builtin.command:
@@ -282,7 +298,7 @@
   environment: "{{ platform_docker_env }}"
   become: true
   become_user: "{{ platform_user }}"
-  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != 'isolated'
+  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != appliance_network_mode
 
 - name: Start the appliance
   ansible.builtin.command:
