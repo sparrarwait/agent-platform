@@ -703,3 +703,11 @@ def test_a_failed_update_does_not_stop_the_install():
     updates = next(t for t in blocks if t["name"] == "Bring the machine up to date")
     assert [module_of(t) for t in updates["rescue"]] == ["ansible.builtin.debug"]
     assert any("unattended-upgrade" in str(t) for t in updates["block"])
+
+
+def test_the_install_waits_for_the_machines_own_update_run():
+    """Turning the timers on can start one, and apt-get fails rather than wait for the list's lock."""
+    steps = dict(tasks())
+    for name in ("Fetch its list of updates", "Install the security updates that are waiting (can take some minutes)"):
+        step = steps[f"colima: {name}"]
+        assert step["until"].endswith(".rc == 0") and step["retries"] * step["delay"] >= 600, name

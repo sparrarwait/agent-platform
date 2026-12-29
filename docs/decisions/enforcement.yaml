@@ -1455,6 +1455,7 @@ B297:
     - test_mac_ansible.py::test_the_linux_machine_updates_itself_and_never_restarts_itself
     - test_mac_ansible.py::test_its_updates_keep_clear_of_the_macs_daily_jobs
     - test_mac_ansible.py::test_a_failed_update_does_not_stop_the_install
+    - test_mac_ansible.py::test_the_install_waits_for_the_machines_own_update_run
 B296:
   state: built
   tests:
@@ -1490,6 +1491,10 @@ B326:
   state: built
   tests:
     - test_learning.py::test_every_container_and_background_job_is_on_the_components_view
+B327:
+  state: built
+  tests:
+    - test_learning.py::test_every_domain_file_has_a_page
 B310:
   state: deployed
   tests:
@@ -1508,3 +1513,11 @@ B312:
   tests:
     - test_oci_watchman.py::test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built
   review: Run Command answered after the rebuild on 29 Dec 2026. The health check's CIS score of the real machine is still to be read.
+B340:
+  state: built
+  tests:
+    - test_trail.py::test_each_step_is_kept_in_order_with_what_went_wrong
+    - test_trail.py::test_a_run_that_stops_part_way_still_leaves_its_trail
+    - test_trail.py::test_a_call_that_fails_says_which_task_and_why
+    - test_trail.py::test_the_words_never_set_off_ops_own_log_search
+  review: After the next install, a news, ops or monthly run leaves a `.trail` event in the journal.
