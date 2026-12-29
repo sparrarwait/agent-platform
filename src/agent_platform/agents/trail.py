@@ -78,12 +78,14 @@ def why(exc: BaseException) -> str:
 def step(did: str) -> Iterator[None]:
     """Time one step, and note it if it raises."""
     began = time.monotonic()
+    wrong = ""
     try:
         yield
     except BaseException as exc:
-        add(did, time.monotonic() - began, why(exc))
+        wrong = why(exc)
         raise
-    add(did, time.monotonic() - began)
+    finally:
+        add(did, time.monotonic() - began, wrong)
 
 
 @contextmanager
