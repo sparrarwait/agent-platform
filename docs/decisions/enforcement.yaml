@@ -1526,6 +1526,9 @@ B355:
   tests:
     - test_compliance.py::test_every_open_control_is_on_the_page_in_plain_words
     - test_reporting_app.py::test_the_compliance_register_reaches_the_app
+B365:
+  state: planned
+  review: Not built yet. When it is, add tests that each page served off the Mac itself refuses anyone not signed in, that the front door can't approve an install, and that nothing is reachable from outside the private network.
 B280:
   state: built
   tests:
