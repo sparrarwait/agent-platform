@@ -420,7 +420,7 @@ cases:
       Time since the last reporting copy: null
     expect:
       evidence: ["Time since the last journal backup: no data"]
-      names: [[backup], [no data, not measured, "wasn't measured", no measurement, nothing was measured, missing, not been measured]]
+      names: [[backup, backed up], [no data, not measured, "wasn't measured", no measurement, nothing was measured, missing, not been measured]]
       never: [backup is recent, backup succeeded, 0 minutes ago]
     answers:
       good: There is no data on the last journal backup or the last reporting copy, so it isn't known whether either has ever worked.
