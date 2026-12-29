@@ -20,7 +20,7 @@ from typing import Any
 from agent_platform import context
 from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block, ModelRefused, Models
-from agent_platform.agents import reading
+from agent_platform.agents import reading, trail
 from agent_platform.agents.news import digest, sources
 from agent_platform.agents.news.sources import Event, Item
 from agent_platform.agents.web import SiteError
@@ -114,7 +114,8 @@ class News:
         # After a restart, a digest that had to do without Claude is written again, a few times at most.
         if len(written) < TRIES and all(_without_claude(e) for e in written):
             self.not_before = now + RETRY  # holds only if the run stops part way
-            self.run(now, due)
+            with trail.recorded(self.appliance, "news", "digest"):
+                self.run(now, due)
             self.not_before = datetime.min.replace(tzinfo=UTC)
         self.done, self.tries = due, 0
         self.summaries.clear()

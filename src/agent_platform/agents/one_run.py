@@ -12,6 +12,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from agent_platform.agents import trail
 from agent_platform.agents.appliance import Appliance, Identity
 from agent_platform.agents.web import Site
 from agent_platform.identity import registry
@@ -34,7 +35,8 @@ def main(argv: list[str] | None, name: str, prog: str, description: str, job: Jo
     appliance = Appliance(Identity(args.identity))
     try:
         appliance.identity.wait(60)
-        job(appliance, Site(appliance.identity, me.egress).get, me, args.config, args.prompts)
+        with trail.recorded(appliance, name, "run"):
+            job(appliance, Site(appliance.identity, me.egress).get, me, args.config, args.prompts)
     except errors as exc:
         print(f"STOPPED  {exc}", file=sys.stderr)
         return REFUSED if getattr(exc, "status", 0) == 403 else 1

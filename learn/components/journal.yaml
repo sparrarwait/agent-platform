@@ -40,6 +40,11 @@ decisions:
     chose: Every nightly backup is restored and checked before it is trusted.
     gave_up: A little time each night.
     otherwise: You would find out on the day you needed it.
+  - id: B340
+    question: How would you know what an agent did on a run?
+    chose: Each run leaves one entry, its trail, with every step in order, how long it took and what went wrong.
+    gave_up: Detail. The trail never holds what was asked or answered, because the journal is copied to Oracle.
+    otherwise: A tracing server would draw the same path with more in it, and would be one more service to run and protect.
 what_if:
   - q: Someone changes entry 50 out of 200 and works out a new fingerprint for it. Are they safe?
     a: No. Entry 51 holds the old fingerprint of entry 50, so it no longer fits. They would have to redo every entry after it, and even then the copies in Oracle would disagree.
