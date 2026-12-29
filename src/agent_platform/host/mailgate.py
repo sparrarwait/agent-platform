@@ -16,16 +16,16 @@ from __future__ import annotations
 import argparse
 import getpass
 import hashlib
+import http.client
 import json
 import os
 import secrets
+import ssl
 import string
 import subprocess
 import sys
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -184,26 +184,26 @@ def draft(outbox: Path, rules: mail_rules.Rules, kind: str, to: str, subject: st
     return name
 
 
-def _post(url: str, form: dict[str, str]) -> dict[str, Any]:
-    request = urllib.request.Request(url, urllib.parse.urlencode(form).encode())  # a fixed https address
+def _post(path: str, form: dict[str, str]) -> dict[str, Any]:
+    """A form to Microsoft's sign-in, and no other host. This runs on the Mac itself, not through the gateway."""
+    connection = http.client.HTTPSConnection(send.LOGIN, timeout=30, context=ssl.create_default_context())
     try:
-        with urllib.request.urlopen(request, timeout=30) as answer:
-            return json.load(answer)
-    except urllib.error.HTTPError as exc:
-        return json.load(exc)
+        connection.request("POST", path, urllib.parse.urlencode(form), {"Content-Type": "application/x-www-form-urlencoded"})
+        return json.loads(connection.getresponse().read(100_000))
+    finally:
+        connection.close()
 
 
 def microsoft_sign_in(client_id: str, post: Callable[[str, dict[str, str]], dict[str, Any]] = _post,
                       wait: Callable[[float], None] = time.sleep, say: Callable[[str], None] = print) -> str:
     """Microsoft's sign-in by code: you sign in in a browser, and this gets permission to send only."""
-    base = f"https://{send.LOGIN}/consumers/oauth2/v2.0"
-    started = post(f"{base}/devicecode", {"client_id": client_id, "scope": send.SCOPE})
+    started = post("/consumers/oauth2/v2.0/devicecode", {"client_id": client_id, "scope": send.SCOPE})
     if "device_code" not in started:
         raise SystemExit(f"Nothing was changed: Microsoft said {started.get('error', 'no')}.")
     say(started["message"])
     for _ in range(int(started.get("expires_in", 900)) // max(int(started.get("interval", 5)), 1)):
         wait(int(started.get("interval", 5)))
-        got = post(f"https://{send.LOGIN}{send.TOKEN_PATH}", {
+        got = post(send.TOKEN_PATH, {
             "grant_type": "urn:ietf:params:oauth:grant-type:device_code", "client_id": client_id,
             "device_code": started["device_code"]})
         if "refresh_token" in got:
