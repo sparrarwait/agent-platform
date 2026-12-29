@@ -193,8 +193,12 @@ def test_oracle_that_refuses_or_shows_nothing_is_not_taken_as_clean():
 
 def test_the_expected_permissions_are_the_ones_in_the_code():
     text = "".join(p.read_text() for p in (ROOT / "infra/oci").glob("*.tf"))
-    names = re.findall(r'resource "oci_identity_policy" "\w+" \{[^}]*?\n\s*name\s*=\s*"([^"]+)"', text)
-    assert set(names) == infra.POLICIES
+    text = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    found = re.findall(r'resource "oci_identity_policy" "\w+" \{\s*compartment_id\s*=\s*(\S+)'
+                       r'[^}]*?\n\s*name\s*=\s*"([^"]+)"', text)
+    # The check asks about the platform's compartment, so a policy in the tenancy's root isn't listed there.
+    assert {name for where, name in found if where != "var.tenancy_ocid"} == infra.POLICIES
+    assert [name for where, name in found if where == "var.tenancy_ocid"] == ["mac-reads-oracles-notices"]
 
 
 def test_the_mac_may_only_look_at_oracle():

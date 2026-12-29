@@ -61,7 +61,7 @@ resource "oci_events_rule" "alerts" {
   condition      = jsonencode({ eventType = local.watched_events })
 
   actions {
-    actions {
+    action {
       action_type = "ONS"
       is_enabled  = true
       topic_id    = oci_ons_notification_topic.alerts.id

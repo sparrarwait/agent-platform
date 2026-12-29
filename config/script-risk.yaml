@@ -737,6 +737,13 @@ scripts:
   does: Looks at the machine under the containers, the private network and GitHub's protection, and records it.
   risk: low
   undo: Partly. What it records stays.
+- id: oracle-notices
+  command: python -m agent_platform.host.notices
+  file: src/agent_platform/host/notices.py
+  group: Mac, jobs that already run by themselves
+  does: Reads what Oracle plans and what changed there, and writes the maintenance calendar that holds jobs.
+  risk: low
+  undo: Partly. What it records stays.
 - id: shortlist
   command: python -m agent_platform.evals.shortlist <cases.json>
   file: src/agent_platform/evals/shortlist.py

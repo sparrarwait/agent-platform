@@ -225,7 +225,7 @@ items:
     decisions: [B306]
     kind: new
     name: Handle Oracle's maintenance without being asked
-    state: Agreed, not built
+    built: true
     what: The Mac reads Oracle's notices, keeps a maintenance calendar and holds work that needs what will be down.
   - id: security-agent
     kind: safe

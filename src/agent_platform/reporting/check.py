@@ -26,6 +26,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from agent_platform import maintenance
 from agent_platform.host import runs, textfile
 from agent_platform.secrets import fetch
 
@@ -124,9 +125,13 @@ def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command
     parser = argparse.ArgumentParser(prog="agent_platform.reporting.check", description=__doc__.splitlines()[0])
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--textfile-dir", type=Path, required=True)
+    parser.add_argument("--calendar", action="store_true", help="wait while the maintenance calendar says so (B306)")
     args = parser.parse_args(argv)
 
     now = datetime.now(UTC)
+    if why := maintenance.held(maintenance.CALENDAR if args.calendar else None, ("watchman", "database"), now):
+        print(f"{now.isoformat(timespec='seconds')} HELD  {why}")
+        return 0
     problems = []
     try:
         secret = fetch.fetch_secret(fetch.REPORTING_READER, fetch.load_settings(args.settings), runner)

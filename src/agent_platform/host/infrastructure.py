@@ -55,6 +55,7 @@ RULE_TYPES = {"deletion", "non_fast_forward", "pull_request", "required_status_c
 # The policies infra/oci puts in the compartment. A test keeps this in step with those files.
 POLICIES = frozenset({
     "mac-adds-and-reads-backups", "mac-adds-to-the-feed", "mac-looks-at-settings", "mac-reads-its-secrets",
+    "mac-reads-oracles-maintenance",
     "object-storage-expires-the-feed", "object-storage-uses-master-key", "reporting-database-reads-the-feed",
     "watchman-reads-its-secrets",
 })
