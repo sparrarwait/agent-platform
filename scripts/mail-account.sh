@@ -19,11 +19,11 @@ if [[ "$1" == details ]]; then
   fi
   chmod 644 "$copy"
   cd /opt/agent-platform/lib
-  sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.mailgate details \
+  sudo -u platform /opt/agent-platform/venv/bin/python -E -s -m agent_platform.host.mailgate details \
     --private /Users/platform/data/notice --form "$copy"
   exit
 fi
 [[ $# -eq 1 ]] || { echo "$usage" >&2; exit 2; }
 cd /opt/agent-platform/lib
-exec sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.mailgate account \
+exec sudo -u platform /opt/agent-platform/venv/bin/python -E -s -m agent_platform.host.mailgate account \
   --keys /Users/platform/agents/mailgate/keys "$1"
