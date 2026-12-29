@@ -89,7 +89,7 @@ def unfit(config: dict) -> list[str]:
     for row in (
         r
         for name, rows in build(config).items()
-        if name != "relationships"
+        if name not in LINK_FILES
         for r in rows
     ):
         text = f"{row['name']} {row['short_description']}".lower()
