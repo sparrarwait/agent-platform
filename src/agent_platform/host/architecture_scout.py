@@ -24,7 +24,6 @@ import base64
 import hashlib
 import json
 import re
-import subprocess
 import sys
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -35,7 +34,7 @@ from zoneinfo import ZoneInfo
 from agent_platform.agents.architecture_scout import people
 from agent_platform.agents.architecture_scout.jobs import NAME, PEOPLE, REPORT, WORKS, Config, last_due, load_config
 from agent_platform.appliance import killswitch
-from agent_platform.host import runs
+from agent_platform.host import one_run, runs
 from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Event, Journal
@@ -110,10 +109,7 @@ def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int
     if not (event := this_months()):
         if engaged():
             return 1, "the kill switch is on, so nothing was started"
-        try:
-            code = f"exit code {start()}"
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            code = type(exc).__name__
+        code = one_run.outcome(start)
         event = this_months()
     if not event:
         return 1, f"FAILED  no report was written ({code})"
