@@ -652,15 +652,15 @@ agents:
     before_live: []
 
   analyst:
-    reviewed: 2026-12-26
+    reviewed: 2026-12-29
     access:
       egress: []
       services: [journal-own]
       claude_budget_usd_month: 0
       broker: false
     untrusted_input: >-
-      One idea Chris wrote and the names on the roadmap. Nobody else can write there, but Chris may paste
-      words from somewhere else into an idea.
+      One idea or one comment Chris wrote, with names from the roadmap or the learning list. Nobody else
+      can write there, but Chris may paste words from somewhere else into either.
     worst_case: >-
       Chris reads a wrong opinion about an idea and follows it. It can't change the roadmap, start a
       build, reach the internet, spend money, send a message or read anything else.

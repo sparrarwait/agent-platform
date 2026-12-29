@@ -62,6 +62,7 @@ def gateway(tmp_path_factory):
     shutil.copytree(ROOT / "src/agent_platform/pages", lib / "pages", ignore=shutil.ignore_patterns("__pycache__"))
     for part, listed in zip(("items", "epics"), grouped(ROOT), strict=True):
         (tmp / f"runtime/{part}.json").write_text(json.dumps(listed))
+    (tmp / "runtime/learning.json").write_text(json.dumps({"pages": {"map": "The map"}, "ideas": []}))
     for name in ("home", "learning"):
         (tmp / f"runtime/site/{name}.html").write_text(f"<p>{name}</p>")
     (tmp / "sign-in/password.json").write_text(signin.make(PASSWORD))

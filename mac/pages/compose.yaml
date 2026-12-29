@@ -13,7 +13,7 @@ services:
       runtime-sha256: "${PAGES_RUNTIME_SHA:-}"  # set by the playbook, so a new page or new code recreates it
     command: [python, -s, -m, agent_platform.pages.server,
               --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in, --digest, /digest, --analyses, /analyses,
-              --outbox, /outbox, --private, /private]
+              --outbox, /outbox, --private, /private, --learning, /pages/learning.json]
     user: "${PLATFORM_UID:?set by the playbook}"
     working_dir: /pages
     environment:

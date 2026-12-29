@@ -328,10 +328,11 @@ function questionsPage(){
   if($('clear'))$('clear').onclick=e=>{if(e.target.dataset.sure){marks={};keep();draw()}else{e.target.dataset.sure=1;e.target.textContent='Press again to clear them'}}};
   draw();
 }
+const commentOn=id=>pages[id]||parts[id]||id==='map'||id.startsWith('domain-')?`<p class="near" style="margin-top:40px"><a href="http://localhost:8300/#comment=${encodeURIComponent(id)}">Comment on this page</a> (in the roadmap app, on your Mac)</p>`:''; // nosemgrep
 function route(){
   const id=location.hash.slice(1),g=D.views[id]?null:pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage,concepts:conceptsPage,domains:domainsPage,...Object.fromEntries(D.domains.map(d=>[domainHref(d),()=>domainPage(d)])),...Object.fromEntries(views.map(v=>[v.id,()=>viewPage(v)]))}[id];
   $('nav').innerHTML=[['domains','By domain'],['map','The map'],['components','Components'],['concepts','Every idea'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:D.domains.filter(d=>domainHref(d)===id).map(d=>[id,d.name]))].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
-  journey=chosen=null;g?componentPage(g):own?own():mapPage();scrollTo(0,0);
+  journey=chosen=null;g?componentPage(g):own?own():mapPage();$('main').insertAdjacentHTML('beforeend',commentOn(g||own?id:'map'));scrollTo(0,0);
 }
 addEventListener('hashchange',route);route();
 }

@@ -1,7 +1,7 @@
 """The web service behind the Mac's own pages (decisions B232 and B240).
 
     python -m agent_platform.pages.server --items items.json --site DIR --state DIR --sign-in DIR --digest DIR \\
-        --analyses DIR --outbox DIR --private DIR
+        --analyses DIR --learning FILE --outbox DIR --private DIR
 
 It runs in a container of its own that only Envoy can reach, and Envoy publishes it on 127.0.0.1.
 It has four doors. A browser treats each port as a separate site, so a page behind one can't read or
@@ -304,6 +304,7 @@ def main() -> None:
     parser.add_argument("--sign-in", type=Path, required=True, help="where password.json is")
     parser.add_argument("--digest", type=Path, required=True, help="where the finished digests are")
     parser.add_argument("--analyses", type=Path, required=True, help="where the answers about Chris's ideas are")
+    parser.add_argument("--learning", type=Path, required=True, help="the learning pages and ideas, as JSON")
     parser.add_argument("--outbox", type=Path, required=True, help="where email drafts wait")
     parser.add_argument("--private", type=Path, help="your details and the blank form for the Oracle notice")
     args = parser.parse_args()
@@ -312,6 +313,7 @@ def main() -> None:
                       delivered=args.items.with_name("delivered.json"),
                       epics=json.loads(args.items.with_name("epics.json").read_text()),
                       security=args.items.with_name("security.json"),
+                      learning=json.loads(args.learning.read_text()),
                       asks=Asks(args.state / "asks", args.analyses / "analyses.json"))
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
     mail = Mail(args.outbox, args.state / "mail-decisions", args.private)

@@ -81,6 +81,7 @@ SENDS: dict[tuple[int, str], list[dict[str, Any]]] = {
         {"do": "add", "rev": 0, "name": "An idea", "what": "What it is", "kind": "new", "before": None, "epic": ""},
         {"do": "note", "rev": 0, "on": ITEM, "kind": "review", "verdict": "happy", "text": "Good"},
         {"do": "gate", "rev": 0, "id": GATE, "open": True},
+        {"do": "comment", "rev": 0, "page": "map", "words": "Say more about this"},
         {"do": "move", "rev": 0, "id": ITEM, "before": None},
         {"do": "undo", "rev": 0},
     ],
@@ -193,6 +194,7 @@ def fill(tmp: Path) -> None:
     shutil.copytree(ROOT / "src/agent_platform/pages", lib / "pages", ignore=shutil.ignore_patterns("__pycache__"))
     (tmp / "runtime/items.json").write_text(json.dumps(ITEMS))
     (tmp / "runtime/epics.json").write_text(json.dumps(EPICS))
+    (tmp / "runtime/learning.json").write_text(json.dumps(learning.comment_on(learning.content())))
     (tmp / "runtime/site/home.html").write_text(home.page(None, as_of=home.last_change(), hosted=True))
     (tmp / "runtime/site/learning.html").write_text(learning.page(learning.content()))
     (tmp / "sign-in/password.json").write_text(signin.make(PASSWORD))

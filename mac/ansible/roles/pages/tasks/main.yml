@@ -50,6 +50,15 @@
   loop: [items, epics]
   become: true
 
+- name: Put the learning pages' names and ideas where the roadmap app reads them (B328)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.pipe', 'PYTHONPATH=' ~ (playbook_dir ~ '/../../src') | quote ~ ' ' ~ ansible_playbook_python | quote ~ ' -m agent_platform.learning.build --comments') }}"
+    dest: "{{ pages_dir }}/runtime/learning.json"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0640" # the service runs as this account
+  become: true
+
 - name: Build the home page and the learning area for a web service
   ansible.builtin.command:
     argv: "{{ [ansible_playbook_python, '-m'] + item.make + ['--out', '-'] }}"
