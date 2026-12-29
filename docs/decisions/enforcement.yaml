@@ -1455,6 +1455,7 @@ B297:
     - test_mac_ansible.py::test_the_linux_machine_updates_itself_and_never_restarts_itself
     - test_mac_ansible.py::test_its_updates_keep_clear_of_the_macs_daily_jobs
     - test_mac_ansible.py::test_a_failed_update_does_not_stop_the_install
+    - test_mac_ansible.py::test_the_install_waits_for_the_machines_own_update_run
 B296:
   state: built
   tests:
@@ -1490,6 +1491,10 @@ B326:
   state: built
   tests:
     - test_learning.py::test_every_container_and_background_job_is_on_the_components_view
+B327:
+  state: built
+  tests:
+    - test_learning.py::test_every_domain_file_has_a_page
 B310:
   state: deployed
   tests:

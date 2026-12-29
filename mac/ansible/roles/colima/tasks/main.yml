@@ -69,6 +69,8 @@
       register: vm_updates
       changed_when: "'CHANGED' in vm_updates.stdout_lines"
 
+    # Turning the timers on can set Ubuntu's own run off at once, and that holds the list's lock,
+    # which apt-get won't wait for. So both steps here are retried until it has finished.
     - name: Fetch its list of updates
       ansible.builtin.command:
         cmd: "{{ homebrew_prefix }}/bin/colima ssh -- sudo apt-get -o DPkg::Lock::Timeout=600 update"
@@ -76,9 +78,12 @@
       environment: "{{ platform_docker_env }}"
       become: true
       become_user: "{{ platform_user }}"
+      register: vm_list
+      until: vm_list.rc == 0
+      retries: 20
+      delay: 30
       changed_when: false # only the list; nothing is installed
 
-    # Retried because Ubuntu's own run may be going, and it won't wait its turn.
     - name: Install the security updates that are waiting (can take some minutes)
       ansible.builtin.command:
         cmd: "{{ homebrew_prefix }}/bin/colima ssh -- sudo unattended-upgrade --verbose"
