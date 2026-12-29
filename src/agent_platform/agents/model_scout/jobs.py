@@ -16,21 +16,20 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import yaml
 
 from agent_platform import context
+from agent_platform.agents import reading
 from agent_platform.agents.appliance import Appliance, ApplianceError
-from agent_platform.agents.model import Block, ModelRefused, Models
+from agent_platform.agents.model import Block, ModelRefused
 from agent_platform.agents.model_scout import sources
 from agent_platform.agents.model_scout.sources import Family, Listed
-from agent_platform.agents.reading import checked
+from agent_platform.agents.reading import checked, unfence
 from agent_platform.agents.web import SiteError
 
 NAME = "model-scout"
 REPORT = "model_scout.report"
-UK = ZoneInfo("Europe/London")
 # The day after the architecture scout's, so they never share the model. launchd uses the same.
 RUN_DAY, RUN_HOUR_UK = 2, 10
 MOST_MODELS, MOST_TESTS, MOST_LINES = 2, 3, 30
@@ -61,16 +60,11 @@ class Candidate:
 
 def last_due(now: datetime) -> datetime:
     """The last time a report should have been written."""
-    local = now.astimezone(UK)
-    at = local.replace(day=RUN_DAY, hour=RUN_HOUR_UK, minute=0, second=0, microsecond=0)
-    return at if at <= local else (local.replace(day=1) - timedelta(days=1)).replace(
-        day=RUN_DAY, hour=RUN_HOUR_UK, minute=0, second=0, microsecond=0)
+    return reading.monthly(now, RUN_DAY, RUN_HOUR_UK)
 
 
 def load_config(path: Path) -> Config:
-    data = yaml.safe_load(path.read_text())
-    if not isinstance(data, dict) or set(data) != {"version", *Config.__dataclass_fields__} or data["version"] != 1:
-        raise ConfigError("model-scout.yaml has the wrong keys or version")
+    data = reading.settings(path, Config.__dataclass_fields__, "model-scout.yaml", ConfigError)
     if not isinstance(data["publisher"], str) or not re.fullmatch(r"[A-Za-z0-9-]{2,40}", data["publisher"]):
         raise ConfigError("publisher must be one name")
     for name, low, high in (("newest_days", 31, 400), ("most_read", 1, 20)):
@@ -184,10 +178,10 @@ class Scout:
     # --- what the Mac's own model does ---------------------------------------------------------------
 
     def _ask(self, task: str, blocks: list[Block], question: str, now: datetime) -> str:
-        """A new context each time, and no Claude budget."""
+        """A new context each time, and no Claude budget. Unlike the other agents, one lost call ends the run:
+        it makes only a dozen or so, and the Mac tries again in an hour."""
         try:
-            return Models(NAME, self.appliance, self.limits, 0, self.prompts, record_as="local_call").ask(
-                "local", task, blocks, question, now)
+            return reading.ask_local(NAME, self.appliance, self.limits, self.prompts, task, blocks, question, now)
         except ModelRefused as exc:
             cause = exc.__cause__
             if isinstance(cause, ApplianceError):  # the kill switch, or no model: stop, and try again later
@@ -250,9 +244,8 @@ class Scout:
 
 def _choices(answer: str) -> list[Any]:
     """A malformed answer is refused, never repaired."""
-    answer = re.sub(r"^```(?:json)?\s*|\s*```$", "", answer.strip())
     try:
-        data = json.loads(answer)
+        data = json.loads(unfence(answer))
     except ValueError as exc:
         raise ModelRefused("the answer is not JSON") from exc
     if not isinstance(data, dict) or set(data) != {"choose"} or not isinstance(data["choose"], list):

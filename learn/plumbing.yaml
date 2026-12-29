@@ -69,6 +69,7 @@ groups:
       B121: One calendar of market days for every agent
       B123: A plan of which agent runs when, so that they don't collide
       B262: The system acts on its own, and changes need your authorisation
+      B290: Approving an install from your phone, with Face ID and a password
       B126: How to tell whether an improvement improved anything
       B225: An agent that can stop a purchase and do nothing else
       B226: Which official sources it reads

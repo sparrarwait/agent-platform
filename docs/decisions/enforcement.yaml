@@ -1428,6 +1428,9 @@ B285:
     - test_domain_files.py::test_the_domain_files_name_real_things_and_each_has_one_home
     - test_domain_files.py::test_something_new_with_no_home_is_named_with_where_to_put_it
   review: The owner approved the nine domains and their wording. A change to either is shown to them.
+B290:
+  state: planned
+  review: Not built yet. When it is, add tests that an install needs both a fresh Face ID check and the password, that an approval can't be used for another version or twice, and that repeated wrong passwords lock it.
 B295:
   state: built
   tests:
