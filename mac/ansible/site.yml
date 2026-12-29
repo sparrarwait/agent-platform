@@ -15,6 +15,7 @@
     - hardening
     - platform_user
     - attestation # creates the log directory the Colima daemon writes to
+    - tailscale # its log goes in the directory attestation makes
     - colima
     - monitoring
     - secrets

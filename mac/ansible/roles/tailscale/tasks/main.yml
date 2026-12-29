@@ -1,0 +1,138 @@
+---
+# Tailscale's background service runs as root, so it runs a root-owned copy of the program (B30).
+# Homebrew still supplies it and updates it; this copies the new one and restarts.
+# If the copy doesn't connect, what was running before is put back and the install stops.
+
+- name: Create the folder for programs root runs
+  ansible.builtin.file:
+    path: "{{ deploy_root }}/bin"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+  become: true
+
+- name: Was the Mac on the tailnet before this
+  ansible.builtin.command: "{{ homebrew_prefix }}/bin/tailscale status"
+  register: tailnet_before
+  changed_when: false
+  failed_when: false
+
+- name: Copy Tailscale's service to where only root can change it
+  ansible.builtin.copy:
+    src: "{{ homebrew_prefix }}/opt/tailscale/bin/tailscaled"
+    dest: "{{ deploy_root }}/bin/tailscaled"
+    remote_src: true
+    owner: root
+    group: wheel
+    mode: "0755"
+    backup: true
+  register: tailscaled_copy
+  become: true
+
+- name: Describe the service
+  ansible.builtin.template:
+    src: tailscaled.plist.j2
+    dest: "/Library/LaunchDaemons/{{ launchd_prefix }}.tailscaled.plist"
+    owner: root
+    group: wheel
+    mode: "0644"
+    validate: plutil -lint %s
+  register: tailscaled_plist
+  become: true
+
+- name: Look for Homebrew's own job, under its new and old names
+  ansible.builtin.stat:
+    path: "/Library/LaunchDaemons/{{ item }}.plist"
+  loop: [sh.brew.tailscale, homebrew.mxcl.tailscale]
+  register: brew_jobs
+  become: true
+
+- name: Check whether our service is loaded
+  ansible.builtin.command: "launchctl print system/{{ launchd_prefix }}.tailscaled"
+  register: tailscaled_loaded
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Switch to the root-owned copy
+  when: >-
+    tailscaled_copy.changed or tailscaled_plist.changed or tailscaled_loaded.rc != 0
+    or brew_jobs.results | selectattr('stat.exists') | list | length > 0
+  vars:
+    homebrew_jobs: "{{ brew_jobs.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+  block:
+    - name: Stop whatever runs Tailscale now
+      ansible.builtin.command: "launchctl bootout system/{{ item }}"
+      loop: "{{ homebrew_jobs + [launchd_prefix + '.tailscaled'] }}"
+      changed_when: true
+      failed_when: false # not loaded is fine
+      become: true
+
+    - name: Start the root-owned copy
+      ansible.builtin.command: "launchctl bootstrap system /Library/LaunchDaemons/{{ launchd_prefix }}.tailscaled.plist"
+      register: tailscaled_start
+      until: tailscaled_start.rc == 0 # launchd can need a moment after a stop
+      retries: 5
+      delay: 3
+      changed_when: true
+      become: true
+
+    - name: Wait for the Mac to be back on the tailnet
+      ansible.builtin.command: "{{ homebrew_prefix }}/bin/tailscale status"
+      register: tailnet_after
+      until: tailnet_after.rc == 0
+      retries: 30
+      delay: 2
+      changed_when: false
+      when: tailnet_before.rc == 0
+
+    - name: Remove Homebrew's job, so a restart can't start a second one
+      ansible.builtin.file:
+        path: "/Library/LaunchDaemons/{{ item }}.plist"
+        state: absent
+      loop: "{{ homebrew_jobs }}"
+      become: true
+
+  rescue:
+    - name: Stop the copy that didn't work
+      ansible.builtin.command: "launchctl bootout system/{{ launchd_prefix }}.tailscaled"
+      changed_when: true
+      failed_when: false
+      become: true
+
+    # The first switch: Homebrew's job is still on disk, so go back to it.
+    - name: Remove our job
+      ansible.builtin.file:
+        path: "/Library/LaunchDaemons/{{ launchd_prefix }}.tailscaled.plist"
+        state: absent
+      when: homebrew_jobs | length > 0
+      become: true
+
+    - name: Start Homebrew's job again
+      ansible.builtin.command: "launchctl bootstrap system /Library/LaunchDaemons/{{ item }}.plist"
+      loop: "{{ homebrew_jobs }}"
+      changed_when: true
+      become: true
+
+    # A later update: put the previous copy back.
+    - name: Put the previous program back
+      ansible.builtin.copy:
+        src: "{{ tailscaled_copy.backup_file }}"
+        dest: "{{ deploy_root }}/bin/tailscaled"
+        remote_src: true
+        owner: root
+        group: wheel
+        mode: "0755"
+      when: homebrew_jobs | length == 0 and tailscaled_copy.backup_file is defined
+      become: true
+
+    - name: Start the previous copy
+      ansible.builtin.command: "launchctl bootstrap system /Library/LaunchDaemons/{{ launchd_prefix }}.tailscaled.plist"
+      when: homebrew_jobs | length == 0
+      changed_when: true
+      become: true
+
+    - name: Stop the install
+      ansible.builtin.fail:
+        msg: Tailscale didn't come back on the new copy, so the previous one was started again. Check with `tailscale status`.

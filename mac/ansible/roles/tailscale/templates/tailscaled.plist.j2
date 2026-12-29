@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.tailscaled</string>
+  <!-- No arguments, as under Homebrew's job, so it finds the same saved sign-in. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ deploy_root }}/bin/tailscaled</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/tailscaled.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/tailscaled.log</string>
+</dict>
+</plist>

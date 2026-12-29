@@ -39,6 +39,7 @@ jobs:
       - {job: issuer, name: Pass issuer, when: Always, text: Signs each agent's short-lived pass.}
       - {job: node-exporter, name: Mac measurements, when: Always, text: "Reports the Mac's disk, memory and load to monitoring."}
       - {job: telemetry, name: Job and container measurements, when: Always, text: Records what each job and container uses.}
+      - {job: tailscaled, name: Tailscale, when: Always, text: "Keeps the Mac on the private network. It runs a copy of the program that only the system can change."}
       - {job: browser-rule, name: Report browser rule, when: Always, text: Lets Safari on the Mac reach the reporting app through the fixed address.}
   - heading: Every few minutes or every hour
     items:
