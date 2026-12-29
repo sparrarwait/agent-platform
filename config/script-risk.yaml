@@ -1,0 +1,726 @@
+# Every script the platform has, and how risky it is to run without asking (decision B262, roadmap item script-risk).
+# PROPOSED: Chris has not agreed these yet. Nothing reads this file to run anything, and nothing may until it is agreed
+# and a part is built to hold to it.
+#
+#   risk: none  only looks. It may still use the network or need a sign-in.
+#   risk: low   changes something small that is its own, or repeats a job that already runs on a timer.
+#   risk: high  Chris authorises every time: installs, secrets, keys, the kill switch, the gateway, money or a broker,
+#               Oracle settings, anything that sends words out, or anything hard to undo.
+#   A command that is not listed counts as high (B262).
+#
+#   admin: true           needs the Mac password, so nothing can run it unattended as it stands.
+#   never_by_model: true  not to be offered to a model at all, even with approval.
+#   doubt:                a judgement call for Chris.
+#
+# A rating covers the installed copy of a command. One run from a checkout runs whatever that checkout holds.
+status: proposed
+scripts:
+- id: update-list
+  command: scripts/update-mac.sh --list
+  file: scripts/update-mac.sh
+  group: Mac, run by hand
+  does: Shows what has been merged but not installed. Fetches from GitHub.
+  risk: none
+  undo: nothing to undo
+- id: update-install
+  command: scripts/update-mac.sh [--again]
+  file: scripts/update-mac.sh
+  group: Mac, run by hand
+  does: 'Installs everything merged: turns the kill switch on, updates software, runs the playbook.'
+  risk: high
+  undo: Partly. An older version can be reinstalled, but not every change comes back.
+  admin: true
+  never_by_model: true
+- id: bootstrap
+  command: mac/bootstrap.sh
+  file: mac/bootstrap.sh
+  group: Mac, run by hand
+  does: 'Sets up the whole Mac: packages and the playbook.'
+  risk: high
+  undo: Partly.
+  admin: true
+  never_by_model: true
+- id: new-secret
+  command: scripts/new-secret.sh <name>
+  file: scripts/new-secret.sh
+  group: Mac, run by hand
+  does: Puts or replaces a secret in Oracle Vault.
+  risk: high
+  undo: Partly. Oracle keeps the old version.
+  never_by_model: true
+- id: roadmap-password
+  command: scripts/roadmap-password.sh
+  file: scripts/roadmap-password.sh
+  group: Mac, run by hand
+  does: Sets the password for the roadmap and digest pages, and signs every browser out.
+  risk: high
+  undo: Yes, by setting another.
+  admin: true
+  never_by_model: true
+- id: chaos-now
+  command: scripts/chaos-test.sh
+  file: scripts/chaos-test.sh
+  group: Mac, run by hand
+  does: Tries every lock now. Adds a result to the journal and may send an alert.
+  risk: low
+  undo: The result stays in the journal. Nothing else changes.
+  admin: true
+- id: gateway-test
+  command: scripts/gateway-test.sh
+  file: scripts/gateway-test.sh
+  group: Mac, run by hand
+  does: Checks the gateway refuses what it should, using throwaway containers. Needs the kill switch on already.
+  risk: none
+  undo: nothing to undo
+  admin: true
+- id: ops-check
+  command: scripts/ops-test.sh check
+  file: scripts/ops-test.sh
+  group: Mac, run by hand
+  does: Checks the ops agent is ready. Needs the kill switch on already.
+  risk: none
+  undo: nothing to undo
+  admin: true
+- id: ops-drill
+  command: scripts/ops-test.sh drill
+  file: scripts/ops-test.sh
+  group: Mac, run by hand
+  does: Raises a pretend alert. It costs some Claude, sends Telegram and leaves the kill switch on.
+  risk: high
+  undo: Partly. The switch can be turned off; the money and messages can't be taken back.
+  admin: true
+- id: harness
+  command: scripts/harness.sh [--job NAME] [--rounds N] [--ask]
+  file: scripts/harness.sh
+  group: Mac, run by hand
+  does: Runs the model's tests for hours. Writes marking files in your home folder.
+  risk: low
+  undo: Yes, delete the files.
+  doubt: It keeps the local model busy for hours, so the agents wait. Should that need your yes?
+- id: ops-eval-try
+  command: scripts/ops-eval.sh
+  file: scripts/ops-eval.sh
+  group: Mac, run by hand
+  does: Tries the ops tests on the local model for a few minutes. Records nothing.
+  risk: none
+  undo: nothing to undo
+- id: domain-questions
+  command: scripts/domain-questions.sh
+  file: scripts/domain-questions.sh
+  group: Mac, run by hand
+  does: Asks the local model 20 questions; you mark them. Keeps records in ~/platform-study.
+  risk: low
+  undo: Yes, delete the records.
+- id: epic-trial
+  command: scripts/trial.sh <epics.json>
+  file: scripts/trial.sh
+  group: Mac, run by hand
+  does: Three trial steps on your epics, marked by you. Keeps records; may fetch locked packages.
+  risk: low
+  undo: Yes, delete the records.
+- id: model-trial
+  command: scripts/model-trial.sh <model|first|second>
+  file: scripts/model-trial.sh
+  group: Mac, run by hand
+  does: Downloads a model and takes the usual one away for one to several hours.
+  risk: high
+  undo: Yes, it puts the usual model back.
+  admin: true
+  doubt: With the id of the model already in use it stops nothing. I have rated the whole script high.
+- id: kill-status
+  command: python -m agent_platform.appliance.killswitch status
+  file: src/agent_platform/appliance/killswitch.py
+  group: Mac, run by hand
+  does: Says whether the kill switch is on.
+  risk: none
+  undo: nothing to undo
+  admin: true
+- id: kill-on
+  command: python -m agent_platform.appliance.killswitch on
+  file: src/agent_platform/appliance/killswitch.py
+  group: Mac, run by hand
+  does: Stops all agent traffic.
+  risk: high
+  undo: Yes, by turning it off.
+  admin: true
+  never_by_model: true
+  doubt: It only makes things safer, and the ops agent can already do it. But the roadmap says the kill switch never goes
+    through the model, so I have kept it high.
+- id: kill-off
+  command: python -m agent_platform.appliance.killswitch off
+  file: src/agent_platform/appliance/killswitch.py
+  group: Mac, run by hand
+  does: Lets the agents run again.
+  risk: high
+  undo: Yes, but whatever ran meanwhile stays done.
+  admin: true
+  never_by_model: true
+- id: reporting-check
+  command: scripts/reporting-db.sh check
+  file: scripts/reporting-db.sh
+  group: Mac, run by hand
+  does: Reads the reporting database with the read-only login and tries writes that must be refused.
+  risk: none
+  undo: nothing to undo
+- id: reporting-load
+  command: scripts/reporting-db.sh load
+  file: scripts/reporting-db.sh
+  group: Mac, run by hand
+  does: Loads the newest file now. Needs the database's admin password.
+  risk: high
+  undo: Not easily.
+  never_by_model: true
+- id: reporting-change
+  command: scripts/reporting-db.sh setup|reader|views|prices|app
+  file: scripts/reporting-db.sh
+  group: Mac, run by hand
+  does: Changes the database, its logins or the report. Needs the admin password.
+  risk: high
+  undo: Not easily.
+  never_by_model: true
+- id: oci-attest
+  command: scripts/oci-attest.sh
+  file: scripts/oci-attest.sh
+  group: Oracle, run by hand
+  does: Checks the Oracle account is still locked down. Only reads.
+  risk: none
+  undo: nothing to undo
+- id: retention-test
+  command: scripts/oci-retention-test.sh
+  file: scripts/oci-retention-test.sh
+  group: Oracle, run by hand
+  does: Writes a test file in the backup bucket, then tries to overwrite and delete it.
+  risk: high
+  undo: No. The file can't be removed for 30 days.
+  doubt: It is a safety check that should change nothing, but it runs with your admin sign-in and tries a delete.
+- id: state-move
+  command: scripts/oci-state-to-bucket.sh
+  file: scripts/oci-state-to-bucket.sh
+  group: Oracle, run by hand
+  does: Makes an access key, moves the infrastructure records to the bucket and deletes the local copies.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: watchman-run
+  command: scripts/watchman-run.sh '<command>'
+  file: scripts/watchman-run.sh
+  group: Oracle, run by hand
+  does: Runs any command you type on the watchman.
+  risk: high
+  undo: Depends on the command.
+  never_by_model: true
+- id: watchman-bind
+  command: infra/oci/watchman/bind-to-tailnet.sh
+  file: infra/oci/watchman/bind-to-tailnet.sh
+  group: Oracle, run by hand
+  does: Rewrites the watchman's proxy settings and restarts its services. Runs at its first boot.
+  risk: high
+  undo: Partly.
+- id: watchman-telegram
+  command: infra/oci/watchman/fetch-telegram-secret.sh
+  file: infra/oci/watchman/fetch-telegram-secret.sh
+  group: Oracle, run by hand
+  does: Fetches the Telegram secret onto the watchman.
+  risk: high
+  undo: Yes.
+  never_by_model: true
+- id: attest
+  command: python -m agent_platform.host.attest
+  file: src/agent_platform/host/attest.py
+  group: Mac, jobs that already run by themselves
+  does: Checks the Mac is still locked down.
+  risk: none
+  undo: nothing to undo
+  admin: true
+- id: journal-verify
+  command: python -m agent_platform.journal verify
+  file: src/agent_platform/journal.py
+  group: Mac, jobs that already run by themselves
+  does: Checks the journal has not been edited.
+  risk: none
+  undo: nothing to undo
+- id: image-check
+  command: python -m agent_platform.host.images
+  file: src/agent_platform/host/images.py
+  group: Mac, jobs that already run by themselves
+  does: Checks containers run the pinned images; writes a figure for Grafana.
+  risk: low
+  undo: Yes, the next run replaces it.
+- id: journal-snapshot
+  command: python -m agent_platform.analytics.snapshot
+  file: src/agent_platform/analytics/snapshot.py
+  group: Mac, jobs that already run by themselves
+  does: Copies the journal for analysis.
+  risk: low
+  undo: Yes, the next run replaces it.
+- id: telemetry
+  command: python -m agent_platform.host.telemetry
+  file: src/agent_platform/host/telemetry.py
+  group: Mac, jobs that already run by themselves
+  does: Measures what the Mac is using.
+  risk: low
+  undo: Partly. What it records stays.
+- id: telemetry-day
+  command: python -m agent_platform.host.telemetry_day
+  file: src/agent_platform/host/telemetry_day.py
+  group: Mac, jobs that already run by themselves
+  does: Adds one daily usage summary to the journal.
+  risk: low
+  undo: Partly. What it records stays.
+- id: digest-page
+  command: python -m agent_platform.host.digest_page
+  file: src/agent_platform/host/digest_page.py
+  group: Mac, jobs that already run by themselves
+  does: Puts finished digests where their page reads them.
+  risk: low
+  undo: Yes, the next run replaces it.
+- id: heartbeat
+  command: python -m agent_platform.host.heartbeat
+  file: src/agent_platform/host/heartbeat.py
+  group: Mac, jobs that already run by themselves
+  does: Tells the watchman the Mac is alive.
+  risk: low
+  undo: nothing to undo
+- id: patching
+  command: python -m agent_platform.host.patching
+  file: src/agent_platform/host/patching.py
+  group: Mac, jobs that already run by themselves
+  does: Looks for known flaws and records them. Alerts follow from what it finds.
+  risk: low
+  undo: Partly. What it records stays.
+- id: backup
+  command: python -m agent_platform.backup.nightly run
+  file: src/agent_platform/backup/nightly.py
+  group: Mac, jobs that already run by themselves
+  does: Copies the journal to Oracle and reads it back. Only adds.
+  risk: low
+  undo: No. The copy is kept for 30 days.
+- id: restore
+  command: python -m agent_platform.backup.nightly restore
+  file: src/agent_platform/backup/nightly.py
+  group: Mac, jobs that already run by themselves
+  does: Writes a second copy of the whole journal to a file you name.
+  risk: high
+  undo: Yes, delete the file.
+  doubt: It harms nothing, but it leaves all your data in a new place chosen by whoever runs it.
+- id: report-export
+  command: python -m agent_platform.reporting.export
+  file: src/agent_platform/reporting/export.py
+  group: Mac, jobs that already run by themselves
+  does: Sends the journal to the reporting bucket in Oracle.
+  risk: low
+  undo: No. It has left the Mac, though only to your own account.
+- id: report-facts
+  command: python -m agent_platform.reporting.facts send
+  file: src/agent_platform/reporting/facts.py
+  group: Mac, jobs that already run by themselves
+  does: Sends usage summaries to the reporting bucket.
+  risk: low
+  undo: No. It has left the Mac, though only to your own account.
+- id: report-check
+  command: python -m agent_platform.reporting.check
+  file: src/agent_platform/reporting/check.py
+  group: Mac, jobs that already run by themselves
+  does: Reads the database's state with the read-only login.
+  risk: low
+  undo: Yes.
+- id: prices
+  command: python -m agent_platform.reporting.prices
+  file: src/agent_platform/reporting/prices.py
+  group: Mac, jobs that already run by themselves
+  does: Fetches share prices from Tiingo and sends them to your database.
+  risk: low
+  undo: Partly.
+- id: browser-rule
+  command: python -m agent_platform.reporting.browser_rule
+  file: src/agent_platform/reporting/browser_rule.py
+  group: Mac, jobs that already run by themselves
+  does: Serves the one rule that lets Safari reach the report.
+  risk: low
+  undo: Yes, stop it.
+- id: paper
+  command: python -m agent_platform.investment.paper
+  file: src/agent_platform/investment/paper.py
+  group: Mac, jobs that already run by themselves
+  does: Moves the pretend portfolios on a day. With practice orders on, it also writes the plan that gets placed.
+  risk: low
+  undo: Partly. What it records stays.
+  doubt: Low while practice orders are off. I would make it high on the day they are switched on.
+- id: demo-check
+  command: python -m agent_platform.investment.daily
+  file: src/agent_platform/investment/daily.py
+  group: Mac, jobs that already run by themselves
+  does: Starts the check of the Trading 212 practice account.
+  risk: high
+  undo: Nothing to undo; it only reads the account.
+  doubt: It places no orders, but it uses the broker key. My line is that anything touching a broker is high.
+- id: practice-orders
+  command: python -m agent_platform.investment.daily --orders
+  file: src/agent_platform/investment/daily.py
+  group: Mac, jobs that already run by themselves
+  does: Places practice orders at Trading 212.
+  risk: high
+  undo: No.
+- id: investment-run
+  command: python -m agent_platform.investment.run
+  file: src/agent_platform/investment/run.py
+  group: Mac, jobs that already run by themselves
+  does: One investment run against the practice or pretend account.
+  risk: high
+  undo: No.
+- id: secrets-fetch
+  command: python -m agent_platform.secrets.fetch run
+  file: src/agent_platform/secrets/fetch.py
+  group: Mac, jobs that already run by themselves
+  does: Fetches secrets from Vault and writes them where they are used.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: certificates
+  command: python -m agent_platform.identity.issuerd
+  file: src/agent_platform/identity/issuerd.py
+  group: Mac, jobs that already run by themselves
+  does: Issues the certificates that let agents through the gateway.
+  risk: high
+  undo: Partly. They expire.
+  never_by_model: true
+- id: render
+  command: python -m agent_platform.appliance.render
+  file: src/agent_platform/appliance/render.py
+  group: Mac, jobs that already run by themselves
+  does: Writes the gateway's rules from the agent list.
+  risk: high
+  undo: Yes, by installing again.
+  never_by_model: true
+- id: start-chaos
+  command: python -m agent_platform.host.chaos
+  file: src/agent_platform/host/chaos.py
+  group: Mac, jobs that already run by themselves
+  does: Starts the nightly lock test if today's is not done.
+  risk: low
+  undo: The result stays in the journal.
+- id: start-analyst
+  command: python -m agent_platform.host.analyst
+  file: src/agent_platform/host/analyst.py
+  group: Mac, jobs that already run by themselves
+  does: Answers a question left on the roadmap page. It does nothing if already done.
+  risk: low
+  undo: The report stays in the journal.
+- id: start-architecture-scout
+  command: python -m agent_platform.host.architecture_scout
+  file: src/agent_platform/host/architecture_scout.py
+  group: Mac, jobs that already run by themselves
+  does: Starts the monthly architecture report. It does nothing if already done.
+  risk: low
+  undo: The report stays in the journal.
+  doubt: This one can spend Claude, within its $1 monthly limit. Should spending Claude need your yes?
+- id: start-crazy-dave
+  command: python -m agent_platform.host.crazy_dave
+  file: src/agent_platform/host/crazy_dave.py
+  group: Mac, jobs that already run by themselves
+  does: Starts the weekly strategy list. It does nothing if already done.
+  risk: low
+  undo: The report stays in the journal.
+- id: start-model-scout
+  command: python -m agent_platform.host.model_scout
+  file: src/agent_platform/host/model_scout.py
+  group: Mac, jobs that already run by themselves
+  does: Starts the monthly model report. It does nothing if already done.
+  risk: low
+  undo: The report stays in the journal.
+- id: update-module
+  command: python -m agent_platform.host.update
+  file: src/agent_platform/host/update.py
+  group: Mac, jobs that already run by themselves
+  does: What scripts/update-mac.sh runs.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: model-trial-module
+  command: python -m agent_platform.host.model_trial <id>
+  file: src/agent_platform/host/model_trial.py
+  group: Mac, jobs that already run by themselves
+  does: What scripts/model-trial.sh runs.
+  risk: high
+  undo: Yes, it puts the usual model back.
+  admin: true
+- id: platformd
+  command: python -m agent_platform.platformd
+  file: src/agent_platform/platformd.py
+  group: Long-running services (started by the installer, never by hand)
+  does: The Mac's side of the platform services.
+  risk: high
+  undo: Yes, restart it.
+  never_by_model: true
+- id: watchman-heartbeat
+  command: python -m agent_platform.heartbeat
+  file: src/agent_platform/heartbeat.py
+  group: Long-running services (started by the installer, never by hand)
+  does: The watchman's alarm if the Mac goes quiet.
+  risk: high
+  undo: Yes, restart it.
+  never_by_model: true
+- id: pages-server
+  command: python -m agent_platform.pages.server
+  file: src/agent_platform/pages/server.py
+  group: Long-running services (started by the installer, never by hand)
+  does: Serves the roadmap, home and digest pages.
+  risk: high
+  undo: Yes, restart it.
+  never_by_model: true
+- id: kill-reader
+  command: mac/appliance/killswitch/serve.py
+  file: mac/appliance/killswitch/serve.py
+  group: Long-running services (started by the installer, never by hand)
+  does: Tells the gateway whether the kill switch is on.
+  risk: high
+  undo: Yes, restart it.
+  never_by_model: true
+- id: agent-ops
+  command: python -m agent_platform.agents.ops
+  file: src/agent_platform/agents/ops/__main__.py
+  group: Agents (only run inside their own containers)
+  does: Watches the platform; may turn the kill switch on.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: agent-news
+  command: python -m agent_platform.agents.news
+  file: src/agent_platform/agents/news/__main__.py
+  group: Agents (only run inside their own containers)
+  does: Writes the weekly digest.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: agent-execution
+  command: python -m agent_platform.agents.execution
+  file: src/agent_platform/agents/execution/__main__.py
+  group: Agents (only run inside their own containers)
+  does: Talks to Trading 212.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: agent-analyst
+  command: python -m agent_platform.agents.analyst
+  file: src/agent_platform/agents/analyst/__main__.py
+  group: Agents (only run inside their own containers)
+  does: Answers one question.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: agent-architecture-scout
+  command: python -m agent_platform.agents.architecture_scout
+  file: src/agent_platform/agents/architecture_scout/__main__.py
+  group: Agents (only run inside their own containers)
+  does: Writes the architecture report.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: agent-chaos
+  command: python -m agent_platform.agents.chaos
+  file: src/agent_platform/agents/chaos/__main__.py
+  group: Agents (only run inside their own containers)
+  does: Tries the locks.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: agent-crazy-dave
+  command: python -m agent_platform.agents.crazy_dave
+  file: src/agent_platform/agents/crazy_dave/__main__.py
+  group: Agents (only run inside their own containers)
+  does: Hunts for strategies.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: agent-model-scout
+  command: python -m agent_platform.agents.model_scout
+  file: src/agent_platform/agents/model_scout/__main__.py
+  group: Agents (only run inside their own containers)
+  does: Looks for new models.
+  risk: high
+  undo: Partly.
+  never_by_model: true
+- id: se-sign-pubkey
+  command: se-sign pubkey --key <file>
+  file: mac/identity/se-sign.swift
+  group: Keys
+  does: Prints the public half of the root key.
+  risk: none
+  undo: nothing to undo
+- id: se-sign-use
+  command: se-sign create|sign --key <file>
+  file: mac/identity/se-sign.swift
+  group: Keys
+  does: Makes or uses the platform's root key.
+  risk: high
+  undo: No.
+  never_by_model: true
+- id: signin
+  command: python -m agent_platform.pages.signin --out <file>
+  file: src/agent_platform/pages/signin.py
+  group: Keys
+  does: Writes a new page password.
+  risk: high
+  undo: Yes, set another.
+  never_by_model: true
+- id: secret-fingerprint
+  command: python -m agent_platform.secrets.fetch fingerprint <file>
+  file: src/agent_platform/secrets/fetch.py
+  group: Keys
+  does: Prints the fingerprint of a public key.
+  risk: none
+  undo: nothing to undo
+- id: eval-ops
+  command: python -m agent_platform.evals.ops
+  file: src/agent_platform/evals/ops.py
+  group: Tests and builders (from a copy of the code)
+  does: Ops tests on the local model. With --journal it records the score.
+  risk: low
+  undo: The score stays in the journal.
+- id: eval-readers
+  command: python -m agent_platform.evals.readers
+  file: src/agent_platform/evals/readers.py
+  group: Tests and builders (from a copy of the code)
+  does: Reading-agent tests on the local model. With --journal it records the score.
+  risk: low
+  undo: The score stays in the journal.
+- id: eval-harness
+  command: python -m agent_platform.evals.harness
+  file: src/agent_platform/evals/harness.py
+  group: Tests and builders (from a copy of the code)
+  does: The same as scripts/harness.sh.
+  risk: low
+  undo: Yes, delete the files.
+- id: eval-questions
+  command: python -m agent_platform.evals.questions
+  file: src/agent_platform/evals/questions.py
+  group: Tests and builders (from a copy of the code)
+  does: The same as scripts/domain-questions.sh.
+  risk: low
+  undo: Yes, delete the records.
+- id: eval-epics
+  command: python -m agent_platform.evals.epics
+  file: src/agent_platform/evals/epics.py
+  group: Tests and builders (from a copy of the code)
+  does: The same as scripts/trial.sh.
+  risk: low
+  undo: Yes, delete the records.
+- id: eval-propose
+  command: python -m agent_platform.evals.propose
+  file: src/agent_platform/evals/propose.py
+  group: Tests and builders (from a copy of the code)
+  does: Prints real runs that would make good test cases. They hold real log lines.
+  risk: none
+  undo: nothing to undo
+- id: compare-run
+  command: python -m agent_platform.models.compare run
+  file: src/agent_platform/models/compare.py
+  group: Tests and builders (from a copy of the code)
+  does: Tests the model in use and records it.
+  risk: low
+  undo: The result stays in the journal.
+- id: compare-report
+  command: python -m agent_platform.models.compare report
+  file: src/agent_platform/models/compare.py
+  group: Tests and builders (from a copy of the code)
+  does: Shows past model results.
+  risk: none
+  undo: nothing to undo
+- id: home-build
+  command: python -m agent_platform.home.build --out <file>
+  file: src/agent_platform/home/build.py
+  group: Tests and builders (from a copy of the code)
+  does: Builds the home page.
+  risk: low
+  undo: Yes, it is under git.
+- id: learning-build
+  command: python -m agent_platform.learning.build --out <file>|--readme
+  file: src/agent_platform/learning/build.py
+  group: Tests and builders (from a copy of the code)
+  does: Builds the learning page, or rewrites part of the README.
+  risk: low
+  undo: Yes, it is under git.
+- id: compliance-check
+  command: python -m agent_platform.compliance --check|--summary
+  file: src/agent_platform/compliance.py
+  group: Tests and builders (from a copy of the code)
+  does: Checks the control map.
+  risk: none
+  undo: nothing to undo
+- id: compliance-write
+  command: python -m agent_platform.compliance
+  file: src/agent_platform/compliance.py
+  group: Tests and builders (from a copy of the code)
+  does: Rewrites the control report.
+  risk: low
+  undo: Yes, it is under git.
+- id: backtest
+  command: python -m agent_platform.investment.backtest
+  file: src/agent_platform/investment/backtest.py
+  group: Tests and builders (from a copy of the code)
+  does: Prints the reference answers for the strategy rules.
+  risk: none
+  undo: nothing to undo
+- id: merge-check
+  command: python -m agent_platform.merge_check
+  file: src/agent_platform/merge_check.py
+  group: Tests and builders (from a copy of the code)
+  does: Checks a change brings in no known flaw.
+  risk: none
+  undo: nothing to undo
+- id: roadmap-check
+  command: python scripts/roadmap_check.py
+  file: scripts/roadmap_check.py
+  group: Tests and builders (from a copy of the code)
+  does: Checks a pull request names its roadmap item.
+  risk: none
+  undo: nothing to undo
+- id: scanner-rules
+  command: python scripts/scanner-rules.py
+  file: scripts/scanner-rules.py
+  group: Tests and builders (from a copy of the code)
+  does: Fingerprints the security scanners' rules.
+  risk: none
+  undo: nothing to undo
+- id: zap
+  command: python scripts/zap-pages.py
+  file: scripts/zap-pages.py
+  group: Tests and builders (from a copy of the code)
+  does: Attacks our own pages in throwaway containers.
+  risk: low
+  undo: Yes, it is under git.
+- id: ci-tools
+  command: scripts/install-ci-tools.sh
+  file: scripts/install-ci-tools.sh
+  group: Tests and builders (from a copy of the code)
+  does: Downloads checked tools into .tools (Linux only).
+  risk: low
+  undo: Yes, delete the folder.
+- id: report-app-check
+  command: scripts/build-reporting-app.sh --check
+  file: scripts/build-reporting-app.sh
+  group: Tests and builders (from a copy of the code)
+  does: Checks the report's built file matches its source.
+  risk: none
+  undo: nothing to undo
+- id: report-app-build
+  command: scripts/build-reporting-app.sh
+  file: scripts/build-reporting-app.sh
+  group: Tests and builders (from a copy of the code)
+  does: Rebuilds the report's install file.
+  risk: low
+  undo: Yes, it is under git.
+- id: report-app-compiler
+  command: java scripts/CompileReportingApp.java
+  file: scripts/CompileReportingApp.java
+  group: Tests and builders (from a copy of the code)
+  does: Helper for the line above. Prints SQL.
+  risk: none
+  undo: nothing to undo
+- id: report-facts-read
+  command: python -m agent_platform.reporting.facts checkout
+  file: src/agent_platform/reporting/facts.py
+  group: Tests and builders (from a copy of the code)
+  does: Prints what the report shows about the code.
+  risk: none
+  undo: nothing to undo
