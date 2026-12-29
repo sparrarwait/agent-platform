@@ -211,6 +211,54 @@ def validate(
     return problems
 
 
+# --- the reporting app's page (B355) -----------------------------------------------------
+
+_OPEN = {"gap": "Not met", "partial": "Partly", "review": "You check"}
+
+
+def page(root: Path = ROOT) -> dict[str, list[dict]]:
+    """What the Compliance page shows: a row for each standard and for each thing not fully met.
+
+    Controls that share a theme and a `plain` sentence are one row. An open control with no sentence
+    or theme raises ValueError, so none can drop off the page unnoticed.
+    """
+    data = load(root / "docs" / "compliance" / "controls.yaml")
+    enforced_file = root / "docs" / "decisions" / "enforcement.yaml"
+    cs = controls(data, decision_tests(enforced_file), decision_states(enforced_file))
+    raw = {str(r.get("id")): r for r in data.get("controls") or []}
+    themes = data.get("themes") or {}
+    standards = []
+    for place, (key, fw) in enumerate(data["frameworks"].items(), 1):
+        mine = [c for c in cs if c.framework == key]
+        n = _counts(mine)
+        standards.append({
+            "id": key, "place": place, "name": fw.get("short") or fw["title"], "about": fw.get("about", ""),
+            "met": n["met"], "partly": n["partial"], "not_met": n["gap"], "you_check": n["review"],
+            "inherited": n["inherited"], "not_applicable": n["not_applicable"],
+            "not_running": sum(c.status == "met" and bool(c.waiting) for c in mine),
+        })
+    order = list(themes)
+    rows: dict[tuple[int, str, str], dict] = {}
+    for c in cs:
+        if c.status not in _OPEN:
+            continue
+        plain, theme = raw[c.id].get("plain"), raw[c.id].get("theme")
+        if not plain or (c.status != "review" and theme not in themes):
+            raise ValueError(f"{c.id}: needs a `plain` sentence, and a partial or gap control a known `theme`")
+        kind = "check" if c.status == "review" else "open"
+        rank = 0 if kind == "check" else order.index(theme)
+        row = rows.setdefault((rank if kind == "open" else len(order), plain, c.status), {
+            "kind": kind, "theme": themes[theme]["title"] if kind == "open" else "",
+            "why": themes[theme].get("why", "") if kind == "open" else "", "status": _OPEN[c.status],
+            "what": plain, "controls": [],
+        })
+        row["controls"].append(c.id)
+    ordered = sorted(rows.items(), key=lambda item: (item[0][0], item[1]["status"] != "Not met"))
+    items = [{**row, "place": place, "controls": ", ".join(row["controls"])}
+             for place, (_, row) in enumerate(ordered, 1)]
+    return {"compliance_standards": standards, "compliance_items": items}
+
+
 # --- the report -------------------------------------------------------------------------
 
 

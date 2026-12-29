@@ -13,7 +13,9 @@ principles:
 owns:
   parts: [identity, mac-locks, vault]
   agents: [chaos, mailgate]
-  roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk, watchman-care]
+  roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk, watchman-care,
+            compliance-page, compliance-schedule,
+            one-sign-in]
   decisions: [
       B4, B5, B6, B12, B20, B21, B23, B27, B28, B30, B34, B40, B42, B46, B56, B58, B61, B80, B83, B84,
       B97, B155, B156, B157, B165, B166, B175, B185, B186, B187, B188, B231, B258, B310, B311,
@@ -46,8 +48,10 @@ owns:
       B370: How the Azure account is guarded, and checked
       B297: That the containers' Linux machine installs its own security updates each day
       B305: Which changes in Oracle send an email
+      B355: What the reporting app's Compliance page shows, and where it gets it
     unbuilt:
       B262: The system acts on its own, and changes need your authorisation
+      B365: One sign-in for the pages the Mac serves
     tracking:
       B16: Where account recovery codes are kept
 
@@ -165,6 +169,8 @@ today:
   B347: You approve every email on a signed-in page on the Mac.
   B348: Oracle's test notice is filled in with your details as it is sent, and nothing else may carry a file.
   B370: The Mac checks the Azure account each day, and you are messaged if anything appears or it could be charged.
+  B355: The reporting app shows how far each security standard is met, and what is missing.
+  B365: The Mac's pages are to have one sign-in, with Face ID and a password, and Oracle keeps its own. Not built yet.
 
 history: {}
 

@@ -148,3 +148,27 @@ def test_a_met_control_cannot_rest_on_something_not_built():
     for state, wrong in (("planned", True), ("built", False), ("deployed", False)):
         found = compliance.validate(_map(control), LIVE, ENFORCED, TESTS, today=TODAY, states={"B1": state})
         assert any("isn't built yet" in p for p in found) is wrong
+
+
+def test_every_open_control_is_on_the_page_in_plain_words(built):
+    """A partial, gap or review control with no sentence or heading would drop off the page (B355)."""
+    _, cs, _ = built
+    shown = compliance.page()
+    listed = [ref for row in shown["compliance_items"] for ref in row["controls"].split(", ")]
+    assert sorted(listed) == sorted(c.id for c in cs if c.status in ("partial", "gap", "review"))
+    for status, column in (("met", "met"), ("partial", "partly"), ("gap", "not_met"), ("review", "you_check")):
+        assert sum(s[column] for s in shown["compliance_standards"]) == sum(c.status == status for c in cs)
+    assert all(s["about"] for s in shown["compliance_standards"])
+
+
+@pytest.mark.parametrize("control", [{"status": "partial", "theme": "t"}, {"status": "partial", "plain": "p"},
+                                     {"status": "review"}])
+def test_an_open_control_without_plain_words_stops_the_page(tmp_path, control):
+    (tmp_path / "docs" / "compliance").mkdir(parents=True)
+    (tmp_path / "docs" / "decisions").mkdir()
+    (tmp_path / "docs" / "decisions" / "enforcement.yaml").write_text("{}")
+    (tmp_path / "docs" / "compliance" / "controls.yaml").write_text(yaml.safe_dump(
+        {"frameworks": {"F": {"title": "F"}}, "themes": {"t": {"title": "T"}},
+         "controls": [{"id": "F:1", "title": "x", **control}]}))
+    with pytest.raises(ValueError, match="F:1"):
+        compliance.page(tmp_path)

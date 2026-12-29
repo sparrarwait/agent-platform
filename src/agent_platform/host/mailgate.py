@@ -265,7 +265,7 @@ def details(folder: Path, form: Path, ask: Callable[[str], str] = input) -> None
 def account(keys: Path, which: str, ask: Callable[[str], str] = input, hidden: Callable[[str], str] = getpass.getpass,
             sign_in: Callable[[str], str] = microsoft_sign_in) -> None:
     """Ask for one account's details and keep them where only the platform account and the gate can read."""
-    address = ask({"gmail": "The new Gmail address: ", "outlook": "Your Hotmail address: ",
+    address = ask({"gmail": "Your Gmail address: ", "outlook": "Your Hotmail address: ",
                    "owner": "Your own address, for test emails: "}[which]).strip()
     if not mail_rules.ADDRESS.fullmatch(address):
         raise SystemExit("Nothing was changed: that isn't an email address.")

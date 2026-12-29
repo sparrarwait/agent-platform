@@ -1556,3 +1556,11 @@ B370:
     - test_azure_watch.py::test_being_refused_is_itself_a_finding
     - test_azure_watch.py::test_it_is_looked_at_only_once_set_up
   review: With the sign-in given, the daily check reads azure as ok with nothing to look at. Written from documentation and not yet tried against Azure.
+B355:
+  state: built
+  tests:
+    - test_compliance.py::test_every_open_control_is_on_the_page_in_plain_words
+    - test_reporting_app.py::test_the_compliance_register_reaches_the_app
+B365:
+  state: planned
+  review: Not built yet. When it is, add tests that each page served off the Mac itself refuses anyone not signed in, that the front door can't approve an install, and that nothing is reachable from outside the private network.

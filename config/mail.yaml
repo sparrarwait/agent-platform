@@ -9,7 +9,7 @@ version: 1
 daily_limit: 10  # emails in any 24 hours, over every type
 
 accounts:
-  platform: {name: "The platform's Gmail", provider: gmail}
+  platform: {name: "Your Gmail", provider: gmail}
   hotmail: {name: "Your Hotmail", provider: outlook}
 
 types:
