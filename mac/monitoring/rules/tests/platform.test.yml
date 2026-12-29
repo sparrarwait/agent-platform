@@ -485,3 +485,30 @@ tests:
             exp_annotations:
               summary: The ops agent gets answers wrong that it used to get right
               description: 2 test cases that the local model used to pass now go wrong. The reasons are in the journal's newest agent.eval event, or ops.eval for Claude.
+
+  # --- B295: the infrastructure check, digest only ----------------------------------------
+  - name: a finding goes to the digest, and so does three days without a check
+    interval: 5m
+    input_series:
+      - series: 'platform_infrastructure_finding{part="vm", finding="restart", what="a restart is waiting"}'
+        values: '1x900'
+      - series: 'platform_infrastructure_checked_timestamp_seconds{part="vm"}'
+        values: '0x900'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: InfrastructureNeedsALook
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B295, part: vm, finding: restart, what: a restart is waiting}
+            exp_annotations:
+              summary: "Infrastructure to look at: vm"
+              description: "a restart is waiting. It is in /var/log/agent-platform/infrastructure.log. Ask Claude what to do; nothing has been changed."
+      - eval_time: 1h
+        alertname: InfrastructureNotChecked
+        exp_alerts: []
+      - eval_time: 74h
+        alertname: InfrastructureNotChecked
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B295, part: vm}
+            exp_annotations:
+              summary: "Infrastructure not checked: vm"
+              description: "The daily check hasn't managed to look at this for three days. The reason is in /var/log/agent-platform/infrastructure.log. Ask Claude to look into it."

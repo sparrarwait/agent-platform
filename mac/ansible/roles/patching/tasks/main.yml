@@ -47,9 +47,23 @@
     daemon_name: patching
     daemon_template: "{{ playbook_dir }}/roles/patching/templates/patching.plist.j2"
 
+# The daily look at what the software stands on (B295). It only reads, and reports to the digest.
+- name: Daily infrastructure check
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: infrastructure
+    daemon_template: "{{ playbook_dir }}/roles/patching/templates/infrastructure.plist.j2"
+
 # Returns at once: the check takes some minutes and nothing waits for it. Without it, an alert about
 # something this install has just fixed would go on until tomorrow.
 - name: Check again now, with what has just been installed
   ansible.builtin.command: "launchctl kickstart system/{{ launchd_prefix }}.patching"
   changed_when: false # it reads the Mac and changes nothing
+  become: true
+
+- name: Take the first look at the infrastructure now
+  ansible.builtin.command: "launchctl kickstart system/{{ launchd_prefix }}.infrastructure"
+  changed_when: false # it only reads
   become: true
