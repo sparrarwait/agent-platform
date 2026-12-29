@@ -189,3 +189,14 @@ def test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built():
     skipped = {"/etc/squid/squid.conf.tmpl", "/opt/oci-cli-requirements.txt", "/etc/default/heartbeat-secrets"}
     for path in set(built) - skipped:
         assert path in baseline, f"{path} could change without the nightly check noticing"
+
+
+def test_the_firewall_is_oracles_own_without_ssh():
+    # Oracle's image has no ufw, and a command that isn't there fails without stopping the first boot.
+    commands = [str(c) for c in render_cloud_init()["runcmd"]]
+    assert not any(c.startswith("ufw ") for c in commands)
+    edit = next(c for c in commands if "/etc/iptables/rules.v4" in c and c.startswith("sed "))
+    pattern = re.search(r"'/(.+)/d'", edit).group(1)
+    oracle = "-A INPUT -p tcp -m state --state NEW -m tcp --dport 22 -j ACCEPT"
+    assert re.search(pattern, oracle)
+    assert not re.search(pattern, "-A INPUT -p icmp -j ACCEPT")

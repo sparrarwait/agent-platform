@@ -38,3 +38,88 @@
     daemon_name: colima
     daemon_template: "{{ playbook_dir }}/roles/colima/templates/colima.plist.j2"
     daemon_reload: "{{ lima_override.changed }}" # port rules are only read when the VM starts
+
+# The Linux machine installs its own security updates each day (B297). An install also catches up
+# at once, and is the only thing that restarts the machine for them.
+- name: Wait for the containers' Linux machine
+  ansible.builtin.command:
+    cmd: "{{ homebrew_prefix }}/bin/colima ssh -- true"
+    chdir: /
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  register: vm_up
+  until: vm_up.rc == 0
+  retries: 60
+  delay: 10
+  changed_when: false
+
+# A failed update must not stop the install, which would leave the agents stopped. The daily
+# check (B295) goes on reporting what is still waiting.
+- name: Bring the machine up to date
+  block:
+    - name: Turn on its daily security updates
+      ansible.builtin.command:
+        cmd: "{{ homebrew_prefix }}/bin/colima ssh -- sudo sh -s"
+        stdin: "{{ lookup('ansible.builtin.file', 'vm-updates.sh') }}"
+        chdir: /
+      environment: "{{ platform_docker_env }}"
+      become: true
+      become_user: "{{ platform_user }}"
+      register: vm_updates
+      changed_when: "'CHANGED' in vm_updates.stdout_lines"
+
+    # Turning the timers on can set Ubuntu's own run off at once, and that holds the list's lock,
+    # which apt-get won't wait for. So both steps here are retried until it has finished.
+    - name: Fetch its list of updates
+      ansible.builtin.command:
+        cmd: "{{ homebrew_prefix }}/bin/colima ssh -- sudo apt-get -o DPkg::Lock::Timeout=600 update"
+        chdir: /
+      environment: "{{ platform_docker_env }}"
+      become: true
+      become_user: "{{ platform_user }}"
+      register: vm_list
+      until: vm_list.rc == 0
+      retries: 20
+      delay: 30
+      changed_when: false # only the list; nothing is installed
+
+    - name: Install the security updates that are waiting (can take some minutes)
+      ansible.builtin.command:
+        cmd: "{{ homebrew_prefix }}/bin/colima ssh -- sudo unattended-upgrade --verbose"
+        chdir: /
+      environment: "{{ platform_docker_env }}"
+      become: true
+      become_user: "{{ platform_user }}"
+      register: vm_upgrade
+      until: vm_upgrade.rc == 0
+      retries: 10
+      delay: 60
+      changed_when: "'Packages that will be upgraded' in vm_upgrade.stdout"
+  rescue:
+    - name: Say that the updates didn't finish
+      ansible.builtin.debug:
+        msg: The security updates in the containers' Linux machine didn't finish. The daily check reports what is waiting.
+
+- name: Does it need a restart for them?
+  ansible.builtin.command:
+    cmd: "{{ homebrew_prefix }}/bin/colima ssh -- test -e /var/run/reboot-required"
+    chdir: /
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  register: vm_restart
+  changed_when: false
+  failed_when: vm_restart.rc not in [0, 1]
+
+# Stopping the daemon shuts the machine down cleanly. The roles after this one wait for Docker
+# and start the containers again.
+- name: Restart it
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: colima
+    daemon_template: "{{ playbook_dir }}/roles/colima/templates/colima.plist.j2"
+    daemon_reload: true
+  when: vm_restart.rc == 0

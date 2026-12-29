@@ -203,6 +203,36 @@ def containers() -> list[dict[str, Any]]:
     return found
 
 
+def domains() -> list[dict[str, Any]]:
+    """Each domain's page, made from its signed-off file (config/domains/), in the roadmap's order."""
+    roadmap = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
+    items = {i["id"]: i for i in roadmap["items"]}
+    covers = {p["id"]: p.get("covers", {}).get("containers", [])
+              for p in yaml.safe_load((LEARN / "map.yaml").read_text())["parts"]}
+    found = []
+    for key in roadmap["domains"]:
+        d = yaml.safe_load((ROOT / f"config/domains/{key}.yaml").read_text())
+        owned = [*d["owns"]["parts"], *d["owns"]["agents"]]
+        found.append({
+            "id": key,
+            "name": d["name"],
+            "purpose": d["purpose"],
+            "everywhere": d["runs_through"],
+            "principles": d["principles"],
+            "parts": d["explains"],
+            "today": d["today"],
+            "history": d["history"],
+            # What the ideas and containers are matched on: the parts and agents this domain owns.
+            "owns": sorted({*owned, *(x["id"] for x in d["explains"])}),
+            "containers": sorted({*d["owns"]["agents"], *(c for p in d["owns"]["parts"] for c in covers.get(p, []))}),
+            "roadmap": [{"name": i["name"], "what": i.get("what", ""), "state":
+                         "Built" if i.get("built") or "done" in i else "Partly built" if i.get("partly") else
+                         i.get("state", "Not started")} for i in (items[r] for r in d["owns"]["roadmap"])],
+            "depends": [{"id": x["domain"], "for": x["for"]} for x in d["depends_on"]],
+        })
+    return found
+
+
 def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
     return {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / folder).glob("*.yaml"))}
 
@@ -248,6 +278,7 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "pages": load("components", values),
         "topics": topics(values),
         "agents": load("agents", values),
+        "domains": domains(),
         "views": load("views", values),
         "containers": containers(),
         "vm_memory": int(values["memory_boxes"]) * 1024,

@@ -267,7 +267,7 @@ def checks() -> list[Check]:
     out += [
         Check(f"Service {svc} is loaded", ("launchctl", "print", f"system/{LAUNCHD_PREFIX}.{svc}"),
               _matches(r"state = "), "re-run the playbook")
-        for svc in ("colima", "attest", "node-exporter", "heartbeat", "vllm")
+        for svc in ("colima", "attest", "node-exporter", "heartbeat", "vllm", "tailscaled")
     ]
     return out
 

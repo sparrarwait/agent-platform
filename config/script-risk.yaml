@@ -191,6 +191,13 @@ scripts:
   risk: high
   undo: Not easily.
   never_by_model: true
+- id: vm-updates
+  command: mac/ansible/roles/colima/files/vm-updates.sh
+  file: mac/ansible/roles/colima/files/vm-updates.sh
+  group: Run by the installer, inside the containers' Linux machine
+  does: Turns on the machine's daily security updates. It installs software there as root.
+  risk: high
+  undo: The updates stay installed. The daily run can be turned off.
 - id: oci-attest
   command: scripts/oci-attest.sh
   file: scripts/oci-attest.sh
@@ -761,6 +768,13 @@ scripts:
   file: src/agent_platform/host/infrastructure.py
   group: Mac, jobs that already run by themselves
   does: Looks at the machine under the containers, the private network and GitHub's protection, and records it.
+  risk: low
+  undo: Partly. What it records stays.
+- id: oracle-notices
+  command: python -m agent_platform.host.notices
+  file: src/agent_platform/host/notices.py
+  group: Mac, jobs that already run by themselves
+  does: Reads what Oracle plans and what changed there, and writes the maintenance calendar that holds jobs.
   risk: low
   undo: Partly. What it records stays.
 - id: shortlist

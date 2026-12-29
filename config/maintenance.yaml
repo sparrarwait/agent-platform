@@ -1,0 +1,5 @@
+# Windows the owner adds by hand, on top of what Oracle says (decision B306). Jobs that need the
+# part wait while a window is open, for a day at most. They go live at the next install.
+#
+#   - {start: "2027-01-05T09:00:00Z", end: "2027-01-05T11:00:00Z", affects: watchman, why: Rebuild}
+windows: []

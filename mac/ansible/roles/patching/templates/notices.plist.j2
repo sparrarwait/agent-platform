@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/patching). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.notices</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>PATH</key>
+    <string>/usr/bin:/bin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ venv_python }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.host.notices</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--textfile-dir</string>
+    <string>{{ textfile_dir }}</string>
+{% if oci_compartment_id is defined and oci_tenancy_ocid is defined %}
+    <string>--oci</string>
+    <string>{{ homebrew_prefix }}/bin/oci</string>
+    <string>--oci-config</string>
+    <string>{{ oci_dir }}/config</string>
+    <string>--compartment</string>
+    <string>{{ oci_compartment_id }}</string>
+    <string>--tenancy</string>
+    <string>{{ oci_tenancy_ocid }}</string>
+{% endif %}
+  </array>
+  <!-- Every hour, and when installed, so there is a calendar before anything asks for one. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartInterval</key>
+  <integer>3600</integer>
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/notices.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/notices.log</string>
+</dict>
+</plist>
