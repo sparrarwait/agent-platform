@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent_platform.evals import ops
+from agent_platform.evals import each_rule, ops
 from agent_platform.evals.replay import Backend
 from agent_platform.models import compare
 
@@ -38,6 +38,8 @@ CASES, MARKS, TO_MARK, REPLIES = "cases.json", "marks.jsonl", "to-mark.jsonl", "
 NO_ANSWER = "no usable answer"
 NOT_MARKED = "waiting for Claude's mark"
 MOST_ENTRIES = 3  # as the prompt for finding asks
+LINE = re.compile(r"^- ([a-z0-9-]+): (.+)$", re.MULTILINE)  # an entry, as a case's message lists it
+ONE_AT_A_TIME = "broken-rule"  # the job that asks about each rule by itself (B279)
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,7 @@ class Found:
     run: Callable[[Case, Backend], ops.Result]
     code: Callable[[Case], ops.Result] | None  # with no AI
     loop: dict[str, Any]
+    breaks: dict[str, str] | None = None  # the rule each case breaks, or nothing, to count catches and false alarms
 
 
 class Marks:
@@ -113,16 +116,16 @@ def _entries(expected: dict[str, list[str]], said: str) -> tuple[str, ...]:
     return tuple(wrong)
 
 
-def _words(text: str) -> set[str]:
+def words(text: str) -> set[str]:
     return {w[:6] for w in re.findall(r"[a-z]{4,}", text.lower())}
 
 
 def closest_by_words(message: str) -> str:
     """No AI for finding: the one entry, of those listed in the message, that shares the most words with it."""
-    entries = re.findall(r"^- ([a-z0-9-]+): (.+)$", message, re.MULTILINE)
-    asked = _words(message.rsplit("\n\n", 1)[-1])
-    best = max(entries, key=lambda e: len(asked & _words(e[1])), default=None)
-    found = [best[0]] if best and asked & _words(best[1]) else []
+    entries = LINE.findall(message)
+    asked = words(message.rsplit("\n\n", 1)[-1])
+    best = max(entries, key=lambda e: len(asked & words(e[1])), default=None)
+    found = [best[0]] if best and asked & words(best[1]) else []
     return json.dumps({"entries": found})
 
 
@@ -161,11 +164,16 @@ def _job(name: str, data: dict[str, Any], prompts: Path, marks: Marks) -> Found:
         else:
             right = compare.score(compare.Case(case.id, case.message, case.check, case.expected), said)
             failed = () if right else (f"said {compare.clean(said)[:80]!r}",)
-        sha = hashlib.sha256(json.dumps([system, case.message, case.check, case.expected], sort_keys=True).encode()).hexdigest()
+        sha = hashlib.sha256(json.dumps([one or system, case.message, case.check, case.expected], sort_keys=True).encode()).hexdigest()
         return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
+
+    one = (prompts / "study/one-rule.md").read_text().strip() if name == ONE_AT_A_TIME else ""
 
     def run(case: Case, backend: Backend) -> ops.Result:
         start = time.monotonic()
+        if one:
+            said = each_rule.answer(backend, one, *each_rule.parts(case.message, prompts.parent / "config"))
+            return result(case, said, round(time.monotonic() - start, 1))
         answer = backend.chat({"model": "local", "max_tokens": data["max_tokens"], "temperature": 0,
                                "chat_template_kwargs": {"enable_thinking": False},
                                "messages": [{"role": "system", "content": system}, {"role": "user", "content": case.message}]})
@@ -183,7 +191,8 @@ def _job(name: str, data: dict[str, Any], prompts: Path, marks: Marks) -> Found:
         return result(case, closest_by_words(case.message) if case.check == "entries" else common, 0)
 
     can = bool(fixed) or any(c.check == "entries" for c in cases)
-    return Found(name, cases, run, code if can else None, data["loop"])
+    breaks = {c.id: str(c.expected.get("rule") or "") for c in cases} if one else None
+    return Found(name, cases, run, code if can else None, data["loop"], breaks)
 
 
 def load(folder: Path, prompts: Path) -> tuple[list[Found], Marks]:
