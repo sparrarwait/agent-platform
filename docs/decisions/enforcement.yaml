@@ -1471,6 +1471,15 @@ B287:
     - test_epics.py::test_what_chris_keeps_on_the_mac_carries_over_from_epics_to_domains
     - test_epics.py::test_what_the_playbook_runs_prints_the_part_it_is_asked_for
   review: After the first install, open the app and check your own order, groups and notes are still there.
+B325:
+  state: built
+  tests:
+    - test_learning.py::test_every_idea_points_at_real_pages_and_papers
+    - test_learning.py::test_every_paper_we_name_is_in_the_list
+B326:
+  state: built
+  tests:
+    - test_learning.py::test_every_container_and_background_job_is_on_the_components_view
 B310:
   state: built
   tests:
