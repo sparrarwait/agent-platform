@@ -50,6 +50,7 @@ jobs:
       - {job: prices, name: Share prices, when: Looks hourly, text: Collects each day's closing prices when they are due.}
       - {job: paper, name: Paper portfolios, when: Looks hourly, text: Runs the pretend trades when a market has closed.}
       - {job: practice-orders, name: Practice orders, when: Looks hourly, text: Prepares the practice account's orders, while that is switched on.}
+      - {job: notices, name: "Oracle's notices", when: Hourly, text: "Reads what Oracle plans and what changed there, and keeps the maintenance calendar."}
   - heading: Overnight and early morning
     items:
       - {job: eval-ops, name: Test the ops agent, when: "01:30", text: Runs the agent's test cases.}
