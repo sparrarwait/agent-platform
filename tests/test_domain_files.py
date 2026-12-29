@@ -1,7 +1,4 @@
-"""The domain files point only at things that exist, and nothing has two homes.
-
-Not every new decision or part has to be in one yet: that rule comes once open work has landed.
-"""
+"""Every live decision, part, agent and roadmap item has one home among the domain files (B285)."""
 
 import re
 from pathlib import Path
@@ -16,6 +13,17 @@ def read(path: str):
     return yaml.safe_load((ROOT / path).read_text())
 
 
+def homeless(domains, live) -> str:
+    """What to edit for each thing with no home, in words. Empty when everything has one."""
+    files = ", ".join(d["id"] for d in domains)
+    lines = []
+    for kind, things in live.items():
+        held = {x for d in domains for x in d["owns"][kind]}
+        lines += [f"{x} has no home. Add it to `owns: {kind}:` in one file in config/domains/ ({files})."
+                  for x in sorted(things - held)]
+    return "\n".join(lines)
+
+
 def test_the_domain_files_name_real_things_and_each_has_one_home():
     domains = [yaml.safe_load(f.read_text()) for f in FILES]
     real = {
@@ -28,6 +36,16 @@ def test_the_domain_files_name_real_things_and_each_has_one_home():
     for kind, known in real.items():
         named = [x for d in domains for x in d["owns"][kind]]
         assert set(named) <= known, kind
-        assert len(named) == len(set(named)), kind
+        assert len(named) == len(set(named)), f"{kind} with two homes: {sorted({x for x in named if named.count(x) > 1})}"
+    replaced = set(re.findall(r"^\| (B\d+) \|.*\| Superseded", (ROOT / "DECISIONS.md").read_text(), re.MULTILINE))
+    missing = homeless(domains, {**real, "decisions": real["decisions"] - replaced})
+    assert not missing, missing
     for one in domains:
         assert all(p["decision"] in one["owns"]["decisions"] for p in one["principles"])
+
+
+def test_something_new_with_no_home_is_named_with_where_to_put_it():
+    domains = [{"id": "gateway", "owns": {"decisions": ["B7"]}}, {"id": "security", "owns": {"decisions": []}}]
+    assert homeless(domains, {"decisions": {"B7"}}) == ""
+    assert homeless(domains, {"decisions": {"B7", "B999"}}) == (
+        "B999 has no home. Add it to `owns: decisions:` in one file in config/domains/ (gateway, security).")
