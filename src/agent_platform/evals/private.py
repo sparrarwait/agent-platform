@@ -25,12 +25,13 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from agent_platform.evals import ops
+from agent_platform.evals import each_rule, ops
 from agent_platform.evals.replay import Backend
 from agent_platform.models import compare
 
@@ -38,6 +39,9 @@ CASES, MARKS, TO_MARK, REPLIES = "cases.json", "marks.jsonl", "to-mark.jsonl", "
 NO_ANSWER = "no usable answer"
 NOT_MARKED = "waiting for Claude's mark"
 MOST_ENTRIES = 3  # as the prompt for finding asks
+LINE = re.compile(r"^- ([a-z0-9-]+): (.+)$", re.MULTILINE)  # an entry, as a case's message lists it
+ONE_AT_A_TIME = "broken-rule"  # the job that asks about each rule by itself (B279)
+IN_GROUPS = "find-related"  # and the one that asks about the entries a few at a time
 
 
 @dataclass(frozen=True)
@@ -58,6 +62,7 @@ class Found:
     run: Callable[[Case, Backend], ops.Result]
     code: Callable[[Case], ops.Result] | None  # with no AI
     loop: dict[str, Any]
+    apart: Callable[[Sequence[ops.Result]], str] | None = None  # counts the total hides, reported beside it
 
 
 class Marks:
@@ -113,16 +118,39 @@ def _entries(expected: dict[str, list[str]], said: str) -> tuple[str, ...]:
     return tuple(wrong)
 
 
-def _words(text: str) -> set[str]:
+def words(text: str) -> set[str]:
     return {w[:6] for w in re.findall(r"[a-z]{4,}", text.lower())}
+
+
+def _alarms(breaks: dict[str, str], results: Sequence[ops.Result]) -> str:
+    """Where most cases break nothing, the total hides whether any break is seen (B279)."""
+    def rule(said: str) -> str:
+        try:
+            return str(json.loads(compare.clean(said))["rule"] or "")
+        except (ValueError, KeyError, TypeError):
+            return ""
+
+    pairs = [(breaks[r.id], rule(r.answer)) for r in results]
+    return (f"real breaks caught {sum(bool(want) and got == want for want, got in pairs)} of {sum(bool(want) for want, _ in pairs)}, "
+            f"false alarms {sum(not want and bool(got) for want, got in pairs)} of {sum(not want for want, _ in pairs)}")
+
+
+def _strays(expected: dict[str, dict[str, list[str]]], results: Sequence[ops.Result]) -> str:
+    """Which half fails: finding what is needed, or keeping the rest out."""
+    found = needed = stray = named = 0
+    for r in results:
+        must, may, got = set(expected[r.id]["must"]), set(expected[r.id]["may"]), set(_named(r.answer) or [])
+        found, needed = found + len(must & got), needed + len(must)
+        stray, named = stray + len(got - must - may), named + len(got)
+    return f"needed entries found {found} of {needed}, stray names {stray} of {named} named"
 
 
 def closest_by_words(message: str) -> str:
     """No AI for finding: the one entry, of those listed in the message, that shares the most words with it."""
-    entries = re.findall(r"^- ([a-z0-9-]+): (.+)$", message, re.MULTILINE)
-    asked = _words(message.rsplit("\n\n", 1)[-1])
-    best = max(entries, key=lambda e: len(asked & _words(e[1])), default=None)
-    found = [best[0]] if best and asked & _words(best[1]) else []
+    entries = LINE.findall(message)
+    asked = words(message.rsplit("\n\n", 1)[-1])
+    best = max(entries, key=lambda e: len(asked & words(e[1])), default=None)
+    found = [best[0]] if best and asked & words(best[1]) else []
     return json.dumps({"entries": found})
 
 
@@ -161,11 +189,22 @@ def _job(name: str, data: dict[str, Any], prompts: Path, marks: Marks) -> Found:
         else:
             right = compare.score(compare.Case(case.id, case.message, case.check, case.expected), said)
             failed = () if right else (f"said {compare.clean(said)[:80]!r}",)
-        sha = hashlib.sha256(json.dumps([system, case.message, case.check, case.expected], sort_keys=True).encode()).hexdigest()
+        sha = hashlib.sha256(json.dumps([one or group + system, case.message, case.check, case.expected], sort_keys=True).encode()).hexdigest()
         return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
+
+    one = (prompts / "study/one-rule.md").read_text().strip() if name == ONE_AT_A_TIME else ""
+    group = (prompts / "study/find-group.md").read_text().strip() if name == IN_GROUPS else ""
 
     def run(case: Case, backend: Backend) -> ops.Result:
         start = time.monotonic()
+        if one:
+            said = each_rule.answer(backend, one, *each_rule.parts(case.message, prompts.parent / "config"))
+            return result(case, said, round(time.monotonic() - start, 1))
+        if group:
+            from agent_platform.evals import in_groups  # it reads an entry's line as this module does
+
+            said = in_groups.answer(backend, group, system, case.message)
+            return result(case, said, round(time.monotonic() - start, 1))
         answer = backend.chat({"model": "local", "max_tokens": data["max_tokens"], "temperature": 0,
                                "chat_template_kwargs": {"enable_thinking": False},
                                "messages": [{"role": "system", "content": system}, {"role": "user", "content": case.message}]})
@@ -183,7 +222,12 @@ def _job(name: str, data: dict[str, Any], prompts: Path, marks: Marks) -> Found:
         return result(case, closest_by_words(case.message) if case.check == "entries" else common, 0)
 
     can = bool(fixed) or any(c.check == "entries" for c in cases)
-    return Found(name, cases, run, code if can else None, data["loop"])
+    apart = None
+    if one:
+        apart = partial(_alarms, {c.id: str(c.expected.get("rule") or "") for c in cases})
+    elif group:
+        apart = partial(_strays, {c.id: c.expected for c in cases})
+    return Found(name, cases, run, code if can else None, data["loop"], apart)
 
 
 def load(folder: Path, prompts: Path) -> tuple[list[Found], Marks]:

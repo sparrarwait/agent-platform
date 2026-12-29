@@ -596,6 +596,31 @@ groups:
             {{ if eq $labels.part "rules" }}sweep{{ else }}security{{ end }} run on
             https://github.com/sparrarwait/agent-platform/actions.
 
+      # --- what the software stands on (B295) ------------------------------------------------
+      # Digest only: neither of these sends a message of its own.
+      - alert: InfrastructureNeedsALook
+        expr: platform_infrastructure_finding > 0
+        labels:
+          tier: digest
+          decision: B295
+        annotations:
+          summary: 'Infrastructure to look at: {{ $labels.part }}'
+          description: >-
+            {{ $labels.what }}. It is in /var/log/agent-platform/infrastructure.log. Ask Claude what to do;
+            nothing has been changed.
+
+      - alert: InfrastructureNotChecked
+        expr: time() - platform_infrastructure_checked_timestamp_seconds > 3 * 86400
+        for: 1h
+        labels:
+          tier: digest
+          decision: B295
+        annotations:
+          summary: 'Infrastructure not checked: {{ $labels.part }}'
+          description: >-
+            The daily check hasn't managed to look at this for three days. The reason is in
+            /var/log/agent-platform/infrastructure.log. Ask Claude to look into it.
+
       # --- the agents' own tests (B172) -----------------------------------------------------
       # Scored by plain code each night. Neither rule needs a model or an agent to be running.
       - alert: AgentEvalSlipped

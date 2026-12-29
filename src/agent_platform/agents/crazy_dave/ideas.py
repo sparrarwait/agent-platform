@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 
 from agent_platform.agents.crazy_dave.sources import Post
-from agent_platform.agents.news.digest import checked
+from agent_platform.agents.reading import checked
 
 FIELDS = {"idea", "rule", "why", "one_company", "trades", "data", "buy_words", "sell_words"}
 TRADES = {"shares": "shares", "funds": "funds", "short_selling": "selling shares short", "options": "options",

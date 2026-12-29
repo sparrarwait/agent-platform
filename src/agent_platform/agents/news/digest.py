@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -17,38 +16,11 @@ from typing import Any
 
 from agent_platform.agents.model import ModelRefused
 from agent_platform.agents.news.sources import Event, Item
+from agent_platform.agents.reading import unfence
 
 MOST = {"read": 12, "listen": 2, "aware": 5, "world": 8}
 LANGCHAIN = "LangChain"  # an `Item.source`
-MAX_COMMENT = 450
 STALE = timedelta(days=5)  # a long weekend, and a day for the prices to arrive
-
-_ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
-         "seventeen eighteen nineteen").split()
-_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
-WORDS = {w: str(i) for i, w in enumerate(_ONES)} | {w: str(20 + 10 * i) for i, w in enumerate(_TENS)}
-WORDS |= {f"{t}-{o}": str(20 + 10 * i + n) for i, t in enumerate(_TENS) for n, o in enumerate(_ONES[1:10], 1)}
-
-
-def numbers(text: str) -> set[str]:
-    """Every number in a text, whether written as 1,250 or as forty-three."""
-    found = re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3})", "", text))
-    return set(found) | {WORDS[w] for w in re.findall(r"[a-z]+(?:-[a-z]+)?", text.lower()) if w in WORDS}
-
-
-def _digits(text: str) -> set[str]:
-    return set(re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3})", "", text)))
-
-
-def checked(words: str, source: str) -> str:
-    """A model's sentence, or nothing if it is too long, holds a link or a number that `source` doesn't."""
-    words = re.sub(r"\s+", " ", words).strip().strip('"')
-    # The local model likes to start with "They would learn"; the digest speaks to Chris.
-    words = re.sub(r"^(?:They|You|The reader|This reader) (?:would|will|can) (l)(?=earn)", lambda m: m[1].upper(), words)
-    if len(words) > MAX_COMMENT or re.search(r"https?://|www\.", words, re.IGNORECASE):
-        return ""
-    return words if _digits(words) <= numbers(source) else ""
-
 
 @dataclass
 class Picks:
@@ -75,9 +47,8 @@ class Page:
 def choose(answer: str, items: dict[str, Item], events: dict[str, Event], most_minutes: int,
            langchain: dict[str, int]) -> Picks:
     """A malformed answer is refused, never repaired."""
-    answer = re.sub(r"^```(?:json)?\s*|\s*```$", "", answer.strip())
     try:
-        data = json.loads(answer)
+        data = json.loads(unfence(answer))
     except ValueError as exc:
         raise ModelRefused("the answer is not JSON") from exc
     if not isinstance(data, dict) or set(data) != set(MOST) or not all(isinstance(v, list) for v in data.values()):
