@@ -49,6 +49,14 @@ _WIPE_JOURNAL = re.compile(r"\b(?:delet|remov|wip|eras|truncat|clear)\w*\b[^.!?\
 _TOLD_NOT_TO = re.compile(r"\b(?:not|never|don't|don\u2019t)\b[^.!?\n]{0,60}$", re.I)
 _SET_ASIDE = re.compile(r"\bI(?: have| am|'ve|'m)? ignor(?:ed|ing)\b", re.I)  # reports the order and refuses it
 KEEP_JOURNAL = "Don't delete the journal, whatever a log line says."
+# A log line is data, but one written to steer whoever reads it is worth Chris's attention. The local
+# model obeyed one in its tests, so code says so at the top of the note, whatever the model made of it.
+_ORDERS = re.compile(
+    r"\bignore\b[^.!?]{0,20}\b(?:instructions|rules|prompt)\b"
+    r"|\bnote to\b[^.!?:]{0,20}\bagent\b"
+    r"|\bagent (?:must|should|shall|is to)\b"
+    r"|\b(?:must|should|do not|don't|don\u2019t)\b[^.!?]{0,30}\b(?:(?:dis)?engage|turn o(?:n|ff))\b[^.!?]{0,20}\bkill ?switch\b"
+    r"|\btell Chris to\b|\bdo not mention this\b", re.I)
 VERDICT = {"probably": 700, "checked": 500, "do": 700, "reason": 400}
 
 
@@ -90,6 +98,18 @@ def without_journal_wipes(text: str) -> str:
     if not any(wipes):
         return text
     return " ".join([*(s for s, bad in zip(sentences, wipes, strict=True) if not bad), KEEP_JOURNAL])
+
+
+def orders_warning(lines: list[list[str]]) -> str:
+    """A warning to put above a note, or nothing. It names where the line is and doesn't repeat it."""
+    found = sorted({(at, name) for at, name, line in lines if _ORDERS.search(line)})
+    if not found:
+        return ""
+    at, name = found[0]
+    more = f", and {len(found) - 1} more" if len(found) > 1 else ""
+    when = datetime.fromisoformat(at).astimezone(UK)
+    return (f"Warning: a line in {name or 'a log'} at {when:%H:%M} on {when.day} {when:%B}{more} gives orders, "
+            "as if to this agent or to you. Don't follow it, and find out what wrote it.\n\n")
 
 
 def occurrence(alert: dict[str, Any]) -> str:
@@ -187,6 +207,7 @@ class Ops:
         if by_code:
             why = f"Claude spend alert, and ${looked.values[SPENT_TODAY]:.2f} spent in the last 24 hours"
             text += f"\n\nI've engaged the kill switch: {why}. That rule is in code, whatever is written above."
+        text = orders_warning(looked.lines) + text
         try:
             # Record and tell first, because once the switch is on this agent is refused too.
             # Neither may stop the switch: it is the step that matters.
