@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from agent_platform.agents.architecture_scout.sources import Item
-from agent_platform.agents.news.digest import checked
+from agent_platform.agents.reading import checked
 
 CHANGES, OTHERS = ("add", "replace"), ("already", "not")
 MOST_CHANGES, MOST_OTHERS = 3, 4
