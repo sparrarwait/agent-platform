@@ -1428,3 +1428,11 @@ B295:
     - test_infrastructure.py::test_a_part_that_fails_keeps_its_last_answer_and_its_old_time
     - test_infrastructure.py::test_it_runs_once_a_day_as_the_platform_user_and_never_reaches_telegram
   review: After the first install, infrastructure.log has an answer for all three parts. It was written from documentation and hasn't run on the Mac.
+B296:
+  state: built
+  tests:
+    - test_infrastructure.py::test_the_mac_may_only_look_at_oracle
+    - test_infrastructure.py::test_the_expected_permissions_are_the_ones_in_the_code
+    - test_infrastructure.py::test_oracle_as_the_code_has_it_is_clean
+    - test_infrastructure.py::test_what_oracle_should_not_have_is_reported
+  review: After applying the policy and installing, infrastructure.log shows oracle with nothing to look at. Written from Oracle's documentation and not yet run against the account.

@@ -93,6 +93,7 @@ SHAPES = {
     "oci_user_ocid": re.compile(OCID.format("user")),
     "oci_tenancy_ocid": re.compile(OCID.format("tenancy")),
     "oci_vault_id": re.compile(OCID.format("vault")),
+    "oci_compartment_id": re.compile(OCID.format("compartment")),
     "watchman_tailnet_ip": re.compile(r"100\.\d{1,3}\.\d{1,3}\.\d{1,3}"),
 }
 
@@ -303,6 +304,7 @@ def look_up(shell: Shell) -> dict[str, str]:
         found["report_host"] = str(outputs.get("reporting_apex_url", "")).removeprefix("https://").split("/")[0]
         found["oci_user_ocid"] = outputs.get("mac_user_id")
         found["oci_vault_id"] = outputs.get("vault_id")
+        found["oci_compartment_id"] = outputs.get("compartment_id")
     except (ValueError, KeyError, TypeError, AttributeError):
         pass
     config = configparser.ConfigParser(interpolation=None)

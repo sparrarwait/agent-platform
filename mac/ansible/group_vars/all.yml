@@ -119,6 +119,7 @@ local_model_cache: "{{ platform_home }}/data/models/huggingface"
 #   oci_user_ocid: ...      (tofu output -raw mac_user_id)
 #   oci_tenancy_ocid: ...
 #   oci_vault_id: ...       (tofu output -raw vault_id)
+#   oci_compartment_id: ... (tofu output -raw compartment_id; for the daily look at settings, B296)
 # Until all three are set the playbook only makes the key and prints the public half.
 oci_region: uk-london-1
 oci_configured: "{{ oci_user_ocid is defined and oci_tenancy_ocid is defined and oci_vault_id is defined }}"

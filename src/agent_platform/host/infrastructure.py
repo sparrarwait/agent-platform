@@ -1,11 +1,13 @@
 """Is what the platform stands on still as we left it? (B295)
 
 The flaw check (patching.py) covers the software we install. This looks, once a day and with no model,
-at three things it doesn't reach:
+at four things it doesn't reach:
 
 - vm: the small Linux machine on the Mac that the containers run in, and its own waiting updates.
 - tailnet: the private network's devices and keys, and the watchman's waiting Tailscale updates.
 - github: the protection of the main branch, compared with what the code says it should be.
+- oracle: the platform's compartment, compared with what infra/oci says (B296). The Mac's identity may
+  only look at settings there.
 
 It only looks and reports. What it finds goes to the daily digest, never to Telegram. A part that
 can't be checked keeps its last answer, and its `checked` time grows old.
@@ -41,7 +43,7 @@ from agent_platform.journal import Journal
 ACTOR = "spiffe://platform/system/infrastructure"
 KIND = "infrastructure.check"
 FILE = "infrastructure.prom"
-PARTS = ("vm", "tailnet", "github")
+PARTS = ("vm", "tailnet", "github", "oracle")
 
 LIST_DAYS = 7  # how old the VM's list of updates may be
 KEY_DAYS = 14  # warning before a device's key runs out
@@ -49,6 +51,13 @@ NEW_DAYS = 3  # how long a device counts as new
 TAGS = {"tag:mac", "tag:watchman"}  # infra/tailscale/policy.hujson
 RULESETS = "https://api.github.com/repos/sparrarwait/agent-platform/rulesets"
 RULE_TYPES = {"deletion", "non_fast_forward", "pull_request", "required_status_checks", "code_scanning"}
+
+# The policies infra/oci puts in the compartment. A test keeps this in step with those files.
+POLICIES = frozenset({
+    "mac-adds-and-reads-backups", "mac-adds-to-the-feed", "mac-looks-at-settings", "mac-reads-its-secrets",
+    "object-storage-expires-the-feed", "object-storage-uses-master-key", "reporting-database-reads-the-feed",
+    "watchman-reads-its-secrets",
+})
 
 # Reads only. `apt-get -s` says what an upgrade would do and does none of it, and needs no sudo.
 VM_SCRIPT = """
@@ -149,6 +158,74 @@ def check_github(fetch: Fetch = fetch) -> dict[str, str]:
     return out
 
 
+class Oracle:
+    """The Oracle command line, signed in as the Mac and asking about one compartment."""
+
+    def __init__(self, oci: str, config: str, run: Run = run) -> None:
+        self.base, self.run = [oci, "--config-file", config], run
+
+    def ask(self, *args: str) -> Any:
+        done = self.run([*self.base, *args], timeout=120)
+        if done.returncode:
+            raise CheckError("Oracle refused or didn't answer. Has the permission in infra/oci been applied?")
+        try:
+            return json.loads(done.stdout)["data"] if done.stdout.strip() else []  # nothing listed, nothing printed
+        except (ValueError, KeyError, TypeError):
+            raise CheckError("Oracle's answer couldn't be read") from None
+
+
+def check_oracle(oracle: Oracle | None, compartment: str) -> dict[str, str]:
+    if oracle is None:
+        raise CheckError("not set up yet: the next install looks up which compartment to ask about")
+
+    def listed(*what: str) -> list[dict[str, Any]]:
+        return oracle.ask(*what, "list", "--compartment-id", compartment, "--all")
+
+    out = {}
+    lists = listed("network", "security-list")
+    databases = listed("db", "autonomous-database")
+    buckets = listed("os", "bucket")
+    policies = listed("iam", "policy")
+    # The code makes all of these, so an empty answer means we weren't shown them.
+    if not (lists and databases and buckets and policies):
+        raise CheckError("Oracle listed nothing where the code has something")
+    for item in lists:
+        if item["ingress-security-rules"]:
+            out[f"ingress-{plain(item['display-name'])}"] = f"{plain(item['display-name'])} now lets traffic in"
+    for item in listed("network", "internet-gateway"):
+        name = plain(item["display-name"])
+        out[f"gateway-{name}"] = f"an internet gateway, {name}, has appeared"
+    for item in listed("network", "subnet"):
+        if not item["prohibit-public-ip-on-vnic"]:
+            out[f"subnet-{plain(item['display-name'])}"] = f"{plain(item['display-name'])} now allows public addresses"
+    for item in buckets:
+        if oracle.ask("os", "bucket", "get", "--bucket-name", item["name"])["public-access-type"] != "NoPublicAccess":
+            out[f"bucket-{plain(item['name'])}"] = f"the bucket {plain(item['name'])} is open to the public"
+    for item in databases:
+        name = plain(item["display-name"])
+        allowed = item.get("whitelisted-ips") or []
+        if not allowed or any(str(a).startswith("0.0.0.0") for a in allowed):
+            out[f"open-{name}"] = f"the database {name} no longer limits who may connect"
+        elif len(allowed) > 2:
+            out[f"wider-{name}"] = f"the database {name} lets in more addresses than the code gives it"
+        if not item.get("is-mtls-connection-required"):
+            out[f"mtls-{name}"] = f"the database {name} no longer asks for a certificate"
+        if not item.get("is-free-tier"):
+            out[f"paid-{name}"] = f"the database {name} is no longer free"
+    for item in listed("compute", "instance"):
+        name = plain(item["display-name"])
+        if item["lifecycle-state"] != "TERMINATED" and name != "watchman":
+            out[f"machine-{name}"] = f"a machine the code doesn't have, {name}, is there"
+    names = {p["name"] for p in policies}
+    for extra in sorted(names - POLICIES):
+        out[f"policy-{plain(extra)}"] = f"a permission the code doesn't have, {plain(extra)}, is there"
+    for missing in sorted(POLICIES - names):
+        out[f"nopolicy-{missing}"] = f"the permission {missing} has gone"
+    if any(re.search(r"\bany-user\b|\ball-resources\b", s) for p in policies for s in p["statements"]):
+        out["broad"] = "a permission now covers everyone or everything"
+    return out
+
+
 def summarise(results: dict[str, Any], before: dict[str, Any], now: datetime) -> dict[str, Any]:
     """The journal's entry. A part that couldn't be checked carries over what was last known."""
     checked = dict(before.get("checked", {}))
@@ -192,6 +269,8 @@ def look(args: argparse.Namespace, seen: dict[str, str], now: datetime) -> dict[
         "vm": lambda: check_vm(args.colima, now),
         "tailnet": lambda: check_tailnet(args.tailscale, seen, now),
         "github": check_github,
+        "oracle": lambda: check_oracle(
+            Oracle(args.oci, args.oci_config) if args.compartment else None, args.compartment),
     }
 
 
@@ -201,6 +280,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tailscale", required=True)
     parser.add_argument("--journal", type=Path, required=True)
     parser.add_argument("--textfile-dir", type=Path, required=True)
+    parser.add_argument("--oci", default="")
+    parser.add_argument("--oci-config", default="")
+    parser.add_argument("--compartment", default="", help="the platform's compartment, once the installer knows it")
     args = parser.parse_args(argv)
     now = datetime.now(UTC)
     print(f"Infrastructure check, {now.isoformat(timespec='seconds')}", flush=True)
