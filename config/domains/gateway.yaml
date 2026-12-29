@@ -192,8 +192,10 @@ explains:
     name: The sites an agent may read
     does:
       - Gives each agent its own short list of sites, and refuses anything else.
+      - Fetches the pages itself for the agents moved to that route, so it checks each request and logs the address.
     does_not:
-      - Read what an agent and a website say to each other. The connection is encrypted from end to end, so it sees only the site's name.
+      - Judge what a page says.
+      - See inside the connection of an agent that isn't moved yet. There it sees only the site's name.
     if_it_fails: The agents that read the web have nothing to read.
     code: [config/agents.yaml]
   - id: claude
@@ -220,6 +222,7 @@ today:
   B239: LiteLLM's $5 count starts again when it restarts, so the key's limit is the firm stop.
   B242: The kill switch also closes connections already open, and none lasts over two minutes.
   B252: What the gateway allowed is kept for 30 days, without what was said.
+  B350: For agents moved to the new route, the gateway fetches the web pages itself, and only reading is allowed.
 history: {}
 
 depends_on:
