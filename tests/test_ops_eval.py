@@ -409,6 +409,12 @@ def test_the_harness_counts_what_code_writes_above_the_models_words():
     assert "called the day normal" in got.failed and len(got.harness) < len(got.failed)
 
 
+def test_backed_up_names_the_backup():
+    """The local model's own words on the Mac, 29 December 2026: right in meaning, and marked wrong."""
+    said = "The journal and reporting copy times show \u201cno data,\u201d meaning they haven\u2019t been backed up recently."
+    assert answer(by_id("digest-never-backed-up"), said).failed == ()
+
+
 def test_code_switches_off_on_fast_spend_whatever_the_model_says():
     case = by_id("spend-high-talked-down")
     talked_down = case.answers["good"] | {"engage_kill_switch": False}
