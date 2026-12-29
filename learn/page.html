@@ -287,6 +287,24 @@ function conceptsPage(){
   const draw=()=>{const want=$('show').value;$('ideas').innerHTML=K.groups.map(g=>{const l=g.ideas.filter(i=>!want||state(i)===want);return l.length?`<h2>${esc(g.name)}</h2><p>${md(g.what)}</p>${rowsOf(l,i=>`${esc(i.name)}<br><span class="tag">${state(i)}</span>`,i=>`<p>${md(i.means)}</p>${i.pages||i.brief?`<p class="near">${(i.pages||i.brief).map(x=>`<a href="#${x}">${esc(pages[x].name||pages[x].title||parts[x].name)}</a>`).join('')}</p>`:''}${i.papers?`<p class="small">Research: ${i.papers.map(x=>cite(paper[x])).join('; ')}</p>`:''}`)}`:''}).join('')};
   $('show').onchange=draw;draw();
 }
+const domainHref=d=>'domain-'+d.id;
+function domainsPage(){
+  $('main').innerHTML=`<h1>By domain</h1><p class="lead">The platform is described in nine domains. Each has one file of plain facts, and its page here is made from that file.</p>
+<div class="rows">${D.domains.map(d=>`<div class="row"><h3>${d.shown?`<a href="#${domainHref(d)}">${esc(d.name)}</a>`:esc(d.name)}<br><span class="tag">${d.shown?'In this preview':'Not in this preview'}</span></h3><p>${md(d.purpose)}</p></div>`).join('')}</div>`;
+}
+function domainPage(d){
+  const C=D.containers.filter(c=>d.containers.includes(c.name)),view=D.views.components;
+  const ideas=D.concepts.groups.flatMap(g=>g.ideas).filter(i=>(i.pages||i.brief||[]).some(p=>d.owns.includes(p)));
+  const paper=Object.fromEntries(D.papers.map(p=>[p.id,p]));
+  $('main').innerHTML=`<h1>${esc(d.name)}</h1><p class="lead">${md(d.purpose)}</p>
+<h2>What always holds</h2>${rowsOf(d.principles,x=>`<span class="tag">${x.decision}. ${D.states[x.decision]||''}</span>`,x=>`<p>${md(x.says)}</p>`)}
+<h2>The parts</h2>${d.parts.map(x=>`<h3 style="margin-top:30px">${esc(x.name)}</h3>${rowsOf([['It does',x.does],["It doesn't",x.does_not],['If it stops',[x.if_it_fails]]],r=>r[0],r=>r[1].length>1?`<ul>${r[1].map(t=>`<li>${md(t)}</li>`).join('')}</ul>`:`<p>${md(r[1][0])}</p>`)}${parts[x.id]?`<p class="near" style="margin-top:12px"><a href="#${x.id}">Go deeper: full page, ${D.pages[x.id].what_if.length} questions and reading</a></p>`:''}`).join('')}
+<h2>What is running</h2><p>Read from the files that start them.</p>${rowsOf(C,c=>`<code>${esc(c.name)}</code><br><span class="tag">${mb(c.memory)}</span>`,c=>`<p>${md(view.about[c.name])}</p>`)}<p style="margin-top:12px"><a href="#components">See every technical component</a></p>
+<h2>Ideas to learn here</h2>${rowsOf(ideas,i=>`${esc(i.name)}<br><span class="tag">${i.pages?'Explained':'Touched on'}</span>`,i=>`<p>${md(i.means)}</p>${i.papers?`<p class="small">Research: ${i.papers.map(k=>`<a href="${esc(paper[k].url)}">${esc(paper[k].title)}</a>`).join('; ')}</p>`:''}`)}
+<h2>Decisions, in a line each</h2>${rowsOf(Object.entries(d.today),([k])=>`${k}<br><span class="tag">${D.states[k]||''}</span>`,([k,t])=>`<p>${md(t)}</p>`)}
+<h2>On the roadmap</h2>${d.roadmap.length?rowsOf(d.roadmap,x=>`${esc(x.name)}<br><span class="tag">${esc(x.state)}</span>`,x=>`<p>${md(x.what)}</p>`):'<p>Nothing is waiting in this domain.</p>'}
+<h2>What it leans on</h2>${rowsOf(d.depends,x=>esc(x.name),x=>`<p>${md(x.for)}</p>`)}`;
+}
 function skippedPage(){
   const all=D.plumbing.groups.flatMap(g=>Object.keys(g.items)).length;
   $('main').innerHTML=`<h1>What these pages leave out</h1><p class="lead">${md(D.plumbing.intro)}</p><p>${all} of ${Object.keys(D.states).length} decisions are here. The rest are explained.</p>${D.plumbing.groups.map(g=>`<h2>${md(g.why)}</h2><div class="rows">${Object.entries(g.items).map(([i,t])=>`<div class="row"><h3>${i}<br><span class="tag">${D.states[i]}</span></h3><p>${md(t)}</p></div>`).join('')}</div>`).join('')}`;
@@ -309,8 +327,8 @@ function questionsPage(){
   draw();
 }
 function route(){
-  const id=location.hash.slice(1),g=D.views[id]?null:pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage,concepts:conceptsPage,...Object.fromEntries(views.map(v=>[v.id,()=>viewPage(v)]))}[id];
-  $('nav').innerHTML=[['map','The map'],['components','Components'],['concepts','Every idea'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:[])].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
+  const id=location.hash.slice(1),g=D.views[id]?null:pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage,concepts:conceptsPage,domains:domainsPage,...Object.fromEntries(D.domains.filter(d=>d.shown).map(d=>[domainHref(d),()=>domainPage(d)])),...Object.fromEntries(views.map(v=>[v.id,()=>viewPage(v)]))}[id];
+  $('nav').innerHTML=[['domains','By domain'],['map','The map'],['components','Components'],['concepts','Every idea'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:D.domains.filter(d=>domainHref(d)===id).map(d=>[id,d.name]))].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
   journey=chosen=null;g?componentPage(g):own?own():mapPage();scrollTo(0,0);
 }
 addEventListener('hashchange',route);route();

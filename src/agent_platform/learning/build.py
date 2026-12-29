@@ -203,6 +203,31 @@ def containers() -> list[dict[str, Any]]:
     return found
 
 
+def domains() -> list[dict[str, Any]]:
+    """Each domain's page, made from its signed-off file (config/domains/). A preview: the gateway only."""
+    files = {p.stem: yaml.safe_load(p.read_text()) for p in sorted((ROOT / "config/domains").glob("*.yaml"))}
+    items = {i["id"]: i for i in yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())["items"]}
+    covers = {p["id"]: p.get("covers", {}).get("containers", [])
+              for p in yaml.safe_load((LEARN / "map.yaml").read_text())["parts"]}
+    found = []
+    for key, d in files.items():
+        page = {"id": key, "name": d["name"], "purpose": d["purpose"], "shown": key == "gateway"}
+        if page["shown"]:
+            page |= {
+                "principles": d["principles"],
+                "parts": d["explains"],
+                "today": d["today"],
+                "containers": [c for part in d["owns"]["parts"] for c in covers.get(part, [])],
+                "owns": d["owns"]["parts"],
+                "roadmap": [{"name": i["name"], "what": i["what"], "state":
+                             "Built" if i.get("built") or "done" in i else "Partly built" if i.get("partly") else
+                             i.get("state", "Not started")} for i in (items[r] for r in d["owns"]["roadmap"])],
+                "depends": [{"name": files[x["domain"]]["name"], "for": x["for"]} for x in d["depends_on"]],
+            }
+        found.append(page)
+    return sorted(found, key=lambda p: not p["shown"])
+
+
 def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
     return {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / folder).glob("*.yaml"))}
 
@@ -248,6 +273,7 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "pages": load("components", values),
         "topics": topics(values),
         "agents": load("agents", values),
+        "domains": domains(),
         "views": load("views", values),
         "containers": containers(),
         "vm_memory": int(values["memory_boxes"]) * 1024,
