@@ -146,6 +146,12 @@ items:
     decisions: [B290]
     state: Agreed, not built
     what: See what will install on your iPhone or iPad, approve it with Face ID and a password, and the Mac runs it. An unlocked device alone can do nothing.
+  - id: one-sign-in
+    kind: new
+    name: One sign-in for the platform
+    decisions: [B365]
+    state: Agreed, not built
+    what: One address and one sign-in, with Face ID and a password, for the pages the Mac serves, from the Mac, iPhone or iPad. Oracle keeps its own.
   - id: command-approve
     kind: new
     name: Changes you approve with Face ID
