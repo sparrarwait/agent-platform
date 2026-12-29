@@ -1,0 +1,16 @@
+# The Optimise domain. Owned by the owner and Claude only. See README.md.
+version: 1
+id: optimise
+name: Optimise
+runs_through: true
+purpose: >-
+  Using what we have well: what runs where, when, and how much room is left.
+principles:
+  - {says: "Work goes to the cheapest resource that can do it.", decision: B107}
+  - {says: "A target is a water mark that shows free time. Being under it is not an alarm.", decision: B230}
+  - {says: "Every limit is enforced in code, and every resource is measured.", decision: B120}
+owns:
+  parts: []
+  agents: []
+  roadmap: [quiet-hours, slowest-jobs, container-memory, serverless]
+  decisions: [B31, B85, B106, B107, B108, B120, B123, B134, B230]

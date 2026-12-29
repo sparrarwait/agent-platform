@@ -1,0 +1,20 @@
+# The Investing domain. Owned by the owner and Claude only. See README.md.
+version: 1
+id: investing
+name: Investing
+runs_through: false
+purpose: >-
+  Testing strategies, practising with pretend money, and the steps towards real orders.
+principles:
+  - {says: "Every order is written down before it is sent.", decision: B129}
+  - {says: "The books are checked before every run, and a mismatch halts it.", decision: B130}
+owns:
+  parts: [trading212]
+  agents: [research, execution, crazy-dave]
+  roadmap: [
+      strategy-questions, gate-settled, evidence, gate-practice, practice-orders, shortlist, real-money,
+      bank-access]
+  decisions: [
+      B90, B91, B92, B93, B94, B95, B98, B110, B121, B122, B127, B128, B129, B130, B131, B135, B137, B138,
+      B139, B140, B146, B147, B160, B161, B162, B190, B191, B192, B193, B194, B200, B201, B202, B203,
+      B204, B225, B226, B227, B228, B229]

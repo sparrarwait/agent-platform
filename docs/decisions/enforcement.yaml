@@ -1422,6 +1422,11 @@ B279:
     - test_in_groups.py::test_every_entry_is_seen_and_the_winners_are_chosen_between
     - test_in_groups.py::test_needed_and_stray_names_are_reported_apart
   review: Chris runs the job on the Mac and compares the catches and false alarms.
+B285:
+  state: built
+  tests:
+    - test_domain_files.py::test_the_domain_files_name_real_things_and_each_has_one_home
+  review: The owner approved the nine domains and their wording. A change to either is shown to them.
 B290:
   state: planned
   review: Not built yet. When it is, add tests that an install needs both a fresh Face ID check and the password, that an approval can't be used for another version or twice, and that repeated wrong passwords lock it.

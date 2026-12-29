@@ -29,6 +29,7 @@ ANSWERS = ("have", "extend", "new", "against")
 CLOSE = 0.145  # how alike the words must be to count. Chosen on the shown half of the simple ideas in B270's test
 BY_WORDS, MOST_CORRECTIONS, MOST_REASON = 2, 3, 400
 CARD_KEYS = {"id", "does", "does_not", "examples", "decisions"}
+HOME_KEYS = {"runs_through", "owns"}  # what calls this domain home; the judging above doesn't read it
 
 Entry = Mapping[str, Any]
 
@@ -51,7 +52,7 @@ class Judgement:
 def load(path: Path, known: Sequence[str]) -> dict[str, Any]:
     """One domain's file. Every card is about a real entry."""
     data = yaml.safe_load(path.read_text())
-    if set(data) != {"version", "id", "name", "page", "purpose", "principles", "cards"} or data["version"] != 1:
+    if set(data) - HOME_KEYS != {"version", "id", "name", "page", "purpose", "principles", "cards"} or data["version"] != 1:
         raise DomainError(f"{path.name}: unknown or missing key")
     ids = [c["id"] for c in data["cards"]]
     if len(set(ids)) != len(ids) or not set(ids) <= set(known):

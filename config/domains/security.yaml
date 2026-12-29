@@ -1,0 +1,20 @@
+# The Security domain. Owned by the owner and Claude only. See README.md.
+version: 1
+id: security
+name: Security
+runs_through: true
+purpose: >-
+  Who and what is allowed in, how that is proved, and how known flaws are found and fixed.
+principles:
+  - {says: "Nothing at home or in Oracle accepts a connection from the internet.", decision: B4}
+  - {says: "Every check on a change must pass before it is merged.", decision: B246}
+  - {says: "Security fixes have deadlines.", decision: B231}
+  - {says: "A new agent starts switched off.", decision: B165}
+owns:
+  parts: [identity, mac-locks, vault]
+  agents: [chaos]
+  roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk]
+  decisions: [
+      B4, B5, B6, B12, B16, B20, B21, B23, B26, B27, B28, B30, B34, B40, B42, B46, B56, B58, B59, B61,
+      B80, B81, B83, B84, B97, B105, B155, B156, B157, B165, B166, B175, B185, B186, B187, B188, B231,
+      B235, B236, B237, B238, B245, B246, B247, B248, B256, B257, B258, B259, B260, B262, B295]

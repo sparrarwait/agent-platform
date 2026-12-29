@@ -1,0 +1,15 @@
+# The Learning domain. Owned by the owner and Claude only. See README.md.
+version: 1
+id: learning
+name: Learning
+runs_through: false
+purpose: >-
+  Explaining the platform to the person who runs it and doesn't write code, and keeping them up with the field.
+principles:
+  - {says: "Every part has a page, always in the same order.", decision: B180}
+  - {says: "Every live decision is explained, or listed with why not.", decision: B183}
+owns:
+  parts: []
+  agents: [news, newsletter]
+  roadmap: [learning-concepts, learning-components, learning-views, digest-ratings]
+  decisions: [B167, B168, B169, B180, B181, B182, B183, B241]
