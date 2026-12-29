@@ -3,6 +3,7 @@
 # beside no AI and Claude (B267, B274). It records nothing and sends nothing. Run `git pull` first.
 #   ./scripts/harness.sh
 #   ./scripts/harness.sh --job domain-questions --rounds 1     a long job, run only when named (B278)
+#   ./scripts/harness.sh --job local-model-questions --rounds 1   the same on Local model and harness (B278)
 set -eu
 cd "$(dirname "$0")/.."
 export PYTHONPATH="$PWD/src"

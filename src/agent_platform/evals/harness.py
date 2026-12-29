@@ -396,7 +396,7 @@ def main(argv: list[str] | None = None) -> int:
         from agent_platform.evals import one_part  # it builds a `Job`, so it can't be imported above
 
         every = jobs(args.config, args.prompts) + [private_job(found) for found in own]
-        every.append(one_part.job(args.config.resolve().parent, args.prompts, marks))
+        every += [one_part.job(args.config.resolve().parent, args.prompts, marks, d) for d in ("gateway", "local-model")]
         if len({j.name for j in every}) != len(every):
             raise ops.CaseError("a private job has the name of another job")
         chosen = [j for j in every if (j.name in args.job if args.job else not j.only_when_named)]
