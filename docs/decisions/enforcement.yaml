@@ -1414,6 +1414,12 @@ B278:
     - test_one_part.py::test_saying_it_does_not_know_is_unsure_where_the_file_answers_and_right_where_not
     - test_one_part.py::test_it_is_left_out_of_a_run_unless_named
   review: Chris runs it on the Mac after the run of the other jobs, and Claude marks the written answers.
+B279:
+  state: built
+  tests:
+    - test_each_rule.py::test_a_yes_counts_only_with_words_from_the_idea
+    - test_each_rule.py::test_the_report_counts_catches_and_false_alarms
+  review: Chris runs the job on the Mac and compares the catches and false alarms.
 B295:
   state: built
   tests:
