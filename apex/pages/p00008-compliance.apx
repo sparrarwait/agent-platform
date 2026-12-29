@@ -49,7 +49,7 @@ page 8 (
             column: NOTE
         }
         messages {
-            whenNoDataFound: Nothing yet.
+            whenNoDataFound: No figures yet. They arrive with the next nightly copy.
         }
     )
 
@@ -165,7 +165,7 @@ page 8 (
             maxRowsToProcess: 2000
         }
         messages {
-            whenNoDataFound: Nothing yet.
+            whenNoDataFound: No figures yet. They arrive with the next nightly copy.
         }
 
         column NAME (
