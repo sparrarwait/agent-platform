@@ -68,10 +68,18 @@ def _every(url: str, token: str, asking: Ask) -> list[dict[str, Any]]:
     raise CheckError("Azure listed more than can be right for an empty account")
 
 
+def _signin(path: Path) -> Path:
+    """Reads and writes only a file called watch.json, whatever a command line says."""
+    path = path.resolve()
+    if path.name != "watch.json":
+        raise CheckError("the Azure sign-in is in a file called watch.json")
+    return path
+
+
 def check(path: Path, asking: Ask = ask) -> dict[str, str]:
     """What is there that shouldn't be. Nothing found is an empty answer."""
     try:
-        you = json.loads(path.read_text())
+        you = json.loads(_signin(path).read_text())
         tenant, client, secret = you["tenant_id"], you["client_id"], you["client_secret"]
         if not (GUID.fullmatch(tenant) and GUID.fullmatch(client)):
             raise ValueError
@@ -115,6 +123,7 @@ def setup(path: Path, prompt: Callable[[str], str] = input, hidden: Callable[[st
     you["client_secret"] = hidden("The client secret's value (nothing shows as you type): ").strip()
     if not you["client_secret"]:
         raise SystemExit("Nothing was changed: the secret is needed.")
+    path = _signin(path)
     path.unlink(missing_ok=True)
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
         json.dump(you, out)
