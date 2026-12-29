@@ -7,9 +7,11 @@ drifted one) while the Mac runs the real commands nightly as root.
 Fail closed: a check whose command is missing, errors or prints something unexpected
 is a FAIL, never a skip.
 
-    cd /opt/agent-platform/lib && sudo python3.12 -E -s -m agent_platform.host.attest
+    cd /opt/agent-platform/lib && sudo /Library/Developer/CommandLineTools/usr/bin/python3 -E -s -m agent_platform.host.attest
 
-Standard library only, so root never imports anything from a user-writable location.
+Standard library only, so root never imports anything from a user-writable location. It runs with
+Apple's Python from the Command Line Tools, which only root can change, so it must stay valid on
+Python 3.9 (tests/test_mac_ansible.py).
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from agent_platform.host import runs
 
@@ -287,7 +289,7 @@ def attest(runner: Runner = run_command, selected: Sequence[Check] | None = None
 
 def report(outcomes: Sequence[Outcome]) -> str:
     # The log keeps every run, so each one says when it was.
-    lines = [f"Attestation at {datetime.now(UTC).isoformat(timespec='seconds')}"]
+    lines = [f"Attestation at {datetime.now(timezone.utc).isoformat(timespec='seconds')}"]
     for o in outcomes:
         lines.append(f"{'PASS' if o.passed else 'FAIL'}  {o.name}")
         if not o.passed:
@@ -331,7 +333,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(report(outcomes))
     if args.json:
         payload = {
-            "at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "passed": all(o.passed for o in outcomes),
             "checks": [{"name": o.name, "passed": o.passed} for o in outcomes],
         }
