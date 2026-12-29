@@ -1445,6 +1445,11 @@ B305:
 B306:
   state: planned
   review: Built as its own change, with the new read-only permissions approved first.
+B297:
+  state: built
+  tests:
+    - test_mac_ansible.py::test_the_linux_machine_updates_itself_and_never_restarts_itself
+    - test_mac_ansible.py::test_its_updates_keep_clear_of_the_macs_daily_jobs
 B296:
   state: built
   tests:
