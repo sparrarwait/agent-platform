@@ -1498,3 +1498,23 @@ B312:
   tests:
     - test_oci_watchman.py::test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built
   review: After the rebuild, Run Command still answers, and the health check's CIS score of the watchman is read again. Scored so far only on a copy, not on Oracle's image.
+B345:
+  state: built
+  tests:
+    - test_mailgate.py::test_anything_the_rules_do_not_list_is_refused_even_when_approved
+    - test_mailgate.py::test_an_allowed_email_goes_once_from_the_listed_account
+    - test_mailgate.py::test_the_daily_limit_holds
+  review: After the accounts are set up and it is switched on, a test email to yourself arrives from each account.
+B346:
+  state: built
+  tests:
+    - test_appliance.py::test_a_mail_server_is_reached_on_its_sending_port_only
+    - test_mailgate.py::test_outlook_asks_only_to_send_and_keeps_the_newer_sign_in
+    - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
+  review: Written from documentation and not yet tried with either provider.
+B347:
+  state: built
+  tests:
+    - test_mailgate.py::test_the_page_approves_only_what_it_showed_and_only_while_sending_is_on
+    - test_mailgate.py::test_a_draft_changed_after_approval_is_refused
+  review: The mail page on the Mac shows a test draft, and Send delivers exactly those words.

@@ -1,0 +1,23 @@
+# The only emails the platform can send (decision B345). The mail gate refuses anything that
+# doesn't match a row here, even when the owner has pressed Send.
+#
+# The repository is public, so no address of the owner's is written here. `owner` stands for it,
+# and the Mac holds it beside the mailbox sign-ins (scripts/mail-account.sh).
+#
+# Adding an account, a type or an address is a reviewed change.
+version: 1
+daily_limit: 10  # emails in any 24 hours, over every type
+
+accounts:
+  platform: {name: "The platform's Gmail", provider: gmail}
+  hotmail: {name: "Your Hotmail", provider: outlook}
+
+types:
+  platform-test:
+    name: "A test to yourself"
+    account: platform
+    to: [owner]
+  oracle-notice:
+    name: "Oracle notices and support"
+    account: hotmail
+    to: [security_test_notification_grp@oracle.com]

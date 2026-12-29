@@ -12,7 +12,7 @@ principles:
   - {says: "A new agent starts switched off.", decision: B165}
 owns:
   parts: [identity, mac-locks, vault]
-  agents: [chaos]
+  agents: [chaos, mailgate]
   roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk, watchman-care]
   decisions: [
       B4, B5, B6, B12, B20, B21, B23, B27, B28, B30, B34, B40, B42, B46, B56, B58, B61, B80, B83, B84,
@@ -25,6 +25,9 @@ owns:
       B81: How our own programs' libraries are installed
       B105: Which strength of key each part uses
     detail:
+      B345: Which emails the platform can send, and from which account
+      B346: How the mail gate reaches Gmail and Microsoft
+      B347: How you approve each email
       B235: What the nightly flaw check looks at, and with which tools
       B236: Which flaws reach your phone, and when the 14 days start
       B237: How a flaw that doesn't matter here is set aside for a while

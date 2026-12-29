@@ -1,16 +1,17 @@
 """The web service behind the Mac's own pages (decisions B232 and B240).
 
     python -m agent_platform.pages.server --items items.json --site DIR --state DIR --sign-in DIR --digest DIR \\
-        --analyses DIR
+        --analyses DIR --outbox DIR
 
 It runs in a container of its own that only Envoy can reach, and Envoy publishes it on 127.0.0.1.
-It has three doors. A browser treats each port as a separate site, so a page behind one can't read or
+It has four doors. A browser treats each port as a separate site, so a page behind one can't read or
 change what is behind the other:
 
 - 8300, the roadmap. It needs a sign-in, and takes orders only from its own page.
 - 8301, the home page and the learning area. No sign-in, and nothing there accepts an order.
 - 8302, the weekly digest. It has a sign-in of its own, because it shows words from other people's
   sites, and all it can do is save a rating (B241).
+- 8303, email waiting for your yes. A sign-in of its own, and all it can do is record a yes or no (B347).
 
 It uses only Python's standard library, and never fetches anything.
 """
@@ -30,9 +31,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from agent_platform.pages import DIGEST_PORT, DIGEST_ROUTES, HOME_PORT, HOME_ROUTES, ROADMAP_PORT, ROADMAP_ROUTES
+from agent_platform.pages import (
+    DIGEST_PORT, DIGEST_ROUTES, HOME_PORT, HOME_ROUTES, MAIL_PORT, MAIL_ROUTES, ROADMAP_PORT, ROADMAP_ROUTES,
+)
 from agent_platform.pages.asks import Asks
 from agent_platform.pages.digest import Digests
+from agent_platform.pages.mail import Mail
 from agent_platform.pages.roadmap import Refused, Roadmap, Stale
 from agent_platform.pages.signin import IDLE, SignIn, TooMany
 
@@ -275,6 +279,23 @@ class DigestDoor(SignedInDoor):
         return ask.say(HTTPStatus.OK, self.digests.rate(data))
 
 
+class MailDoor(SignedInDoor):
+    routes = frozenset(MAIL_ROUTES)
+    cookie_name = "mail"
+    files = {"/": ("mail.html", "text/html"), "/mail.js": ("mail.js", "text/javascript"),
+             "/style.css": ("roadmap.css", "text/css")}
+
+    def __init__(self, mail: Mail, sign_in: SignIn, **where: Any) -> None:
+        self.mail = mail
+        super().__init__(MAIL_PORT, sign_in, **where)
+
+    def view(self) -> dict[str, Any]:
+        return self.mail.view()
+
+    def do(self, ask: Handler, data: dict[str, Any]) -> None:
+        return ask.say(HTTPStatus.OK, self.mail.decide(data))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--items", type=Path, required=True, help="roadmap/items.yaml, as JSON")
@@ -283,6 +304,7 @@ def main() -> None:
     parser.add_argument("--sign-in", type=Path, required=True, help="where password.json is")
     parser.add_argument("--digest", type=Path, required=True, help="where the finished digests are")
     parser.add_argument("--analyses", type=Path, required=True, help="where the answers about Chris's ideas are")
+    parser.add_argument("--outbox", type=Path, required=True, help="where email drafts wait")
     args = parser.parse_args()
     password = args.sign_in / "password.json"
     roadmap = Roadmap(json.loads(args.items.read_text()), args.state / "roadmap.json",
@@ -291,7 +313,8 @@ def main() -> None:
                       security=args.items.with_name("security.json"),
                       asks=Asks(args.state / "asks", args.analyses / "analyses.json"))
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
-    for door in (HomeDoor(args.site), DigestDoor(digests, SignIn(password))):
+    mail = Mail(args.outbox, args.state / "mail-decisions")
+    for door in (HomeDoor(args.site), DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)
     RoadmapDoor(roadmap, SignIn(password)).serve_forever()

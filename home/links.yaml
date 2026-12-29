@@ -28,6 +28,9 @@ sections:
         what: What to know and what to read this week. Written on Sunday mornings. Rate the stories. It needs your password.
         to: local:8302/
         agent: news
+      - name: Email to approve
+        what: Send or reject each email the platform has drafted. Sending starts switched off. It needs your password.
+        to: local:8303/
       - name: Weekly digest, words only
         what: The same digest in Grafana, for when the page isn't working.
         to: grafana:weekly-digest
