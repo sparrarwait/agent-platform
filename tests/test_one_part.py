@@ -67,3 +67,12 @@ def test_the_model_is_never_shown_the_right_answer_and_claude_marks_it(tmp_path)
     other = one_part.job(ROOT, ROOT / "prompts", marks)
     other.run(other.cases[0], Model(yes=True))
     assert marks.write().read_text().count('"answer": "Only the owner."') == 1
+
+
+def test_the_local_model_file_has_its_own_questions_with_half_held_back(tmp_path):
+    """B278."""
+    job = one_part.job(ROOT, ROOT / "prompts", private.Marks(tmp_path), "local-model")
+    assert job.name == "local-model-questions" and job.only_when_named
+    assert len(job.cases) == 40 and sum(not c.parts for c in job.cases) == 10
+    assert job.hidden == {c.id for c in job.cases if c.id.startswith("m")} and len(job.hidden) == 20
+    assert job.run(job.cases[0], Model(yes=False)).failed, "it can be run on a file that explains itself"

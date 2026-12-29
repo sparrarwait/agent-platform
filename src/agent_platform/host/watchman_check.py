@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 import subprocess
 import time
 from collections.abc import Callable, Sequence
@@ -55,14 +56,22 @@ def exposed(listening: str) -> list[str]:
     return found
 
 
-def firewall_shut(status: str) -> bool:
-    """`ufw status verbose`: on, refusing incoming, and letting in only what comes over the tailnet."""
-    allowed = [line for line in status.splitlines() if " ALLOW " in line]
-    return ("Status: active" in status and "deny (incoming)" in status
-            and bool(allowed) and all("on tailscale0" in line for line in allowed))
+def firewall_open(rules: str) -> list[str]:
+    """What `iptables -S INPUT` lets in beyond the tailnet. Empty when it is shut.
+
+    Oracle's image loads rules that accept a few things and end by refusing the rest, and Tailscale
+    puts a jump to its own chain first.
+    """
+    lines = [line for line in rules.splitlines() if line.startswith("-A INPUT ")]
+    if not lines or not re.fullmatch(r"-A INPUT -j (REJECT( --reject-with \S+)?|DROP)", lines[-1]):
+        return lines or ["no rules"]
+    allowed = (r"-j ts-input", r"-i lo -j ACCEPT", r"-p icmp -j ACCEPT",
+               r"-m (state --state|conntrack --ctstate) (RELATED,ESTABLISHED|ESTABLISHED,RELATED) -j ACCEPT")
+    return [line for line in lines[:-1]
+            if not any(re.fullmatch("-A INPUT " + rule, line) for rule in allowed)]
 
 
-def checks(ask: Run = run) -> dict[str, bool]:
+def checks(ask: Run = run, notes: list[str] | None = None) -> dict[str, bool]:
     """Each check by name. Anything that can't be asked, or answers oddly, has failed."""
 
     def yes(*cmd: str) -> str:
@@ -74,10 +83,13 @@ def checks(ask: Run = run) -> dict[str, bool]:
     gone = code == 1 or (code == 0 and "install ok installed" not in package)
     apt = yes("apt-config", "dump").splitlines()
     listening = yes("ss", "-H", "-tlnp")
+    opened = firewall_open(yes("iptables", "-S", "INPUT"))
+    if notes is not None:
+        notes += [f"firewall: {line}" for line in opened]
     return {
         "SSH is off": gone and all(ask(["systemctl", "is-active", unit])[1].strip() in ("inactive", "unknown")
                                    for unit in ("ssh.service", "ssh.socket")),
-        "Firewall lets in only the tailnet": firewall_shut(yes("ufw", "status", "verbose")),
+        "Firewall lets in only the tailnet": not opened,
         # Tailscale always listens, so an empty answer means that the question failed.
         "Nothing listens outside the tailnet": bool(listening) and not exposed(listening),
         "Services are running": all(ask(["systemctl", "is-active", name])[0] == 0 for name in SERVICES),
@@ -88,22 +100,25 @@ def checks(ask: Run = run) -> dict[str, bool]:
     }
 
 
-def render(results: dict[str, bool], now: float) -> str:
+def render(results: dict[str, bool], now: float, notes: Sequence[str] = ()) -> str:
     lines = ["# HELP platform_watchman_check_failed A setting on the watchman is not as it was built.",
              "# TYPE platform_watchman_check_failed gauge"]
     lines += [f'platform_watchman_check_failed{{check="{name}"}} {int(not ok)}' for name, ok in results.items()]
     lines += ["# HELP platform_watchman_check_timestamp_seconds When the watchman last checked itself.",
               "# TYPE platform_watchman_check_timestamp_seconds gauge",
               f"platform_watchman_check_timestamp_seconds {now:.0f}"]
+    # Comments, which the node exporter skips. Nothing else on the watchman can be read without root.
+    lines += [f"# {note}" for note in notes]
     return "\n".join(lines) + "\n"
 
 
 def main(textfile: str = TEXTFILE) -> None:
-    results = checks()
+    notes: list[str] = []
+    results = checks(notes=notes)
     for name, ok in results.items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
     part = Path(textfile + ".tmp")
-    part.write_text(render(results, time.time()))
+    part.write_text(render(results, time.time(), notes))
     part.chmod(0o644)  # the node exporter isn't root
     os.replace(part, textfile)
 

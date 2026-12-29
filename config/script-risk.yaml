@@ -174,6 +174,13 @@ scripts:
   risk: high
   undo: Not easily.
   never_by_model: true
+- id: vm-updates
+  command: mac/ansible/roles/colima/files/vm-updates.sh
+  file: mac/ansible/roles/colima/files/vm-updates.sh
+  group: Run by the installer, inside the containers' Linux machine
+  does: Turns on the machine's daily security updates. It installs software there as root.
+  risk: high
+  undo: The updates stay installed. The daily run can be turned off.
 - id: oci-attest
   command: scripts/oci-attest.sh
   file: scripts/oci-attest.sh
@@ -616,6 +623,13 @@ scripts:
   file: src/agent_platform/models/compare.py
   group: Tests and builders (from a copy of the code)
   does: Shows past model results.
+  risk: none
+  undo: nothing to undo
+- id: roadmap-grouping
+  command: python -m agent_platform.pages.grouping items|epics
+  file: src/agent_platform/pages/grouping.py
+  group: Tests and builders (from a copy of the code)
+  does: Prints the roadmap's items or domains for the app to read.
   risk: none
   undo: nothing to undo
 - id: home-build

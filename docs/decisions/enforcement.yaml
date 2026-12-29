@@ -1445,6 +1445,12 @@ B305:
 B306:
   state: planned
   review: Built as its own change, with the new read-only permissions approved first.
+B297:
+  state: built
+  tests:
+    - test_mac_ansible.py::test_the_linux_machine_updates_itself_and_never_restarts_itself
+    - test_mac_ansible.py::test_its_updates_keep_clear_of_the_macs_daily_jobs
+    - test_mac_ansible.py::test_a_failed_update_does_not_stop_the_install
 B296:
   state: built
   tests:
@@ -1464,6 +1470,13 @@ B320:
     - test_update.py::test_a_job_that_only_looks_holds_an_install_up_only_while_it_runs
     - test_update.py::test_only_the_two_checks_say_they_only_look
   review: At an install near a flaw check's start, the installer goes ahead without waiting for it.
+B287:
+  state: built
+  tests:
+    - test_epics.py::test_each_item_sits_in_the_domain_that_owns_it
+    - test_epics.py::test_what_chris_keeps_on_the_mac_carries_over_from_epics_to_domains
+    - test_epics.py::test_what_the_playbook_runs_prints_the_part_it_is_asked_for
+  review: After the first install, open the app and check your own order, groups and notes are still there.
 B325:
   state: built
   tests:
@@ -1474,20 +1487,20 @@ B326:
   tests:
     - test_learning.py::test_every_container_and_background_job_is_on_the_components_view
 B310:
-  state: built
+  state: deployed
   tests:
     - test_watchman_check.py::test_a_watchman_as_built_passes
     - test_watchman_check.py::test_each_kind_of_drift_is_named
     - test_oci_watchman.py::test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built
-  review: After the rebuild and an install, the Mac's Prometheus shows seven watchman checks, all passing. Written from documentation and not yet run on the watchman.
+  review: Seven of seven checks passed on the rebuilt watchman on 29 Dec 2026.
 B311:
-  state: built
+  state: deployed
   tests:
     - test_oci_watchman.py::test_it_restarts_itself_when_no_daily_job_on_the_mac_is_running
     - test_heartbeat.py::test_a_restart_does_not_forget_how_far_the_journal_had_got
-  review: At the rebuild the watchman restarts once and comes back with its proxies and heartbeat running.
+  review: Both rebuilds on 29 Dec 2026 restarted once and came back with their services running. No restart for an update has happened yet.
 B312:
-  state: built
+  state: deployed
   tests:
     - test_oci_watchman.py::test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built
-  review: After the rebuild, Run Command still answers, and the health check's CIS score of the watchman is read again. Scored so far only on a copy, not on Oracle's image.
+  review: Run Command answered after the rebuild on 29 Dec 2026. The health check's CIS score of the real machine is still to be read.

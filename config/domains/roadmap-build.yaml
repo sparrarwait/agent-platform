@@ -22,6 +22,7 @@ owns:
       B222: Where the installer looks up the settings that only your Mac has
       B254: How the roadmap is kept in step with what is built
       B255: How the roadmap is grouped into epics
+      B287: Grouping the roadmap by domain
       B272: A trial of three steps on your own rough epics, keeping a record of each
       B285: The nine domains the platform's facts are being gathered into
       B320: Why an install no longer waits for a check that only looks
@@ -33,3 +34,80 @@ owns:
     tracking:
       B195: The home page of links
       B286: Where each domain keeps the decisions its pages leave out
+
+# What is true about the domain, in plain words.
+explains:
+  - id: you
+    name: You
+    does:
+      - Approve what changes on the live systems, by typing the Mac's password or saying yes.
+      - Hold the only way to turn the kill switch off.
+      - Order the roadmap.
+    does_not:
+      - Have to approve a merge that changes nothing live and passes every check.
+    if_it_fails: Nothing that spends money or changes the live systems goes ahead without you.
+    code: [mac/pages, mac/ansible/roles/pages, src/agent_platform/pages]
+  - id: repo
+    name: GitHub and the installer
+    does:
+      - Holds how the platform is set up. A change is proposed, checked and merged there.
+      - Installs merged changes on the Mac with one command, with the kill switch on while it works.
+    does_not:
+      - Install anything by itself.
+    if_it_fails: Nothing new can be built or installed. What is running carries on.
+    code: [scripts/update-mac.sh, mac/ansible/site.yml, .github/workflows]
+  - id: analyst
+    name: analyst, which answers the Analyse button
+    does:
+      - Nothing now. It is switched off, because the Mac's model judged roadmap ideas poorly.
+    does_not:
+      - Add, remove or build anything.
+    if_it_fails: There is nothing to fail while it is off.
+    code: [src/agent_platform/agents/analyst, src/agent_platform/pages/analyse.py]
+  - id: architecture-scout
+    name: architecture-scout, which watches the field
+    does:
+      - Once a month, looks at who matters and what they published, and suggests at most three changes.
+    does_not:
+      - Change anything. It only advises.
+      - Let a model decide who counts. Code does that.
+    if_it_fails: There are no suggestions that month.
+    code: [src/agent_platform/agents/architecture_scout, config/architecture-scout.yaml]
+
+today:
+  B13: Checks run on GitHub's own machines only.
+  B14: The repository is public.
+  B22: GitHub's settings are written as code, and you apply them.
+  B62: Every live decision points to its test, or says how a person checks it.
+  B126: Each change is to say what kind it is, and an improvement is to name its measure. Not built yet.
+  B154: Claude merges without asking only when checks pass, nothing live changes and nothing needs your decision.
+  B195: One home page on the Mac links to everything there is to see.
+  B210: The scout looks once a month and only advises.
+  B211: It reads nine sites that allow programs to read them.
+  B212: Code decides who is on its map.
+  B213: Each suggestion names one of our decisions and gives the reason, cost and risk.
+  B214: Its sources are reviewed 30 days after it is switched on.
+  B220: One command installs merged changes, and your Mac password is your yes.
+  B221: The installer turns the kill switch on first, and off again only if every check passed.
+  B222: Settings that exist only on your Mac are looked up at each install.
+  B232: The roadmap is an app on the Mac, with one list in your order.
+  B233: The app never starts a build.
+  B234: Claude's corrections can become tests of the Mac's model. Not built yet.
+  B240: One small locked-down service serves the roadmap app, the home page and the learning area.
+  B254: Every change must name its roadmap item, or say why it has none.
+  B268: The Analyse button asks the Mac's model for one of four verdicts. The agent behind it is switched off.
+  B269: A small agent runs the model once for each question. It is switched off.
+  B272: A rough idea goes through three recorded steps before any new screen is built.
+  B285: There are nine domains, each with one file.
+  B286: A decision that no learning page explains is listed in its domain's file.
+  B287: The roadmap is grouped by the nine domains.
+  B290: You are to be able to approve an install from your phone, with Face ID and a password. Not built yet.
+  B320: An install waits for a timed job only when starting over it could matter.
+history:
+  B255: The roadmap was ordered by five epics. The nine domains replaced them (B287).
+
+depends_on:
+  - {domain: security, for: "The checks every change must pass, and the rules on who may approve."}
+  - {domain: local-model, for: "The scout and the analyst use the Mac's model."}
+  - {domain: gateway, for: "The scout reads its sites and asks Claude through it."}
+  - {domain: infrastructure-data, for: "The Mac that changes are installed on."}

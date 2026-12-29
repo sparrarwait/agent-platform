@@ -19,3 +19,34 @@ owns:
       B85: How much memory the analysis tool may use
     unbuilt:
       B123: A plan of which agent runs when, so that they don't collide
+
+# What is true about the domain, in plain words. It has no parts of its own, because it runs through everything.
+explains:
+  - id: capacity
+    name: Sharing out the room there is
+    does:
+      - Gives the Mac's memory a fixed split between macOS, the model and the containers.
+      - Puts a limit on everything that could take too much, and measures it.
+      - Treats a target for use as a line that shows how much time is free.
+    does_not:
+      - Make up work to reach a target.
+      - Schedule jobs to fill free time yet. That is on the roadmap.
+    if_it_fails: A job that goes over its limit is stopped, or the Mac runs slowly.
+    code: [config/analytics.yaml, src/agent_platform/host/telemetry.py]
+
+today:
+  B31: The Mac's memory is split between macOS, the model and the containers.
+  B85: Data work runs inside the containers with strict limits.
+  B106: Spare room is to go on more paper portfolios. Not built yet.
+  B107: Work is to go to free capacity first, then the Mac, then paid models. Not built yet.
+  B108: There are targets for how busy the Mac and Oracle should be.
+  B120: Every limit is enforced in code and tested, and every resource is measured.
+  B123: A report is to show where a new job would fit in the day. Not built yet.
+  B134: Each free database is to average at least 80% busy with useful work.
+  B230: Being under a target shows free time and is not an alarm.
+history: {}
+
+depends_on:
+  - {domain: monitoring, for: "The figures on how busy everything is."}
+  - {domain: local-model, for: "The model takes the largest share of the Mac."}
+  - {domain: infrastructure-data, for: "The Mac and Oracle whose room is shared out."}
