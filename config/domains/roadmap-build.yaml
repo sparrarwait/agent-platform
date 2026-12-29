@@ -1,0 +1,20 @@
+# The Roadmap and build domain. Owned by the owner and Claude only. See README.md.
+version: 1
+id: roadmap-build
+name: Roadmap and build
+runs_through: false
+purpose: >-
+  Deciding what to do next, building it, and getting it onto the Mac.
+principles:
+  - {says: "A change that touches nothing live and passes every check is merged without asking.", decision: B154}
+  - {says: "The roadmap is checked against what is built.", decision: B254}
+  - {says: "The roadmap app never starts a build.", decision: B233}
+owns:
+  parts: [you, repo]
+  agents: [analyst, architecture-scout]
+  roadmap: [
+      roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
+      licence, servicenow]
+  decisions: [
+      B13, B14, B22, B62, B126, B154, B195, B210, B211, B212, B213, B214, B220, B221, B222, B232, B233,
+      B234, B240, B254, B255, B268, B269, B272, B285]

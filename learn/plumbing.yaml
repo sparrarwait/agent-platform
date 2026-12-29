@@ -55,6 +55,7 @@ groups:
       B273: Whether the Mac's model can answer questions from one domain's file
       B278: The same question test, asking about one part of the file at a time
       B279: The broken rule and finding checks, asked in small pieces
+      B285: The nine domains the platform's facts are being gathered into
       B274: One harness for every test, and why the Mac's model no longer judges ideas
       B275: When Claude's answers can be used as tests without you approving each one
       B276: Who marks written answers, and what a job is judged on

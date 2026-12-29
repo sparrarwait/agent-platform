@@ -1,0 +1,17 @@
+# The Infrastructure and data domain. Owned by the owner and Claude only. See README.md.
+version: 1
+id: infrastructure-data
+name: Infrastructure and data
+runs_through: false
+purpose: >-
+  The Mac, Oracle and the network they run on, and the record: the journal, backups and reports.
+principles:
+  - {says: "The Mac does the work. Oracle watches, keeps the backups and holds the reports.", decision: B1}
+  - {says: "The journal can only be added to, and shows if history was changed.", decision: B39}
+owns:
+  parts: [journal, jobs, backups, reporting, network]
+  agents: []
+  roadmap: []
+  decisions: [
+      B1, B2, B3, B10, B18, B19, B25, B29, B32, B33, B35, B37, B38, B39, B57, B60, B96, B109, B111, B112,
+      B124, B125, B132, B133, B141, B144, B176, B177, B178]
