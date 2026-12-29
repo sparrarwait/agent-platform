@@ -130,7 +130,7 @@ items:
     decisions: [B262]
     kind: safe
     name: Sort scripts into high and low risk
-    state: After the Gemma trials
+    state: Agreed. Nothing holds to it yet
     what: Each script that changes something is marked high or low risk. A script not yet sorted counts as high.
     needs: [model-gemma]
   - id: harness
@@ -170,13 +170,20 @@ items:
     state: After sorting the scripts
     what: The model picks from a fixed list of tested jobs that only look, such as showing a log. Plain code checks and runs them. It never gets a terminal.
     needs: [script-risk]
+  - id: install-approve
+    epic: local
+    kind: new
+    name: Approve an install from your phone
+    decisions: [B290]
+    state: Agreed, not built
+    what: See what will install on your iPhone or iPad, approve it with Face ID and a password, and the Mac runs it. An unlocked device alone can do nothing.
   - id: command-approve
     epic: local
     kind: new
     name: Changes you approve with Face ID
     state: After reading only
     what: Jobs that change something run once you confirm with a passkey (FIDO2). Passwords, the kill switch, its own rules and real money never go through the model.
-    needs: [command-read]
+    needs: [command-read, install-approve]
   - id: local-front-door
     epic: local
     kind: new
