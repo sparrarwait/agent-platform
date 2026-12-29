@@ -52,6 +52,15 @@ model_paths := {"/v1/chat/completions", "/v1/completions", "/v1/embeddings"}
 
 requested_model := input.parsed_body.model
 
+# A model call carries only the fields the platform's agents send. LiteLLM reads many more, and
+# some change which model answers, so anything not listed here is refused.
+model_fields := {
+	"model", "messages", "prompt", "system", "max_tokens", "temperature", "seed",
+	"chat_template_kwargs", "output_config", "add_generation_prompt",
+}
+
+listed_fields_only if count({name | some name, _ in input.parsed_body} - model_fields) == 0
+
 allow if {
 	not engaged
 	agent
@@ -59,6 +68,7 @@ allow if {
 	request.method == "POST"
 	request.path in model_paths
 	model_allowed
+	listed_fields_only
 }
 
 model_allowed if {
@@ -82,6 +92,7 @@ allow if {
 	kind := count_paths[request.path]
 	data.models[requested_model].claude == (kind == "claude")
 	model_allowed
+	listed_fields_only
 }
 
 # The platform's own services on the service listener (10002, B150): exact method and path,
@@ -175,6 +186,9 @@ reason := "kill switch engaged" if {
 	not agent
 } else := "allowed" if {
 	allow
+} else := "a field the gateway doesn't pass on" if {
+	port == 10001
+	not listed_fields_only
 } else := "not an order the gateway may pass on" if {
 	port == 10003
 	request.method == "POST"
