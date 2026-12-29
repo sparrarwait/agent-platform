@@ -1521,3 +1521,8 @@ B340:
     - test_trail.py::test_a_call_that_fails_says_which_task_and_why
     - test_trail.py::test_the_words_never_set_off_ops_own_log_search
   review: After the next install, a news, ops or monthly run leaves a `.trail` event in the journal.
+B355:
+  state: built
+  tests:
+    - test_compliance.py::test_every_open_control_is_on_the_page_in_plain_words
+    - test_reporting_app.py::test_the_compliance_register_reaches_the_app
