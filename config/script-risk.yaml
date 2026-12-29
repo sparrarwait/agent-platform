@@ -73,6 +73,13 @@ scripts:
   risk: none
   undo: nothing to undo
   admin: true
+- id: web-check
+  command: scripts/web-check.sh
+  file: scripts/web-check.sh
+  group: Mac, run by hand
+  does: Checks that crazy-dave can still read its sites, using a throwaway container. Needs the kill switch off.
+  risk: none
+  undo: nothing to undo
 - id: ops-check
   command: scripts/ops-test.sh check
   file: scripts/ops-test.sh

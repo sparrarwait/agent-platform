@@ -18,9 +18,10 @@ from agent_platform import context, platformd
 from agent_platform.agents import one_run, reading
 from agent_platform.agents.appliance import WAITS, ApplianceError, record_patiently
 from agent_platform.agents.crazy_dave import __main__ as entry
-from agent_platform.agents.crazy_dave import ideas, jobs, sources
+from agent_platform.agents.crazy_dave import ideas, jobs, site_check, sources
 from agent_platform.agents.crazy_dave.ideas import Rejected
 from agent_platform.agents.crazy_dave.sources import Post
+from agent_platform.agents.crazy_dave.jobs import load_config
 from agent_platform.agents.web import SiteError
 from agent_platform.host import crazy_dave as host
 from agent_platform.identity.registry import load
@@ -482,3 +483,17 @@ def test_one_lost_connection_does_not_end_the_run(world, monkeypatch):
     world.record = once
     dave(world).run()
     assert len(world.kinds(jobs.LIST)) == 1 and len(world.kinds("crazy_dave.local_call")) == 4
+
+
+def test_the_site_check_asks_each_source_and_names_the_ones_that_fail():
+    """B350: what the owner runs after an install, since the tests never reach the real sites."""
+    asked, said = [], []
+
+    def get(url: str) -> str:
+        asked.append(url)
+        raise SiteError("refused")
+
+    config = load_config(Path(__file__).resolve().parents[1] / "config" / "crazy-dave.yaml")
+    wanted = len(config.forums) + 1 + len(config.searches) + 1
+    assert site_check.check(get, config, datetime.now(UTC), said.append) == wanted == len(asked) == len(said)
+    assert all(line.startswith("PROBLEM  ") for line in said)
