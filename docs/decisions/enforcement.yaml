@@ -1439,6 +1439,9 @@ B305:
   tests:
     - test_oci_network.py::test_oracle_emails_changes_to_the_owner
   review: After applying, Chris confirms the subscription email, and creating then deleting an empty group sends an email. Written from Oracle's documentation and not yet run against the account.
+B306:
+  state: planned
+  review: Built as its own change, with the new read-only permissions approved first.
 B296:
   state: built
   tests:

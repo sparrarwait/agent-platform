@@ -240,6 +240,13 @@ items:
     state: Waits for seven clean days
     what: Go back over every principle and protection, and check that each one is proven and not only written down.
     needs: [telemetry]
+  - id: oracle-notices
+    epic: platform
+    decisions: [B306]
+    kind: new
+    name: Handle Oracle's maintenance without being asked
+    state: Agreed, not built
+    what: The Mac reads Oracle's notices, keeps a maintenance calendar and holds work that needs what will be down.
   - id: security-agent
     epic: security
     kind: safe
