@@ -13,12 +13,20 @@ def read(path: str):
     return yaml.safe_load((ROOT / path).read_text())
 
 
+def owned(one, kind: str) -> list[str]:
+    """What calls this domain home. A decision no page explains is listed by name, under why not (B286)."""
+    named = list(one["owns"][kind])
+    if kind == "decisions":
+        named += [b for items in one["owns"].get("left_out", {}).values() for b in items]
+    return named
+
+
 def homeless(domains, live) -> str:
     """What to edit for each thing with no home, in words. Empty when everything has one."""
     files = ", ".join(d["id"] for d in domains)
     lines = []
     for kind, things in live.items():
-        held = {x for d in domains for x in d["owns"][kind]}
+        held = {x for d in domains for x in owned(d, kind)}
         lines += [f"{x} has no home. Add it to `owns: {kind}:` in one file in config/domains/ ({files})."
                   for x in sorted(things - held)]
     return "\n".join(lines)
@@ -34,14 +42,14 @@ def test_the_domain_files_name_real_things_and_each_has_one_home():
     }
     assert [d["id"] for d in domains] == [f.stem for f in FILES]
     for kind, known in real.items():
-        named = [x for d in domains for x in d["owns"][kind]]
+        named = [x for d in domains for x in owned(d, kind)]
         assert set(named) <= known, kind
         assert len(named) == len(set(named)), f"{kind} with two homes: {sorted({x for x in named if named.count(x) > 1})}"
     replaced = set(re.findall(r"^\| (B\d+) \|.*\| Superseded", (ROOT / "DECISIONS.md").read_text(), re.MULTILINE))
     missing = homeless(domains, {**real, "decisions": real["decisions"] - replaced})
     assert not missing, missing
     for one in domains:
-        assert all(p["decision"] in one["owns"]["decisions"] for p in one["principles"])
+        assert all(p["decision"] in owned(one, "decisions") for p in one["principles"])
 
 
 def test_something_new_with_no_home_is_named_with_where_to_put_it():

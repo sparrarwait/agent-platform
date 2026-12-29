@@ -21,7 +21,13 @@ owns:
   parts: [gateway, services, websites, claude]
   agents: []
   roadmap: []
-  decisions: [B7, B47, B48, B49, B50, B51, B82, B150, B151, B163, B239, B242, B252]
+  decisions: [B7, B47, B48, B49, B50, B51, B150, B151, B163, B242]
+  left_out:  # decisions no learning page explains, under why not, each with its plain name
+    setting:
+      B82: How the gateway changes its certificates without restarting
+    detail:
+      B239: How the gateway counts what Claude costs without a database
+      B252: Where the gateway's list of allowed requests is kept
 cards:
   - id: gateway
     does:

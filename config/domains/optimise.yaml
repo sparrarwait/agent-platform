@@ -13,4 +13,9 @@ owns:
   parts: []
   agents: []
   roadmap: [quiet-hours, slowest-jobs, container-memory, serverless]
-  decisions: [B31, B85, B106, B107, B108, B120, B123, B134, B230]
+  decisions: [B31, B106, B107, B108, B120, B134, B230]
+  left_out:  # decisions no learning page explains, under why not, each with its plain name
+    detail:
+      B85: How much memory the analysis tool may use
+    unbuilt:
+      B123: A plan of which agent runs when, so that they don't collide

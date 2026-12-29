@@ -144,7 +144,7 @@ def oracle(**changes):
         "os bucket": [{"name": "platform-backups"}],
         "db autonomous-database": [{"display-name": "platform-reporting", "whitelisted-ips": ["a", "b"],
                                     "is-mtls-connection-required": True, "is-free-tier": True}],
-        "compute instance": [{"display-name": "watchman", "lifecycle-state": "RUNNING"}],
+        "compute instance": [{"display-name": None, "lifecycle-state": "RUNNING"}],  # names are held back
         "iam policy": [{"name": n, "statements": ["Allow group g to inspect x"]} for n in infra.POLICIES],
     } | changes.pop("lists", {})
     public = changes.pop("public", "NoPublicAccess")
@@ -169,13 +169,19 @@ def test_what_oracle_should_not_have_is_reported():
         "network internet-gateway": [{"display-name": "ig"}],
         "network subnet": [{"display-name": "s", "prohibit-public-ip-on-vnic": False}],
         "db autonomous-database": [{"display-name": "db", "whitelisted-ips": ["0.0.0.0/0"]}],
-        "compute instance": [{"display-name": "extra", "lifecycle-state": "RUNNING"},
-                             {"display-name": "old", "lifecycle-state": "TERMINATED"}],
+        "compute instance": [{"lifecycle-state": "RUNNING"}, {"lifecycle-state": "RUNNING"},
+                             {"lifecycle-state": "TERMINATED"}],
         "iam policy": [{"name": "handmade", "statements": ["Allow any-user to manage all-resources in tenancy"]}],
     }), "c")
     assert {"ingress-open", "gateway-ig", "subnet-s", "bucket-platform-backups", "open-db", "mtls-db", "paid-db",
-            "machine-extra", "policy-handmade", "broad", "nopolicy-mac-reads-its-secrets"} <= set(found)
-    assert "machine-old" not in found
+            "machines", "policy-handmade", "broad", "nopolicy-mac-reads-its-secrets"} <= set(found)
+    assert found["machines"].endswith("lists 2"), "the terminated one isn't counted"
+
+
+def test_rules_that_are_held_back_are_not_taken_as_clean():
+    hidden = oracle(lists={"network security-list": [{"display-name": "x", "ingress-security-rules": None}]})
+    with pytest.raises(CheckError):
+        infra.check_oracle(hidden, "c")
 
 
 def test_oracle_that_refuses_or_shows_nothing_is_not_taken_as_clean():

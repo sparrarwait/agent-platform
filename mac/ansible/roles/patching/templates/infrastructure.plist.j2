@@ -41,6 +41,9 @@
 {% endif %}
   </array>
   <!-- Once a day, after the 05:30 flaw check and before the morning digest (07:00). -->
+  <!-- It only reads, so an install doesn't wait for its next start (B320). -->
+  <key>AgentPlatformLooksOnly</key>
+  <true/>
   <key>StartCalendarInterval</key>
   <dict>
     <key>Hour</key>

@@ -56,6 +56,11 @@
        (B256). 07:30 tries again whatever failed at 05:30, before Telegram opens at 08:00. launchd never
        starts a second copy while one is running. The alert for a missed check (B258) allows for the
        longest gap here, so change both together. -->
+  <!-- It reads and reports, and changes nothing that is installed. So an install doesn't wait for its
+       next start, only for a run already going (B320). One that reads the Mac half installed keeps its
+       last answer, and the playbook starts this job again when it ends. -->
+  <key>AgentPlatformLooksOnly</key>
+  <true/>
   <key>StartCalendarInterval</key>
   <array>
     <dict>

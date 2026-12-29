@@ -4,7 +4,8 @@ Run by scripts/update-mac.sh in Chris's admin account. In order:
 
 1. Fetch main, check that its tests passed on GitHub, and list what is new since the last install.
 2. Ask for the Mac password. That is the yes, and it covers exactly the commit in the list.
-3. Wait for a gap between the jobs that mustn't be interrupted.
+3. Wait for a gap between the jobs that mustn't be interrupted. A job that says it only looks
+   holds the install up only while it is running (B320).
 4. Fill in this Mac's own settings, then kill switch on, security updates for Homebrew's software
    (B238), playbook, gateway test, `ops` check and the Mac's security check.
 5. Kill switch off again, only if it was off before and nothing else has turned it on since. Then
@@ -52,7 +53,9 @@ BREW = "/opt/homebrew/bin/brew"
 PAGES = Path("/Users/platform/data/pages/runtime")
 # What the nightly check (B235) found in Homebrew's software, with a newer version to install.
 FLAWED = "http://127.0.0.1:9090/api/v1/query?query=platform_patching_due_timestamp_seconds%7Bpart%3D%22software%22%7D"
-QUIET_MINUTES = 45  # no timed job may be due this soon
+QUIET_MINUTES = 45  # no timed job may be due this soon, unless its plist carries LOOKS_ONLY
+# In a job's plist: it only looks, so it may start in the middle of an install (B320).
+LOOKS_ONLY = "AgentPlatformLooksOnly"
 
 # The checks GitHub insists on before a merge (infra/github, B246).
 REQUIRED = frozenset({
@@ -273,7 +276,7 @@ def busy(shell: Shell, now: datetime) -> str | None:
             raise Stop(f"can't read when {path.name} runs ({type(exc).__name__})") from None
         name = path.stem.removeprefix(PREFIX)
         timetable = job.get("StartCalendarInterval")
-        if timetable and (at := due(timetable, now)):
+        if timetable and job.get(LOOKS_ONLY) is not True and (at := due(timetable, now)):
             return f"{name} runs at {at:%H:%M}"
         if timetable or job.get("StartInterval", 0) >= 3600:  # one-off work, not a service or a frequent check
             state = shell.run(["launchctl", "print", f"system/{PREFIX}{name}"], quiet=True)
