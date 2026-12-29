@@ -8,6 +8,7 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | Budget `free-tier-tripwire` ($1, actual and forecast alerts) | Any spend means something left Always Free |
 | VCN, private subnet, NAT and service gateways | Outbound only; no inbound rules, no public IPs, no internet gateway |
 | Default security list taken over | Removes OCI's default "SSH from anywhere" rule |
+| Events rule and email topic `platform-alerts` | Oracle emails the owner when users, permissions, keys, buckets or the database change, or the database is about to stop (B305). Confirm the address from the email Oracle sends |
 | Policy `mac-looks-at-settings` | The Mac may look at settings, never contents, so the daily check can compare them with this folder (B296) |
 | Vault (DEFAULT, free) and an HSM master key | Single store of record for secrets (B5) |
 | Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |

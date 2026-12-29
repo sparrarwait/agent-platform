@@ -11,7 +11,7 @@ principles:
 owns:
   parts: [monitoring, telegram, watchman]
   agents: [ops]
-  roadmap: [telemetry]
+  roadmap: [telemetry, oracle-notices]
   decisions: [
       B8, B9, B15, B17, B41, B45, B99, B100, B103, B104, B142, B143, B152, B153, B205, B250, B253, B263,
       B264, B265]
@@ -21,3 +21,4 @@ owns:
       B102: How the Mac watches Oracle in return
       B145: How the database's own use is measured
       B251: How the graphics chip and the containers are measured
+      B306: How the Mac reads Oracle's notices and holds work for planned downtime

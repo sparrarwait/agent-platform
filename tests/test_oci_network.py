@@ -209,3 +209,17 @@ def test_the_reporting_database_lets_in_only_our_own_network():
         "oci_core_nat_gateway.egress.nat_ip",
         '"${oci_core_vcn.platform.id};${var.private_subnet_cidr}"',
     ]
+
+
+def test_oracle_emails_changes_to_the_owner():
+    """B305: one rule in the tenancy's root, to one confirmed email address that is in no file."""
+    text = (OCI / "events.tf").read_text()
+    [rule] = blocks("oci_events_rule", text)
+    assert re.search(r"compartment_id\s*=\s*var\.tenancy_ocid", rule), "users and permissions live in the root"
+    assert re.search(r"is_enabled\s*=\s*true", rule)
+    [to] = blocks("oci_ons_subscription", text)
+    assert re.search(r"endpoint\s*=\s*var\.alert_email", to)
+    for event in ("createpolicy", "createuser", "UploadApiKey", "freeautonomousdatabasestopreminder",
+                  "objectstorage.updatebucket"):
+        assert event in text, event
+    assert "identitysignon" not in text, "sign-ins are a separate choice (B305)"
