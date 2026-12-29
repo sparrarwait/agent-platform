@@ -3279,7 +3279,7 @@ p_media_adv_formatting => false,
 p_lazy_loading => false, 
 p_plug_query_num_rows_type => 'SCROLL', 
 p_show_total_row_count => 'N', 
-p_plug_query_no_data_found => 'Nothing yet.' );
+p_plug_query_no_data_found => 'No figures yet. They arrive with the next nightly copy.' );
 
 l_source := 'pages/p00008-compliance.apx:56:4:region';
 wwv_flow_imp_page.create_page_plug( p_id=>wwv_imp_util.create_id(5110,wwv_flow_t_varchar2('shares'),null,wwv_flow_imp_page.current_page_id,null),p_page_id=>wwv_flow_imp_page.current_page_id,
@@ -3405,7 +3405,7 @@ p_pagination_display_position => 'BOTTOM_RIGHT',
 p_ajax_enabled => true, 
 p_lazy_loading => false, 
 p_plug_query_row_count_max => 2000, 
-p_plug_query_no_data_found => 'Nothing yet.', 
+p_plug_query_no_data_found => 'No figures yet. They arrive with the next nightly copy.', 
 p_plug_query_strip_html => false, 
 p_sort_null => 'L', 
 p_plug_query_headings_type => 'COLON_DELMITED_LIST', 

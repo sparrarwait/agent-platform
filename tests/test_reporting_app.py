@@ -61,7 +61,10 @@ def test_the_compliance_register_reaches_the_app():
         table = SQL.split(f"INSERT INTO reporting.facts_{name} (", 1)[1].split(";", 1)[0]
         assert f"$.{name}[*]" in table and all(f"'$.{key}'" in table for key in rows[0])
     page = (APP / "pages" / "p00008-compliance.apx").read_text()
-    assert "Met means a test proves it in the code" in page
+    assert "Met means a test proves it in the code" in page and "Nothing yet" not in page
+    for view in ("gaps", "checks"):  # an empty list would read as everything being met
+        body = SQL.split(f"VIEW reporting.app_compliance_{view} AS", 1)[1].split(";", 1)[0]
+        assert "'No figures yet." in body and "NOT EXISTS (SELECT 1 FROM reporting.facts_compliance_standards)" in body
 
 
 def test_every_strategy_card_is_complete_and_names_real_decisions():
