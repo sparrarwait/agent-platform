@@ -17,11 +17,9 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
-
-import yaml
 
 from agent_platform import context
+from agent_platform.agents import reading
 from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.architecture_scout import advice, people, sources
 from agent_platform.agents.architecture_scout.advice import Match, Part, Rejected
@@ -35,7 +33,6 @@ from agent_platform.agents.web import SiteError
 NAME = "architecture-scout"
 PEOPLE, WORKS, REPORT = (f"architecture_scout.{k}" for k in ("people", "works", "report"))
 CLAUDE = "claude-sonnet"
-UK = ZoneInfo("Europe/London")
 RUN_DAY, RUN_HOUR_UK = 1, 10  # the 1st, at 10:00: launchd uses the same (architecture-scout.plist.j2)
 MONTH = timedelta(days=31)
 MEMORY = timedelta(days=370)  # how long a suggestion is remembered, so it isn't made twice
@@ -63,15 +60,11 @@ class Config:
 
 def last_due(now: datetime) -> datetime:
     """The last time a report should have been written."""
-    local = now.astimezone(UK)
-    at = local.replace(day=RUN_DAY, hour=RUN_HOUR_UK, minute=0, second=0, microsecond=0)
-    return at if at <= local else (at - timedelta(days=RUN_DAY)).replace(day=RUN_DAY)
+    return reading.monthly(now, RUN_DAY, RUN_HOUR_UK)
 
 
 def load_config(path: Path) -> Config:
-    data = yaml.safe_load(path.read_text())
-    if not isinstance(data, dict) or set(data) != {"version", *Config.__dataclass_fields__} or data["version"] != 1:
-        raise ConfigError("architecture-scout.yaml has the wrong keys or version")
+    data = reading.settings(path, Config.__dataclass_fields__, "architecture-scout.yaml", ConfigError)
     for name, low, high in (("most_people", 20, 200), ("most_new_people", 1, 50), ("most_read", 5, 100)):
         if type(data[name]) is not int or not low <= data[name] <= high:
             raise ConfigError(f"{name} must be {low} to {high}")
@@ -105,7 +98,7 @@ class Scout:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     log: Callable[[str], None] = lambda line: print(line, flush=True)
     sleep: Callable[[float], None] = time.sleep
-    unanswered: int = 0
+    silence: reading.Silence = field(default_factory=lambda: reading.Silence(UNANSWERED))
     unrecorded_usd: list[float] = field(default_factory=list)
 
     def run(self) -> None:
@@ -198,7 +191,7 @@ class Scout:
         try:
             theirs, trouble = blogs.langchain(self.get, now - MONTH, now, 230)
             problems += trouble
-            found += [Item("Post", i.title, i.url, i.published.date(), sources.cut(i.text), "LangChain") for i in theirs]
+            found += [Item("Post", i.title, i.url, i.published.date(), reading.cut(i.text), "LangChain") for i in theirs]
         except SiteError as exc:
             problems.append(str(exc))
         for repo in self.config.releases:
@@ -234,18 +227,13 @@ class Scout:
             at = datetime.combine(item.published, datetime.min.time(), UTC)
             blocks = [self._platform(now), Block(f"{item.kind}: {item.title}", at, item.text or "Only the title is known.")]
             try:
-                answer = Models(NAME, self.appliance, self.limits, 0, self.prompts, record_as="local_call").ask(
-                    "local", "match", blocks, "Which part does it touch? Answer with the JSON object only.", now)
+                answer = reading.ask_local(NAME, self.appliance, self.limits, self.prompts, "match", blocks,
+                                           "Which part does it touch? Answer with the JSON object only.", now)
             except ModelRefused as exc:
-                cause = exc.__cause__
-                if isinstance(cause, ApplianceError):
-                    self.unanswered += 1
-                    # The kill switch, or no model at all. One thing the model can't take is only skipped.
-                    if cause.status == 403 or self.unanswered == UNANSWERED:
-                        raise cause from exc
+                self.silence.missed(exc)
                 refused["the model gave no usable answer"] += 1
                 continue
-            self.unanswered = 0
+            self.silence.answered()
             try:
                 if made := advice.read_match(answer, item, self.config.parts):
                     found.append(made)
