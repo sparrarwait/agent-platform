@@ -95,6 +95,20 @@ for b in platform-tfstate platform-backups; do
 done
 
 n=""
+if list=$(rows oci events rule list --compartment-id "$tenancy" --all); then
+  n=$(total 'if ."display-name" == "platform-alerts" and ."is-enabled" == true then 1 else 0 end' <<<"$list")
+fi
+if [ "$n" = "1" ]; then pass "Oracle emails changes worth knowing"
+else fail "the alert rule platform-alerts is missing or switched off"; fi
+
+n=""
+if list=$(rows oci ons subscription list --compartment-id "$comp" --all); then
+  n=$(total 'if .protocol == "EMAIL" and ."lifecycle-state" == "ACTIVE" then 1 else 0 end' <<<"$list")
+fi
+if [ "${n:-0}" -ge 1 ]; then pass "the alert email address is confirmed"
+else fail "no confirmed alert email: click the link in Oracle's confirmation email"; fi
+
+n=""
 if list=$(rows oci compute instance list --compartment-id "$comp" --lifecycle-state RUNNING --all); then
   n=$(total 'if ."display-name" == "watchman" then 1 else 0 end' <<<"$list")
 fi

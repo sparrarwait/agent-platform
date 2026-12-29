@@ -8,7 +8,7 @@ variable "tenancy_ocid" {
 }
 
 variable "alert_email" {
-  description = "Where budget alerts go. The Mac's Oracle user gets the same address with +agent-platform-mac added."
+  description = "Where budget and change alerts go (B305). The Mac's Oracle user gets the same address with +agent-platform-mac added."
   type        = string
   sensitive   = true
 

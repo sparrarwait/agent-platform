@@ -52,6 +52,8 @@ GOOD = {
     },
     "os retention-rule list": {"platform-backups": RULE_30},
     "compute instance list": [{"display-name": "watchman"}],
+    "events rule list": [{"display-name": "platform-alerts", "is-enabled": True}],
+    "ons subscription list": [{"protocol": "EMAIL", "lifecycle-state": "ACTIVE"}],
 }
 
 
@@ -85,6 +87,8 @@ def test_only_the_watchman_is_missing_after_the_first_apply(tmp_path):
         ("network internet-gateway list", [{"id": "igw"}], "internet gateways"),
         ("network subnet list", [{"prohibit-public-ip-on-vnic": False}], "public IPs"),
         ("budgets budget budget list", None, "budget"),
+        ("events rule list", [{"display-name": "platform-alerts", "is-enabled": False}], "alert rule"),
+        ("ons subscription list", [{"protocol": "EMAIL", "lifecycle-state": "PENDING"}], "confirmed alert email"),
         ("os retention-rule list", {}, "retention"),
         ("os retention-rule list",
          {"platform-backups": {"items": [{"duration": {"time-amount": 7, "time-unit": "DAYS"}}]}}, "retention"),
