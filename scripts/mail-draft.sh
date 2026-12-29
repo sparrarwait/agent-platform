@@ -8,5 +8,5 @@ set -eu
 [[ $# -eq 3 || ( $# -eq 2 && "$1" == oracle-test-notice ) ]] ||
   { echo 'usage: scripts/mail-draft.sh <type> <to> <subject> < message.txt' >&2; exit 2; }
 cd /opt/agent-platform/lib
-exec sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.mailgate draft \
+exec sudo -u platform /opt/agent-platform/venv/bin/python -E -s -m agent_platform.host.mailgate draft \
   --outbox /Users/platform/data/pages/outbox --rules /Users/platform/agents/runtime/config/mail.json "$@"

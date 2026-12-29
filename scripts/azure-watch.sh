@@ -3,5 +3,5 @@
 # It asks for your Mac password first. The secret stays on this Mac.
 set -eu
 cd /opt/agent-platform/lib
-exec sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.azure_watch setup \
+exec sudo -u platform /opt/agent-platform/venv/bin/python -E -s -m agent_platform.host.azure_watch setup \
   --file /Users/platform/data/azure/watch.json
