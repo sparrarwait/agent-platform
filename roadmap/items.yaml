@@ -290,6 +290,8 @@ items:
     name: ServiceNow view of the platform
     state: Under way
     what: The architecture and every agent, shown in ServiceNow with no financial numbers. First a preview you import by hand (B360).
+    decisions: [B360]
+    partly: true
   - id: gate-practice
     kind: gate
     name: "Gate: ready to practise"
