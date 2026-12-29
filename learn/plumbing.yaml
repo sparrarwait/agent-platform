@@ -46,6 +46,7 @@ groups:
       B257: What sets off a new scan of all the code
       B259: What moves security to the top of the roadmap by itself
       B260: Why one of the attacks on our pages is tried twice
+      B295: What the daily check of the infrastructure looks at, and where it reports
       B261: Why the ops agent lets the local model think before it answers
       B267: How a job and a model are judged good enough on the Mac
       B270: The big test that decides which local model studies your ideas
@@ -53,7 +54,7 @@ groups:
       B272: A trial of three steps on your own rough epics, keeping a record of each
       B273: Whether the Mac's model can answer questions from one domain's file
       B278: The same question test, asking about one part of the file at a time
-      B279: The broken rule check, asking about one rule at a time
+      B279: The broken rule and finding checks, asked in small pieces
       B285: The nine domains the platform's facts are being gathered into
       B274: One harness for every test, and why the Mac's model no longer judges ideas
       B275: When Claude's answers can be used as tests without you approving each one

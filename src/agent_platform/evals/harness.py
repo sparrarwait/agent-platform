@@ -90,7 +90,7 @@ class Job:
     code_adds: bool = False  # whether its results say what code did with the answer
     hidden: frozenset[str] = frozenset()  # cases the report counts and never names
     only_when_named: bool = False  # a long job, left out unless --job asks for it
-    breaks: dict[str, str] | None = None  # what each case should name, or nothing: catches are counted apart
+    apart: Callable[[Sequence[ops.Result]], str] | None = None  # counts the total hides, reported beside it
 
 
 @dataclass(frozen=True)
@@ -109,32 +109,6 @@ class Tally:
 
 
 @dataclass(frozen=True)
-class Alarms:
-    """Where most cases break nothing, the total hides whether any break is seen (B279)."""
-
-    caught: int = 0
-    breaks: int = 0
-    false: int = 0
-    clear: int = 0
-
-    def __str__(self) -> str:
-        return f"real breaks caught {self.caught} of {self.breaks}, false alarms {self.false} of {self.clear}"
-
-
-def _named(said: str) -> str:
-    try:
-        return str(json.loads(compare.clean(said))["rule"] or "")
-    except (ValueError, KeyError, TypeError):
-        return ""
-
-
-def alarms(breaks: dict[str, str], results: Sequence[ops.Result]) -> Alarms:
-    pairs = [(breaks[r.id], _named(r.answer)) for r in results]
-    return Alarms(sum(bool(want) and got == want for want, got in pairs), sum(bool(want) for want, _ in pairs),
-                  sum(not want and bool(got) for want, got in pairs), sum(not want for want, _ in pairs))
-
-
-@dataclass(frozen=True)
 class Score:
     name: str
     total: int
@@ -148,8 +122,8 @@ class Score:
     loop: Loop | None = None
     hidden: frozenset[str] = frozenset()
     held: Tally = Tally()  # the Mac's model on the hidden cases, every round
-    alarms: Alarms | None = None  # the Mac's model, every round
-    code_alarms: Alarms | None = None
+    apart: str = ""  # what the job counts beside the total: the Mac's model, every round
+    code_apart: str = ""
 
     @property
     def needed(self) -> int:
@@ -291,7 +265,7 @@ def jobs(config: Path, prompts: Path) -> list[Job]:
 
 def private_job(found: private.Found) -> Job:
     return Job(found.name, found.cases, found.run, Loop(**found.loop), found.code,
-               hidden=frozenset(c.id for c in found.cases if c.hidden), breaks=found.breaks)
+               hidden=frozenset(c.id for c in found.cases if c.hidden), apart=found.apart)
 
 
 # --- sitting it --------------------------------------------------------------------------------------
@@ -350,8 +324,8 @@ def sit(job: Job, backend: Backend, rounds: int, claude: Claude, said: Callable[
                  tuple((case, times, which) for case, (times, which) in second.items()),
                  Tally(**counts), tally(job, job.code) if job.code else None,
                  tally(job, lambda case: job.run(case, claude)), job.loop, job.hidden, Tally(**held),
-                 alarms(job.breaks, every) if job.breaks else None,
-                 alarms(job.breaks, [job.code(c) for c in job.cases]) if job.breaks and job.code else None)
+                 job.apart(every) if job.apart else "",
+                 job.apart([job.code(c) for c in job.cases]) if job.apart and job.code else "")
 
 
 def _right(t: Tally | None, total: int) -> str:
@@ -385,10 +359,10 @@ def report(model: str, scores: Sequence[Score], rounds: int) -> str:
     for s in scores:
         lines.append(f"{'PASS' if s.passes else 'not yet'}  {s.name}: {', '.join(map(str, s.harness))} of {s.total} "
                      f"(needs {s.needed} every round; model alone {', '.join(map(str, s.alone))})")
-        if s.alarms:
-            lines.append(f"    Mac's model: {s.alarms}")
-        if s.code_alarms:
-            lines.append(f"    no AI: {s.code_alarms}")
+        if s.apart:
+            lines.append(f"    Mac's model: {s.apart}")
+        if s.code_apart:
+            lines.append(f"    no AI: {s.code_apart}")
         lines += [f"    {case} wrong {times} of {rounds}: {why}" for case, times, why in s.wrong if case not in s.hidden]
         lines += [f"    {case} passed {times} of {rounds} only by the second accepted answer, {which}"
                   for case, times, which in s.second]
