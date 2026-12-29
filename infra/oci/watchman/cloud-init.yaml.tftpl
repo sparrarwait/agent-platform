@@ -99,13 +99,10 @@ runcmd:
   - DEBIAN_FRONTEND=noninteractive apt-get purge -y openssh-server telnet inetutils-telnet ftp tnftp rsync apport
   - chmod og-rwx /etc/crontab /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly /etc/cron.d
   - rm -f /etc/cron.deny /etc/at.deny
-  # The firewall loads its own kernel settings, which would turn this one back off.
-  - sed -i 's|/log_martians=0|/log_martians=1|' /etc/ufw/sysctl.conf
-  # Ubuntu's host firewall: deny all inbound except on the tailnet interface.
-  - ufw default deny incoming
-  - ufw default allow outgoing
-  - ufw allow in on tailscale0
-  - ufw --force enable
+  # The host firewall is Oracle's own, which its image loads from this file. Oracle says not to use
+  # ufw, and the image doesn't have it. It refuses everything incoming except replies, ping and SSH,
+  # so take SSH out. Tailscale adds its own rule for the tailnet. Loaded at the restart below.
+  - sed -i '/^-A INPUT .*--dport 22 -j ACCEPT$/d' /etc/iptables/rules.v4
   # Tailscale from its signed apt repository.
   - curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
   - echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu noble main" > /etc/apt/sources.list.d/tailscale.list
@@ -139,6 +136,7 @@ runcmd:
     /etc/systemd/system/watchman-check.service /etc/systemd/system/watchman-check.timer
     /etc/apt/apt.conf.d/52platform-restart /etc/sysctl.d/60-platform.conf
     /etc/modprobe.d/platform.conf /etc/security/limits.d/60-platform.conf /etc/cron.allow /etc/at.allow
+    /etc/iptables/rules.v4
     /etc/default/prometheus-node-exporter /etc/default/heartbeat
     > /etc/platform-baseline.sha256
 
