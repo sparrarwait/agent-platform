@@ -236,7 +236,7 @@ items:
     epic: security
     kind: safe
     name: Regular security sweeps that can't be skipped
-    decisions: [B256, B257, B258, B259, B260, B295, B296]
+    decisions: [B256, B257, B258, B259, B260, B295, B296, B305]
     built: true
     what: Check through the day for new flaws, rescan all the code when the scanners' rules change, say when a sweep is missed, and put security first by itself for a serious flaw with a fix.
     needs: [patching, model-trials]
@@ -255,6 +255,13 @@ items:
     state: Waits for seven clean days
     what: Go back over every principle and protection, and check that each one is proven and not only written down.
     needs: [telemetry]
+  - id: oracle-notices
+    epic: platform
+    decisions: [B306]
+    kind: new
+    name: Handle Oracle's maintenance without being asked
+    state: Agreed, not built
+    what: The Mac reads Oracle's notices, keeps a maintenance calendar and holds work that needs what will be down.
   - id: security-agent
     epic: security
     kind: safe

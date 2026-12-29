@@ -7,6 +7,7 @@ resource budget. The Mac itself is checked by src/agent_platform/host/attest.py.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import plistlib
@@ -159,6 +160,20 @@ def test_attestation_daemon_runs_root_owned_code_in_isolated_mode():
     assert not plist["WorkingDirectory"].startswith("/Users/")
     assert "UserName" not in plist  # runs as root because several checks need it
     assert plist["RunAtLoad"] is True, "attest after every boot, not only nightly (B57)"
+    assert args[0] == VARS["root_python"], "Homebrew's Python belongs to the admin account, not to root"
+    assert not args[0].startswith((VARS["homebrew_prefix"], "/Users/"))
+
+
+def test_what_root_runs_by_itself_works_on_apples_older_python():
+    """Apple's Command Line Tools ship Python 3.9, and the rest of the platform is written for 3.12."""
+    package = ANSIBLE.parents[1] / "src" / "agent_platform"
+    for name in ("__init__.py", "host/__init__.py", "host/attest.py", "host/runs.py"):
+        tree = ast.parse((package / name).read_text(), feature_version=(3, 9))
+        taken = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "datetime" for a in n.names}
+        assert "UTC" not in taken, f"{name}: datetime.UTC arrived in Python 3.11"
+        imports = [n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module]
+        ours = {m for m in imports if m.startswith("agent_platform")}
+        assert ours <= {"agent_platform.host"}, f"{name}: check {ours} on Python 3.9 and list it here"
 
 
 @pytest.mark.parametrize("password_auth, expected", [(False, "no"), (True, "yes")])
