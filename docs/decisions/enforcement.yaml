@@ -1431,6 +1431,21 @@ B285:
 B290:
   state: planned
   review: Not built yet. When it is, add tests that an install needs both a fresh Face ID check and the password, that an approval can't be used for another version or twice, and that repeated wrong passwords lock it.
+B335:
+  state: planned
+  review: Not built yet. When it is, test that a wrong password, a reused or old approval, another version, another address and another passkey are refused, and that five wrong passwords lock it.
+B336:
+  state: planned
+  review: Not built yet. When it is, test that the program does nothing but install or retry, and that nothing it runs can be changed without admin rights.
+B337:
+  state: planned
+  review: Not built yet. When it is, test that a change to a lock shows the second warning and that a change to the approval program is refused.
+B338:
+  state: planned
+  review: Not built yet. When it is, test that a phone install never updates Homebrew's software.
+B339:
+  state: planned
+  review: Not built yet. When it is, test a passing retry with the switch off and on before the first try.
 B295:
   state: built
   tests:
