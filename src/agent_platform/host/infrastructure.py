@@ -190,6 +190,8 @@ def check_oracle(oracle: Oracle | None, compartment: str) -> dict[str, str]:
     if not (lists and databases and buckets and policies):
         raise CheckError("Oracle listed nothing where the code has something")
     for item in lists:
+        if item["ingress-security-rules"] is None:  # held back from us, so it can't be called clean
+            raise CheckError("Oracle didn't show what the security lists let in")
         if item["ingress-security-rules"]:
             out[f"ingress-{plain(item['display-name'])}"] = f"{plain(item['display-name'])} now lets traffic in"
     for item in listed("network", "internet-gateway"):
@@ -212,10 +214,11 @@ def check_oracle(oracle: Oracle | None, compartment: str) -> dict[str, str]:
             out[f"mtls-{name}"] = f"the database {name} no longer asks for a certificate"
         if not item.get("is-free-tier"):
             out[f"paid-{name}"] = f"the database {name} is no longer free"
-    for item in listed("compute", "instance"):
-        name = plain(item["display-name"])
-        if item["lifecycle-state"] != "TERMINATED" and name != "watchman":
-            out[f"machine-{name}"] = f"a machine the code doesn't have, {name}, is there"
+    # Counted, not named: a sign-in that may only look at instances isn't told their names.
+    machines = sum(item.get("lifecycle-state") not in ("TERMINATING", "TERMINATED")
+                   for item in listed("compute", "instance"))
+    if machines != 1:
+        out["machines"] = f"the code has one machine, the watchman, and Oracle lists {machines}"
     names = {p["name"] for p in policies}
     for extra in sorted(names - POLICIES):
         out[f"policy-{plain(extra)}"] = f"a permission the code doesn't have, {plain(extra)}, is there"
