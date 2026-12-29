@@ -19,3 +19,58 @@ owns:
       B181: How this learning area gets on to your Mac
       B182: The topic pages here
       B183: This list
+
+# What is true about the domain, in plain words. A part is something the domain owns, or a piece of it
+# that has no entry of its own on the learning map.
+explains:
+  - id: learning-area
+    name: The learning area
+    does:
+      - Gives a map of the platform and a page for each part, always in the same order.
+      - Has topic pages for ideas that cross several parts, a page for each switched-on agent, a list of every idea with its research, and a view of the components.
+      - Is one file on your Mac that you open in Safari.
+    does_not:
+      - Show live data or go online. Health is in Grafana.
+      - Take your comments or answer questions yet. That waits for these domain files.
+      - Show business, classic, technical or AI architecture views yet. They are planned.
+    if_it_fails: A change that adds a part, a container or a decision without explaining or listing it can't be merged.
+    code: [learn, src/agent_platform/learning]
+  - id: news
+    name: news, which writes your weekly digest
+    does:
+      - On Sundays, lists one to two hours of reading, what is worth knowing, world events and two share prices.
+      - Has the Mac's model write it. Claude is asked once a week which items to choose.
+      - Uses your ratings of stories to order later ones.
+    does_not:
+      - Reach any site but its four, or send anything to your phone or email.
+      - Gather facts about companies for investing. That needs an agent of its own.
+    if_it_fails: After three failed tries it lists the newest articles and says Claude wasn't used.
+    code: [src/agent_platform/agents/news, config/news.yaml, prompts/news]
+  - id: newsletter
+    name: newsletter, which would email the other agents' output
+    does:
+      - Nothing yet. It is in the register and switched off.
+    does_not:
+      - Send any email.
+    if_it_fails: There is nothing to fail while it is off.
+    code: [config/agents.yaml]
+
+# Each decision the domain owns, as what it means today. `history` is for one that no longer says anything.
+today:
+  B167: news writes your weekly digest of what to read and know.
+  B168: The digest reads four sites only, and code takes the titles, links and dates.
+  B169: The Mac's model writes the digest, and Claude only chooses the items, within $1 a month.
+  B180: There is a learning area with a map and a page for each part, for someone who doesn't write code.
+  B181: Each install builds it and puts it on your Mac.
+  B182: Topic pages follow ideas that cross parts, and each live agent has a short page.
+  B183: Every live decision is explained, or listed with why it is left out.
+  B241: You can rate the digest's stories, and the ratings shape later digests.
+  B325: One list marks every idea as explained, touched on or not yet explained, with its research.
+  B326: A components view shows what runs on the Mac and beyond it. It is the first of several views.
+history: {}
+
+depends_on:
+  - {domain: local-model, for: "The model on the Mac writes the digest."}
+  - {domain: gateway, for: "The digest reads its sites and asks Claude through it."}
+  - {domain: roadmap-build, for: "Ratings are given in a page served beside the roadmap app."}
+  - {domain: infrastructure-data, for: "The share prices and the install that builds the pages."}

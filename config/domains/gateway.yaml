@@ -165,3 +165,64 @@ cards:
     examples:
       - {idea: "Check our code again when a scanner learns a new trick", answer: "have: it rescans when the rules change"}
     decisions: [B256]
+
+# What is true about the domain, in plain words.
+explains:
+  - id: gateway
+    name: The gateway
+    does:
+      - Is the only way out for the agents. Envoy takes each request, and Open Policy Agent says yes or no.
+      - Refuses everything while the kill switch is on, and closes open connections within seconds.
+      - Keeps a list of what it allowed for 30 days.
+    does_not:
+      - Read or judge what is said to a model, or what a website sends back.
+      - Limit people, phones or anything else in the house.
+    if_it_fails: Agents can reach nothing. A missing file, a strange answer or no answer all count as no.
+    code: [mac/appliance, mac/ansible/roles/appliance, src/agent_platform/appliance]
+  - id: services
+    name: The few things an agent may ask the Mac to do
+    does:
+      - Lets an agent write in the journal, send you a note or turn the kill switch on, as its entry allows.
+      - Takes a request only if it is signed with the agent's own certificate.
+    does_not:
+      - Turn the kill switch off. Only you can.
+    if_it_fails: An agent can't record or ask for anything until it is back.
+    code: [src/agent_platform/platformd.py, mac/ansible/roles/platformd]
+  - id: websites
+    name: The sites an agent may read
+    does:
+      - Gives each agent its own short list of sites, and refuses anything else.
+    does_not:
+      - See what passes through an encrypted connection to a site.
+    if_it_fails: The agents that read the web have nothing to read.
+    code: [config/agents.yaml]
+  - id: claude
+    name: Claude, the paid model
+    does:
+      - Answers only the agents that have a budget for it, for the judgements that budget names.
+      - Is limited to $5 a month in all, by the gateway and again by the key itself.
+    does_not:
+      - Keep its count of spend when the gateway restarts. The key's own limit still holds.
+    if_it_fails: A job that needs it falls back to what code or the Mac's model can do, or waits.
+    code: [mac/appliance/compose.yaml, src/agent_platform/agents/model.py]
+
+today:
+  B7: Three programs make the gateway, Envoy, Open Policy Agent and LiteLLM.
+  B47: One reviewed file says which sites, money and services each agent gets.
+  B48: A request that doesn't go through Envoy must be signed by the agent.
+  B49: Agents can reach only the gateway, and any doubt counts as no.
+  B50: Claude spend is capped at $5 a month across all agents.
+  B51: Calls to a broker go to that one host only.
+  B82: The gateway renews its certificates without restarting.
+  B150: Agents use a short fixed list of the Mac's own services, and only you can release the kill switch.
+  B151: The kill switch is looked at on every request.
+  B163: The gateway can hold the broker key itself. That is built and switched off.
+  B239: LiteLLM's $5 count starts again when it restarts, so the key's limit is the firm stop.
+  B242: The kill switch also closes connections already open, and none lasts over two minutes.
+  B252: What the gateway allowed is kept for 30 days, without what was said.
+history: {}
+
+depends_on:
+  - {domain: security, for: "Which agents exist, their certificates and what each may do."}
+  - {domain: monitoring, for: "The record of requests and the alerts."}
+  - {domain: infrastructure-data, for: "The Mac and its virtual machine, and the watchman that connections to sites pass through."}
