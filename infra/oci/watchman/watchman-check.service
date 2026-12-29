@@ -1,0 +1,6 @@
+[Unit]
+Description=Check that the watchman's settings are still as they were built (decision B310)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/platform/watchman_check.py

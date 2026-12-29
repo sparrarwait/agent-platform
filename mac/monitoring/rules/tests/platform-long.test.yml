@@ -418,7 +418,7 @@ tests:
           - exp_labels: {tier: urgent, decision: B236, part: watchman, program: The watchman, severity: restart, now: running, to: a restart}
             exp_annotations:
               summary: "Security update overdue: The watchman"
-              description: The watchman still needs a restart. The updates are installed but only work after it, and the watchman never restarts itself. Ask Claude to plan one.
+              description: The watchman still needs a restart. The updates are installed but only work after it, and the watchman should have restarted itself. Ask Claude why it hasn't.
 
   - name: lesser flaws are mentioned for a day when their number goes up
     interval: 5m

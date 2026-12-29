@@ -20,6 +20,8 @@ Configuration (environment):
     HEARTBEAT_SILENCE_S    default 300
     CREDENTIALS_DIRECTORY  set by systemd LoadCredential; holds "telegram" as
                            JSON {"token": "...", "chat_id": "..."}
+    STATE_DIRECTORY        set by systemd StateDirectory; keeps the highest journal
+                           position seen, so a restart doesn't forget it (B311)
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY = 4096
@@ -101,7 +104,23 @@ class Monitor:
     seq_backwards: bool = False
     alerting_down_since: float | None = None
     alerting_failing: bool = False
+    state: Path | None = None  # where max_seq is kept
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.state is not None:
+            try:
+                self.max_seq = int(self.state.read_text())
+            except (OSError, ValueError):
+                log.info("no journal position kept from before")
+
+    def _keep(self, seq: int) -> None:
+        if seq != self.max_seq and self.state is not None:
+            try:
+                self.state.write_text(str(seq))
+            except OSError as exc:  # never let this stop the monitor
+                log.error("couldn't keep the journal position: %s", type(exc).__name__)
+        self.max_seq = seq
 
     def receive(self, hb: Heartbeat, now: float) -> list[str]:
         alerts: list[str] = []
@@ -133,7 +152,7 @@ class Monitor:
                 if self.seq_backwards:
                     self.seq_backwards = False
                     alerts.append("RECOVERED: journal sequence has caught up.")
-                self.max_seq = hb.journal_seq
+                self._keep(hb.journal_seq)
 
             if hb.alerting_down:
                 if self.alerting_down_since is None:
@@ -162,15 +181,18 @@ class Monitor:
         return []
 
 
-def telegram_sender(token: str, chat_id: str) -> Callable[[str], None]:
+def telegram_sender(token: str, chat_id: str) -> Callable[..., None]:
     """Send alerts with a direct HTTPS connection to Telegram (no urllib.request, so no
     other URL schemes are reachable)."""
     if not token.replace(":", "").replace("_", "").replace("-", "").isalnum():
         raise ValueError("Telegram token has unexpected characters")
     path = f"/bot{token}/sendMessage"
 
-    def send(text: str) -> None:
-        data = urllib.parse.urlencode({"chat_id": chat_id, "text": text})
+    def send(text: str, quiet: bool = False) -> None:
+        fields = {"chat_id": chat_id, "text": text}
+        if quiet:
+            fields["disable_notification"] = "true"  # arrives without a sound
+        data = urllib.parse.urlencode(fields)
         # Explicit verified TLS context. The Semgrep audit rule below warns about
         # Python < 3.4.3 defaults; this runs on 3.12 with certificate checks on.
         conn = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
@@ -232,7 +254,7 @@ def make_handler(monitor: Monitor, notify: Callable[[str], None], clock=time.mon
     return Handler
 
 
-def load_telegram() -> Callable[[str], None]:
+def load_telegram() -> Callable[..., None]:
     creds = os.environ.get("CREDENTIALS_DIRECTORY")
     if not creds:
         raise SystemExit(
@@ -249,8 +271,10 @@ def main() -> None:
     if not bind:
         raise SystemExit("HEARTBEAT_BIND is required (the watchman's tailnet address)")
     port = int(os.environ.get("HEARTBEAT_PORT", "9101"))
+    kept = os.environ.get("STATE_DIRECTORY")
     monitor = Monitor(
-        float(os.environ.get("HEARTBEAT_SILENCE_S", "300")), time.monotonic()
+        float(os.environ.get("HEARTBEAT_SILENCE_S", "300")), time.monotonic(),
+        state=Path(kept) / "journal-seq" if kept else None,
     )
     notify = load_telegram()
 
@@ -263,7 +287,8 @@ def main() -> None:
     threading.Thread(target=watch, daemon=True).start()
     server = ThreadingHTTPServer((bind, port), make_handler(monitor, notify))
     log.info("listening on %s:%d", bind, port)
-    notify("Watchman heartbeat monitor started.")
+    # It now restarts itself for updates, at night, so this one shouldn't wake anyone.
+    notify("Watchman heartbeat monitor started.", quiet=True)
     server.serve_forever()
 
 

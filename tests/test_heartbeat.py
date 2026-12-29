@@ -238,3 +238,10 @@ def test_telegram_uses_verified_tls(monkeypatch):
     assert seen["host"] == "api.telegram.org"
     assert seen["context"].verify_mode == ssl.CERT_REQUIRED
     assert seen["context"].check_hostname is True
+
+
+def test_a_restart_does_not_forget_how_far_the_journal_had_got(tmp_path):
+    kept = tmp_path / "journal-seq"
+    Monitor(300, 0, state=kept).receive(parse(body(journal_seq=10)), 1)
+    alerts = Monitor(300, 0, state=kept).receive(parse(body(journal_seq=4)), 2)
+    assert any("went backwards" in a for a in alerts)
