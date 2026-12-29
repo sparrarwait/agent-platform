@@ -1459,3 +1459,12 @@ B320:
     - test_update.py::test_a_job_that_only_looks_holds_an_install_up_only_while_it_runs
     - test_update.py::test_only_the_two_checks_say_they_only_look
   review: At an install near a flaw check's start, the installer goes ahead without waiting for it.
+B325:
+  state: built
+  tests:
+    - test_learning.py::test_every_idea_points_at_real_pages_and_papers
+    - test_learning.py::test_every_paper_we_name_is_in_the_list
+B326:
+  state: built
+  tests:
+    - test_learning.py::test_every_container_and_background_job_is_on_the_components_view

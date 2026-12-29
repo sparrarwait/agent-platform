@@ -12,4 +12,4 @@ owns:
   parts: []
   agents: [news, newsletter]
   roadmap: [learning-concepts, learning-components, learning-views, digest-ratings]
-  decisions: [B167, B168, B169, B180, B181, B182, B183, B241]
+  decisions: [B167, B168, B169, B180, B181, B182, B183, B241, B325, B326]

@@ -209,14 +209,15 @@ items:
     epic: learning
     kind: new
     name: The full list of concepts
-    state: Agreed, after the trial and sweeps
+    built: true
     what: Every idea behind the platform, listed with what is covered today and what is missing.
     needs: [harness-ops]
   - id: learning-components
     epic: learning
     kind: new
     name: The technical components view
-    state: Agreed, first view
+    decisions: [B325, B326]
+    built: true
     what: What each piece is and what it runs on, including a section on containers.
     needs: [learning-concepts]
   - id: learning-views

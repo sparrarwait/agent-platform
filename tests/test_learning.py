@@ -93,8 +93,47 @@ def test_every_live_agent_has_a_page_that_matches_its_threat_card():
         assert str(page["card"]) == str(cards[name]["reviewed"])
 
 
+def test_every_container_and_background_job_is_on_the_components_view():
+    """learn/views/components.yaml (B326). Add the new one, or take out the one that has gone."""
+    view = DATA["views"]["components"]
+    names = [c["name"] for c in DATA["containers"]]
+    assert sorted(view["about"]) == sorted(names)
+    assert {c["stack"] for c in DATA["containers"]} == set(view["stacks"])
+    assert {lock for c in DATA["containers"] for lock in c["locks"]} <= set(view["locks"])
+    assert all(c["pinned"] for c in DATA["containers"])
+    jobs = [j["job"] for group in view["jobs"] for j in group["items"]]
+    installed = [f.name.removesuffix(".plist.j2") for f in (ROOT / "mac/ansible/roles").glob("*/templates/*.plist.j2")]
+    assert sorted(jobs) == sorted(installed)
+    check_questions_and_reading(view)
+
+
+def test_every_idea_points_at_real_pages_and_papers():
+    """learn/concepts.yaml and learn/papers.yaml (B325)."""
+    pages = IDS | set(DATA["topics"]) | set(DATA["agents"]) | set(DATA["views"])
+    ideas = [i for g in DATA["concepts"]["groups"] for i in g["ideas"]]
+    papers = [p["id"] for p in DATA["papers"]]
+    assert len({i["name"] for i in ideas}) == len(ideas) and len(set(papers)) == len(papers)
+    for idea in ideas:
+        # A misspelt key would read as "not yet explained". YAML also turns a key called `on` into `true`.
+        assert set(idea) <= {"name", "means", "pages", "brief", "papers"}, idea["name"]
+        assert set(idea.get("pages", [])) | set(idea.get("brief", [])) <= pages, idea["name"]
+        assert set(idea.get("papers", [])) <= set(papers), idea["name"]
+    used = {p for i in ideas for p in i.get("papers", [])}
+    assert set(papers) == used, f"listed and tied to no idea: {sorted(set(papers) - used)}"
+    assert all(p["url"].startswith("https://") and p["used"] for p in DATA["papers"])
+
+
+def test_every_paper_we_name_is_in_the_list():
+    """A paper that shaped a decision, a setting or some code belongs in learn/papers.yaml."""
+    files = [ROOT / "DECISIONS.md", *ROOT.glob("docs/**/*.md"), *ROOT.glob("config/**/*.yaml"), *ROOT.glob("src/**/*.py")]
+    pattern = re.compile(r"arxiv(?:\.org/(?:abs|pdf|html)/| )(\d{4}\.\d{5})", re.IGNORECASE)
+    named = {number for f in files for number in pattern.findall(f.read_text())}
+    assert named and named <= {p["id"] for p in DATA["papers"]}, sorted(named - {p["id"] for p in DATA["papers"]})
+
+
 def explained() -> set[str]:
-    pages = [*DATA["pages"].values(), *DATA["topics"].values(), *DATA["agents"].values()]
+    pages = [*DATA["pages"].values(), *DATA["topics"].values(), *DATA["agents"].values(), *DATA["views"].values(),
+             DATA["concepts"]]
     return {d["id"] for g in pages for d in g["decisions"]} | {s["decision"] for g in pages for s in g.get("steps", [])}
 
 
