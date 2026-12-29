@@ -29,7 +29,7 @@ ANSWERS = ("have", "extend", "new", "against")
 CLOSE = 0.145  # how alike the words must be to count. Chosen on the shown half of the simple ideas in B270's test
 BY_WORDS, MOST_CORRECTIONS, MOST_REASON = 2, 3, 400
 CARD_KEYS = {"id", "does", "does_not", "examples", "decisions"}
-HOME_KEYS = {"runs_through", "owns"}  # what calls this domain home; the judging above doesn't read it
+HOME_KEYS = {"runs_through", "owns", "explains", "today", "history", "depends_on"}  # the judging above reads none of them
 
 Entry = Mapping[str, Any]
 
