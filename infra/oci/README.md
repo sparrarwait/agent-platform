@@ -162,6 +162,10 @@ the old `watchman` device in the Tailscale console, generate a key as in setup s
 run `./scripts/new-secret.sh tailscale-watchman-authkey`. The key's own expiry date only
 limits how long you have to use it; the watchman stays connected after that.
 
+The new watchman restarts once at the end of its first start, to prove that everything comes back
+(B311), so give it a few minutes. It then restarts itself at 23:30 UTC whenever an update needs
+it, and checks its own settings nightly (B310).
+
 The new watchman gets a new tailnet address. Put it in the Mac's settings, then run the
 playbook, or Prometheus and Envoy keep using the old one:
 

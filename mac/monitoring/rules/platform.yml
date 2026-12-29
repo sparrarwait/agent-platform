@@ -144,6 +144,34 @@ groups:
             scraped for 10 minutes. While it is down nothing watches the Mac. Check
             `tailscale status` and the OCI console.
 
+      - alert: WatchmanSettingChanged
+        # The watchman checks its own hardening every night and after every restart (B310).
+        expr: platform_watchman_check_failed == 1
+        labels:
+          tier: urgent
+          decision: B310
+        annotations:
+          summary: "Watchman check failed: {{ $labels.check }}"
+          description: >-
+            The watchman is not as it was built. It is repaired by rebuilding it. Ask Claude
+            before you do, because what changed may be worth looking at first.
+
+      - alert: WatchmanCheckMissing
+        # No answer at all for 36 hours, while the watchman itself can still be reached.
+        expr: |
+          (up{job="watchman"} == 1 unless on() platform_watchman_check_timestamp_seconds)
+          or
+          (time() - platform_watchman_check_timestamp_seconds > 129600)
+        for: 1h
+        labels:
+          tier: digest
+          decision: B310
+        annotations:
+          summary: The watchman is not checking its settings
+          description: >-
+            No nightly check from the watchman for 36 hours. Until it has been rebuilt with
+            the check, this is expected.
+
       # --- what the platform runs on (B99, B101) --------------------------------------------
       - alert: ScrapeTargetDown
         # The Mac's own exporter, the log shipper, the appliance and the model. The last two only
@@ -530,8 +558,8 @@ groups:
             Days left {{ $value | printf "%.0f" }}. The flaws are named in /var/log/agent-platform/patching.log.
 
       - alert: SecurityFixLate
-        # macOS and Ubuntu install their own. After 7 days of waiting, that isn't working. The watchman
-        # doesn't restart itself, so a restart that has waited as long needs someone to plan it.
+        # macOS and Ubuntu install their own, and the watchman restarts itself (B311). After 7 days of
+        # waiting, that isn't working.
         expr: |
           (platform_patching_due_timestamp_seconds - time()) / 86400 < 0
           or
@@ -543,7 +571,7 @@ groups:
           summary: "Security update overdue: {{ $labels.program }}"
           description: >-
             {{ $labels.program }} still needs {{ $labels.to }}.
-            {{ if eq $labels.severity "restart" }}The updates are installed but only work after it, and the watchman never restarts itself. Ask Claude to plan one.
+            {{ if eq $labels.severity "restart" }}The updates are installed but only work after it, and the watchman should have restarted itself. Ask Claude why it hasn't.
             {{- else if eq $labels.part "macos" }}It should have installed itself. Open System Settings, General, Software Update.
             {{- else if eq $labels.part "watchman" }}It should have happened by itself. Ask Claude how to update the watchman.
             {{- else }}The 14 days are over. Ask Claude where it has got to.{{ end }}

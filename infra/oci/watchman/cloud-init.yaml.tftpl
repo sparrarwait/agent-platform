@@ -46,6 +46,42 @@ write_files:
     permissions: "0644"
     content: |
       VAULT_ID=${vault_id}
+  - path: /opt/platform/watchman_check.py
+    permissions: "0644"
+    content: |
+      ${indent(6, check_py)}
+  - path: /etc/systemd/system/watchman-check.service
+    permissions: "0644"
+    content: |
+      ${indent(6, check_unit)}
+  - path: /etc/systemd/system/watchman-check.timer
+    permissions: "0644"
+    content: |
+      ${indent(6, check_timer)}
+  - path: /etc/apt/apt.conf.d/52platform-restart
+    permissions: "0644"
+    content: |
+      ${indent(6, restart_conf)}
+  - path: /etc/sysctl.d/60-platform.conf
+    permissions: "0644"
+    content: |
+      ${indent(6, sysctl_conf)}
+  - path: /etc/modprobe.d/platform.conf
+    permissions: "0644"
+    content: |
+      ${indent(6, modules_conf)}
+  - path: /etc/security/limits.d/60-platform.conf
+    permissions: "0644"
+    content: |
+      * hard core 0
+  - path: /etc/cron.allow
+    permissions: "0640"
+    content: |
+      root
+  - path: /etc/at.allow
+    permissions: "0640"
+    content: |
+      root
   - path: /usr/local/sbin/bind-to-tailnet.sh
     permissions: "0755"
     content: |
@@ -56,6 +92,15 @@ runcmd:
   - systemctl stop squid prometheus-node-exporter
   # No SSH at all: administration is by rebuild, or Run Command (B58).
   - systemctl disable --now ssh.service ssh.socket
+  # Oracle's image may run this port mapper, which nothing here uses.
+  - systemctl disable --now rpcbind.service rpcbind.socket
+  # CIS (B312): remove what nothing here uses. SSH is already off, and Run Command doesn't need it.
+  # apport collects crash dumps.
+  - DEBIAN_FRONTEND=noninteractive apt-get purge -y openssh-server telnet inetutils-telnet ftp tnftp rsync apport
+  - chmod og-rwx /etc/crontab /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly /etc/cron.d
+  - rm -f /etc/cron.deny /etc/at.deny
+  # The firewall loads its own kernel settings, which would turn this one back off.
+  - sed -i 's|/log_martians=0|/log_martians=1|' /etc/ufw/sysctl.conf
   # Ubuntu's host firewall: deny all inbound except on the tailnet interface.
   - ufw default deny incoming
   - ufw default allow outgoing
@@ -83,3 +128,21 @@ runcmd:
   - install -d -m 0700 /etc/heartbeat
   - systemctl daemon-reload
   - /usr/local/sbin/bind-to-tailnet.sh
+  # Enabled, not started: it first runs after the restart below, when the list it reads exists.
+  - systemctl enable watchman-check.timer
+  # What the nightly check compares the files with (B310).
+  - >-
+    sha256sum /etc/squid/squid.conf /etc/squid/broker-domains.txt /etc/squid/reporting-domains.txt
+    /opt/heartbeat/heartbeat.py /etc/systemd/system/heartbeat.service
+    /etc/systemd/system/heartbeat-secrets.service /usr/local/sbin/fetch-telegram-secret.sh
+    /usr/local/sbin/bind-to-tailnet.sh /opt/platform/watchman_check.py
+    /etc/systemd/system/watchman-check.service /etc/systemd/system/watchman-check.timer
+    /etc/apt/apt.conf.d/52platform-restart /etc/sysctl.d/60-platform.conf
+    /etc/modprobe.d/platform.conf /etc/security/limits.d/60-platform.conf /etc/cron.allow /etc/at.allow
+    /etc/default/prometheus-node-exporter /etc/default/heartbeat
+    > /etc/platform-baseline.sha256
+
+# Restart once at the end of the first boot, so a restart that would leave something down shows at
+# the rebuild, with someone watching, and not some night later (B311).
+power_state:
+  mode: reboot

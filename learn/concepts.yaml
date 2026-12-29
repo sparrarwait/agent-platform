@@ -1,0 +1,130 @@
+# Every idea behind the platform, and where it is explained (decision B325).
+#
+# `pages` lists the pages that explain an idea and `brief` the pages that only touch on it. With neither,
+# the idea is on the list and not yet explained. `papers` are ids from learn/papers.yaml. A test fails
+# if a page or paper named here doesn't exist. Add an idea when the platform starts to lean on one.
+what: Every idea behind the platform, whether a page explains it yet, and the research we have used on it.
+groups:
+  - name: "Where things run"
+    what: "The machines and the layers on them."
+    ideas:
+      - {name: "The Mac and its shared memory", means: "One memory used by both the processor and the graphics chip.", pages: [why-this-setup, components]}
+      - {name: "Operating system hardening", means: "Switching off everything that isn't needed and locking the rest.", pages: [mac-locks, components]}
+      - {name: "Disk encryption", means: "Scrambling the disk so a stolen machine gives nothing away.", pages: [mac-locks]}
+      - {name: "Separate account", means: "Running the platform as a user who can't change the machine.", pages: [mac-locks]}
+      - {name: "Scheduled jobs and launchd", means: "Plain programs that macOS starts at set times.", pages: [jobs, components]}
+      - {name: "Virtual machine", means: "A pretend computer inside a real one.", pages: [components]}
+      - {name: "Cloud virtual machine", means: "A computer rented, or here borrowed free, in someone's data centre.", pages: [watchman, components]}
+      - {name: "Managed database", means: "A database that the supplier runs and patches.", pages: [reporting]}
+      - {name: "Locked object storage", means: "Files that can't be deleted for a set time, even by an administrator.", pages: [backups]}
+  - name: "Containers"
+    what: "The sealed boxes most of the platform runs in."
+    ideas:
+      - {name: "Containers", means: "One program, sealed off with its own files.", pages: [components, agents]}
+      - {name: "Images, versions and fingerprints", means: "The frozen recipe, and how to be sure of which one you got.", pages: [components]}
+      - {name: "Compose files", means: "The list of containers that start together.", pages: [components]}
+      - {name: "Container locks", means: "Read-only files, no extra powers and limits.", pages: [components]}
+      - {name: "Memory and process limits", means: "The ceiling each box is given.", pages: [components]}
+      - {name: "Container networks", means: "Who can talk to whom.", pages: [components, gateway]}
+      - {name: "Breaking out of a container", means: "What could go wrong with the wall, and the second wall behind it.", pages: [components]}
+  - name: "Networks"
+    what: "How the pieces reach each other and the outside."
+    ideas:
+      - {name: "Private network (VPN)", means: "An encrypted network that only your devices are on.", pages: [network]}
+      - {name: "Ports and this-Mac-only addresses", means: "The numbered doors programs listen at.", pages: [network, components]}
+      - {name: "Proxy", means: "Something that makes a request on another's behalf.", pages: [gateway]}
+      - {name: "Allow-list of websites", means: "Only named places can be reached.", pages: [websites, gateway]}
+      - {name: "Certificates and mutual TLS", means: "Both sides proving who they are over a sealed connection.", pages: [identity, gateway]}
+      - {name: "Fixed address for the broker", means: "One address the broker can be told to trust.", pages: [watchman, trading212]}
+  - name: "Security"
+    what: "The ideas that limit what can go wrong."
+    ideas:
+      - {name: "Zero trust", means: "Nothing is trusted for being on the inside; every request is checked.", pages: [identity]}
+      - {name: "Least privilege", means: "Each thing gets only what it needs.", pages: [services, components]}
+      - {name: "Defence in depth", means: "Several different locks, so one failing isn't enough.", pages: [services]}
+      - {name: "Fail closed", means: "When in doubt, refuse.", pages: [gateway]}
+      - {name: "Policy as code", means: "Rules written so a program applies them the same way every time.", pages: [gateway]}
+      - {name: "Kill switch", means: "One button that stops the agents.", pages: [gateway, services]}
+      - {name: "Identity for programs", means: "A short-lived pass with the program's name on it.", pages: [identity]}
+      - {name: "Security chip and root of trust", means: "A key that can be used but never copied.", pages: [identity]}
+      - {name: "Keeping secrets", means: "One master copy of each key, and as few working copies as possible.", pages: [vault]}
+      - {name: "Tamper-evident record", means: "A journal where changing the past shows.", pages: [journal]}
+      - {name: "Prompt injection", means: "Text that tries to give a model new orders.", pages: [agents, locks-hold], papers: ["2406.13352"]}
+      - {name: "Threat modelling", means: "Writing down what could go wrong before it does.", pages: [locks-hold]}
+      - {name: "Chaos testing", means: "Trying your own locks on purpose.", pages: [chaos, locks-hold]}
+      - {name: "Known flaws and patching", means: "Checking the software you use against published faults.", pages: [jobs]}
+      - {name: "Supply chain", means: "The risk that something you download has been tampered with.", brief: [components]}
+      - {name: "Code scanning and attack testing", means: "Tools that read the code and probe the pages for weaknesses.", brief: [repo]}
+      - {name: "Standards: NIST, NCSC, CIS", means: "Published lists to measure yourself against.", brief: [locks-hold, mac-locks]}
+      - {name: "IT health check and penetration testing", means: "Having the whole system attacked and assessed."}
+  - name: "AI models"
+    what: "What a model is and what shapes its answers."
+    ideas:
+      - {name: "Language model", means: "A program that predicts the next words.", pages: [local-model, claude]}
+      - {name: "Local and hosted models", means: "Running your own, or paying for someone else's.", pages: [local-model, claude], papers: ["2506.02153", "2605.18796"]}
+      - {name: "Tokens", means: "The pieces of text a model counts in.", pages: [model-sees, local-model]}
+      - {name: "Context window", means: "How much a model can read at once.", pages: [model-sees], papers: ["2404.06654"]}
+      - {name: "Context engineering", means: "Choosing what a model is told for each job.", pages: [model-sees], papers: ["anthropic-context", "2510.04618", "2603.11513", "2512.01420"]}
+      - {name: "Context rot", means: "Answers getting worse as the page fills with things that don't matter.", pages: [model-sees], papers: ["chroma-rot", "2611.07778", "2404.06654"]}
+      - {name: "Caching", means: "Not paying twice for the same opening words.", pages: [model-sees]}
+      - {name: "Quantisation", means: "Squeezing a model to use less memory.", pages: [local-model], papers: ["2505.20276"]}
+      - {name: "Model serving", means: "The program that loads a model and answers requests.", pages: [local-model, components], papers: ["2609.19169"]}
+      - {name: "Structured answers", means: "Making a model reply in a fixed shape that code can read."}
+      - {name: "How sure a model is", means: "Using the model's own odds to reject weak answers.", papers: ["2605.18796"]}
+      - {name: "Searching by meaning (embeddings and RAG)", means: "Finding the right text to give a model."}
+      - {name: "Fine-tuning (LoRA)", means: "Training a model further on your own examples.", papers: ["2612.05231"]}
+      - {name: "Distillation and other training methods", means: "Making a small model learn from a large one, or from marks.", papers: ["2506.02153"]}
+  - name: "Agents and harnesses"
+    what: "Programs that use models to do a job."
+    ideas:
+      - {name: "Agents", means: "A program with one job that asks a model when judgement is needed.", pages: [agents], papers: ["anthropic-evals"]}
+      - {name: "Levels of permission", means: "How far each agent may act without you.", pages: [agents, trading212]}
+      - {name: "Human in the loop", means: "A person approving what matters.", pages: [you]}
+      - {name: "Code first, model second", means: "Code does what has one right answer; a model does the rest.", pages: [how-good, news], papers: ["2608.11403"]}
+      - {name: "Harness", means: "The checks and steps around a model that make its answers usable.", brief: [how-good, analyst], papers: ["2612.27703", "2612.02442", "2602.11988"]}
+      - {name: "Job rules: trigger, check, tries, handover", means: "What each job states about when it starts, stops and asks you."}
+      - {name: "Trajectory", means: "The path an agent took to reach its answer.", brief: [how-good], papers: ["2505.00212", "2505.08638", "2611.23281"]}
+      - {name: "Trajectory monitoring", means: "Judging the path on real runs, not only the answer.", papers: ["2609.00038", "2605.29893", "2611.13254", "2509.23586", "2610.12375", "2606.15579", "otel-genai", "agentevals"]}
+      - {name: "Tools and command agents", means: "Letting a model pick actions from a fixed, tested list.", papers: ["2609.35692", "2607.17598"]}
+      - {name: "Agents that choose their own steps", means: "Loops where the model decides what to do next."}
+      - {name: "Memory between runs", means: "What an agent remembers, and where it is kept.", pages: [journal, model-sees], papers: ["2606.13174"]}
+  - name: "Testing AI"
+    what: "How we know whether to trust an answer."
+    ideas:
+      - {name: "Test cases (evals)", means: "Fixed questions with known good answers.", pages: [how-good, local-model], papers: ["anthropic-evals", "2311.07911", "2601.22025"]}
+      - {name: "Marking by code", means: "A program deciding pass or fail.", pages: [how-good]}
+      - {name: "Marking by a stronger model, sampled by you", means: "Claude marks written answers and you check some."}
+      - {name: "How big a test needs to be", means: "A small test can't tell two close models apart.", papers: ["2411.00640"]}
+      - {name: "Comparing models", means: "Choosing a model by its results, speed and size.", pages: [model-scout], brief: [how-good], papers: ["2612.05231", "2610.26020"]}
+      - {name: "Test every change", means: "Stopping a change that makes things worse.", pages: [how-good, change-reaches-mac]}
+  - name: "Running it"
+    what: "Keeping the platform healthy and changeable."
+    ideas:
+      - {name: "Measurements, logs and dashboards", means: "Numbers and text that say what is happening.", pages: [monitoring]}
+      - {name: "Tracing", means: "Following one request through every part.", brief: [monitoring]}
+      - {name: "Alerts and alert fatigue", means: "Telling a person only when it matters.", pages: [monitoring, telegram]}
+      - {name: "Watching from outside", means: "A second place that notices silence.", pages: [watchman]}
+      - {name: "Backups and restore drills", means: "Copies, and proof that they work.", pages: [backups]}
+      - {name: "Infrastructure as code", means: "Describing machines in files instead of setting them up by hand.", pages: [repo, change-reaches-mac]}
+      - {name: "Version control, tests and merging", means: "How a change is proposed, checked and kept.", pages: [repo, change-reaches-mac], papers: ["2606.09090", "2611.29916"]}
+      - {name: "Decision log", means: "Writing down what was chosen and why.", pages: [repo, you]}
+      - {name: "Capacity and scheduling", means: "Fitting the work into the machines and the hours.", pages: [why-this-setup]}
+      - {name: "Cost limits", means: "A hard ceiling on what can be spent.", pages: [claude, gateway]}
+      - {name: "Enterprise architecture and the CMDB", means: "Describing the platform the way a large organisation would."}
+  - name: "Investing"
+    what: "The ideas behind the trading side."
+    ideas:
+      - {name: "Testing a rule on past prices", means: "A backtest, and why it flatters.", pages: [idea-to-trade, reporting]}
+      - {name: "Skill or luck", means: "Asking whether a result could be chance.", pages: [idea-to-trade]}
+      - {name: "Paper and practice trading", means: "Trading with pretend money first.", pages: [idea-to-trade, trading212]}
+      - {name: "Checking against the broker", means: "Stopping if their record and ours differ.", pages: [trading212, execution]}
+      - {name: "Stops and position size", means: "Limiting what one mistake can cost.", pages: [idea-to-trade]}
+      - {name: "A model that remembers the past", means: "Why a model can't be tested fairly on history it has read.", pages: [idea-to-trade], papers: ["2512.23847"]}
+      - {name: "Market calendars", means: "Working only when markets do."}
+
+decisions:
+  - id: B325
+    question: How do you know the learning area covers everything?
+    chose: One list of every idea, showing which are explained and which aren't, with the research behind them.
+    gave_up: A tidy page that only shows what is finished.
+    otherwise: Pages would be written for whatever was built last, and a missing idea would go unnoticed.

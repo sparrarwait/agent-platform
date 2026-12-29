@@ -20,11 +20,11 @@ from agent_platform import pages
 from agent_platform.appliance import render
 from agent_platform.identity.registry import load
 from agent_platform.pages import server, signin
+from agent_platform.pages.grouping import grouped
 from agent_platform.pages.roadmap import MOST_NOTE, Refused, Roadmap, Stale, catalogue
 
 ROOT = Path(__file__).resolve().parent.parent
-ROADMAP = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
-ITEMS, EPICS = ROADMAP["items"], ROADMAP["epics"]
+ITEMS, EPICS = grouped(ROOT)
 COMPOSE = yaml.safe_load((ROOT / "mac/pages/compose.yaml").read_text())
 APPLIANCE = yaml.safe_load((ROOT / "mac/appliance/compose.yaml").read_text())
 SERVICE = COMPOSE["services"]["pages"]

@@ -618,6 +618,13 @@ scripts:
   does: Shows past model results.
   risk: none
   undo: nothing to undo
+- id: roadmap-grouping
+  command: python -m agent_platform.pages.grouping items|epics
+  file: src/agent_platform/pages/grouping.py
+  group: Tests and builders (from a copy of the code)
+  does: Prints the roadmap's items or domains for the app to read.
+  risk: none
+  undo: nothing to undo
 - id: home-build
   command: python -m agent_platform.home.build --out <file>
   file: src/agent_platform/home/build.py
@@ -737,3 +744,10 @@ scripts:
   does: Prints totals for how good a shortlist made by code is.
   risk: none
   undo: nothing to undo
+- id: watchman-check
+  command: python3 /opt/platform/watchman_check.py
+  file: src/agent_platform/host/watchman_check.py
+  group: Watchman, on a timer
+  does: Checks that the watchman's settings are as built, and writes the answers for the Mac to collect.
+  risk: low
+  undo: nothing to undo beyond the next run
