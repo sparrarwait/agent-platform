@@ -14,6 +14,7 @@ import yaml
 from test_ops_agent import FakeAppliance
 
 from agent_platform import context
+from agent_platform.agents import one_run
 from agent_platform.agents.appliance import ApplianceError
 from agent_platform.agents.model_scout import __main__ as entry
 from agent_platform.agents.model_scout import jobs, sources
@@ -136,7 +137,7 @@ def test_a_mistake_in_the_config_is_refused(tmp_path, change):
 
 
 def test_the_container_stops_when_the_agent_is_switched_off(monkeypatch, capsys):
-    monkeypatch.setattr(entry.registry, "load", lambda _: replace(load(), agents={"model-scout": replace(ME, live=False)}))
+    monkeypatch.setattr(one_run.registry, "load", lambda _: replace(load(), agents={"model-scout": replace(ME, live=False)}))
     assert entry.main([]) == 1 and "switched off" in capsys.readouterr().err
 
 
@@ -282,7 +283,7 @@ def test_the_mac_starts_it_once_a_month_and_believes_only_the_journal(tmp_path, 
 
 
 def test_the_mac_starts_nothing_while_it_is_switched_off(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(host.registry, "load", lambda _: replace(load(), agents={"model-scout": replace(ME, live=False)}))
+    monkeypatch.setattr(host.one_run.registry, "load", lambda _: replace(load(), agents={"model-scout": replace(ME, live=False)}))
     monkeypatch.setattr(host, "start_container", lambda *_: pytest.fail("it started"))
     args = [x for n in ("registry", "journal", "killswitch", "agents-dir") for x in (f"--{n}", str(tmp_path / n))]
     assert host.main(args) == 0 and "switched off" in capsys.readouterr().out
