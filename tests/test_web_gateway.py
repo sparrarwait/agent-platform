@@ -175,6 +175,20 @@ def test_the_gateway_fetches_listed_pages_and_nothing_else(gateway):
     decisions = [json.loads(line) for line in (log.stdout + log.stderr).splitlines() if '"decision_id"' in line]
     assert sum(d.get("result") is False for d in decisions) >= 9
 
+    # A body is refused however it is framed, including one whose length is not announced.
+    for body in ([b"data"], []):
+        conn = appliance._Connection(render.WEB_PORT, gateway.identity("crazy-dave").tls(), 30)
+        try:
+            conn.request("GET", "/", body=iter(body), headers={"Host": SITE, "Transfer-Encoding": "chunked"},
+                         encode_chunked=True)
+            assert conn.getresponse().status == 403, body
+        finally:
+            conn.close()
+
+    # A header the gateway lets through carries nothing of the agent's: its value is replaced.
+    status, body, _ = fetch(gateway, headers={"Accept-Encoding": "anything-at-all"})
+    assert (status, json.loads(body)["headers"]["accept-encoding"]) == (200, "identity")
+
     # A certificate for another name is not accepted, though the authority is trusted.
     status, _, mark = fetch(gateway, host=WRONG)
     assert (status, mark) == (503, "refused")

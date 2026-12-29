@@ -630,7 +630,15 @@ def web_listener(hosts: list[str], registry: Registry) -> dict[str, Any]:
     }
     router = _router()
     router["typed_config"]["suppress_envoy_headers"] = True
-    hcm = _hcm("web", [], [_ext_authz(read_body=False), per_agent, router], query=True)
+    # A page is asked for with no body. A body of unannounced length arrives after OPA has been
+    # asked, so it is turned away here.
+    no_body = {"name": "envoy.filters.http.lua", "typed_config": {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua",
+        "default_source_code": {"inline_string": (
+            "function envoy_on_request(h)\n"
+            "  if h:body() then h:respond({[':status'] = '403'}, '') end\n"
+            "end\n")}}}
+    hcm = _hcm("web", [], [_ext_authz(read_body=False), no_body, per_agent, router], query=True)
     config = hcm["typed_config"]
     # Without a route, Envoy answers before it asks OPA, and a refusal would go unlogged and uncounted.
     nowhere = {"match": {"prefix": "/"}, "direct_response": {"status": 403}}
@@ -640,6 +648,8 @@ def web_listener(hosts: list[str], registry: Registry) -> dict[str, Any]:
             "match": {"prefix": "/", "headers": [{"name": ":method", "string_match": {"exact": "GET"}}]},
             "route": {"cluster": web_cluster_name(h), "timeout": "30s"},
             "request_headers_to_add": [{"header": {"key": "user-agent", "value": WEB_USER_AGENT},
+                                        "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"},
+                                       {"header": {"key": "accept-encoding", "value": "identity"},
                                         "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}],
             "request_headers_to_remove": ["x-forwarded-proto", "x-request-id"],
         }, nowhere],
