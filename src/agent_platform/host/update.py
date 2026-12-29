@@ -249,8 +249,6 @@ def upgrade_homebrew(shell: Shell, say: Callable[[str], None], fixes: dict[str, 
     # No update of Homebrew's own lists now, or a version could be newer than the one Chris saw.
     must(shell, say, f"security updates: {', '.join(sorted(names))}",
          ["/usr/bin/env", "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", BREW, "upgrade", "--formula", *fixes])
-    if "tailscale" in names:
-        must(shell, say, "Tailscale restarted", ["sudo", "launchctl", "kickstart", "-k", "system/homebrew.mxcl.tailscale"])
 
 
 # --- 3. A quiet moment ----------------------------------------------------------------------
