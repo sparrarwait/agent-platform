@@ -21,10 +21,14 @@ ROOT = Path(__file__).resolve().parent.parent
 NOW = datetime(2027, 1, 5, 9, 30, tzinfo=UTC)
 
 
+@pytest.fixture(autouse=True)
+def places(tmp_path, monkeypatch):
+    monkeypatch.setattr(maintenance, "CALENDAR", tmp_path / "maintenance.json")
+
+
 def calendar(tmp_path, *windows) -> Path:
-    path = tmp_path / "maintenance.json"
-    notices.write_calendar(path, list(windows), NOW)
-    return path
+    notices.write_calendar(list(windows), NOW)
+    return maintenance.CALENDAR
 
 
 def oracle(**answers):
@@ -61,8 +65,8 @@ def test_an_unreadable_calendar_holds_trading(tmp_path, text):
 
 
 def test_the_database_check_waits_in_a_window(tmp_path, capsys):
-    path = calendar(tmp_path, maintenance.window(datetime.now(UTC), None, "watchman", "owner", "rebuild"))
-    args = ["--settings", str(tmp_path / "none"), "--textfile-dir", str(tmp_path), "--calendar", str(path)]
+    calendar(tmp_path, maintenance.window(datetime.now(UTC), None, "watchman", "owner", "rebuild"))
+    args = ["--settings", str(tmp_path / "none"), "--textfile-dir", str(tmp_path), "--calendar"]
     assert check.main(args, asker=lambda *a: pytest.fail("asked the database in a window")) == 0
     assert "HELD" in capsys.readouterr().out
 
@@ -96,14 +100,14 @@ def test_a_source_that_fails_keeps_its_windows():
     assert old["found"]["changes"] == []
 
 
-def test_a_run_writes_the_calendar_even_with_nothing_set_up(tmp_path):
+def test_a_run_writes_the_calendar_even_with_nothing_set_up(tmp_path, monkeypatch):
     manual = tmp_path / "maintenance.yaml"
     manual.write_text("windows:\n  - {start: '2099-01-05T09:00:00Z', end: '2099-01-05T11:00:00Z',"
                       " affects: watchman, why: Rebuild}\n")
-    args = ["--manual", str(manual), "--calendar", str(tmp_path / "cal.json"),
-            "--journal", str(tmp_path / "j.db"), "--textfile-dir", str(tmp_path)]
+    monkeypatch.setattr(notices, "MANUAL", manual)
+    args = ["--journal", str(tmp_path / "j.db"), "--textfile-dir", str(tmp_path)]
     assert notices.main(args) == 1  # Oracle's four sources say why they weren't read
-    assert [w["source"] for w in maintenance.load(tmp_path / "cal.json")] == ["owner"]
+    assert [w["source"] for w in maintenance.load(maintenance.CALENDAR)] == ["owner"]
     with Journal(tmp_path / "j.db") as journal:
         [event] = journal.events(kind=notices.KIND)
     assert set(event.payload["unchecked"]) == set(notices.SOURCES)
@@ -124,12 +128,12 @@ def test_the_new_permissions_only_read():
 
 
 def test_the_manual_file_in_the_repo_reads():
-    assert notices.by_hand(ROOT / "config/maintenance.yaml") == []
+    assert notices.MANUAL == ROOT / "config/maintenance.yaml" and notices.by_hand() == []
 
 
 @pytest.mark.parametrize("plist", [
     "agents/templates/investment-check.plist.j2", "agents/templates/practice-orders.plist.j2",
-    "reporting/templates/reporting-check.plist.j2", "reporting/templates/paper.plist.j2",
-    "patching/templates/notices.plist.j2"])
-def test_every_job_that_waits_is_told_where_the_calendar_is(plist):
-    assert "{{ maintenance_calendar }}" in (ROOT / "mac/ansible/roles" / plist).read_text()
+    "reporting/templates/reporting-check.plist.j2", "reporting/templates/paper.plist.j2"])
+def test_every_job_that_waits_is_told_to(plist):
+    text = (ROOT / "mac/ansible/roles" / plist).read_text()
+    assert "<string>--calendar</string>" in text

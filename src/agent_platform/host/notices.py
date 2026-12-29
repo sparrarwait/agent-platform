@@ -8,7 +8,7 @@ they start. What the owner should see goes to the daily digest, never to Telegra
 A source that can't be read keeps its last answer, so a window already known still holds.
 
     python -m agent_platform.host.notices --oci ... --oci-config ... --compartment ... --tenancy ...
-        --manual ... --calendar ... --journal ... --textfile-dir ...
+        --journal ... --textfile-dir ...
 """
 
 from __future__ import annotations
@@ -32,6 +32,8 @@ from agent_platform.host.patching import CheckError, attempt
 from agent_platform.journal import Journal
 
 ACTOR = "spiffe://platform/system/notices"
+# The installer puts it beside the code, as it is in the repository.
+MANUAL = Path(__file__).resolve().parents[3] / "config" / "maintenance.yaml"
 KIND = "maintenance.notices"
 FILE = "notices.prom"
 SOURCES = ("machine", "database", "announcements", "changes")
@@ -105,10 +107,10 @@ def changes(oracle: Oracle, compartments: tuple[str, ...], since: datetime, now:
     return [f"{n} x {what}" if n > 1 else what for what, n in found.most_common()]
 
 
-def by_hand(path: Path) -> list[dict[str, str]]:
+def by_hand() -> list[dict[str, str]]:
     """Windows the owner added to config/maintenance.yaml."""
     out = []
-    for one in (yaml.safe_load(path.read_text()) or {}).get("windows") or []:
+    for one in (yaml.safe_load(MANUAL.read_text()) or {}).get("windows") or []:
         start, end = when(one["start"]), when(one["end"])
         if not start or not end:
             raise ValueError("a window by hand needs a start and an end")
@@ -138,11 +140,12 @@ def calendar(entry: dict[str, Any], manual: list[dict[str, str]], now: datetime)
     return sorted((w for w in every if datetime.fromisoformat(w["end"]) > now), key=lambda w: w["start"])
 
 
-def write_calendar(path: Path, windows: list[dict[str, str]], now: datetime) -> None:
+def write_calendar(windows: list[dict[str, str]], now: datetime) -> None:
     """Whole or not at all, because a job may be reading it."""
+    path = maintenance.CALENDAR
     spare = path.with_suffix(".new")
     spare.write_text(json.dumps({"written": now.isoformat(timespec="seconds"), "windows": windows}, indent=1))
-    spare.chmod(0o644)
+    spare.chmod(0o600)  # every job that reads it runs as the same account
     os.replace(spare, path)
 
 
@@ -166,7 +169,7 @@ def gauges(entry: dict[str, Any], windows: list[dict[str, str]]) -> list[textfil
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.host.notices", description=__doc__.splitlines()[0])
-    for name in ("manual", "calendar", "journal", "textfile-dir"):
+    for name in ("journal", "textfile-dir"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--oci", default="")
     parser.add_argument("--oci-config", default="")
@@ -194,11 +197,11 @@ def main(argv: list[str] | None = None) -> int:
         entry = summarise({s: attempt(s, lambda s=s: ask(s)) for s in SOURCES}, before, now)
         journal.append(ACTOR, KIND, entry)
     try:
-        manual = by_hand(args.manual)
+        manual = by_hand()
     except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as exc:
         manual, entry["unchecked"]["by hand"] = [], f"config/maintenance.yaml can't be read ({type(exc).__name__})"
     windows = calendar(entry, manual, now)
-    write_calendar(args.calendar, windows, now)
+    write_calendar(windows, now)
     textfile.write(args.textfile_dir, FILE, gauges(entry, windows))
     for source in SOURCES:
         print(f"FAIL  {source}: {entry['unchecked'][source]}" if source in entry["unchecked"] else f"ok    {source}")

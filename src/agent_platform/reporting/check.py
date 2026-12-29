@@ -125,11 +125,11 @@ def main(argv: list[str] | None = None, runner: fetch.Runner = fetch.run_command
     parser = argparse.ArgumentParser(prog="agent_platform.reporting.check", description=__doc__.splitlines()[0])
     parser.add_argument("--settings", type=Path, required=True)
     parser.add_argument("--textfile-dir", type=Path, required=True)
-    parser.add_argument("--calendar", type=Path, help="the maintenance calendar (B306)")
+    parser.add_argument("--calendar", action="store_true", help="wait while the maintenance calendar says so (B306)")
     args = parser.parse_args(argv)
 
     now = datetime.now(UTC)
-    if why := maintenance.held(args.calendar, ("watchman", "database"), now):
+    if why := maintenance.held(maintenance.CALENDAR if args.calendar else None, ("watchman", "database"), now):
         print(f"{now.isoformat(timespec='seconds')} HELD  {why}")
         return 0
     problems = []

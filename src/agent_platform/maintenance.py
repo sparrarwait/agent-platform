@@ -11,6 +11,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 PARTS = ("watchman", "database")
+# Fixed places, not options, so nothing on a command line chooses what is read or written. Every job
+# runs with the platform account's HOME.
+CALENDAR = Path.home() / "data" / "maintenance.json"
 LONGEST = timedelta(hours=24)  # a wrong date from anywhere can't hold work for longer than this
 
 

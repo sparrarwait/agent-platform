@@ -61,8 +61,8 @@
     src: "{{ playbook_dir }}/../../config/maintenance.yaml"
     dest: "{{ deploy_root }}/config/maintenance.yaml"
     owner: root
-    group: wheel
-    mode: "0644"
+    group: "{{ platform_group }}"
+    mode: "0640"
   become: true
 
 # Every hour: what Oracle plans and what changed there, and the maintenance calendar (B306).

@@ -196,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--shares", type=Path, help="with --orders: our tickers")
     parser.add_argument("--names", type=Path, help="with --orders: the reviewed list of Trading 212's names")
     parser.add_argument("--found", type=Path, help="with --orders: where to leave that list when there is none")
-    parser.add_argument("--calendar", type=Path, help="the maintenance calendar (B306)")
+    parser.add_argument("--calendar", action="store_true", help="wait while the maintenance calendar says so (B306)")
     args = parser.parse_args(argv)
     if args.orders and not (args.shares and args.names and args.found):
         parser.error("--orders needs --shares, --names and --found")
@@ -205,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     lock = args.journal.with_name("execution.lock")
     # Trading 212 is only reached through the watchman. Nothing is queued for later: the price an
     # order was decided on would be old (B306).
-    waiting = maintenance.held(args.calendar, ("watchman",), datetime.now(UTC), strict=True)
+    waiting = maintenance.held(maintenance.CALENDAR if args.calendar else None, ("watchman",), datetime.now(UTC), strict=True)
     if args.orders and not listed.broker_gateway.orders_on:
         code, line = 0, ""
         # The gateway doesn't pass this list on, so it can only be made while the agent has the key (B163).
