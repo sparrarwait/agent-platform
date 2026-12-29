@@ -63,7 +63,8 @@ def file_parts(root: Path, name: str) -> dict[str, str]:
     for entry in held["explains"]:
         who, key = entry["name"], entry["id"]
         made[f"does-{key}"] = f"{who}. It does: {' '.join(entry['does'])}"
-        made[f"not-{key}"] = f"{who}. It does not: {' '.join(entry['does_not'])}"
+        # Each line says "not" itself: under one heading the model copied a line and left the "not" behind.
+        made[f"not-{key}"] = f"{who}. {' '.join(f'It does not {line[0].lower()}{line[1:]}' for line in entry['does_not'])}"
         made[f"fails-{key}"] = f"{who}. If it fails: {' '.join(entry['if_it_fails'].split())}"
         made[f"code-{key}"] = f"{who}. Its code is in: {', '.join(entry['code'])}"
     made |= {f"decision-{b}": says for b, says in held["today"].items()}
