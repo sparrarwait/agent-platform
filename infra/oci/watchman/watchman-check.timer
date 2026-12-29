@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the watchman's settings nightly, and after every restart (decision B310)
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*-*-* 02:40:00 UTC
+
+[Install]
+WantedBy=timers.target

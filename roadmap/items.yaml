@@ -200,6 +200,13 @@ items:
     built: true
     what: Check through the day for new flaws, rescan all the code when the scanners' rules change, say when a sweep is missed, and put security first by itself for a serious flaw with a fix.
     needs: [patching, model-trials]
+  - id: watchman-care
+    kind: safe
+    name: The watchman checks its locks and restarts itself
+    decisions: [B310, B311, B312]
+    built: true
+    what: The one machine in Oracle checks its own hardening nightly and restarts itself when an update needs it.
+    needs: [patching]
   - id: full-review
     kind: safe
     name: The full review

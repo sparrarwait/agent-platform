@@ -1471,3 +1471,21 @@ B287:
     - test_epics.py::test_what_chris_keeps_on_the_mac_carries_over_from_epics_to_domains
     - test_epics.py::test_what_the_playbook_runs_prints_the_part_it_is_asked_for
   review: After the first install, open the app and check your own order, groups and notes are still there.
+B310:
+  state: built
+  tests:
+    - test_watchman_check.py::test_a_watchman_as_built_passes
+    - test_watchman_check.py::test_each_kind_of_drift_is_named
+    - test_oci_watchman.py::test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built
+  review: After the rebuild and an install, the Mac's Prometheus shows seven watchman checks, all passing. Written from documentation and not yet run on the watchman.
+B311:
+  state: built
+  tests:
+    - test_oci_watchman.py::test_it_restarts_itself_when_no_daily_job_on_the_mac_is_running
+    - test_heartbeat.py::test_a_restart_does_not_forget_how_far_the_journal_had_got
+  review: At the rebuild the watchman restarts once and comes back with its proxies and heartbeat running.
+B312:
+  state: built
+  tests:
+    - test_oci_watchman.py::test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built
+  review: After the rebuild, Run Command still answers, and the health check's CIS score of the watchman is read again. Scored so far only on a copy, not on Oracle's image.
