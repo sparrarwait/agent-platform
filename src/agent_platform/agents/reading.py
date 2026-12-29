@@ -70,7 +70,10 @@ def stop_if_refused(exc: ModelRefused) -> None:
 
 def unfence(answer: str) -> str:
     """The answer without the code fence a model may put around JSON."""
-    return re.sub(r"^```(?:json)?\s*|\s*```$", "", answer.strip())
+    answer = answer.strip()
+    if answer.startswith("```"):
+        answer = answer.removeprefix("```").removeprefix("json").lstrip()
+    return answer.removesuffix("```").rstrip()
 
 
 def numbers(text: str) -> set[str]:
