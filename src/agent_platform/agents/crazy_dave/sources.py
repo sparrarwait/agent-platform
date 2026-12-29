@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from agent_platform.agents.reading import cut
 from agent_platform.agents.web import SiteError, host_ok, one_line, plain_text, when, xml
 
 FORUM = "https://www.elitetrader.com/et/forums/{forum}/index.rss"
@@ -20,7 +21,6 @@ BLOGS = "https://feeds.feedburner.com/Quantocracy"  # where quantocracy.com/feed
 HACKER_NEWS = "https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=50&query={words}&numericFilters=created_at_i%3E{since}"
 ARXIV = ("https://export.arxiv.org/api/query?search_query=%28{subjects}%29+AND+submittedDate:%5B{since}+TO+{now}%5D"
          "&sortBy=submittedDate&sortOrder=descending&max_results=100")
-MOST_TEXT = 4_000  # characters: well inside what one block may hold (B116)
 
 _CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
 _ATOM = "{http://www.w3.org/2005/Atom}"
@@ -39,13 +39,6 @@ class Post:
     text: str
 
 
-def _cut(text: str) -> str:
-    if len(text) <= MOST_TEXT:
-        return text
-    kept = text[:MOST_TEXT].rsplit(None, 1)[0]
-    return f"{kept}\n[{len(text) - len(kept)} more characters left out]"
-
-
 def forum(get: Callable[[str], str], name: str, since: datetime, now: datetime) -> list[Post]:
     """The threads with something new this week: the title and the start of the first post."""
     entries = list(xml(get(FORUM.format(forum=name)), f"Elite Trader {name}").iter("item"))
@@ -56,7 +49,7 @@ def forum(get: Callable[[str], str], name: str, since: datetime, now: datetime) 
         at, url, title = when(entry.findtext("pubDate")), one_line(entry.findtext("link")), one_line(entry.findtext("title"), 200)
         if (at and since <= at <= now and title and host_ok(url, "www.elitetrader.com")
                 and _THREAD.match(urllib.parse.urlsplit(url).path)):
-            posts.append(Post("Elite Trader", title, url, at, _cut(plain_text(entry.findtext(_CONTENT) or ""))))
+            posts.append(Post("Elite Trader", title, url, at, cut(plain_text(entry.findtext(_CONTENT) or ""))))
     return posts
 
 
@@ -71,7 +64,7 @@ def blogs(get: Callable[[str], str], since: datetime, now: datetime) -> list[Pos
             url = plain_text(link[1]) if link else ""
             name = one_line(plain_text(title), 200)
             if at and since <= at <= now and name and host_ok(url, urllib.parse.urlsplit(url).netloc):
-                posts.append(Post("Quantocracy", name, url, at, _cut(plain_text(rest))))
+                posts.append(Post("Quantocracy", name, url, at, cut(plain_text(rest))))
     if not found:
         raise SiteError("Quantocracy: no blog posts found, so its layout may have changed")
     return posts
@@ -87,7 +80,7 @@ def hacker_news(get: Callable[[str], str], words: str, since: datetime, now: dat
             at = datetime.fromtimestamp(int(hit["created_at_i"]), UTC)
             if number.isdigit() and title and since <= at <= now:
                 posts.append(Post("Hacker News", title, f"https://news.ycombinator.com/item?id={number}", at,
-                                  _cut(plain_text(hit.get("story_text") or ""))))
+                                  cut(plain_text(hit.get("story_text") or ""))))
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError) as exc:
         raise SiteError("Hacker News: a strange answer") from exc
     return posts
@@ -103,5 +96,5 @@ def papers(get: Callable[[str], str], subjects: Sequence[str], since: datetime, 
         title, text = one_line(entry.findtext(f"{_ATOM}title"), 200), one_line(entry.findtext(f"{_ATOM}summary"))
         at = when(entry.findtext(f"{_ATOM}published"))
         if number and title and text and at and since <= at <= now:
-            posts.append(Post("arXiv", title, f"https://arxiv.org/abs/{number[1]}", at, _cut(text)))
+            posts.append(Post("arXiv", title, f"https://arxiv.org/abs/{number[1]}", at, cut(text)))
     return posts

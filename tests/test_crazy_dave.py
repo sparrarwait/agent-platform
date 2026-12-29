@@ -15,6 +15,7 @@ import yaml
 from test_ops_agent import FakeAppliance
 
 from agent_platform import context, platformd
+from agent_platform.agents import one_run, reading
 from agent_platform.agents.appliance import WAITS, ApplianceError, record_patiently
 from agent_platform.agents.crazy_dave import __main__ as entry
 from agent_platform.agents.crazy_dave import ideas, jobs, sources
@@ -143,8 +144,8 @@ def test_config_mistakes_are_refused(tmp_path, change):
 
 
 def test_it_does_nothing_while_it_is_switched_off(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(entry.registry, "load", lambda _: replace(load(), agents={"crazy-dave": replace(DAVE, live=False)}))
-    monkeypatch.setattr(entry, "Appliance", lambda _: pytest.fail("it started"))
+    monkeypatch.setattr(one_run.registry, "load", lambda _: replace(load(), agents={"crazy-dave": replace(DAVE, live=False)}))
+    monkeypatch.setattr(one_run, "Appliance", lambda _: pytest.fail("it started"))
     assert entry.main(["--config", str(tmp_path)]) == 1
     assert "switched off" in capsys.readouterr().err
 
@@ -192,7 +193,7 @@ def test_a_page_that_makes_no_sense_is_the_sites_trouble(page):
 
 def test_a_long_post_is_cut_and_says_so():
     [post] = sources.forum(lambda _: feed(thread("long.1", body="word " * 5000)), "stocks.51", SINCE, NOW)
-    assert len(post.text) < sources.MOST_TEXT + 50 and "more characters left out]" in post.text
+    assert len(post.text) < reading.MOST_TEXT + 50 and "more characters left out]" in post.text
 
 
 # --- what counts as an idea (B202) --------------------------------------------------------------------------------
@@ -409,7 +410,7 @@ def test_the_mac_starts_it_once_a_week_and_believes_only_the_journal(tmp_path):
 
 
 def test_the_mac_starts_nothing_while_it_is_switched_off(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(host.registry, "load", lambda _: replace(load(), agents={"crazy-dave": replace(DAVE, live=False)}))
+    monkeypatch.setattr(host.one_run.registry, "load", lambda _: replace(load(), agents={"crazy-dave": replace(DAVE, live=False)}))
     monkeypatch.setattr(host, "start_container", lambda *_: pytest.fail("it started"))
     args = [x for n in ("registry", "journal", "killswitch", "agents-dir") for x in (f"--{n}", str(tmp_path / n))]
     assert host.main(args) == 0 and "switched off" in capsys.readouterr().out

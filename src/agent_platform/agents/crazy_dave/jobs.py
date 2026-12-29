@@ -11,27 +11,24 @@ import re
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
-
-import yaml
 
 from agent_platform import context
+from agent_platform.agents import reading
 from agent_platform.agents.appliance import Appliance, ApplianceError, record_patiently
 from agent_platform.agents.crazy_dave import ideas, sources
 from agent_platform.agents.crazy_dave.ideas import Idea, Rejected
 from agent_platform.agents.crazy_dave.sources import Post
-from agent_platform.agents.model import Block, ModelRefused, Models
+from agent_platform.agents.model import Block, ModelRefused
 from agent_platform.agents.web import SiteError
 
 NAME = "crazy-dave"
 IDEA, LIST = "crazy_dave.idea", "crazy_dave.list"
-UK = ZoneInfo("Europe/London")
 # The markets are shut, and it is clear of the Sunday digest. launchd uses the same (crazy-dave.plist.j2).
 RUN_DAY, RUN_HOUR_UK = 5, 8  # Saturday, 08:00
-WEEK = timedelta(days=7)
+WEEK = reading.WEEK
 TRIES = 3  # posts in a row without an answer before the run gives up
 PACE = 1.25  # seconds between events: platformd takes 60 a minute from one agent (B120)
 MEMORY = timedelta(days=56)  # how long an idea's link is remembered, so it isn't offered twice
@@ -53,9 +50,7 @@ class Config:
 
 def last_due(now: datetime) -> datetime:
     """The last time a list should have been written."""
-    local = now.astimezone(UK)
-    at = (local - timedelta(days=(local.weekday() - RUN_DAY) % 7)).replace(hour=RUN_HOUR_UK, minute=0, second=0, microsecond=0)
-    return at if at <= local else at - WEEK
+    return reading.weekly(now, RUN_DAY, RUN_HOUR_UK)
 
 
 # Each of these goes into an address, so its form is fixed.
@@ -64,9 +59,7 @@ _LISTS = {"forums": (r"[a-z0-9-]+\.\d+", 6), "searches": (r"[a-z ]{3,40}", 6), "
 
 
 def load_config(path: Path) -> Config:
-    data = yaml.safe_load(path.read_text())
-    if not isinstance(data, dict) or set(data) != {"version", *Config.__dataclass_fields__} or data["version"] != 1:
-        raise ConfigError("crazy-dave.yaml has the wrong keys or version")
+    data = reading.settings(path, Config.__dataclass_fields__, "crazy-dave.yaml", ConfigError)
     if type(data["most_per_site"]) is not int or not 5 <= data["most_per_site"] <= 50:
         raise ConfigError("most_per_site must be 5 to 50")
     for name, (form, most) in _LISTS.items():
@@ -89,7 +82,7 @@ class Dave:
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     log: Callable[[str], None] = lambda line: print(line, flush=True)
     sleep: Callable[[float], None] = time.sleep
-    unanswered: int = 0  # posts in a row the model gave nothing for
+    silence: reading.Silence = field(default_factory=lambda: reading.Silence(TRIES))
 
     def run(self) -> None:
         now = self.clock()
@@ -110,7 +103,7 @@ class Dave:
         sites = Counter(p.source for p in posts)
         notes = self._notes(sites, too_many, problems, refused, len(found) - len(kept))
         record_patiently(self.appliance, LIST, {
-            "text": ideas.write(now.astimezone(UK), kept, len(posts), notes),
+            "text": ideas.write(now.astimezone(reading.UK), kept, len(posts), notes),
             "read": len(posts), "sites": dict(sites), "ideas": len(kept), "refused": dict(refused),
             "problems": [p[:200] for p in [*too_many, *problems][:20]]}, self.sleep)
         self.log(f"kept {len(kept)} ideas from {len(posts)} posts, {len(problems)} problems")
@@ -163,18 +156,12 @@ class Dave:
         self.sleep(PACE)
         block = Block(f"{post.title}, from {post.source}", post.published, post.text or "Only the title is known.")
         try:
-            # A new `Models` each time, so one post can't affect how the next is read. It has no Claude budget.
-            answer = Models(NAME, self.appliance, self.limits, 0, self.prompts, record_as="local_call").ask(
-                "local", "find", [block], "Is there a strategy idea in this? Answer with the JSON object only.", now)
+            answer = reading.ask_local(NAME, self.appliance, self.limits, self.prompts, "find", [block],
+                                       "Is there a strategy idea in this? Answer with the JSON object only.", now)
         except ModelRefused as exc:
-            cause = exc.__cause__
-            if isinstance(cause, ApplianceError):
-                self.unanswered += 1
-                # The kill switch, or no model at all. One post the model can't take is only skipped.
-                if cause.status == 403 or self.unanswered == TRIES:
-                    raise cause from exc
+            self.silence.missed(exc)
             return "the model gave no usable answer"
-        self.unanswered = 0
+        self.silence.answered()
         try:
             return ideas.read(answer, post, self.config.not_companies) or ""
         except Rejected as exc:
