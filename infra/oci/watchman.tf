@@ -62,7 +62,8 @@ resource "oci_core_instance" "watchman" {
   }
 
   metadata = {
-    user_data = base64encode(templatefile("${path.module}/watchman/cloud-init.yaml.tftpl", {
+    # Compressed because Oracle allows 32 KB, and cloud-init unpacks it itself.
+    user_data = base64gzip(templatefile("${path.module}/watchman/cloud-init.yaml.tftpl", {
       vault_id             = oci_kms_vault.platform.id
       tailscale_secret     = local.tailscale_authkey_secret_name
       squid_conf           = file("${path.module}/watchman/squid.conf")
@@ -73,6 +74,11 @@ resource "oci_core_instance" "watchman" {
       reporting_domains      = "${split("/", oci_database_autonomous_database.reporting.connection_urls[0].apex_url)[2]}\n"
       ts_proxy_bind_script   = file("${path.module}/watchman/bind-to-tailnet.sh")
       heartbeat_py           = file("${path.module}/../../src/agent_platform/heartbeat.py")
+      check_py               = file("${path.module}/../../src/agent_platform/host/watchman_check.py")
+      check_unit             = file("${path.module}/watchman/watchman-check.service")
+      check_timer            = file("${path.module}/watchman/watchman-check.timer")
+      restart_conf           = file("${path.module}/watchman/restart-when-needed.conf")
+      sysctl_conf            = file("${path.module}/watchman/listen-before-tailnet.conf")
       heartbeat_unit         = file("${path.module}/watchman/heartbeat.service")
       heartbeat_secrets_unit = file("${path.module}/watchman/heartbeat-secrets.service")
       fetch_telegram_script  = file("${path.module}/watchman/fetch-telegram-secret.sh")

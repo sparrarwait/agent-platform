@@ -639,7 +639,7 @@ def due(row: dict[str, Any]) -> datetime | None:
 def severity(row: dict[str, Any]) -> str:
     if row["updates_itself"]:
         return "itself"
-    if row["to"] == "a restart":  # its updates are in, but nothing restarts the watchman without a yes
+    if row["to"] == "a restart":  # its updates are in, and the watchman restarts itself to use them (B311)
         return "restart"
     return "critical" if row["worst"] >= CRITICAL else "high"
 

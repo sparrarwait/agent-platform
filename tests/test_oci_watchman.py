@@ -84,6 +84,11 @@ def render_cloud_init() -> dict:
         "heartbeat_unit": "heartbeat.service",
         "heartbeat_secrets_unit": "heartbeat-secrets.service",
         "fetch_telegram_script": "fetch-telegram-secret.sh",
+        "check_py": "../../../src/agent_platform/host/watchman_check.py",
+        "check_unit": "watchman-check.service",
+        "check_timer": "watchman-check.timer",
+        "restart_conf": "restart-when-needed.conf",
+        "sysctl_conf": "listen-before-tailnet.conf",
     }
 
     def indent(match: re.Match) -> str:
@@ -125,11 +130,13 @@ def test_watchman_installs_python_packages_from_hashes_only():
 
 def test_cloud_init_fits_oci_user_data_limit():
     import base64
+    import gzip
 
     import yaml
 
     rendered = "#cloud-config\n" + yaml.safe_dump(render_cloud_init())
-    assert len(base64.b64encode(rendered.encode())) < 32_000, "OCI user_data is limited to 32 KB"
+    assert "user_data = base64gzip(templatefile(" in tf_text()
+    assert len(base64.b64encode(gzip.compress(rendered.encode()))) < 32_000, "OCI user_data is limited to 32 KB"
 
 
 def test_auth_key_fetch_retries_before_tailscale_up():
@@ -156,3 +163,28 @@ def test_watchman_has_no_ssh_and_uses_run_command():
     policy = "\n".join(blocks("oci_identity_policy", tf_text()))
     assert "instance-agent-command-execution-family" in policy
     assert "request.instance.id = target.instance.id" in policy, "each instance runs only its own commands"
+
+
+def test_it_restarts_itself_when_no_daily_job_on_the_mac_is_running():
+    # The restart time is UTC. The Mac's jobs are UK time, which is UTC in winter and an hour ahead in summer.
+    hour, minute = map(int, re.search(r'Automatic-Reboot-Time "(\d\d):(\d\d)"',
+                                      (WATCHMAN / "restart-when-needed.conf").read_text()).groups())
+    roles = WATCHMAN.parents[2] / "mac" / "ansible" / "roles"
+    times = [(path.name, int(h), int(m)) for path in roles.rglob("*.plist.j2")
+             for h, m in re.findall(r"<key>Hour</key>\s*<integer>(\d+)</integer>\s*<key>Minute</key>\s*<integer>(\d+)</integer>",
+                                    path.read_text())]
+    assert len(times) > 10, "didn't find the Mac's timed jobs"
+    for name, h, m in times:
+        for summer in (0, 60):
+            gap = (h * 60 + m - (hour * 60 + minute + summer)) % 1440
+            assert min(gap, 1440 - gap) >= 30, f"{name} runs within 30 minutes of the watchman's restart"
+
+
+def test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built():
+    doc = render_cloud_init()
+    assert doc["power_state"] == {"mode": "reboot"}
+    baseline = next(c for c in doc["runcmd"] if str(c).startswith("sha256sum"))
+    built = [f["path"] for f in doc["write_files"]]
+    skipped = {"/etc/squid/squid.conf.tmpl", "/opt/oci-cli-requirements.txt", "/etc/default/heartbeat-secrets"}
+    for path in set(built) - skipped:
+        assert path in baseline, f"{path} could change without the nightly check noticing"
