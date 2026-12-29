@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
+from agent_platform.agents.reading import cut
 from agent_platform.agents.web import SiteError, host_ok, one_line, plain_text, when, xml
 from agent_platform.identity.registry import HOST
 
@@ -34,7 +35,6 @@ SUBJECTS = {"Agents", "Data and evaluation", "Interpretability", "Language model
             "Retrieval", "Safety", "Systems"}
 PODCAST_PAGES = 8  # about a year of them
 YEAR = timedelta(days=365)
-MOST_TEXT = 4_000  # characters: well inside what one block may hold (B116)
 
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
@@ -70,13 +70,6 @@ class Talk:
     org: str
     event: str
     item: Item
-
-
-def cut(text: str) -> str:
-    if len(text) <= MOST_TEXT:
-        return text
-    kept = text[:MOST_TEXT].rsplit(None, 1)[0]
-    return f"{kept}\n[{len(text) - len(kept)} more characters left out]"
 
 
 def name_of(text: str) -> str:

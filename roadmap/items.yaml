@@ -236,7 +236,7 @@ items:
     epic: security
     kind: safe
     name: Regular security sweeps that can't be skipped
-    decisions: [B256, B257, B258, B259, B260, B295]
+    decisions: [B256, B257, B258, B259, B260, B295, B296]
     built: true
     what: Check through the day for new flaws, rescan all the code when the scanners' rules change, say when a sweep is missed, and put security first by itself for a serious flaw with a fix.
     needs: [patching, model-trials]

@@ -21,6 +21,7 @@ import yaml
 from test_ops_agent import FakeAppliance
 
 from agent_platform import context
+from agent_platform.agents import one_run, reading
 from agent_platform.agents.appliance import ApplianceError
 from agent_platform.agents.architecture_scout import __main__ as entry
 from agent_platform.agents.architecture_scout import advice, jobs, openalex, people, sources
@@ -213,8 +214,8 @@ def test_config_mistakes_are_refused(tmp_path, change):
 
 
 def test_it_does_nothing_while_it_is_switched_off(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(entry.registry, "load", lambda _: replace(load(), agents={}))
-    monkeypatch.setattr(entry, "Appliance", lambda _: pytest.fail("it started"))
+    monkeypatch.setattr(one_run.registry, "load", lambda _: replace(load(), agents={}))
+    monkeypatch.setattr(one_run, "Appliance", lambda _: pytest.fail("it started"))
     assert entry.main(["--config", str(tmp_path)]) == 1
     assert "switched off" in capsys.readouterr().err
 
