@@ -45,3 +45,109 @@ owns:
       B262: The system acts on its own, and changes need your authorisation
     tracking:
       B16: Where account recovery codes are kept
+
+# What is true about the domain, in plain words.
+explains:
+  - id: identity
+    name: Proving which agent is which
+    does:
+      - Gives each switched-on agent a certificate that lasts an hour, with its own name.
+      - Rests on one key sealed inside the Mac's chip, which signs off the day's signing key.
+    does_not:
+      - Give a switched-off agent any certificate.
+    if_it_fails: Agents can't prove who they are, so the gateway refuses them.
+    code: [src/agent_platform/identity, mac/identity, config/agents.yaml]
+  - id: mac-locks
+    name: The Mac's own locks
+    does:
+      - Keeps the disk encrypted and remote login off.
+      - Runs the platform from a hidden account with no administrator rights.
+      - Checks itself every night and reports what has drifted.
+    does_not:
+      - Let anything at home accept a connection from the internet.
+      - Unlock itself after a power cut. You do that at its keyboard.
+    if_it_fails: Anyone who got into the Mac could walk round the other controls. The nightly check is how you would hear.
+    code: [mac/ansible/roles/hardening, mac/ansible/roles/platform_user, mac/ansible/roles/attestation, src/agent_platform/host/attest.py]
+  - id: vault
+    name: Where the keys and passwords are kept
+    does:
+      - Holds the one master copy in Oracle's vault. The Mac fetches working copies.
+    does_not:
+      - Hand a secret to an agent. The one exception is the practice trading key.
+    if_it_fails: The Mac keeps the copies it has and tries again every five minutes.
+    code: [infra/oci/secrets.tf, infra/oci/vault.tf, src/agent_platform/secrets, mac/ansible/roles/secrets]
+  - id: chaos
+    name: chaos, which tries the locks every night
+    does:
+      - At 05:00, tries what no agent should be able to do and records whether each lock held.
+      - Sends an urgent message if anything gets through.
+    does_not:
+      - Do harm even if a try works.
+      - Reach any website, spend money on Claude or touch a broker.
+    if_it_fails: Two days without a complete test shows in your daily digest.
+    code: [src/agent_platform/agents/chaos, src/agent_platform/host/chaos.py]
+
+today:
+  B4: Your machines join one private network, and nothing at home or in Oracle is open to the internet.
+  B5: Oracle's vault holds the master copy of every secret the platform uses.
+  B6: Each agent's identity comes from a key sealed in the Mac's chip, in certificates that last an hour.
+  B12: Free scanners check every change.
+  B16: Your recovery codes are in Bitwarden, with a paper copy.
+  B20: Outside build steps are pinned to an exact version.
+  B21: A test proves the secret scanner really fires.
+  B23: GitHub blocks pushed secrets and proposes security updates.
+  B26: The public repository may hold private network addresses and no public ones.
+  B27: The platform runs from its own account, and yours is only for administering the Mac.
+  B28: The disk stays encrypted, and you unlock it at the keyboard after a power cut.
+  B30: A nightly check, run as root, reports how the Mac differs from how it should be.
+  B34: Servers join the private network with labels, and your own devices need no rule aimed at them.
+  B40: Services on the Mac answer only the Mac, apart from two shown to your private network.
+  B42: Containers run from exact versions with as few powers as possible.
+  B46: The sealed key signs off a day key, which issues the agents' one-hour certificates.
+  B56: You use the Mac at its own keyboard, with remote login off.
+  B58: The watchman has no remote login. It is rebuilt from its setup file.
+  B59: The Mac made its own key for Oracle, and the private half never leaves it.
+  B61: The Mac can read only the secrets it has been given by name.
+  B80: The Mac fetches secrets at start-up and daily, and puts each where only its user can read it.
+  B81: The platform's own code runs from a copy only root can change, with every package pinned.
+  B83: The program that issues certificates checks the sealed key is the expected one.
+  B84: The gateway starts only when everything it needs is there, and with the kill switch on at first.
+  B97: A register maps NIST and NCSC guidance control by control.
+  B105: Signing keys use a stronger curve, apart from the one the Mac's chip holds.
+  B155: Every agent with any access has a written card of what could go wrong and how it is stopped.
+  B156: Attack testing means your own scripts trying what should be refused, on your own machines.
+  B157: What leaves through the gateway is recorded, above all what was refused.
+  B165: Each agent has its own on and off switch, and a new one starts off.
+  B166: An agent that reads the web can't see or influence the others through the journal.
+  B175: The one agent list also says each agent's area and how much it may do.
+  B185: The chaos agent tries every night what no agent should be able to do.
+  B186: Each of its tries is harmless even if it works.
+  B187: It runs at 05:00 and first checks that allowed requests still get through.
+  B188: Anything getting through is an urgent message.
+  B231: Security fixes have deadlines, and a nightly check looks for known flaws.
+  B235: The Mac compares everything it runs with public lists of known flaws.
+  B236: You are messaged about a serious flaw only when there is a fix to install.
+  B237: A flaw that doesn't matter here can be accepted, with your agreement, a reason and an end date.
+  B238: One script installs the flawed Mac software's security updates, naming each before it starts.
+  B245: A change can't merge if it brings in a new flaw.
+  B246: Every check on a change must pass before it merges.
+  B247: The Mac's own web pages are attacked in a test whenever they change.
+  B248: SonarQube Cloud comments on code quality.
+  B256: The flaw check also runs through the day.
+  B257: When a scanner's rules change, all the code is scanned again.
+  B258: A missed or failed check is messaged the same day.
+  B259: A serious flaw with a fix waiting puts security first on your roadmap.
+  B260: One ZAP finding that comes from its own test is tried again before it blocks a change.
+  B262: The platform is to run approved scripts by itself, with you approving risky changes. The running of them is not built yet.
+  B295: A daily check also looks at what the software stands on, from the network to GitHub's settings.
+  B296: That check also compares Oracle with what its code says it should be.
+  B305: Oracle emails you itself about changes to users, permissions, keys and the database.
+  B310: The watchman checks its own hardening every night and after each restart.
+  B311: The watchman restarts itself at night when an update needs it.
+  B312: The watchman follows the parts of a standard hardening benchmark that fit it.
+history: {}
+
+depends_on:
+  - {domain: gateway, for: "The gateway is where identities are checked and refusals are made."}
+  - {domain: monitoring, for: "Messages about flaws, drift and a failed lock reach you through it."}
+  - {domain: infrastructure-data, for: "The Mac, the watchman and Oracle that the locks are on."}
