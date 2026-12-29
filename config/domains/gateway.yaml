@@ -16,6 +16,12 @@ principles:
   - {says: "Any doubt counts as no: a missing file, a strange answer or no answer at all.", decision: B49}
   - {says: "An agent can turn the kill switch on. Only the owner can turn it off.", decision: B150}
   - {says: "What an agent may reach is written in one reviewed file, and changes only through a reviewed change and an install.", decision: B47}
+runs_through: true
+owns:
+  parts: [gateway, services, websites, claude]
+  agents: []
+  roadmap: []
+  decisions: [B7, B47, B48, B49, B50, B51, B82, B150, B151, B163, B239, B242, B252]
 cards:
   - id: gateway
     does:

@@ -1,0 +1,19 @@
+# The Local model and harness domain. Owned by the owner and Claude only. See README.md.
+version: 1
+id: local-model
+name: Local model and harness
+runs_through: false
+purpose: >-
+  The model on the Mac, the checks around it, and the tests that say what it can be trusted with.
+principles:
+  - {says: "Local models read and sort, code scores and checks, and Claude makes only the few judgement calls.", decision: B215}
+  - {says: "Judging a whole idea is passed to Claude.", decision: B274}
+owns:
+  parts: [local-model]
+  agents: [model-scout]
+  roadmap: [
+      model-trials, harness-ops, model-gemma, harness, harness-tests, local-first, command-read,
+      command-approve, local-front-door, build-tasks, email-summary]
+  decisions: [
+      B11, B52, B53, B54, B55, B113, B116, B117, B118, B215, B216, B217, B218, B219, B261, B267, B270,
+      B271, B273, B274, B275, B276, B277, B278]
