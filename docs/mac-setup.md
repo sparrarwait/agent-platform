@@ -491,7 +491,8 @@ passed.`
 - Add `--list` to see what is new without installing, or `--again` to repeat an install when
   nothing is new.
 - It may wait first, because a timed job is running or due within 45 minutes. Between 01:00 and
-  06:30 that can be a long wait.
+  06:30 that can be a long wait. The flaw check and the infrastructure check only look, so it waits
+  for them only while they are running (B320).
 - If it says `STOPPED`, the agents stay stopped. Paste what it shows to Claude. Once the fault is
   fixed and an install has passed, turn the switch off yourself with the command in step 18, item 4.
 - It doesn't apply OpenTofu plans or change the reporting database. The list says when either is

@@ -24,6 +24,7 @@ owns:
       B255: How the roadmap is grouped into epics
       B272: A trial of three steps on your own rough epics, keeping a record of each
       B285: The nine domains the platform's facts are being gathered into
+      B320: Why an install no longer waits for a check that only looks
     unbuilt:
       B126: How to tell whether an improvement improved anything
       B233: What the roadmap app may ask Claude, and why it never starts a build
