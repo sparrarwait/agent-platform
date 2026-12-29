@@ -14,7 +14,7 @@ owns:
   roadmap: [telemetry, oracle-notices]
   decisions: [
       B8, B9, B15, B17, B41, B45, B99, B100, B103, B104, B142, B143, B152, B153, B205, B250, B253, B263,
-      B264, B265]
+      B264, B265, B340]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
       B101: Which measurements monitoring collects from the gateway and the model
@@ -90,6 +90,7 @@ today:
   B264: Code trims what the model reads for two alerts, and asks it again when it runs out of room.
   B265: Advice to delete the journal is replaced with a warning before you see it.
   B306: The Mac is to read Oracle's notices every hour and keep a maintenance calendar. Not built yet.
+  B340: Each agent run keeps its steps, how long each took and what went wrong.
 history: {}
 
 depends_on:
