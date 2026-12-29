@@ -33,8 +33,12 @@ MOST_UNDO, MOST_LOG = 100, 500
 MOST_BYTES = 1_000_000  # of the whole file, and it is held in memory
 ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
 ITEM_KEYS = {"id", "kind", "name", "what", "state", "needs", "done", "parked", "decisions", "built", "partly", "epic", "urgent"}
-SECURITY = "security"  # the epic that goes first while there is a security problem (B255)
+SECURITY = "security"  # the domain that goes first while there is a security problem (B255)
 MOST_EPICS = 20
+# The headings that changed their id when domains took the place of epics (B287). The others kept theirs.
+WAS = {"local": "local-model", "platform": "roadmap-build"}
+# What was split out of "platform". In an order Chris chose, these follow where "platform" stood.
+SPLIT = {"roadmap-build": ("optimise", "monitoring")}
 
 # What undo has to put back. The history is only ever added to.
 PARTS = ("order", "own", "parked", "dropped", "opened", "asked", "notes", "epics", "own_epics", "grouped", "alarm")
@@ -114,12 +118,12 @@ def headings(epics: Any, items: list[dict[str, Any]]) -> list[dict[str, str]]:
     for e in epics:
         name = e.get("id")
         if not isinstance(name, str) or not ID.fullmatch(name) or name.startswith("own-") or ids.count(name) > 1:
-            raise ValueError(f"{name!r}: every epic needs an id of its own, in small letters")
+            raise ValueError(f"{name!r}: every domain needs an id of its own, in small letters")
         if set(e) - {"id", "name", "what"} or not 0 < len(e.get("name", "")) <= MOST_NAME:
-            raise ValueError(f"{name}: an epic has a name and may say what it is")
+            raise ValueError(f"{name}: a domain has a name and may say what it is")
     for item in items:
         if epics and item.get("epic") not in ids:
-            raise ValueError(f"{item['id']}: needs an epic from the list")
+            raise ValueError(f"{item['id']}: needs a domain from the list")
     return list(epics)
 
 
@@ -153,7 +157,22 @@ class Roadmap:
         for key, empty in EMPTY.items():
             if type(data[key]) is not type(empty):
                 raise ValueError(f"{self.path}: {key} has the wrong shape")
+        self._renamed(data)
         return data
+
+    def _renamed(self, data: dict[str, Any]) -> None:
+        """Carry Chris's order and choices over from epics to domains, in what undo would put back too."""
+        was = {old: new for old, new in WAS.items() if old not in self.epics and new in self.epics}
+        for held in (data, *(step["was"] for step in data["undo"])):
+            if "epics" in held and was.keys() & set(held["epics"]):
+                order = [was.get(e, e) for e in held["epics"]]
+                for after, split in SPLIT.items():
+                    if after in order:
+                        at = order.index(after) + 1
+                        order[at:at] = [e for e in split if e in self.epics and e not in order]
+                held["epics"] = order
+            if "grouped" in held:
+                held["grouped"] = {n: was.get(e, e) for n, e in held["grouped"].items()}
 
     def _save(self, data: dict[str, Any]) -> None:
         def written() -> str:
@@ -317,14 +336,14 @@ class Roadmap:
         return f"own-{_random()}"
 
     def _place(self, data: dict[str, Any], name: str, before: Any) -> None:
-        """Above `before`, or at the end of its epic."""
+        """Above `before`, or at the end of its domain."""
         epic = self._epic_of(data, name)
         if before is not None:
             before = self._name(data, before, "order")
             if before == name:
                 raise Refused("An item can't go above itself")
             if self._epic_of(data, before) != epic:
-                raise Refused("That is in another epic. Change the item's epic first")
+                raise Refused("That is in another domain. Change the item's domain first")
         order = [n for n in data["order"] if n != name]
         mates = [i for i, n in enumerate(order) if self._epic_of(data, n) == epic]
         order.insert(order.index(before) if before else (mates[-1] + 1 if mates else len(order)), name)
@@ -337,7 +356,7 @@ class Roadmap:
 
     def _known_epic(self, data: dict[str, Any], epic: Any) -> str:
         if not isinstance(epic, str) or (epic and epic not in self._epics(data)):
-            raise Refused("That epic isn't there any more")
+            raise Refused("That domain isn't there any more")
         return epic
 
     def _add(self, data: dict[str, Any], name: Any, what: Any, kind: Any, before: Any, epic: Any) -> str:
@@ -353,7 +372,7 @@ class Roadmap:
         name = self._name(data, id, "order")
         epic = self._known_epic(data, epic)
         if not epic:
-            raise Refused("Choose an epic")
+            raise Refused("Choose a domain")
         data["grouped"][name] = epic
         self._place(data, name, None)
         return f"Moved {self._called(data, name)} into “{self._epics(data)[epic]['name']}”"
@@ -365,28 +384,28 @@ class Roadmap:
                 raise Refused("Security stays first until the problem is over")
             order.remove(SECURITY)
         if not self._known_epic(data, epic) or type(by) is not int or by not in (-1, 1):
-            raise Refused("That epic can't move like that")
+            raise Refused("That domain can't move like that")
         at = order.index(epic)
         if not 0 <= at + by < len(order):
-            raise Refused("That epic is already at the end")
+            raise Refused("That domain is already at the end")
         order[at], order[at + by] = order[at + by], order[at]
         if SECURITY in self._epics(data) and SECURITY not in order:
             order.insert(self._own_epic_order(data).index(SECURITY), SECURITY)
         data["epics"] = order
-        return f"Moved the epic “{self._epics(data)[epic]['name']}” {'up' if by < 0 else 'down'}"
+        return f"Moved the domain “{self._epics(data)[epic]['name']}” {'up' if by < 0 else 'down'}"
 
     def _add_epic(self, data: dict[str, Any], name: Any) -> str:
         if len(data["own_epics"]) >= MOST_EPICS:
-            raise Refused(f"{MOST_EPICS} epics of your own is the most")
+            raise Refused(f"{MOST_EPICS} domains of your own is the most")
         called = _text(name, "The name", MOST_NAME)
         data["own_epics"][self._own_id()] = {"name": called}
-        return f"Added the epic “{called}”"
+        return f"Added the domain “{called}”"
 
     def _remove_epic(self, data: dict[str, Any], epic: Any) -> str:
         name = self._name(data, epic, "own_epics")
         if any(self._epic_of(data, n) == name for n in data["order"]):
-            raise Refused("Move its items to another epic first")
-        return f"Removed the epic “{data['own_epics'].pop(name)['name']}”"
+            raise Refused("Move its items to another domain first")
+        return f"Removed the domain “{data['own_epics'].pop(name)['name']}”"
 
     def _problem(self, data: dict[str, Any], open: Any) -> str:
         if type(open) is not bool or SECURITY not in self._epics(data):
