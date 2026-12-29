@@ -1455,6 +1455,7 @@ B297:
     - test_mac_ansible.py::test_the_linux_machine_updates_itself_and_never_restarts_itself
     - test_mac_ansible.py::test_its_updates_keep_clear_of_the_macs_daily_jobs
     - test_mac_ansible.py::test_a_failed_update_does_not_stop_the_install
+    - test_mac_ansible.py::test_the_install_waits_for_the_machines_own_update_run
 B296:
   state: built
   tests:
@@ -1490,6 +1491,16 @@ B326:
   state: built
   tests:
     - test_learning.py::test_every_container_and_background_job_is_on_the_components_view
+B327:
+  state: built
+  tests:
+    - test_learning.py::test_every_domain_file_has_a_page
+B328:
+  state: built
+  tests:
+    - test_analyst.py::test_a_comment_is_checked_and_can_be_removed_and_undone
+    - test_analyst.py::test_a_comment_reaches_the_model_and_its_suggestions_reach_the_page
+    - test_analyst.py::test_the_harness_asks_the_question_the_agent_asks
 B310:
   state: deployed
   tests:
@@ -1508,6 +1519,64 @@ B312:
   tests:
     - test_oci_watchman.py::test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built
   review: Run Command answered after the rebuild on 29 Dec 2026. The health check's CIS score of the real machine is still to be read.
+B340:
+  state: built
+  tests:
+    - test_trail.py::test_each_step_is_kept_in_order_with_what_went_wrong
+    - test_trail.py::test_a_run_that_stops_part_way_still_leaves_its_trail
+    - test_trail.py::test_a_call_that_fails_says_which_task_and_why
+    - test_trail.py::test_the_words_never_set_off_ops_own_log_search
+  review: After the next install, a news, ops or monthly run leaves a `.trail` event in the journal.
+B345:
+  state: built
+  tests:
+    - test_mailgate.py::test_anything_the_rules_do_not_list_is_refused_even_when_approved
+    - test_mailgate.py::test_an_allowed_email_goes_once_from_the_listed_account
+    - test_mailgate.py::test_the_daily_limit_holds
+  review: After the accounts are set up and it is switched on, a test email to yourself arrives from each account.
+B346:
+  state: built
+  tests:
+    - test_appliance.py::test_a_mail_server_is_reached_on_its_sending_port_only
+    - test_mailgate.py::test_outlook_asks_only_to_send_and_keeps_the_newer_sign_in
+    - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
+  review: Written from documentation and not yet tried with either provider.
+B347:
+  state: built
+  tests:
+    - test_mailgate.py::test_the_page_approves_only_what_it_showed_and_only_while_sending_is_on
+    - test_mailgate.py::test_a_draft_changed_after_approval_is_refused
+  review: The mail page on the Mac shows a test draft, and Send delivers exactly those words.
+B348:
+  state: built
+  tests:
+    - test_mailgate.py::test_the_notice_carries_the_filled_form_and_keeps_your_details_out_of_everything_else
+    - test_mailgate.py::test_the_form_goes_with_its_own_words_only_and_no_other_type_may_have_one
+    - test_mailgate.py::test_a_yes_covers_your_details_and_the_dates
+    - test_mailgate.py::test_testing_starts_five_full_working_days_after_sending
+  review: A rehearsal to yourself arrives with Oracle's real form correctly filled in, before anything goes to Oracle.
+B370:
+  state: built
+  tests:
+    - test_azure_watch.py::test_anything_switched_on_or_inside_is_found
+    - test_azure_watch.py::test_being_refused_is_itself_a_finding
+    - test_azure_watch.py::test_it_is_looked_at_only_once_set_up
+  review: With the sign-in given, the daily check reads azure as ok with nothing to look at. Written from documentation and not yet tried against Azure.
+B355:
+  state: built
+  tests:
+    - test_compliance.py::test_every_open_control_is_on_the_page_in_plain_words
+    - test_reporting_app.py::test_the_compliance_register_reaches_the_app
+B365:
+  state: planned
+  review: Not built yet. When it is, add tests that each page served off the Mac itself refuses anyone not signed in, that the front door can't approve an install, and that nothing is reachable from outside the private network.
+B280:
+  state: built
+  tests:
+    - test_platform_questions.py::test_there_are_136_questions_over_all_nine_domains
+    - test_platform_questions.py::test_a_run_that_stops_carries_on_where_it_was
+    - test_platform_questions.py::test_the_retest_runs_three_models_and_skips_one_already_scored
+  review: Chris runs it on the Mac, Claude marks the written answers, and the two compare with the pass mark.
 
 B360:
   state: built

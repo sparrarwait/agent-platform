@@ -78,6 +78,11 @@ agents:
     max_turns: 6
     max_tool_result_tokens: 1500
     thinking_tokens: 2048
+  mailgate:
+    # It uses no model at all (B345). The smallest numbers the file allows.
+    input_tokens: {local: 1000, claude: 0}
+    max_turns: 1
+    max_tool_result_tokens: 100
   model-scout:
     # The local model reads one maker's page at a time, then chooses among the few that code kept (B218).
     input_tokens: {local: 6000, claude: 0}

@@ -9,8 +9,11 @@ at four things it doesn't reach:
 - oracle: the platform's compartment, compared with what infra/oci says (B296). The Mac's identity may
   only look at settings there.
 
-It only looks and reports. What it finds goes to the daily digest, never to Telegram. A part that
-can't be checked keeps its last answer, and its `checked` time grows old.
+- azure: once you have given the Mac its sign-in (scripts/azure-watch.sh), that the Azure account is
+  still empty and can't be charged (B370).
+
+It only looks and reports. What it finds goes to the daily digest, never to Telegram, except for
+Azure, where anything at all is urgent. A part that can't be checked keeps its last answer, and its `checked` time grows old.
 
     python -m agent_platform.host.infrastructure --colima ... --tailscale ... --journal ... --textfile-dir ...
 """
@@ -27,7 +30,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from agent_platform.host import runs, textfile
+from agent_platform.host import azure_watch, runs, textfile
 from agent_platform.host.patching import (
     CheckError,
     Fetch,
@@ -44,6 +47,7 @@ ACTOR = "spiffe://platform/system/infrastructure"
 KIND = "infrastructure.check"
 FILE = "infrastructure.prom"
 PARTS = ("vm", "tailnet", "github", "oracle")
+OPTIONAL = ("azure",)  # looked at only once it has been set up
 
 LIST_DAYS = 7  # how old the VM's list of updates may be
 KEY_DAYS = 14  # warning before a device's key runs out
@@ -247,10 +251,14 @@ def summarise(results: dict[str, Any], before: dict[str, Any], now: datetime) ->
     return {"checked": checked, "unchecked": unchecked, "findings": findings, "devices": seen}
 
 
+def parts(entry: dict[str, Any]) -> list[str]:
+    return [*PARTS, *(p for p in OPTIONAL if p in entry["checked"] or p in entry["unchecked"])]
+
+
 def gauges(entry: dict[str, Any], now: datetime) -> list[textfile.Gauge]:
     out = [textfile.Gauge("platform_infrastructure_checked_timestamp_seconds", "When a part was last checked.",
                           datetime.fromisoformat(entry["checked"][part]).timestamp() if part in entry["checked"] else 0.0,
-                          {"part": part}) for part in PARTS]
+                          {"part": part}) for part in parts(entry)]
     return out + [textfile.Gauge("platform_infrastructure_finding", "Something in the infrastructure to look at.", 1.0,
                                  {"part": part, "finding": key[:60], "what": what[:128]})
                   for part, found in entry["findings"].items() for key, what in found.items()]
@@ -258,7 +266,7 @@ def gauges(entry: dict[str, Any], now: datetime) -> list[textfile.Gauge]:
 
 def lines(entry: dict[str, Any]) -> list[str]:
     out = []
-    for part in PARTS:
+    for part in parts(entry):
         if part in entry["unchecked"]:
             out.append(f"FAIL  {part}: {entry['unchecked'][part]}")
             continue
@@ -269,13 +277,16 @@ def lines(entry: dict[str, Any]) -> list[str]:
 
 
 def look(args: argparse.Namespace, seen: dict[str, str], now: datetime) -> dict[str, Callable[[], Any]]:
-    return {
+    out: dict[str, Callable[[], Any]] = {
         "vm": lambda: check_vm(args.colima, now),
         "tailnet": lambda: check_tailnet(args.tailscale, seen, now),
         "github": check_github,
         "oracle": lambda: check_oracle(
             Oracle(args.oci, args.oci_config) if args.compartment else None, args.compartment),
     }
+    if args.azure and args.azure.is_file():
+        out["azure"] = lambda: azure_watch.check(args.azure)
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -287,6 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--oci", default="")
     parser.add_argument("--oci-config", default="")
     parser.add_argument("--compartment", default="", help="the platform's compartment, once the installer knows it")
+    parser.add_argument("--azure", type=Path, help="the look-only Azure sign-in, if there is one")
     args = parser.parse_args(argv)
     now = datetime.now(UTC)
     print(f"Infrastructure check, {now.isoformat(timespec='seconds')}", flush=True)

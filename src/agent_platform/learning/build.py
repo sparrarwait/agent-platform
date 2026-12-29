@@ -203,6 +203,47 @@ def containers() -> list[dict[str, Any]]:
     return found
 
 
+def domains() -> list[dict[str, Any]]:
+    """Each domain's page, made from its signed-off file (config/domains/), in the roadmap's order."""
+    roadmap = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
+    items = {i["id"]: i for i in roadmap["items"]}
+    covers = {p["id"]: p.get("covers", {}).get("containers", [])
+              for p in yaml.safe_load((LEARN / "map.yaml").read_text())["parts"]}
+    found = []
+    for key in roadmap["domains"]:
+        d = yaml.safe_load((ROOT / f"config/domains/{key}.yaml").read_text())
+        owned = [*d["owns"]["parts"], *d["owns"]["agents"]]
+        found.append({
+            "id": key,
+            "name": d["name"],
+            "purpose": d["purpose"],
+            "everywhere": d["runs_through"],
+            "principles": d["principles"],
+            "parts": d["explains"],
+            "today": d["today"],
+            "history": d["history"],
+            # What the ideas and containers are matched on: the parts and agents this domain owns.
+            "owns": sorted({*owned, *(x["id"] for x in d["explains"])}),
+            "containers": sorted({*d["owns"]["agents"], *(c for p in d["owns"]["parts"] for c in covers.get(p, []))}),
+            "roadmap": [{"name": i["name"], "what": i.get("what", ""), "state":
+                         "Built" if i.get("built") or "done" in i else "Partly built" if i.get("partly") else
+                         i.get("state", "Not started")} for i in (items[r] for r in d["owns"]["roadmap"])],
+            "depends": [{"id": x["domain"], "for": x["for"]} for x in d["depends_on"]],
+        })
+    return found
+
+
+def comment_on(data: dict[str, Any]) -> dict[str, Any]:
+    """What the roadmap app needs to take a comment: the pages' names and the list of ideas (B328)."""
+    pages = {key: part["name"] for key, part in ((p["id"], p) for p in data["map"]["parts"])}
+    for group in ("topics", "agents", "views"):
+        pages |= {key: page.get("name") or page.get("title") for key, page in data[group].items()}
+    pages |= {f"domain-{d['id']}": f"{d['name']} (domain)" for d in data["domains"]}
+    ideas = [{"id": f"idea-{n}", "name": i["name"], "what": i["means"]}
+             for n, i in enumerate(i for g in data["concepts"]["groups"] for i in g["ideas"])]
+    return {"pages": {"map": "The learning area as a whole", **pages}, "ideas": ideas}
+
+
 def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
     return {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / folder).glob("*.yaml"))}
 
@@ -248,6 +289,7 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "pages": load("components", values),
         "topics": topics(values),
         "agents": load("agents", values),
+        "domains": domains(),
         "views": load("views", values),
         "containers": containers(),
         "vm_memory": int(values["memory_boxes"]) * 1024,
@@ -275,10 +317,13 @@ def main() -> None:
     what = parser.add_mutually_exclusive_group(required=True)
     what.add_argument("--out", type=Path, help="write the learning page here, or - to print it")
     what.add_argument("--readme", action="store_true", help="rewrite the README's part of it")
+    what.add_argument("--comments", action="store_true", help="print the pages and ideas a comment may name, as JSON")
     args = parser.parse_args()
     if args.readme:
         README.write_text(with_block(README.read_text()))
         print(f"wrote {README}")
+    elif args.comments:
+        print(json.dumps(comment_on(content()), ensure_ascii=False))
     elif str(args.out) == "-":
         print(page(content()))
     else:

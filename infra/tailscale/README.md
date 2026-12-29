@@ -61,6 +61,16 @@ sudo brew services start tailscale
 sudo tailscale up --advertise-tags=tag:mac
 ```
 
+The first run of the playbook moves this service from Homebrew's job to
+`dev.agent-platform.tailscaled`, which runs a root-owned copy of the program (B30). Don't use
+`brew services` for Tailscale after that. To go back by hand, at the Mac:
+
+```sh
+sudo launchctl bootout system/dev.agent-platform.tailscaled
+sudo rm /Library/LaunchDaemons/dev.agent-platform.tailscaled.plist
+sudo brew services start tailscale
+```
+
 Tagged devices do not expire, and belong to the tailnet rather than to a person.
 The watchman joins with `tag:watchman` from its cloud-init (OCI thread). Your phone joins
 as you, with the normal Tailscale app, for Grafana and alerts away from home.

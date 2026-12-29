@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Email to approve</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/mail.js" defer></script>
+</head>
+<body>
+  <main id="page">
+    <h1>Email to approve</h1>
+    <p id="message" role="status"></p>
+    <form id="sign-in" hidden>
+      <label>Password <input type="password" id="password" autocomplete="current-password" required></label>
+      <button type="submit">Sign in</button>
+    </form>
+    <div id="signed-in" hidden>
+      <p id="off" hidden>Sending is switched off. You can read drafts and reject them.</p>
+      <h2>Waiting for you</h2>
+      <div id="drafts"></div>
+      <h2>Already decided</h2>
+      <ul id="done"></ul>
+      <button type="button" id="refresh">Look again</button>
+      <button type="button" id="sign-out">Sign out</button>
+    </div>
+  </main>
+</body>
+</html>
