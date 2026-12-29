@@ -86,6 +86,14 @@ items:
     name: Keep the roadmap in step
     built: true
     what: Each change names its roadmap item, a check holds the list to the decision record, and an install marks what it delivered.
+  - id: domain-files
+    epic: platform
+    decisions: [B285]
+    kind: improve
+    name: Write each fact once, in its domain's file
+    state: Under way
+    partly: true
+    what: A file for each of the nine domains. Pages and lists will be made from them.
   - id: roadmap-epics
     epic: platform
     decisions: [B255]
