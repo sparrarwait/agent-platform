@@ -130,7 +130,7 @@ items:
     decisions: [B262]
     kind: safe
     name: Sort scripts into high and low risk
-    state: After the Gemma trials
+    state: Sorted and agreed. Nothing holds to it yet
     what: Each script that changes something is marked high or low risk. A script not yet sorted counts as high.
     needs: [model-gemma]
   - id: harness

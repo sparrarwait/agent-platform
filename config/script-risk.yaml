@@ -1,6 +1,6 @@
 # Every script the platform has, and how risky it is to run without asking (decision B262, roadmap item script-risk).
-# PROPOSED: Chris has not agreed these yet. Nothing reads this file to run anything, and nothing may until it is agreed
-# and a part is built to hold to it.
+# Agreed by Chris on 29 December 2026. Agreeing runs nothing: nothing reads this file to run anything, and nothing may
+# until a part is built to hold to it. A new or changed rating is shown to Chris.
 #
 #   risk: none  only looks. It may still use the network or need a sign-in.
 #   risk: low   changes something small that is its own, or repeats a job that already runs on a timer.
@@ -10,10 +10,10 @@
 #
 #   admin: true           needs the Mac password, so nothing can run it unattended as it stands.
 #   never_by_model: true  not to be offered to a model at all, even with approval.
-#   doubt:                a judgement call for Chris.
+#   note:                 anything else that goes with the rating.
 #
 # A rating covers the installed copy of a command. One run from a checkout runs whatever that checkout holds.
-status: proposed
+status: agreed
 scripts:
 - id: update-list
   command: scripts/update-mac.sh --list
@@ -96,7 +96,6 @@ scripts:
   does: Runs the model's tests for hours. Writes marking files in your home folder.
   risk: low
   undo: Yes, delete the files.
-  doubt: It keeps the local model busy for hours, so the agents wait. Should that need your yes?
 - id: ops-eval-try
   command: scripts/ops-eval.sh
   file: scripts/ops-eval.sh
@@ -126,7 +125,6 @@ scripts:
   risk: high
   undo: Yes, it puts the usual model back.
   admin: true
-  doubt: With the id of the model already in use it stops nothing. I have rated the whole script high.
 - id: kill-status
   command: python -m agent_platform.appliance.killswitch status
   file: src/agent_platform/appliance/killswitch.py
@@ -144,8 +142,6 @@ scripts:
   undo: Yes, by turning it off.
   admin: true
   never_by_model: true
-  doubt: It only makes things safer, and the ops agent can already do it. But the roadmap says the kill switch never goes
-    through the model, so I have kept it high.
 - id: kill-off
   command: python -m agent_platform.appliance.killswitch off
   file: src/agent_platform/appliance/killswitch.py
@@ -192,7 +188,6 @@ scripts:
   does: Writes a test file in the backup bucket, then tries to overwrite and delete it.
   risk: high
   undo: No. The file can't be removed for 30 days.
-  doubt: It is a safety check that should change nothing, but it runs with your admin sign-in and tries a delete.
 - id: state-move
   command: scripts/oci-state-to-bucket.sh
   file: scripts/oci-state-to-bucket.sh
@@ -302,7 +297,6 @@ scripts:
   does: Writes a second copy of the whole journal to a file you name.
   risk: high
   undo: Yes, delete the file.
-  doubt: It harms nothing, but it leaves all your data in a new place chosen by whoever runs it.
 - id: report-export
   command: python -m agent_platform.reporting.export
   file: src/agent_platform/reporting/export.py
@@ -345,7 +339,7 @@ scripts:
   does: Moves the pretend portfolios on a day. With practice orders on, it also writes the plan that gets placed.
   risk: low
   undo: Partly. What it records stays.
-  doubt: Low while practice orders are off. I would make it high on the day they are switched on.
+  note: Low while practice orders are off. High from the day they are switched on.
 - id: demo-check
   command: python -m agent_platform.investment.daily
   file: src/agent_platform/investment/daily.py
@@ -353,7 +347,6 @@ scripts:
   does: Starts the check of the Trading 212 practice account.
   risk: high
   undo: Nothing to undo; it only reads the account.
-  doubt: It places no orders, but it uses the broker key. My line is that anything touching a broker is high.
 - id: practice-orders
   command: python -m agent_platform.investment.daily --orders
   file: src/agent_platform/investment/daily.py
@@ -413,7 +406,6 @@ scripts:
   does: Starts the monthly architecture report. It does nothing if already done.
   risk: low
   undo: The report stays in the journal.
-  doubt: This one can spend Claude, within its $1 monthly limit. Should spending Claude need your yes?
 - id: start-crazy-dave
   command: python -m agent_platform.host.crazy_dave
   file: src/agent_platform/host/crazy_dave.py
