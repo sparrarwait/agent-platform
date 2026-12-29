@@ -12,6 +12,7 @@ that runs it can choose where it writes.
 
 from __future__ import annotations
 
+import copy
 import csv
 import re
 from pathlib import Path
@@ -101,8 +102,30 @@ def unfit(config: dict) -> list[str]:
     return problems
 
 
+def _in_area(config: dict, entry: dict, home: dict) -> dict:
+    """The area goes in the words: there is no plain CMDB link from a capability to a CI."""
+    area = config["capabilities"][home[entry["part"]]]["name"]
+    return {**entry, "description": f"{entry['description']} Part of the {area} area."}
+
+
+def _marked(config: dict) -> dict:
+    """Every name carries the platform's mark. A shared instance may already have a Grafana or a
+    Security record, and an import matched by name must not land on it."""
+    mark = config["mark"]
+    out = copy.deepcopy(config)
+    out["platform"]["name"] = f"{mark} {out['platform']['name']}"
+    out["platform"]["service_instance"] = (
+        f"{mark} {out['platform']['service_instance']}"
+    )
+    for section in ("capabilities", "components", "infrastructure", "agents", "models"):
+        for entry in out[section].values():
+            entry["name"] = f"{mark} {entry['name']}"
+    return out
+
+
 def build(config: dict) -> dict[str, list[dict]]:
     """The preview, one list of rows for each file."""
+    config = _marked(config)
     domains = [_yaml(p) for p in sorted((ROOT / "config" / "domains").glob("*.yaml"))]
     home = {part: d["id"] for d in domains for part in d["owns"].get("parts", [])}
     platform = config["platform"]
@@ -123,7 +146,7 @@ def build(config: dict) -> dict[str, list[dict]]:
             for k, v in config["infrastructure"].items()
         ],
         "application_cis": [
-            _record("cmdb_ci_appl", f"component:{k}", v)
+            _record("cmdb_ci_appl", f"component:{k}", _in_area(config, v, home))
             for k, v in config["components"].items()
         ],
         "ai_application_cis": [
@@ -150,11 +173,6 @@ def build(config: dict) -> dict[str, list[dict]]:
     for v in config["components"].values():
         link(service["name"], "Depends on::Used by", v["name"])
         link(v["name"], "Runs on::Runs", config["infrastructure"][v["host"]]["name"])
-        link(
-            config["capabilities"][home[v["part"]]]["name"],
-            "Supported by::Supports",
-            v["name"],
-        )
     for v in config["agents"].values():
         link(service["name"], "Depends on::Used by", v["name"])
         link(v["name"], "Runs on::Runs", config["infrastructure"]["mac"]["name"])

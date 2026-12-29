@@ -11,6 +11,9 @@
 # `table` names are ServiceNow's, not yet checked against the instance's release.
 version: 1
 
+# Put before every name, so nothing here can be matched with a record that is already on the instance.
+mark: AP
+
 never: [balance, profit, portfolio, share price, shares, trading 212, password, token, salary]
 
 platform:

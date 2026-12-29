@@ -60,3 +60,10 @@ def test_every_link_names_a_record(config):
     }
     for link in out["relationships"] + out["asset_links"]:
         assert {link["parent"], link["child"]} <= names
+
+
+def test_every_name_carries_the_mark(config):
+    out = servicenow.build(config)
+    for name, rows in out.items():
+        if name not in servicenow.LINK_FILES:
+            assert all(row["name"].startswith(f"{config['mark']} ") for row in rows)
