@@ -730,3 +730,10 @@ scripts:
   does: Prints totals for how good a shortlist made by code is.
   risk: none
   undo: nothing to undo
+- id: watchman-check
+  command: python3 /opt/platform/watchman_check.py
+  file: src/agent_platform/host/watchman_check.py
+  group: Watchman, on a timer
+  does: Checks that the watchman's settings are as built, and writes the answers for the Mac to collect.
+  risk: low
+  undo: nothing to undo beyond the next run

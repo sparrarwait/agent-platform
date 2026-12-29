@@ -1,8 +1,8 @@
 [Unit]
 Description=Dead-man's switch for the Mac (heartbeat receiver, decision B45)
 After=network-online.target tailscaled.service heartbeat-secrets.service
-Wants=network-online.target
-Requires=heartbeat-secrets.service
+# Wants, not Requires: if the fetch fails after a restart, run on the credentials from last time.
+Wants=network-online.target heartbeat-secrets.service
 
 [Service]
 EnvironmentFile=/etc/default/heartbeat
@@ -11,8 +11,10 @@ LoadCredential=telegram:/etc/heartbeat/telegram.json
 Restart=always
 RestartSec=5
 
-# Runs as a throwaway user with no write access anywhere and no privileges.
+# Runs as a throwaway user with no privileges, writing only to its own state folder.
 DynamicUser=yes
+# Where the journal's position is kept across restarts.
+StateDirectory=heartbeat
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

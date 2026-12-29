@@ -512,3 +512,37 @@ tests:
             exp_annotations:
               summary: "Infrastructure not checked: vm"
               description: "The daily check hasn't managed to look at this for three days. The reason is in /var/log/agent-platform/infrastructure.log. Ask Claude to look into it."
+
+  # --- B310: the watchman checks its own settings ------------------------------------------
+  - name: a failed watchman check is urgent
+    interval: 5m
+    input_series:
+      - series: 'platform_watchman_check_failed{job="watchman", check="SSH is off"}'
+        values: '1x3'
+      - series: 'platform_watchman_check_failed{job="watchman", check="Services are running"}'
+        values: '0x3'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WatchmanSettingChanged
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B310, job: watchman, check: SSH is off}
+            exp_annotations:
+              summary: "Watchman check failed: SSH is off"
+              description: The watchman is not as it was built. It is repaired by rebuilding it. Ask Claude before you do, because what changed may be worth looking at first.
+
+  - name: a watchman that answers but never checks itself is a digest item
+    interval: 5m
+    input_series:
+      - series: 'up{job="watchman", instance="watchman:9100"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: WatchmanCheckMissing
+        exp_alerts: []
+      - eval_time: 65m
+        alertname: WatchmanCheckMissing
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B310, job: watchman, instance: "watchman:9100"}
+            exp_annotations:
+              summary: The watchman is not checking its settings
+              description: No nightly check from the watchman for 36 hours. Until it has been rebuilt with the check, this is expected.
