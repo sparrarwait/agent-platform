@@ -9,7 +9,7 @@
     state: directory
     owner: root
     group: wheel
-    mode: "0755"
+    mode: "0700" # only root runs it
   become: true
 
 - name: Was the Mac on the tailnet before this
@@ -25,7 +25,7 @@
     remote_src: true
     owner: root
     group: wheel
-    mode: "0755"
+    mode: "0700" # only root runs it
     backup: true
   register: tailscaled_copy
   become: true
@@ -123,7 +123,7 @@
         remote_src: true
         owner: root
         group: wheel
-        mode: "0755"
+        mode: "0700" # only root runs it
       when: homebrew_jobs | length == 0 and tailscaled_copy.backup_file is defined
       become: true
 
