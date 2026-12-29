@@ -1434,6 +1434,11 @@ B295:
     - test_infrastructure.py::test_a_part_that_fails_keeps_its_last_answer_and_its_old_time
     - test_infrastructure.py::test_it_runs_once_a_day_as_the_platform_user_and_never_reaches_telegram
   review: After the first install, infrastructure.log has an answer for all three parts. It was written from documentation and hasn't run on the Mac.
+B305:
+  state: built
+  tests:
+    - test_oci_network.py::test_oracle_emails_changes_to_the_owner
+  review: After applying, Chris confirms the subscription email, and creating then deleting an empty group sends an email. Written from Oracle's documentation and not yet run against the account.
 B296:
   state: built
   tests:
