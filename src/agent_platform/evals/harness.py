@@ -56,6 +56,7 @@ from agent_platform.evals.replay import Backend, LocalModel, ModelGone
 from agent_platform.identity import registry
 from agent_platform.models import compare
 from agent_platform.pages import feedback
+from agent_platform.pages.analyse import Unusable
 
 ROUNDS = 3
 CLAUDE = Path("config/claude-answers.jsonl")  # this checkout's, which harness.sh starts in
@@ -187,16 +188,18 @@ class Silent:
 # --- jobs that are only a file of cases --------------------------------------------------------------
 
 
-def _answer(case: compare.Case, said: str, suite: compare.Suite, seconds: float) -> ops.Result:
+def _answer(case: compare.Case, said: str, suite: compare.Suite, seconds: float,
+            mark: Callable[[compare.Case, str], bool] = compare.score) -> ops.Result:
     if not compare.clean(said):
         failed: tuple[str, ...] = (NO_ANSWER,)
     else:
-        failed = () if compare.score(case, said) else (f"said {compare.clean(said)[:80]!r}",)
+        failed = () if mark(case, said) else (f"said {compare.clean(said)[:80]!r}",)
     sha = hashlib.sha256(json.dumps([suite.system, case.prompt, case.check, case.expected], sort_keys=True).encode()).hexdigest()
     return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
 
 
-def file_job(name: str, path: Path, loop: Loop | None = None) -> Job:
+def file_job(name: str, path: Path, loop: Loop | None = None,
+             mark: Callable[[compare.Case, str], bool] = compare.score) -> Job:
     """A job from a file of cases. With no AI, the commonest right answer is given to every case."""
     data = yaml.safe_load(path.read_text())
     if loop is None:
@@ -216,13 +219,13 @@ def file_job(name: str, path: Path, loop: Loop | None = None) -> Job:
             said = str(answer["choices"][0]["message"]["content"] or "")
         except (KeyError, IndexError, TypeError):
             said = ""
-        return _answer(case, said, suite, round(time.monotonic() - start, 1))
+        return _answer(case, said, suite, round(time.monotonic() - start, 1), mark)
 
     labels = Counter(c.expected for c in suite.cases if c.check == "equals")
     common = labels.most_common(1)[0][0] if labels else ""
 
     def code(case: compare.Case) -> ops.Result:
-        return _answer(case, common if case.check == "equals" else "", suite, 0)
+        return _answer(case, common if case.check == "equals" else "", suite, 0, mark)
 
     return Job(name, suite.cases, run, loop, code if labels else None)
 
@@ -262,21 +265,40 @@ def jobs(config: Path, prompts: Path) -> list[Job]:
     # The short questions' file is also read by the model comparison, which takes no other keys.
     short = Loop("a harness run or a model trial", "code compares each answer with the expected one", 1,
                  "never: it is only a test, and its score is for you to read")
-    made_of_files = [file_job(name, path, short if name == "short-questions" else None) for name, path in files.items()]
-    return found + [replace(j, code=by_words(j.cases)) if j.name == "learning-comments" else j for j in made_of_files]
+    made_of_files = [comment_job(path) if name == "learning-comments"
+                     else file_job(name, path, short if name == "short-questions" else None)
+                     for name, path in files.items()]
+    return found + made_of_files
 
 
-def by_words(cases: Sequence[compare.Case]) -> Callable[[compare.Case], ops.Result]:
-    """With no AI, a comment bears on the listed idea that shares the most words with it (B328)."""
-    suite = compare.Suite(1, "by words", tuple(cases), "")
+def offered(case: compare.Case) -> tuple[list[dict[str, str]], str]:
+    """The ideas listed in a comment case, and the comment."""
+    listed, _, words = case.prompt.partition("\n\nThe comment:\n")
+    return ([{"id": i, "name": n, "what": ""} for i, n in re.findall(r"^- (idea-[\w-]+): (.*)$", listed, re.MULTILINE)],
+            words)
+
+
+def kept_by_the_agent(case: compare.Case, said: str) -> bool:
+    """A comment is marked by the agent's own reader (B328): the answer has to be one it can use, and the
+    idea the case is about has to be among those it keeps."""
+    try:
+        related, _, _ = feedback.read(compare.clean(said), {i["id"] for i in offered(case)[0]})
+    except Unusable:
+        return False
+    return case.expected in related
+
+
+def comment_job(path: Path) -> Job:
+    """The comment cases, with a plain look-up for no AI: the listed idea sharing the most words."""
+    job = file_job("learning-comments", path, mark=kept_by_the_agent)
+    suite = compare.Suite(1, "by words", tuple(job.cases), "")
 
     def code(case: compare.Case) -> ops.Result:
-        listed, _, words = case.prompt.partition("\n\nThe comment:\n")
-        ideas = [{"id": i, "name": n, "what": ""} for i, n in re.findall(r"^- (idea-[\w-]+): (.*)$", listed, re.MULTILINE)]
+        ideas, words = offered(case)
         said = json.dumps({"related": [i["id"] for i in feedback.closest(words, ideas, 1)], "missed": [], "change": "-"})
-        return _answer(case, said, suite, 0)
+        return _answer(case, said, suite, 0, kept_by_the_agent)
 
-    return code
+    return replace(job, code=code)
 
 
 def private_job(found: private.Found) -> Job:
