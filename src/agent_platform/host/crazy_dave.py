@@ -15,17 +15,12 @@ of the week, then looks in the journal for this week's list:
 
 from __future__ import annotations
 
-import argparse
-import subprocess
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
-from pathlib import Path
 
 from agent_platform.agents.crazy_dave.jobs import LIST, NAME, last_due
-from agent_platform.appliance import killswitch
-from agent_platform.host import runs
-from agent_platform.identity import registry
+from agent_platform.host import one_run, runs
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Event, Journal
 
@@ -34,42 +29,19 @@ TIMEOUT = 7200  # it reads up to 160 posts, one at a time
 
 
 def this_weeks(journal: Journal, now: datetime) -> Event | None:
-    due = last_due(now)
-    written = [e for e in journal.events(kind=LIST) if e.actor == DAVE and datetime.fromisoformat(e.at) >= due]
-    return written[-1] if written else None
+    return one_run.written(journal, LIST, DAVE, last_due(now))
 
 
 def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int],
           now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> tuple[int, str]:
     """Run this week's hunt if it is due. Returns the exit code and a line for the log."""
-    if this_weeks(journal, now()):
-        return 0, "already done this week"
-    if engaged():
-        return 1, "the kill switch is on, so nothing was started"
-    try:
-        code = f"exit code {start()}"
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        code = type(exc).__name__
-    if event := this_weeks(journal, now()):
-        return 0, f"{event.payload.get('read')} posts read, {event.payload.get('ideas')} ideas kept"
-    return 1, f"FAILED  no list was written ({code})"
+    return one_run.check(lambda: this_weeks(journal, now()), engaged, start,
+                         lambda e: f"{e.payload.get('read')} posts read, {e.payload.get('ideas')} ideas kept",
+                         "already done this week", "no list was written")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="agent_platform.host.crazy_dave", description=__doc__.splitlines()[0])
-    for name in ("registry", "journal", "killswitch", "agents-dir"):
-        parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--docker-compose", default="docker-compose")
-    args = parser.parse_args(argv)
-    stamp = datetime.now(UTC).isoformat(timespec="seconds")
-    if registry.load(args.registry).get(NAME) is None:
-        print(f"{stamp} {NAME} is switched off, so nothing was read", flush=True)
-        return 0
-    with Journal(args.journal) as journal:
-        code, line = check(journal, lambda: killswitch.is_engaged(args.killswitch),
-                           lambda: start_container(args.docker_compose, args.agents_dir, NAME, TIMEOUT))
-    print(f"{stamp} {line}", flush=True)
-    return code
+    return one_run.main(argv, NAME, "agent_platform.host.crazy_dave", __doc__.splitlines()[0], check, start_container, TIMEOUT)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from agent_platform.agents.model import Block, ModelRefused, Models
 UK = ZoneInfo("Europe/London")
 WEEK = timedelta(days=7)
 MAX_COMMENT = 450  # characters in one sentence or two from a model
+MOST_TEXT = 4_000  # characters of a post or paper: well inside what one block may hold (B116)
 
 _ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
          "seventeen eighteen nineteen").split()
@@ -58,11 +60,41 @@ def ask_local(agent: str, appliance: Appliance, limits: context.Limits, prompts:
     return Models(agent, appliance, limits, 0, prompts, record_as="local_call").ask("local", task, blocks, question, now)
 
 
+@dataclass
+class Silence:
+    """For a run that asks about many things one at a time: when to give up on the model."""
+
+    most: int  # things in a row without an answer
+    count: int = 0
+
+    def missed(self, exc: ModelRefused) -> None:
+        """Raises for the kill switch, or no model at all. One thing the model can't take is only skipped."""
+        cause = exc.__cause__
+        if isinstance(cause, ApplianceError):
+            self.count += 1
+            if cause.status == 403 or self.count == self.most:
+                raise cause from exc
+
+    def answered(self) -> None:
+        self.count = 0
+
+
 def stop_if_refused(exc: ModelRefused) -> None:
     """403 from the gateway is the kill switch: stop, rather than carry on without a model."""
     cause = exc.__cause__
     if isinstance(cause, ApplianceError) and cause.status == 403:
         raise cause from exc
+
+
+# --- what an agent reads ------------------------------------------------------------------------------
+
+
+def cut(text: str) -> str:
+    """The start of a long text, saying how much was left out."""
+    if len(text) <= MOST_TEXT:
+        return text
+    kept = text[:MOST_TEXT].rsplit(None, 1)[0]
+    return f"{kept}\n[{len(text) - len(kept)} more characters left out]"
 
 
 # --- checking what a model wrote --------------------------------------------------------------------

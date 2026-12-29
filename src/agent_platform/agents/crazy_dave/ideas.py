@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 
 from agent_platform.agents.crazy_dave.sources import Post
-from agent_platform.agents.reading import checked
+from agent_platform.agents.reading import checked, unfence
 
 FIELDS = {"idea", "rule", "why", "one_company", "trades", "data", "buy_words", "sell_words"}
 TRADES = {"shares": "shares", "funds": "funds", "short_selling": "selling shares short", "options": "options",
@@ -58,9 +58,8 @@ class Idea:
 
 def read(answer: str, post: Post, not_companies: Collection[str]) -> Idea | None:
     """The idea in a model's answer, or None if it found none. A malformed answer is never repaired."""
-    answer = re.sub(r"^```(?:json)?\s*|\s*```$", "", answer.strip())
     try:
-        data = json.loads(answer)
+        data = json.loads(unfence(answer))
     except ValueError as exc:
         raise Rejected("not JSON") from exc
     if data == {"idea": False}:
