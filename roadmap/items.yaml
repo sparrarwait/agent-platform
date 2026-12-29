@@ -233,6 +233,19 @@ items:
     name: Handle Oracle's maintenance without being asked
     built: true
     what: The Mac reads Oracle's notices, keeps a maintenance calendar and holds work that needs what will be down.
+  - id: compliance-page
+    decisions: [B355]
+    kind: new
+    name: See how far each security standard is met
+    built: true
+    what: A page in the reporting app showing what each standard asks, what is met, what is missing and why.
+    needs: [patching]
+  - id: compliance-schedule
+    kind: safe
+    name: Repeat the compliance and health checks on a schedule
+    state: Review after the health check
+    what: Code re-scores the register and repeats the read-only tests at set times, and the local model sums up what changed.
+    needs: [compliance-page]
   - id: security-agent
     kind: safe
     name: Security practice agent

@@ -282,3 +282,23 @@ test_nobody_tunnels_past_the_gateway if {
 	authz.allow with input as tunnel
 		with data.agents as agents with data.broker_hosts as broker_hosts with data.broker_gateway as {"live": false} with http.send as off
 }
+
+# --- the fields of a model call ----------------------------------------------------------------
+
+with_fields(agent, name, extra) := object.union(model(agent, name), {"parsed_body": object.union({"model": name}, extra)})
+
+test_the_fields_agents_send_are_passed_on if {
+	sent := {
+		"messages": [], "max_tokens": 1, "temperature": 0, "seed": 0, "system": "s", "prompt": "p",
+		"chat_template_kwargs": {}, "output_config": {}, "add_generation_prompt": true,
+	}
+	authz.allow with input as with_fields("news", "local", sent)
+		with data.agents as agents with data.models as models with http.send as off
+}
+
+test_a_field_that_is_not_listed_is_refused if {
+	every name in ["fallbacks", "api_base", "user_config", "stream", "anything"] {
+		not authz.allow with input as with_fields("research", "local", {name: "x"})
+			with data.agents as agents with data.models as models with http.send as off
+	}
+}

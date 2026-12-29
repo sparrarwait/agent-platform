@@ -90,6 +90,31 @@ CREATE TABLE IF NOT EXISTS reporting.facts_model_agents (
   why      VARCHAR2(4000) NOT NULL
 );
 
+-- The compliance register (B355).
+CREATE TABLE IF NOT EXISTS reporting.facts_compliance_standards (
+  id             VARCHAR2(40)   PRIMARY KEY,
+  place          NUMBER         NOT NULL,
+  name           VARCHAR2(200)  NOT NULL,
+  about          VARCHAR2(400),
+  met            NUMBER         NOT NULL,
+  partly         NUMBER         NOT NULL,
+  not_met        NUMBER         NOT NULL,
+  you_check      NUMBER         NOT NULL,
+  inherited      NUMBER         NOT NULL,
+  not_applicable NUMBER         NOT NULL,
+  not_running    NUMBER         NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reporting.facts_compliance_items (
+  place    NUMBER         PRIMARY KEY,
+  kind     VARCHAR2(10)   NOT NULL,
+  theme    VARCHAR2(100),
+  why      VARCHAR2(400),
+  status   VARCHAR2(20)   NOT NULL,
+  what     VARCHAR2(1000) NOT NULL,
+  controls VARCHAR2(400)  NOT NULL
+);
+
 -- These two only ever gain days: Prometheus forgets after 30.
 CREATE TABLE IF NOT EXISTS reporting.facts_utilisation (
   day     DATE         NOT NULL,
@@ -177,6 +202,25 @@ BEGIN
       FROM JSON_TABLE(p_facts, '$.model_agents[*]' ERROR ON ERROR COLUMNS (
         place FOR ORDINALITY, agent VARCHAR2(40) PATH '$.agent', standing VARCHAR2(40) PATH '$.standing',
         why VARCHAR2(4000) PATH '$.why'));
+
+  -- As with the models: facts sent before B355 have neither, which leaves the page empty.
+  DELETE FROM reporting.facts_compliance_standards;
+  INSERT INTO reporting.facts_compliance_standards (id, place, name, about, met, partly, not_met, you_check,
+                                                    inherited, not_applicable, not_running)
+    SELECT id, place, name, about, met, partly, not_met, you_check, inherited, not_applicable, not_running
+      FROM JSON_TABLE(p_facts, '$.compliance_standards[*]' ERROR ON ERROR COLUMNS (
+        id VARCHAR2(40) PATH '$.id', place NUMBER PATH '$.place', name VARCHAR2(200) PATH '$.name',
+        about VARCHAR2(400) PATH '$.about', met NUMBER PATH '$.met', partly NUMBER PATH '$.partly',
+        not_met NUMBER PATH '$.not_met', you_check NUMBER PATH '$.you_check', inherited NUMBER PATH '$.inherited',
+        not_applicable NUMBER PATH '$.not_applicable', not_running NUMBER PATH '$.not_running'));
+
+  DELETE FROM reporting.facts_compliance_items;
+  INSERT INTO reporting.facts_compliance_items (place, kind, theme, why, status, what, controls)
+    SELECT place, kind, theme, why, status, what, controls
+      FROM JSON_TABLE(p_facts, '$.compliance_items[*]' ERROR ON ERROR COLUMNS (
+        place NUMBER PATH '$.place', kind VARCHAR2(10) PATH '$.kind', theme VARCHAR2(100) PATH '$.theme',
+        why VARCHAR2(400) PATH '$.why', status VARCHAR2(20) PATH '$.status', what VARCHAR2(1000) PATH '$.what',
+        controls VARCHAR2(400) PATH '$.controls'));
 
   DELETE FROM reporting.facts_strategies;
   INSERT INTO reporting.facts_strategies (id, name, status, since, scenarios, changes_coming, description)
@@ -388,6 +432,41 @@ SELECT j.place, INITCAP(REPLACE(j.agent, '-', ' ')) AS agent, j.job, CASE j.done
 
 CREATE OR REPLACE VIEW reporting.app_model_agents AS
 SELECT place, INITCAP(REPLACE(agent, '-', ' ')) AS agent, standing, why FROM reporting.facts_model_agents;
+
+-- Compliance (B355). "Applies" leaves out what Oracle meets and what doesn't apply here.
+CREATE OR REPLACE VIEW reporting.app_compliance_standards AS
+SELECT place, name, about, met, partly, not_met, you_check, inherited, not_applicable, not_running,
+       met || ' of ' || (met + partly + not_met + you_check) AS met_of_applies
+  FROM reporting.facts_compliance_standards;
+
+CREATE OR REPLACE VIEW reporting.app_compliance_headlines AS
+SELECT c.place, c.label, c.value, c.note
+  FROM (SELECT SUM(met) AS met, SUM(partly) AS partly, SUM(not_met) AS not_met, SUM(you_check) AS you_check,
+               SUM(inherited) AS inherited, SUM(not_applicable) AS not_applicable, SUM(not_running) AS not_running,
+               COUNT(*) AS standards
+          FROM reporting.facts_compliance_standards) t
+ CROSS APPLY (
+   SELECT 1 AS place, 'Met' AS label, TO_CHAR(t.met) AS value,
+          'Of ' || (t.met + t.partly + t.not_met + t.you_check) || ' that apply. ' || t.not_running || ' are built but not all running yet' AS note
+     FROM dual
+   UNION ALL SELECT 2, 'Partly met', TO_CHAR(t.partly), 'Some of it is proven; the list below says what is missing' FROM dual
+   UNION ALL SELECT 3, 'Not met', TO_CHAR(t.not_met), 'Nothing meets these yet' FROM dual
+   UNION ALL SELECT 4, 'For you to check', TO_CHAR(t.you_check),
+          'Only a person can. Oracle meets ' || t.inherited || ' more, and ' || t.not_applicable || ' do not apply here' FROM dual
+ ) c
+ WHERE t.standards > 0;
+
+-- Each heading and its reason are on the first row of its group only.
+CREATE OR REPLACE VIEW reporting.app_compliance_gaps AS
+SELECT place,
+       CASE WHEN LAG(theme) OVER (ORDER BY place) = theme THEN NULL ELSE theme END AS area,
+       CASE WHEN LAG(theme) OVER (ORDER BY place) = theme THEN NULL ELSE why END AS why,
+       status, what, controls
+  FROM reporting.facts_compliance_items
+ WHERE kind = 'open';
+
+CREATE OR REPLACE VIEW reporting.app_compliance_checks AS
+SELECT place, what, controls FROM reporting.facts_compliance_items WHERE kind = 'check';
 
 CREATE OR REPLACE VIEW reporting.app_strategies AS
 SELECT id, name, UPPER(SUBSTR(status, 1, 1)) || SUBSTR(status, 2) AS status, since, scenarios, changes_coming, description,

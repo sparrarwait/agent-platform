@@ -15,11 +15,16 @@
 # docs/compliance/REPORT.md is stale. Regenerate it with:
 #   uv run python -m agent_platform.compliance
 #
+# A partial, gap or review control also has a `plain` sentence, and a partial or gap one a
+# `theme`, for the reporting app's Compliance page (B355). Keep both in step with `gap`.
+#
 # Once a year (CI fails after 400 days), check each framework for a new version, update the
 # map, and bump `checked`.
 
 frameworks:
   CSF:
+    short: "NIST Cybersecurity Framework"
+    about: "The US outline for running security as a whole"
     title: NIST Cybersecurity Framework
     version: "2.0 (Feb 2024)"
     source: https://www.nist.gov/cyberframework
@@ -30,6 +35,8 @@ frameworks:
       under contract can act on. The rest (workforce, supplier contracts, external
       communications) add paperwork, not security, at this size.
   SSDF:
+    short: "NIST secure software development"
+    about: "How code is written, checked and released"
     title: NIST Secure Software Development Framework (SP 800-218)
     version: "1.1 (Feb 2022)"
     note: Version 1.2 (SP 800-218r1) has been an initial public draft since Dec 2025; remap when it is final.
@@ -38,6 +45,8 @@ frameworks:
     checked: 2026-12-08
     ids: [PO.1, PO.2, PO.3, PO.4, PO.5, PS.1, PS.2, PS.3, PW.1, PW.2, PW.4, PW.5, PW.6, PW.7, PW.8, PW.9, RV.1, RV.2, RV.3]
   SP800-53:
+    short: "NIST SP 800-53"
+    about: "Detailed technical controls, a selection"
     title: NIST SP 800-53 Security and Privacy Controls
     version: "Rev 5, release 5.2.0 (Aug 2025)"
     source: https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
@@ -49,6 +58,8 @@ frameworks:
       communications, integrity, supply chain). Organisational families (PL, PM, PS, PE, AT, MA,
       MP) and control enhancements are left out; CSF covers their intent at this size.
   AIRMF:
+    short: "NIST AI risk management"
+    about: "Managing the risks of using AI"
     title: NIST AI Risk Management Framework (AI 100-1)
     version: "1.0 (Jan 2023)"
     note: The Cyber AI Profile (NIST IR 8596) is still a preliminary draft; consider it when final.
@@ -57,6 +68,8 @@ frameworks:
     checked: 2026-12-08
     ids: [GV.1, GV.2, GV.3, GV.4, GV.5, GV.6, MP.1, MP.2, MP.3, MP.4, MP.5, MS.1, MS.2, MS.3, MS.4, MG.1, MG.2, MG.3, MG.4]
   GENAI:
+    short: "NIST generative AI risks"
+    about: "Risks special to language models"
     title: NIST Generative AI Profile (AI 600-1) risks
     version: "Jul 2024"
     source: https://doi.org/10.6028/NIST.AI.600-1
@@ -67,6 +80,8 @@ frameworks:
       violent or hateful content, IP, harmful bias and environmental impact are about building
       or publishing models, which this platform does not do.
   CE:
+    short: "NCSC Cyber Essentials"
+    about: "The UK basics, used for certification"
     title: NCSC Cyber Essentials
     version: "v3.3 (Danzell, Apr 2026)"
     note: Requirements for IT Infrastructure v3.3. MFA on cloud services and 14-day patching are automatic fails, so they are mapped as their own rows.
@@ -75,6 +90,8 @@ frameworks:
     checked: 2026-12-08
     ids: [FW, SC, UAC, MP, SUM, MFA, PATCH14]
   CSP:
+    short: "NCSC cloud security principles"
+    about: "Mostly Oracle's to meet"
     title: NCSC Cloud Security Principles
     version: "14 principles"
     note: Written for judging a provider. OCI is the provider here; Oracle-side principles are inherited.
@@ -83,6 +100,8 @@ frameworks:
     checked: 2026-12-08
     ids: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"]
   AICOP:
+    short: "UK code of practice for AI security"
+    about: "The government's rules for building AI safely"
     title: UK Code of Practice for the Cyber Security of AI
     version: "Jan 2025"
     note: Published by DSIT with the NCSC; the basis of ETSI EN 304 223, and builds on the NCSC Guidelines for Secure AI System Development.
@@ -91,10 +110,31 @@ frameworks:
     checked: 2026-12-08
     ids: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"]
 
+# The headings the app's Compliance page groups open controls under (B355).
+themes:
+  updates:
+    title: "Updates and old software"
+    why: "Nothing warns us when something we run stops being supported."
+  models:
+    title: "Model files"
+    why: "We download the local model without recording exactly which copy we got."
+  records:
+    title: "Records and alerts"
+    why: "Some activity is recorded but nobody, and nothing, looks at it."
+  recovery:
+    title: "Recovery and resilience"
+    why: "Parts of getting back after a failure are untested."
+  data:
+    title: "Data handling"
+    why: "We have not written down what data we hold or how to destroy it."
+  other:
+    title: "Other"
+
 controls:
   # --- NIST CSF 2.0 ---------------------------------------------------------------------
   - id: CSF:GV.OC-03
     title: Legal, regulatory and contractual requirements are understood and managed
+    plain: "The legal and account rules we work under are still right"
     status: review
     note: ISA rules (B93, B95), Trading 212 terms and UK GDPR for any personal data. Re-read at each yearly standards check.
   - id: CSF:GV.RM-01
@@ -109,11 +149,13 @@ controls:
     note: The README principles and DECISIONS.md are the policy; enforcement.yaml ties each rule to a test.
   - id: CSF:GV.SC-07
     title: Supplier risks are understood, recorded and prioritised
+    plain: "The list of suppliers, and what each can see, is still right"
     status: review
     decisions: [B20, B42, B52, B81]
     note: docs/threat-model.md lists each supplier, what it can see and what happens if it fails. Check the list at each yearly standards check, and when a supplier is added.
   - id: CSF:GV.OV-01
     title: Strategy outcomes are reviewed to inform adjustments
+    plain: "The weekly review looks at open items"
     status: review
     note: The weekly review lists every `review` entry in enforcement.yaml and this report's gaps.
   - id: CSF:ID.AM-01
@@ -132,11 +174,15 @@ controls:
     decisions: [B4, B32, B47]
   - id: CSF:ID.AM-07
     title: Inventories of data and metadata are maintained
+    plain: "There is no list of what data we hold, where it is and how long we keep it."
+    theme: data
     status: partial
     decisions: [B39, B35]
     gap: The journal and reporting copy are defined, but there is no data inventory naming each data set, where it lives, its sensitivity and its retention.
   - id: CSF:ID.AM-08
     title: Systems, hardware, software and data are managed through their life cycles
+    plain: "The same gap as unsupported software above, counted again by two other standards."
+    theme: updates
     status: partial
     decisions: [B42, B81]
     gap: Nothing yet checks that macOS, the watchman image or the OCI provider are still supported versions.
@@ -168,6 +214,7 @@ controls:
     decisions: [B27, B47, B61, B34]
   - id: CSF:PR.AA-06
     title: Physical access to assets is managed and protected
+    plain: "The Mac is somewhere only the right people can reach"
     status: review
     note: The Mac sits at home with FileVault on (B28). Only Chris can check where it sits and who can reach it.
   - id: CSF:PR.AT-01
@@ -195,12 +242,16 @@ controls:
     decisions: [B2, B22, B30]
   - id: CSF:PR.PS-02
     title: Software is maintained, replaced and removed commensurate with risk
+    plain: "Some tools get no automatic update requests, and the nightly check does not confirm the Mac installs its own updates."
+    theme: updates
     status: partial
     tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
     decisions: [B30]
     gap: Dependabot covers Python, Actions and compose images. OpenTofu provider versions are locked but have no update bot, and the nightly attestation does not check that macOS installs OS updates automatically (the playbook sets it).
   - id: CSF:PR.PS-04
     title: Log records are generated and made available for continuous monitoring
+    plain: "Oracle's audit logs are not brought into our monitoring."
+    theme: records
     status: partial
     decisions: [B8, B39]
     gap: The Mac's own logs reach Loki. So do the gateway's refusals (B157) and the requests it allowed (B252). Oracle's audit logs are not pulled anywhere.
@@ -220,6 +271,8 @@ controls:
     decisions: [B4, B25, B40, B49]
   - id: CSF:PR.IR-03
     title: Mechanisms achieve resilience requirements in normal and adverse situations
+    plain: "The home Wi-Fi is the only network link."
+    theme: recovery
     status: partial
     decisions: [B57, B58]
     gap: Restart after power loss is covered; Wi-Fi is a single link (B15).
@@ -255,6 +308,8 @@ controls:
     tests: [test_appliance.py::test_kill_switch_cli]
   - id: CSF:RC.RP-01
     title: The recovery portion of the incident response plan is executed
+    plain: "Rebuilding the whole Mac has never been tried."
+    theme: recovery
     status: partial
     decisions: [B58]
     gap: The watchman rebuilds from cloud-init, and docs/incident-plan.md gives the order for a lost Mac, but rebuilding a whole Mac has never been tried.
@@ -307,11 +362,14 @@ controls:
     decisions: [B22, B23]
   - id: SSDF:PS.2
     title: Provide a mechanism for verifying software release integrity
+    plain: "We make no releases, so there is nothing signed to verify."
+    theme: other
     status: partial
     decisions: [B81]
     gap: There are no releases; deployment installs from the repo with hash-checked dependencies. If releases start, sign them (e.g. Sigstore) and add provenance.
   - id: SSDF:PS.3
     title: Archive and protect each software release
+    plain: "GitHub still blocks rewriting the history of released code"
     status: review
     note: Squash-merged main is the release record (B23). Check that main's ruleset still blocks force pushes.
   - id: SSDF:PW.1
@@ -358,12 +416,15 @@ controls:
       - test_compliance.py::test_security_policy_offers_private_reporting
   - id: SSDF:RV.2
     title: Assess, prioritise and remediate vulnerabilities
+    plain: "Flaw handling is built but not yet seen working on the Mac. One small virtual machine on the Mac is not checked."
+    theme: updates
     status: partial
     decisions: [B12, B231]
     tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest, test_patching.py::test_the_14_days_run_from_the_first_night_a_fix_could_be_installed]
     gap: Built, and not yet seen working on the Mac. The Ubuntu packages inside Colima's own virtual machine are not checked.
   - id: SSDF:RV.3
     title: Analyse vulnerabilities to identify their root causes
+    plain: "After any incident, its root cause was written down"
     status: review
     note: SECURITY.md says to record a decision when an incident changes one. Check after any incident that this happened.
 
@@ -387,11 +448,15 @@ controls:
     decisions: [B4, B56, B58]
   - id: SP800-53:AU-2
     title: Event logging
+    plain: "There is no written list of which security events must be recorded."
+    theme: records
     status: partial
     decisions: [B39, B8]
     gap: The journal records agent actions; there is no list of which security events must be logged (policy denials, certificate issuance, Vault reads).
   - id: SP800-53:AU-6
     title: Audit record review, analysis and reporting
+    plain: "Oracle keeps an audit trail, but nothing alerts on unusual access to secrets or permission changes."
+    theme: records
     status: partial
     decisions: [B45, B99]
     gap: Nothing reviews Oracle's audit records, so an unusual Vault read or permission change would go unnoticed.
@@ -426,11 +491,14 @@ controls:
     decisions: [B37, B132]
   - id: SP800-53:CP-10
     title: System recovery and reconstitution
+    plain: "Rebuilding the whole Mac has never been tried."
+    theme: recovery
     status: partial
     decisions: [B57, B58]
     gap: The journal's restore is tested (B132); rebuilding the whole Mac has never been tried (see CSF RC.RP-01).
   - id: SP800-53:IA-2
     title: Identification and authentication (organisational users)
+    plain: "Every account (GitHub, Oracle, Tailscale, Anthropic, Trading 212, Telegram, Bitwarden) has two-step sign-in or a passkey"
     status: review
     note: Chris's accounts (GitHub, OCI, Tailscale, Anthropic, Trading 212, Bitwarden) all use MFA or passkeys. Only Chris can check.
   - id: SP800-53:IA-3
@@ -476,6 +544,8 @@ controls:
     decisions: [B62, B12]
   - id: SP800-53:SA-22
     title: Unsupported system components
+    plain: "Nothing checks that macOS, Ubuntu, the Oracle tooling or the containers are still supported."
+    theme: updates
     status: gap
     gap: Nothing checks that macOS, Ubuntu on the watchman, OpenTofu providers and container images are still supported.
   - id: SP800-53:SC-7
@@ -501,12 +571,16 @@ controls:
     decisions: [B28, B37]
   - id: SP800-53:SI-2
     title: Flaw remediation
+    plain: "Some tools get no automatic update requests, and the nightly check does not confirm the Mac installs its own updates."
+    theme: updates
     status: partial
     decisions: [B30]
     tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
     gap: Same as CSF PR.PS-02 (OpenTofu providers, macOS install setting not attested).
   - id: SP800-53:SI-3
     title: Malicious code protection
+    plain: "The Mac's built-in malware protection is checked, but running containers are not scanned."
+    theme: other
     status: partial
     decisions: [B30]
     gap: Gatekeeper and SIP are attested nightly; XProtect's automatic updates (ConfigDataInstall) are attested, but nothing scans container images at run time.
@@ -548,6 +622,8 @@ controls:
     note: No external users or affected parties; the platform trades only Chris's own ISA.
   - id: AIRMF:GV.6
     title: Policies address risks from third-party software, data and models
+    plain: "Model downloads are not pinned to a version or checked against a fingerprint."
+    theme: models
     status: partial
     decisions: [B52, B54, B55]
     gap: Local model weights come from mlx-community without a pinned revision or hash check.
@@ -558,6 +634,7 @@ controls:
     note: README and DECISIONS.md say what the platform is for and its limits; the threat model says who could be harmed and how.
   - id: AIRMF:MP.2
     title: Categorisation of the AI system is performed
+    plain: "The agents' freedom to act is still small enough for the checks we have"
     status: review
     note: The agents decide within a mechanical shortlist (B90) on a tiny stake. Re-check when the stake or autonomy grows.
   - id: AIRMF:MP.3
@@ -590,6 +667,7 @@ controls:
     tests: [test_compliance.py::test_report_is_up_to_date]
   - id: AIRMF:MS.4
     title: Feedback about efficacy of measurement is gathered and assessed
+    plain: "The practice-trading results are looked at"
     status: review
     note: Paper-trading results (B91) are the feedback; check them at the weekly review once agents run.
   - id: AIRMF:MG.1
@@ -604,6 +682,8 @@ controls:
     note: The live account's small stake (B95) joins this when there is one.
   - id: AIRMF:MG.3
     title: Risks and benefits from third-party entities are managed
+    plain: "Model downloads are not pinned to a version or checked against a fingerprint."
+    theme: models
     status: partial
     decisions: [B50]
     gap: Same as GV.6 (model weights not pinned by hash).
@@ -626,11 +706,15 @@ controls:
     tests: [test_repo_hygiene.py::test_no_forbidden_files_tracked]
   - id: GENAI:Confabulation
     title: Confabulation
+    plain: "No test yet proves that a made-up share symbol from a model is thrown away."
+    theme: other
     status: partial
     decisions: [B90, B55]
     gap: Agents can only pick from the mechanical shortlist, but no test yet checks that a made-up symbol is dropped (the B90 review note).
   - id: GENAI:ValueChain
     title: Value chain and component integration
+    plain: "Model downloads are not pinned to a version or checked against a fingerprint."
+    theme: models
     status: partial
     decisions: [B52, B81]
     gap: Model weights are not pinned by revision and hash.
@@ -657,21 +741,28 @@ controls:
     decisions: [B27, B61, B34]
   - id: CE:MP
     title: Malware protection
+    plain: "The Mac's built-in malware protection is checked, but running containers are not scanned."
+    theme: other
     status: partial
     decisions: [B30, B52]
     gap: Same as SP800-53 SI-3.
   - id: CE:SUM
     title: Security update management (supported, licensed software only)
+    plain: "The same gap as unsupported software above, counted again by two other standards."
+    theme: updates
     status: partial
     decisions: [B30]
     tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
     gap: Same as SP800-53 SA-22 and SI-2.
   - id: CE:MFA
     title: MFA on every cloud service that offers it (an automatic fail from v3.3)
+    plain: "Every account (GitHub, Oracle, Tailscale, Anthropic, Trading 212, Telegram, Bitwarden) has two-step sign-in or a passkey"
     status: review
     note: GitHub, OCI, Tailscale, Anthropic, Trading 212, Telegram and Bitwarden all have MFA or passkeys on. Only Chris can check.
   - id: CE:PATCH14
     title: High and critical updates installed within 14 days (A6.4, A6.5)
+    plain: "The 14-day update rule is built but not yet seen working. The Oracle machine does not restart itself after updates."
+    theme: updates
     status: partial
     decisions: [B231]
     tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest, test_patching.py::test_the_14_days_run_from_the_first_night_a_fix_could_be_installed, test_patching.py::test_macos_reports_its_own_updates_and_not_a_new_major_version]
@@ -730,6 +821,8 @@ controls:
     decisions: [B96, B58]
   - id: CSP:13
     title: Audit information and alerting for customers
+    plain: "Oracle keeps an audit trail, but nothing alerts on unusual access to secrets or permission changes."
+    theme: records
     status: partial
     decisions: [B5, B19]
     gap: OCI keeps audit records, but nothing alerts on unusual Vault reads or IAM changes.
@@ -757,6 +850,8 @@ controls:
     decisions: [B50, B84, B104]
   - id: AICOP:5
     title: Identify, track and protect your assets
+    plain: "The model files have no recorded version or fingerprint."
+    theme: models
     status: partial
     decisions: [B47, B53, B119]
     gap: Each prompt's hash is journalled with every call, but the model weights have no recorded version or hash.
@@ -766,11 +861,15 @@ controls:
     decisions: [B49, B4, B42]
   - id: AICOP:7
     title: Secure your supply chain
+    plain: "Model downloads are not pinned to a version or checked against a fingerprint."
+    theme: models
     status: partial
     decisions: [B52, B81, B20]
     gap: Model weights not pinned by revision and hash.
   - id: AICOP:8
     title: Document your data, models and prompts
+    plain: "Email data still needs documenting when the agent that reads it arrives."
+    theme: data
     status: partial
     decisions: [B54, B55, B119]
     gap: Models, prompts and the news agent's sources (B168) are documented. Email follows with the agent that reads it.
@@ -784,15 +883,21 @@ controls:
     note: No end users other than Chris.
   - id: AICOP:11
     title: Maintain regular security updates, patches and mitigations
+    plain: "Nobody publishes flaws in model files, so there is no list to check ours against."
+    theme: updates
     status: partial
     tests: [test_compliance.py::test_dependabot_watches_every_dependency_manifest]
     gap: Nobody publishes flaws in model weights, so there is no list to check them against.
   - id: AICOP:12
     title: Monitor your system's behaviour
+    plain: "Alerts cover total spend and refusals, not each agent on its own."
+    theme: records
     status: partial
     decisions: [B50, B45, B99]
     gap: Alerts cover the platform's total spend and refusals, not each agent's own. That starts to matter with a second live agent.
   - id: AICOP:13
     title: Ensure proper data and model disposal
+    plain: "There is no procedure for wiping models and agent data when one is retired."
+    theme: data
     status: gap
     gap: No procedure for wiping model weights and agent data when a model or the Mac is retired.
