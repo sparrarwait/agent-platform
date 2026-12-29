@@ -118,7 +118,7 @@ scripts:
   risk: low
   undo: Yes, delete the records.
 - id: model-trial
-  command: scripts/model-trial.sh <model|first|second>
+  command: scripts/model-trial.sh <model|first|second|retest>
   file: scripts/model-trial.sh
   group: Mac, run by hand
   does: Downloads a model and takes the usual one away for one to several hours.
@@ -588,6 +588,13 @@ scripts:
   file: src/agent_platform/evals/harness.py
   group: Tests and builders (from a copy of the code)
   does: The same as scripts/harness.sh.
+  risk: low
+  undo: Yes, delete the files.
+- id: eval-platform-questions
+  command: python -m agent_platform.evals.platform_questions
+  file: src/agent_platform/evals/platform_questions.py
+  group: Tests and builders (from a copy of the code)
+  does: The model retest's questions for one model, which scripts/model-trial.sh retest runs.
   risk: low
   undo: Yes, delete the files.
 - id: eval-questions
