@@ -138,12 +138,15 @@ def explained() -> set[str]:
 
 
 def test_every_live_decision_is_explained_or_listed_as_plumbing():
-    """A new decision needs a place in learn/: on a page, or in plumbing.yaml under the reason it isn't (B183)."""
+    """A new decision needs a place in learn/ (B183): on a page, or, if it isn't explained, under
+    `owns: left_out:` in its domain's file, with the reason and a plain name (B286)."""
     listed = [d for g in DATA["plumbing"]["groups"] for d in g["items"]]
     assert all(g["why"] for g in DATA["plumbing"]["groups"])
     assert len(set(listed)) == len(listed)
     live = set(DATA["states"])
-    assert not live - explained() - set(listed), f"not explained: {sorted(live - explained() - set(listed))}"
+    assert not live - explained() - set(listed), (
+        f"not explained: {sorted(live - explained() - set(listed))}. Put each on a page in learn/, or under "
+        "`owns: left_out:` and a reason in its domain's file in config/domains/")
     assert not set(listed) - live, f"no longer live: {sorted(set(listed) - live)}"
     assert not set(listed) & explained(), f"explained, so not plumbing: {sorted(set(listed) & explained())}"
 

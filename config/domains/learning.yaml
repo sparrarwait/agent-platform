@@ -12,4 +12,10 @@ owns:
   parts: []
   agents: [news, newsletter]
   roadmap: [learning-concepts, learning-components, learning-views, digest-ratings]
-  decisions: [B167, B168, B169, B180, B181, B182, B183, B241, B325, B326]
+  decisions: [B167, B168, B169, B241, B325, B326]
+  left_out:  # decisions no learning page explains, under why not, each with its plain name
+    tracking:
+      B180: This learning area
+      B181: How this learning area gets on to your Mac
+      B182: The topic pages here
+      B183: This list
