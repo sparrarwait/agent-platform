@@ -81,6 +81,22 @@ def answer(backend: Backend, pick: str, one: str, question: str, known: Mapping[
     return "", ""
 
 
+def mark(case: Question, part: str, said: str, seconds: float, marks: private.Marks,
+         prompts: tuple[str, str, str], *, wording: bool) -> ops.Result:
+    """Code checks the part. Claude marks the wording, against the prompts' third: its checklist."""
+    pick, one, rubric = prompts
+    if not case.parts:
+        failed: tuple[str, ...] = (f"answered from {part} what the file doesn't say",) if part else ()
+    elif not part:
+        failed = (f"{private.NO_ANSWER}: said it didn't know",)
+    elif part not in case.parts:
+        failed = (f"answered from the wrong part, {part}",)
+    else:
+        failed = marks.judge(rubric, case, said) if wording else ()
+    sha = hashlib.sha256(json.dumps([pick, one, case.message, case.parts]).encode()).hexdigest()
+    return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
+
+
 def job(root: Path, prompts: Path, marks: private.Marks, domain_name: str = "gateway") -> harness.Job:
     own = domain_name != "gateway"  # the Gateway's file is read with its learning page; a newer file explains itself
     known = questions.file_parts(root, domain_name) if own else questions.parts(root)
@@ -88,16 +104,7 @@ def job(root: Path, prompts: Path, marks: private.Marks, domain_name: str = "gat
     pick, one, rubric = ((prompts / p).read_text().strip() for p in ("trial/pick.md", "trial/one-part.md", "marking/answer.md"))
 
     def result(case: Question, part: str, said: str, seconds: float, *, wording: bool) -> ops.Result:
-        if not case.parts:
-            failed: tuple[str, ...] = (f"answered from {part} what the file doesn't say",) if part else ()
-        elif not part:
-            failed = (f"{private.NO_ANSWER}: said it didn't know",)
-        elif part not in case.parts:
-            failed = (f"answered from the wrong part, {part}",)
-        else:
-            failed = marks.judge(rubric, case, said) if wording else ()
-        sha = hashlib.sha256(json.dumps([pick, one, case.message, case.parts]).encode()).hexdigest()
-        return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
+        return mark(case, part, said, seconds, marks, (pick, one, rubric), wording=wording)
 
     def run(case: Question, backend: Backend) -> ops.Result:
         start = time.monotonic()

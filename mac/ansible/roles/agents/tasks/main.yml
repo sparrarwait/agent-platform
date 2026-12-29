@@ -105,6 +105,10 @@
     - { src: config/architecture-scout.yaml, dest: runtime/config/ }
     - { src: config/model-scout.yaml, dest: runtime/config/ }
     - { src: config/models.yaml, dest: runtime/config/ }
+    - { src: config/domains, dest: runtime/config/ } # the files the model retest asks about, and its questions (B280)
+    - { src: config/platform-questions.yaml, dest: runtime/config/ }
+    - { src: config/local-model-questions.yaml, dest: runtime/config/ }
+    - { src: config/local-model-questions-held.yaml, dest: runtime/config/ }
     - { src: mac/agents/compose.yaml, dest: ./ }
   become: true
 
