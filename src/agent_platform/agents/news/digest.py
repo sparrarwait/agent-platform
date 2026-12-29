@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import math
-import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -17,7 +16,7 @@ from typing import Any
 
 from agent_platform.agents.model import ModelRefused
 from agent_platform.agents.news.sources import Event, Item
-from agent_platform.agents.reading import checked, unfence
+from agent_platform.agents.reading import unfence
 
 MOST = {"read": 12, "listen": 2, "aware": 5, "world": 8}
 LANGCHAIN = "LangChain"  # an `Item.source`

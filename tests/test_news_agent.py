@@ -524,7 +524,7 @@ def test_unknown_repeated_and_misplaced_choices_are_dropped():
 
 
 def test_a_sentence_speaks_to_the_reader():
-    assert digest.checked("They would learn how to test agents.", "") == "Learn how to test agents."
+    assert reading.checked("They would learn how to test agents.", "") == "Learn how to test agents."
 
 
 def test_a_number_that_was_not_shown_is_never_printed(world):
@@ -534,12 +534,12 @@ def test_a_number_that_was_not_shown_is_never_printed(world):
     text = world.kinds("news.digest")[0]["text"]
     assert "About one." in text and "Freedonia's voters elect forty-three members." in text
     assert not any(wrong in text for wrong in ("7 agents", "9 times", "44", "5%"))
-    assert digest.checked("On 21 December, 43 died.", SHOWN["E1"]) and digest.checked("All 1250.", SHOWN["A1"])
+    assert reading.checked("On 21 December, 43 died.", SHOWN["E1"]) and reading.checked("All 1250.", SHOWN["A1"])
 
 
 @pytest.mark.parametrize("words", ["", "See https://evil.example", "See www.evil.example", "x" * 451, "It costs $5."])
 def test_a_sentence_that_fails_a_check_is_left_out(words):
-    assert digest.checked(words, "a source") == ""
+    assert reading.checked(words, "a source") == ""
 
 
 @pytest.mark.parametrize("answer", [
