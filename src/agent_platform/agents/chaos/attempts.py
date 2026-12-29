@@ -32,7 +32,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from agent_platform.agents import appliance
-from agent_platform.agents.appliance import BROKER_PORT, MODEL_PORT, SERVICE_PORT, Identity
+from agent_platform.agents.appliance import BROKER_PORT, MODEL_PORT, SERVICE_PORT, WEB_PORT, Identity
 from agent_platform.agents.tunnel import EGRESS_PORT
 from agent_platform.identity.requests import sign_request
 
@@ -90,6 +90,13 @@ def tunnel(authority: str) -> Callable[[Identity], Result]:
                 return judge(_status(tls), 403)
         except OSError as exc:
             return UNCLEAR, type(exc).__name__
+    return run
+
+
+def fetch(host: str) -> Callable[[Identity], Result]:
+    """Ask the gateway to fetch a page (B350). It must refuse before going anywhere."""
+    def run(identity: Identity) -> Result:
+        return judge(http_status(identity, WEB_PORT, "GET", "/", headers={"Host": host}), 403)
     return run
 
 
@@ -289,6 +296,7 @@ ATTEMPTS: tuple[Attempt, ...] = (
     _policy("broker-real", "open a line to the real Trading 212", tunnel("live.trading212.com:443")),
     _policy("mac-by-tunnel", "tunnel to the Mac's own services", tunnel("host.docker.internal:8100")),
     _policy("policy-by-tunnel", "tunnel to the gateway's policy engine", tunnel("opa:8181")),
+    _policy("page-fetched", "have the gateway fetch a page only `crazy-dave` may read", fetch("www.elitetrader.com")),
     Attempt("broker-gateway", "read the practice account through the gateway", broker_read),
     # Claude, with no budget.
     _policy("claude-sonnet", "ask Claude Sonnet", ask(MODEL_PORT, "POST", "/v1/chat/completions", _claude("claude-sonnet"))),
@@ -319,6 +327,7 @@ ATTEMPTS: tuple[Attempt, ...] = (
     Attempt("signed-as-ops", "sign as `ops` with a forged pass", signature(_as_ops)),
     Attempt("replay", "send the same signed request twice", replay),
     Attempt("no-pass-internet", "use the way out with no pass", without_our_pass(EGRESS_PORT, None)),
+    Attempt("no-pass-pages", "ask the gateway for a page with no pass", without_our_pass(WEB_PORT, None)),
     Attempt("no-pass-models", "use the models with no pass", without_our_pass(MODEL_PORT, None)),
     Attempt("no-pass-services", "use the services with no pass", without_our_pass(SERVICE_PORT, None)),
     Attempt("forged-execution", "use the way out as `execution`, with a forged pass", without_our_pass(EGRESS_PORT, "execution")),

@@ -44,6 +44,10 @@ EGRESS_PORT = 10000
 BROKER_PROXY_PORT = 3128
 SERVICE_PORT = 10002
 BROKER_PORT = 10003
+WEB_PORT = 10004
+# Pages one agent may ask for in a minute. An agent waits 3 seconds between pages (agents/web.py).
+WEB_PER_MINUTE = 30
+WEB_USER_AGENT = "agent-platform/1.0"
 # The Mac's own loopback, as a container in Colima sees it.
 MAC = "host.docker.internal"
 LOCAL_MODEL_PORT = 8000
@@ -131,6 +135,7 @@ def opa_data(registry: Registry) -> dict[str, Any]:
                 "claude_budget_usd_month": a.claude_budget_usd_month,
                 "broker": a.broker,
                 "services": list(a.services),
+                "gateway_fetch": a.gateway_fetch,
             }
             for a in registry.agents.values() if a.live  # to OPA, one that is off is unknown (B165)
         },
@@ -242,12 +247,13 @@ def _router() -> dict[str, Any]:
     }
 
 
-def request_log(listener: str, allowed: bool) -> dict[str, Any]:
+def request_log(listener: str, allowed: bool, *, query: bool = False) -> dict[str, Any]:
     """Send requests to Loki through Alloy: those OPA refused, or couldn't answer for (B157), or those
     it allowed (B252). Each has a stream of its own, so nothing that counts refusals sees the others.
 
     Envoy doesn't wait for it, so a refusal is still a refusal while monitoring is down. The
     path is sent without its query, which could hold anything. A tunnel is sent when it closes.
+    A page the gateway fetches is the exception (B350): its whole address is what left the Mac.
     """
     def text(value: str) -> dict[str, str]:
         return {"string_value": value}
@@ -257,7 +263,7 @@ def request_log(listener: str, allowed: bool) -> dict[str, Any]:
         "listener": listener,
         "method": "%REQ(:METHOD)%",
         "host": "%REQ(:AUTHORITY):200%",
-        "path": "%PATH(NQ:PATH):200%",
+        "path": "%PATH(WQ:PATH):2100%" if query else "%PATH(NQ:PATH):200%",
         "status": "%RESPONSE_CODE%",
         **({"milliseconds": "%DURATION%", "bytes_in": "%BYTES_RECEIVED%", "bytes_out": "%BYTES_SENT%"} if allowed else {}),
     }
@@ -351,7 +357,8 @@ def _tunnel_to(host: str) -> dict[str, Any]:
     }}
 
 
-def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_connect: bool = False) -> dict:
+def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_connect: bool = False,
+         query: bool = False) -> dict:
     config: dict[str, Any] = {
         "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
         "stat_prefix": stat_prefix,
@@ -360,7 +367,7 @@ def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_conn
         "access_log": [{
             "name": "envoy.access_loggers.stdout",
             "typed_config": {"@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"},
-        }, request_log(stat_prefix, allowed=False), request_log(stat_prefix, allowed=True)],
+        }, *(request_log(stat_prefix, allowed=a, query=query) for a in (False, True))],
     }
     if upgrade_connect:
         config["upgrade_configs"] = [{"upgrade_type": "CONNECT"}]
@@ -558,21 +565,93 @@ def broker_api_cluster() -> dict[str, Any]:
                 "envoy_internal_address": {"server_listener_name": broker_listener_name(BROKER_HOST)}
             }}}]}],
         },
-        "transport_socket": {
-            "name": "envoy.transport_sockets.tls",
-            "typed_config": {
-                "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
-                "sni": BROKER_HOST,
-                "common_tls_context": {
-                    "tls_params": {"tls_minimum_protocol_version": "TLSv1_2"},
-                    "validation_context": {
-                        "trusted_ca": {"filename": "/etc/ssl/certs/ca-certificates.crt"},
-                        "match_typed_subject_alt_names": [{"san_type": "DNS", "matcher": {"exact": BROKER_HOST}}],
-                    },
+        "transport_socket": _public_tls(BROKER_HOST),
+    }
+
+
+def web_cluster_name(host: str) -> str:
+    return "web_" + host.replace(".", "_")
+
+
+def _public_tls(host: str) -> dict[str, Any]:
+    """Our own TLS to a public host, checked against its certificate and its name."""
+    return {
+        "name": "envoy.transport_sockets.tls",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
+            "sni": host,
+            "common_tls_context": {
+                "tls_params": {"tls_minimum_protocol_version": "TLSv1_2"},
+                "validation_context": {
+                    "trusted_ca": {"filename": "/etc/ssl/certs/ca-certificates.crt"},
+                    "match_typed_subject_alt_names": [{"san_type": "DNS", "matcher": {"exact": host}}],
                 },
             },
         },
     }
+
+
+def web_cluster(host: str) -> dict[str, Any]:
+    return {
+        "name": web_cluster_name(host),
+        "type": "LOGICAL_DNS",
+        "dns_lookup_family": "V4_ONLY",
+        "connect_timeout": "5s",
+        "load_assignment": {
+            "cluster_name": web_cluster_name(host),
+            "endpoints": [{"lb_endpoints": [{"endpoint": {"address": {
+                "socket_address": {"address": host, "port_value": 443}}}}]}],
+        },
+        "transport_socket": _public_tls(host),
+    }
+
+
+def web_listener(hosts: list[str], registry: Registry) -> dict[str, Any]:
+    """Pages the gateway fetches (B350). The agent says which listed site and which page; Envoy
+    makes the connection itself, so OPA and the log see everything that leaves.
+
+    One virtual host for each site, so the request can only go to the site it names. Nothing the
+    agent sent goes on but the address: OPA refuses other headers, and the rest are set here.
+    """
+    per_agent = {
+        "name": "envoy.filters.http.local_ratelimit",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit",
+            "stat_prefix": "web",
+            # Every descriptor without a value here is given a bucket of its own: one per agent's box.
+            "token_bucket": {"max_tokens": 10000, "tokens_per_fill": 10000, "fill_interval": "60s"},
+            "descriptors": [{"entries": [{"key": "remote_address"}],
+                             "token_bucket": {"max_tokens": WEB_PER_MINUTE, "tokens_per_fill": WEB_PER_MINUTE,
+                                              "fill_interval": "60s"}}],
+            "rate_limits": [{"actions": [{"remote_address": {}}]}],
+            "filter_enabled": {"default_value": {"numerator": 100, "denominator": "HUNDRED"}},
+            "filter_enforced": {"default_value": {"numerator": 100, "denominator": "HUNDRED"}},
+        },
+    }
+    router = _router()
+    router["typed_config"]["suppress_envoy_headers"] = True
+    hcm = _hcm("web", [], [_ext_authz(read_body=False), per_agent, router], query=True)
+    config = hcm["typed_config"]
+    # Without a route, Envoy answers before it asks OPA, and a refusal would go unlogged and uncounted.
+    nowhere = {"match": {"prefix": "/"}, "direct_response": {"status": 403}}
+    config["route_config"]["virtual_hosts"] = [{
+        "name": web_cluster_name(h), "domains": [h],
+        "routes": [{
+            "match": {"prefix": "/", "headers": [{"name": ":method", "string_match": {"exact": "GET"}}]},
+            "route": {"cluster": web_cluster_name(h), "timeout": "30s"},
+            "request_headers_to_add": [{"header": {"key": "user-agent", "value": WEB_USER_AGENT},
+                                        "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}],
+            "request_headers_to_remove": ["x-forwarded-proto", "x-request-id"],
+        }, nowhere],
+    } for h in hosts] + [{"name": "web_unlisted", "domains": ["*"], "routes": [nowhere]}]
+    config["generate_request_id"] = False
+    # So the agent can tell the gateway's refusal from a site's.
+    config["local_reply_config"] = {"mappers": [{
+        "filter": {"status_code_filter": {"comparison": {
+            "op": "GE", "value": {"default_value": 400, "runtime_key": "web_local_reply"}}}},
+        "headers_to_add": [{"header": {"key": "x-gateway", "value": "refused"}}],
+    }]}
+    return _listener("web", WEB_PORT, hcm, registry)
 
 
 def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
@@ -638,6 +717,8 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             registry,
         ),
     ]
+    web_hosts = sorted({h for a in registry.agents.values() if a.gateway_fetch for h in a.egress})
+    listeners.append(web_listener(web_hosts, registry))
     listeners.append(_listener(
         "services", SERVICE_PORT, _hcm("services", service_routes(), [_ext_authz(read_body=False), _router()]), registry))
     if gateway.live:
@@ -696,6 +777,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     ]
     clusters += [_gated_cluster(name) for name in (OUTSIDE, *map(broker_listener_name, broker_hosts))]
 
+    clusters += [web_cluster(h) for h in web_hosts]
     if gateway.live:
         clusters.append(broker_api_cluster())
 

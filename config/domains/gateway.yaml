@@ -21,7 +21,7 @@ owns:
   parts: [gateway, services, websites, claude]
   agents: []
   roadmap: []
-  decisions: [B7, B47, B48, B49, B50, B51, B150, B151, B163, B242]
+  decisions: [B7, B47, B48, B49, B50, B51, B150, B151, B163, B242, B350]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B82: How the gateway changes its certificates without restarting

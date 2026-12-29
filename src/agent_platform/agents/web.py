@@ -17,7 +17,7 @@ from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 
 from agent_platform.agents import tunnel
-from agent_platform.agents.appliance import Identity
+from agent_platform.agents.appliance import Identity, web_request
 
 USER_AGENT = "agent-platform/1.0"  # says nothing about whose it is
 PAUSE = 3.0  # seconds between requests: arXiv's limit, and Wikipedia refused some that came faster
@@ -28,8 +28,10 @@ class SiteError(Exception):
 
 
 class Site:
-    def __init__(self, identity: Identity, hosts: Collection[str], sleep: Callable[[float], None] = time.sleep) -> None:
+    def __init__(self, identity: Identity, hosts: Collection[str], sleep: Callable[[float], None] = time.sleep,
+                 *, fetched: bool = False) -> None:
         self.identity, self.hosts, self._sleep = identity, frozenset(hosts), sleep
+        self.fetched = fetched  # by the gateway (B350), or through a tunnel to the site
 
     def get(self, url: str) -> str:
         """One page. An ApplianceError means the gateway refused; a SiteError is the site's own trouble."""
@@ -39,7 +41,10 @@ class Site:
         self._sleep(PAUSE)
         path = urllib.parse.urlunsplit(("", "", parts.path or "/", parts.query, ""))
         try:
-            status, body = tunnel.request(self.identity, parts.netloc, "GET", path, {"User-Agent": USER_AGENT}, None)
+            if self.fetched:  # the gateway says who is asking
+                status, body = web_request(self.identity, parts.netloc, path)
+            else:
+                status, body = tunnel.request(self.identity, parts.netloc, "GET", path, {"User-Agent": USER_AGENT}, None)
         except (OSError, http.client.HTTPException) as exc:
             raise SiteError(f"{parts.netloc}: {type(exc).__name__}") from exc
         if status != 200:  # a redirect too

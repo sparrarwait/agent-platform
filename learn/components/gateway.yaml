@@ -69,6 +69,11 @@ decisions:
     chose: At once for anything new. The rule keeper looks at the switch again for every single request.
     gave_up: A little speed on each request.
     otherwise: Remembering the last answer would be faster, and might go on saying "off" after you had pressed the button.
+  - id: B350
+    question: Should the gateway see inside website traffic?
+    chose: Yes. The agent asks for a page and the gateway fetches it, so it can check what leaves and log every address. One agent goes first and the others follow.
+    gave_up: Sealed traffic. The gateway now handles what websites send back, so a flaw in it matters more.
+    otherwise: Opening each sealed connection instead would need a key that could pose as any website to the agents. Leaving them sealed would mean trusting each agent to only read.
   - id: B242
     question: What about a connection that is already open?
     chose: The guard checks the switch every second and cuts every open connection to the outside within a few seconds. None may last longer than two minutes anyway.
@@ -78,7 +83,7 @@ what_if:
   - q: An article tells the `news` agent to send its notes to a website you have never heard of. What stops it?
     a: The gateway does. The address isn't on that agent's list, so the request is refused and the refusal shows in Grafana. It doesn't matter whether the model believed the article.
   - q: The article asks it to use a site that *is* on the list. What stops that?
-    a: Not much, at the gateway. It sees which site is being contacted, but the contents are sealed. This is a real limit of the design, and it is why each list is kept very short.
+    a: It depends on the agent. Where the gateway fetches its pages, only reading is allowed and every address is logged, though a little could still be hidden in an address. The others still use sealed connections, where the gateway sees only the site's name. That is why each list is kept very short.
   - q: Someone steals an agent's pass. How bad is it?
     a: They could act as that one agent, with only its rights, for up to {minutes} minutes. They would also need to be on the agents' own closed network. Short-lived passes are chosen so that a theft goes stale by itself.
   - q: You turn on the kill switch. What keeps running?
@@ -96,7 +101,7 @@ deeper:
   - heading: Four doors, not one
     text: Strictly, Envoy has a separate entrance for each kind of request, which are models, websites and the platform's own services, with a fourth for broker orders that is switched {broker_gateway}. Each one accepts only its own kind, so a mistake in one doesn't open another.
   - heading: What it doesn't protect you from
-    text: It doesn't judge whether an answer is right, and it can't see inside a sealed connection to an allowed site. It doesn't cover scheduled jobs, which aren't agents. Anyone who controlled the Mac's platform account could issue passes. The threat model lists what is left.
+    text: It doesn't judge whether an answer is right, or whether a page it fetched is trying to mislead. It can't see inside a sealed connection to an allowed site. It doesn't cover scheduled jobs, which aren't agents. Anyone who controlled the Mac's platform account could issue passes. The threat model lists what is left.
 
 reading:
   - title: Use policies to authorise requests

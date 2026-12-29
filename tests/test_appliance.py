@@ -70,7 +70,7 @@ def test_opa_data_mirrors_the_registry():
     data = render.opa_data(REGISTRY)
     assert set(data["agents"]) == set(REGISTRY.agents)
     assert data["agents"]["research"] == {"egress": [], "claude_budget_usd_month": 0.0, "broker": False,
-                                          "services": []}
+                                          "services": [], "gateway_fetch": False}
     assert data["agents"]["execution"]["broker"] is True
     assert set(data["broker_hosts"]) == {"demo.trading212.com", "live.trading212.com"}
     routes = {m["model_name"] for m in render.litellm_config(REGISTRY)["model_list"]}
@@ -82,7 +82,7 @@ def test_opa_data_mirrors_the_registry():
 # --- Envoy ----------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", ["models", "egress", "services"])
+@pytest.mark.parametrize("name", ["models", "egress", "services", "web"])
 def test_listeners_require_agent_certificates(envoy, name):
     tls = listeners(envoy)[name]["filter_chains"][0]["transport_socket"]["typed_config"]
     assert tls["require_client_certificate"] is True
@@ -95,7 +95,7 @@ def test_listeners_require_agent_certificates(envoy, name):
     assert san == {"san_type": "URI", "matcher": {"prefix": "spiffe://platform/agent/"}}
 
 
-@pytest.mark.parametrize("name", ["models", "egress", "services"])
+@pytest.mark.parametrize("name", ["models", "egress", "services", "web"])
 def test_every_request_is_checked_by_opa_and_fails_closed(envoy, name):
     filters = hcm(listeners(envoy)[name])["http_filters"]
     assert filters[0]["name"] == "envoy.filters.http.ext_authz", "OPA must be the first filter"
@@ -183,6 +183,27 @@ def test_the_agents_own_tunnel_to_a_broker_closes_when_the_gateway_takes_over():
               for r in routes[:2]}
     assert closed == {"demo.trading212.com": 403, "live.trading212.com": 403}
     assert {r["route"]["cluster"] for r in routes[2:] if "route" in r} == {"outside"}, "and they come first"
+
+
+# --- pages the gateway fetches (B350) ----------------------------------------------------------
+
+
+def test_a_fetched_page_can_only_go_to_the_site_it_names(envoy):
+    """tests/test_web_gateway.py tries it for real. This one catches a site without its own checks."""
+    *sites, rest = hcm(listeners(envoy)["web"])["route_config"]["virtual_hosts"]
+    listed = {h for a in load().agents.values() if a.gateway_fetch for h in a.egress}
+    assert {d for v in sites for d in v["domains"]} == listed
+    for site in sites:
+        [host] = site["domains"]
+        fetch, otherwise = site["routes"]
+        cluster = clusters(envoy)[fetch["route"]["cluster"]]
+        address = cluster["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]["socket_address"]
+        tls = cluster["transport_socket"]["typed_config"]
+        assert (address["address"], address["port_value"], tls["sni"]) == (host, 443, host)
+        [name] = tls["common_tls_context"]["validation_context"]["match_typed_subject_alt_names"]
+        assert name["matcher"] == {"exact": host}
+        assert otherwise["direct_response"] == {"status": 403}
+    assert rest["domains"] == ["*"] and [r["direct_response"] for r in rest["routes"]] == [{"status": 403}]
 
 
 # --- tunnels that are already open (B242) ------------------------------------------------------
@@ -313,7 +334,7 @@ def test_every_request_is_sent_to_loki_without_its_query(envoy):
         config = log["typed_config"]
         fields = {v["key"]: v["value"]["string_value"] for v in config["attributes"]["values"]}
         assert (fields["agent"], fields["listener"]) == ("%DOWNSTREAM_PEER_URI_SAN%", item["name"])
-        assert "NQ" in fields["path"]
+        assert ("WQ" if item["name"] == "web" else "NQ") in fields["path"]  # a fetched page is logged whole (B350)
         # The allowed ones go in a stream of their own (B252). tests/test_request_log.py tries both for real.
         also = {v["key"]: v["value"]["string_value"] for v in passed["typed_config"]["attributes"]["values"]}
         assert {k: also[k] for k in fields} == fields and set(also) - set(fields) == {"milliseconds", "bytes_in", "bytes_out"}
@@ -321,7 +342,7 @@ def test_every_request_is_sent_to_loki_without_its_query(envoy):
         assert names == ["gateway", "gateway-allowed"]
         assert config["grpc_service"]["envoy_grpc"]["cluster_name"] == "alloy"
         seen.add(item["name"])
-    assert seen == {"models", "egress", "services"}
+    assert seen == {"models", "egress", "services", "web"}
     address = clusters(envoy)["alloy"]["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]
     assert address["socket_address"] == {"address": render.MAC, "port_value": 4317}
 
@@ -508,7 +529,7 @@ def test_agents_network_has_no_way_out():
 def test_only_the_model_listener_waits_for_a_request_body():
     """A CONNECT request's body never ends, so waiting for it would hang every tunnel."""
     listeners = {li["name"]: li for li in render.envoy_config(REGISTRY, WATCHMAN)["static_resources"]["listeners"]}
-    for name, reads_body in (("models", True), ("egress", False), ("services", False)):
+    for name, reads_body in (("models", True), ("egress", False), ("services", False), ("web", False)):
         filters = listeners[name]["filter_chains"][0]["filters"][0]["typed_config"]["http_filters"]
         authz = filters[0]
         assert authz["name"] == "envoy.filters.http.ext_authz", "OPA is asked first"

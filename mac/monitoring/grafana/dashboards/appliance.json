@@ -907,7 +907,7 @@
     {
       "type": "timeseries",
       "title": "Requests through Envoy",
-      "description": "Agent requests on the model and egress listeners.",
+      "description": "Agent requests on the model, egress and web listeners.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -919,7 +919,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (envoy_http_conn_manager_prefix) (rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix=~\"models|egress\"}[5m]))",
+          "expr": "sum by (envoy_http_conn_manager_prefix) (rate(envoy_http_downstream_rq_total{envoy_http_conn_manager_prefix=~\"models|egress|web\"}[5m]))",
           "legendFormat": "{{envoy_http_conn_manager_prefix}}"
         }
       ],
