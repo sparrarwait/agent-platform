@@ -9,6 +9,7 @@ itself.
 
 from __future__ import annotations
 
+import base64
 import json
 import smtplib
 import socket
@@ -61,14 +62,19 @@ class _Tunnelled(smtplib.SMTP):
             self._open.pop().close()
 
 
-def _message(sender: str, to: str, subject: str, body: str) -> EmailMessage:
+Attachment = tuple[str, bytes] | None  # a PDF's name and bytes
+
+
+def _message(sender: str, to: str, subject: str, body: str, attachment: Attachment) -> EmailMessage:
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = sender, to, subject
     message.set_content(body)
+    if attachment:
+        message.add_attachment(attachment[1], maintype="application", subtype="pdf", filename=attachment[0])
     return message
 
 
-def gmail(identity: Identity, keys: Path, to: str, subject: str, body: str, *,
+def gmail(identity: Identity, keys: Path, to: str, subject: str, body: str, attachment: Attachment = None, *,
           client: Callable[[], smtplib.SMTP] | None = None) -> None:
     account = json.loads((keys / "gmail.json").read_text())
     smtp = client() if client else _Tunnelled(identity)
@@ -79,7 +85,7 @@ def gmail(identity: Identity, keys: Path, to: str, subject: str, body: str, *,
             raise NotSent("Gmail didn't answer")
         smtp.login(account["address"], account["app_password"])
         handed_over = True
-        smtp.send_message(_message(account["address"], to, subject, body))
+        smtp.send_message(_message(account["address"], to, subject, body, attachment))
     except smtplib.SMTPAuthenticationError:
         raise NotSent("Gmail refused the app password") from None
     except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as exc:
@@ -97,7 +103,7 @@ def _keep(path: Path, data: dict[str, str]) -> None:
     fresh.replace(path)
 
 
-def outlook(identity: Identity, keys: Path, to: str, subject: str, body: str, *,
+def outlook(identity: Identity, keys: Path, to: str, subject: str, body: str, attachment: Attachment = None, *,
             request: Request = tunnel.request) -> None:
     path = keys / "outlook.json"
     account = json.loads(path.read_text())
@@ -115,6 +121,10 @@ def outlook(identity: Identity, keys: Path, to: str, subject: str, body: str, *,
         _keep(path, {**account, "refresh_token": token["refresh_token"]})
     message = {"subject": subject, "body": {"contentType": "Text", "content": body},
                "toRecipients": [{"emailAddress": {"address": to}}]}
+    if attachment:
+        message["attachments"] = [{"@odata.type": "#microsoft.graph.fileAttachment", "name": attachment[0],
+                                   "contentType": "application/pdf",
+                                   "contentBytes": base64.b64encode(attachment[1]).decode()}]
     try:
         status, _ = request(identity, GRAPH, "POST", "/v1.0/me/sendMail",
                             {"Authorization": f"Bearer {token['access_token']}", "Content-Type": "application/json"},

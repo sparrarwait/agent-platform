@@ -1,7 +1,7 @@
 """The web service behind the Mac's own pages (decisions B232 and B240).
 
     python -m agent_platform.pages.server --items items.json --site DIR --state DIR --sign-in DIR --digest DIR \\
-        --analyses DIR --outbox DIR
+        --analyses DIR --outbox DIR --private DIR
 
 It runs in a container of its own that only Envoy can reach, and Envoy publishes it on 127.0.0.1.
 It has four doors. A browser treats each port as a separate site, so a page behind one can't read or
@@ -305,6 +305,7 @@ def main() -> None:
     parser.add_argument("--digest", type=Path, required=True, help="where the finished digests are")
     parser.add_argument("--analyses", type=Path, required=True, help="where the answers about Chris's ideas are")
     parser.add_argument("--outbox", type=Path, required=True, help="where email drafts wait")
+    parser.add_argument("--private", type=Path, help="your details and the blank form for the Oracle notice")
     args = parser.parse_args()
     password = args.sign_in / "password.json"
     roadmap = Roadmap(json.loads(args.items.read_text()), args.state / "roadmap.json",
@@ -313,7 +314,7 @@ def main() -> None:
                       security=args.items.with_name("security.json"),
                       asks=Asks(args.state / "asks", args.analyses / "analyses.json"))
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
-    mail = Mail(args.outbox, args.state / "mail-decisions")
+    mail = Mail(args.outbox, args.state / "mail-decisions", args.private)
     for door in (HomeDoor(args.site), DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)

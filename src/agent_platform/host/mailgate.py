@@ -7,6 +7,7 @@ the rules again and sends.
     ... run --registry ... --journal ... --killswitch ... --agents-dir ... --outbox ... --decisions ... --kept ...
     ... draft --outbox ... --rules ... <type> <to> <subject>        the message is read from stdin
     ... account --keys ... gmail|outlook|owner                      asks for the sign-in
+    ... details --private ... --form ...                            asks what the Oracle notice says about you
 
 launchd runs `run` when the page leaves a decision, and every five minutes in case that was missed.
 """
@@ -15,8 +16,8 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import hashlib
 import http.client
+import ipaddress
 import json
 import os
 import secrets
@@ -38,6 +39,7 @@ from agent_platform.host import runs
 from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Journal
+from agent_platform.pages import notice
 from agent_platform.pages.roadmap import keep
 
 TIMEOUT = 300
@@ -53,6 +55,7 @@ class Desk:
     decisions: Path  # the page writes here
     agent: Path  # the gate's own folder, with `ask` and `answer` in it
     kept: Path  # every email that was decided on, for good
+    private: Path | None = None  # your details and the blank form, which a yes to the notice also covers
 
     def status(self, rules: mail_rules.Rules, ready: bool) -> None:
         """Tell the page each type's name and account, what has happened, and whether sending is on."""
@@ -123,7 +126,7 @@ def work(desk: Desk, rules: mail_rules.Rules, journal: Journal, engaged: Callabl
             path.unlink(missing_ok=True)
             continue
         raw = held.read_bytes()
-        sha = hashlib.sha256(raw).hexdigest()
+        sha = notice.fingerprint(raw, desk.private)
         if decision["sha256"] != sha:  # not the draft that was on the screen
             path.unlink()
             continue
@@ -172,11 +175,19 @@ def work(desk: Desk, rules: mail_rules.Rules, journal: Journal, engaged: Callabl
 
 
 def draft(outbox: Path, rules: mail_rules.Rules, kind: str, to: str, subject: str, body: str,
-          now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str:
+          now: Callable[[], datetime] = lambda: datetime.now(UTC), start: str = "") -> str:
     """Put a draft on the mail page. It is checked here too, so a mistake shows at once."""
     name = "".join(secrets.choice(string.ascii_lowercase) for _ in range(12))
-    text = json.dumps({"id": name, "type": kind, "to": to, "subject": subject, "body": body,
-                       "at": now().isoformat(timespec="seconds")}, ensure_ascii=False)
+    held = {"id": name, "type": kind, "to": to, "subject": subject, "body": body,
+            "at": now().isoformat(timespec="seconds")}
+    if (found := rules.types.get(kind)) and found.form:  # its words and dates come from the notice itself
+        try:
+            day = notice.check_start(start, now().date()) if start else notice.earliest_start(now().date())
+        except ValueError as exc:
+            raise mail_rules.Refused(str(exc)) from None
+        held["subject"], held["body"] = notice.words(day.isoformat())
+        held["start"] = day.isoformat()
+    text = json.dumps(held, ensure_ascii=False)
     mail_rules.check(rules, text.encode())
     (outbox / "drafts").mkdir(mode=0o700, exist_ok=True)
     keep(outbox / "drafts" / f"{name}.json", text)
@@ -214,6 +225,40 @@ def microsoft_sign_in(client_id: str, post: Callable[[str, dict[str, str]], dict
     raise SystemExit("Nothing was changed: the code ran out before you signed in.")
 
 
+def details(folder: Path, form: Path, ask: Callable[[str], str] = input) -> None:
+    """Ask for what the Oracle notice says about you, and keep it beside Oracle's blank form. Enter keeps a value."""
+    blank = form.read_bytes()
+    if not blank.startswith(b"%PDF") or len(blank) > notice.MOST_FORM:
+        raise SystemExit("Nothing was changed: that isn't Oracle's form (a PDF).")
+    try:
+        before = notice.read_details(folder)
+    except (OSError, ValueError):
+        before = {}
+    you = {}
+    for key, question in notice.PRIVATE.items():
+        was = before.get(key, "")
+        value = ask(f"{question}{f' [{was}]' if was else ''}: ").strip() or was
+        if not value and key in notice.OPTIONAL:
+            you[key] = ""
+            continue
+        if not value or len(value) > 100 or not value.isprintable():
+            raise SystemExit(f"Nothing was changed: {question.lower()} is needed.")
+        if key.endswith("_ip"):
+            try:
+                address = ipaddress.ip_address(value)
+            except ValueError:
+                raise SystemExit(f"Nothing was changed: {value} isn't an internet address.") from None
+            if key == "home_ip" and not address.is_global:
+                raise SystemExit("Nothing was changed: that address is only inside your home. Look up your public one.")
+        you[key] = value
+    for name, data in ((notice.DETAILS, json.dumps(you).encode()), (notice.BLANK, blank)):
+        path = folder / name
+        path.unlink(missing_ok=True)
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
+            out.write(data)
+    print("PASS  kept your details and Oracle's form on this Mac.")
+
+
 def account(keys: Path, which: str, ask: Callable[[str], str] = input, hidden: Callable[[str], str] = getpass.getpass,
             sign_in: Callable[[str], str] = microsoft_sign_in) -> None:
     """Ask for one account's details and keep them where only the platform account and the gate can read."""
@@ -246,29 +291,42 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("registry", "rules", "journal", "killswitch", "agents-dir", "outbox", "decisions", "kept"):
         run.add_argument(f"--{name}", type=Path, required=True)
     run.add_argument("--docker-compose", default="docker-compose")
+    run.add_argument("--private", type=Path, required=True)
     write = commands.add_parser("draft")
     write.add_argument("--outbox", type=Path, required=True)
     write.add_argument("--rules", type=Path, required=True)
     write.add_argument("type")
     write.add_argument("to")
-    write.add_argument("subject")
+    write.add_argument("subject", nargs="?", default="", help="for a form's email, the start date if not the earliest")
     signin = commands.add_parser("account")
     signin.add_argument("--keys", type=Path, required=True)
     signin.add_argument("which", choices=("gmail", "outlook", "owner"))
+    about = commands.add_parser("details")
+    about.add_argument("--private", type=Path, required=True)
+    about.add_argument("--form", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.command == "account":
         account(args.keys, args.which)
         return 0
+    if args.command == "details":
+        details(args.private, args.form)
+        return 0
     rules = mail_rules.load(args.rules)
     if args.command == "draft":
+        kind = rules.types.get(args.type)
         try:
-            draft(args.outbox, rules, args.type, args.to, args.subject, sys.stdin.read())
+            if kind and kind.form:
+                draft(args.outbox, rules, args.type, args.to, "", "", start=args.subject)
+            elif not args.subject:
+                raise mail_rules.Refused("this type of email needs a subject")
+            else:
+                draft(args.outbox, rules, args.type, args.to, args.subject, sys.stdin.read())
         except mail_rules.Refused as exc:
             print(f"FAIL  {exc}")
             return 1
         print("PASS  the draft is on the mail page: http://localhost:8303")
         return 0
-    desk = Desk(args.outbox, args.decisions, args.agents_dir / jobs.NAME, args.kept)
+    desk = Desk(args.outbox, args.decisions, args.agents_dir / jobs.NAME, args.kept, args.private)
     live = registry.load(args.registry).get(jobs.NAME) is not None
     with Journal(args.journal) as journal:
         # Switched off, a "no" is still taken and nothing is sent.

@@ -58,13 +58,16 @@
     - chaos/identity/issued
   become: true
 
-- name: Create the folder for the mailbox sign-ins, which only the platform account can open (B345)
+- name: Create the folders for the sign-ins and your details, which only the platform account can open (B345)
   ansible.builtin.file:
-    path: "{{ agents_dir }}/mailgate/keys"
+    path: "{{ item }}"
     state: directory
     owner: "{{ platform_user }}"
     group: staff
     mode: "0700"
+  loop:
+    - "{{ agents_dir }}/mailgate/keys"
+    - "{{ platform_home }}/data/notice"  # your details for the Oracle notice, which the page reads too (B348)
   become: true
 
 - name: Put the mail rules where the gate and the Mac read them, as JSON

@@ -6,11 +6,11 @@ fingerprint. It holds no sign-in and has no way out, so it can't send anything i
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
 
+from agent_platform.pages import notice
 from agent_platform.pages.roadmap import Refused, keep
 
 MOST_DRAFTS, MOST_BYTES = 50, 100_000
@@ -18,8 +18,8 @@ SHOWN = ("id", "type", "to", "subject", "body", "at")
 
 
 class Mail:
-    def __init__(self, outbox: Path, decisions: Path) -> None:
-        self.outbox, self.decisions = outbox, decisions
+    def __init__(self, outbox: Path, decisions: Path, private: Path | None = None) -> None:
+        self.outbox, self.decisions, self.private = outbox, decisions, private
 
     def _read(self, path: Path) -> tuple[dict[str, str], str] | None:
         try:
@@ -31,7 +31,22 @@ class Mail:
                 return None
         except (OSError, ValueError, KeyError, TypeError, RecursionError):
             return None
-        return {k: draft[k] for k in SHOWN}, hashlib.sha256(raw).hexdigest()
+        shown = {k: draft[k] for k in SHOWN}
+        if "start" in draft:
+            shown.update(self._notice(draft.get("start")))
+        return shown, notice.fingerprint(raw, self.private)
+
+    def _notice(self, start: Any) -> dict[str, Any]:
+        """The notice with your details in it, exactly as the gate will write them. Kept nowhere."""
+        try:
+            if self.private is None or not (self.private / notice.BLANK).is_file():
+                raise ValueError
+            you = notice.read_details(self.private)
+            subject, body = notice.words(str(start), you["first_name"])
+            values = notice.fields(you, str(start), "the day it is sent")
+        except (OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+            return {"problem": "Your details or Oracle's form aren't set up: scripts/mail-account.sh details"}
+        return {"subject": subject, "body": body, "attachment": notice.ATTACHMENT, "fields": list(values.items())}
 
     def view(self) -> dict[str, Any]:
         try:
@@ -54,6 +69,8 @@ class Mail:
         shown = next((d for d in view["drafts"] if d["id"] == data["id"]), None)
         if shown is None or shown["sha256"] != data["sha256"]:
             raise Refused("That draft has changed or gone. Read it again.")
+        if data["say"] == "send" and "problem" in shown:
+            raise Refused(shown["problem"])
         if data["say"] == "send" and not view["ready"]:
             raise Refused("Sending is switched off, so nothing was approved.")
         self.decisions.mkdir(mode=0o700, parents=True, exist_ok=True)

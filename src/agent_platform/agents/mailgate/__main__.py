@@ -28,6 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ask", type=Path, default=Path("/ask"))
     parser.add_argument("--answer", type=Path, default=Path("/answer"))
     parser.add_argument("--keys", type=Path, default=Path("/keys"))
+    parser.add_argument("--private", type=Path, default=Path("/private"))
     args = parser.parse_args(argv)
     if registry.load(args.config / "agents.json").get(jobs.NAME) is None:
         print("STOPPED  switched off in config/agents.yaml", file=sys.stderr)
@@ -36,12 +37,13 @@ def main(argv: list[str] | None = None) -> int:
     rules = mail_rules.load(args.config / "mail.json")
     appliance = Appliance(Identity(args.identity))
 
-    def deliver(provider: str, to: str, subject: str, body: str) -> None:
-        send.SENDERS[provider](appliance.identity, args.keys, to, subject, body)
+    def deliver(provider: str, to: str, subject: str, body: str, attachment: send.Attachment) -> None:
+        send.SENDERS[provider](appliance.identity, args.keys, to, subject, body, attachment)
 
     try:
         appliance.identity.wait(60)
-        answer = jobs.gate(ask["draft"].encode(), ask["sha256"], rules, RemoteJournal(appliance, jobs.ACTOR), args.keys, deliver)
+        answer = jobs.gate(ask["draft"].encode(), ask["sha256"], rules, RemoteJournal(appliance, jobs.ACTOR), args.keys, deliver,
+                           private=args.private)
     except (ApplianceError, JournalError) as exc:
         print(f"STOPPED  {exc}", file=sys.stderr)
         return REFUSED if getattr(exc, "status", 0) == 403 else 1

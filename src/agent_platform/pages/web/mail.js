@@ -33,6 +33,19 @@ function card(draft, view) {
   const text = make("pre", draft.body);
   text.style.whiteSpace = "pre-wrap";
   box.append(text);
+  if (draft.problem) box.append(make("p", draft.problem));
+  if (draft.fields) {
+    box.append(make("h4", "Attached: " + draft.attachment + ", filled in like this"));
+    const table = make("table");
+    for (const [name, value] of draft.fields) {
+      const row = make("tr");
+      const cell = make("td", value || "(left blank)");
+      cell.style.whiteSpace = "pre-wrap";
+      row.append(make("th", name), cell);
+      table.append(row);
+    }
+    box.append(table);
+  }
   if (draft.approved) {
     box.append(make("p", "You've decided. The Mac is acting on it."));
     return box;
@@ -40,7 +53,7 @@ function card(draft, view) {
   for (const [say, label] of [["send", "Send"], ["reject", "Reject"]]) {
     const button = make("button", label);
     button.type = "button";
-    button.disabled = say === "send" && !view.ready;
+    button.disabled = say === "send" && (!view.ready || Boolean(draft.problem));
     button.addEventListener("click", async () => {
       button.disabled = true;
       const answer = await call("/api/decide", { id: draft.id, sha256: draft.sha256, say });

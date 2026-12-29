@@ -21,3 +21,12 @@ types:
     name: "Oracle notices and support"
     account: hotmail
     to: [security_test_notification_grp@oracle.com]
+  hotmail-test:
+    name: "A test from your Hotmail to yourself"
+    account: hotmail
+    to: [owner]
+  oracle-test-notice:
+    name: "Oracle security test notice"
+    account: hotmail
+    to: [security_test_notification_grp@oracle.com, owner]  # owner, so you can rehearse it
+    form: oracle-test-notice  # the only type that may attach a file, and only Oracle's form (B348)

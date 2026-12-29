@@ -748,7 +748,8 @@ agents:
     worst_case: >-
       An email leaves in Chris's name that he did not mean to send. If the program itself were taken
       over, it could use the Gmail app password to send anything from that mailbox or read it, and the
-      Microsoft sign-in to send anything from Chris's Hotmail. It can't read the Hotmail.
+      Microsoft sign-in to send anything from Chris's Hotmail. It can't read the Hotmail. It also reads the folder
+      with Chris's details for the Oracle notice, which the approval page's container can read too (B348).
     risks:
       ASI01:
         defence: >-
@@ -771,12 +772,14 @@ agents:
         tests:
           - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
           - test_mailgate.py::test_outlook_asks_only_to_send_and_keeps_the_newer_sign_in
+          - test_mailgate.py::test_the_notice_carries_the_filled_form_and_keeps_your_details_out_of_everything_else
           - test_identity.py::test_certificate_expires_after_one_hour
         accepted: A Gmail app password can read the platform's own mailbox, so keep nothing private there.
       ASI04:
         defence: >-
           A pinned image, hash-checked packages, and code and rules from reviewed pull requests, mounted
-          read-only. The mail code is Python's own.
+          read-only. The mail code is Python's own, and pypdf, hash-checked, fills Oracle's form from a blank kept on
+          the Mac.
         tests:
           - test_runtime_requirements.py::test_every_pin_carries_hashes
           - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
@@ -818,6 +821,7 @@ agents:
           - test_mailgate.py::test_it_starts_switched_off_and_only_it_may_reach_a_mail_server
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
     before_live:
+      - A rehearsal of the Oracle notice to Chris's own address arrives with the real form filled in (B348).
       - Chris has set up the accounts on the Mac and sent a test to himself from each.
       - The Gmail connection is tried once through the running gateway, on port 465.
 

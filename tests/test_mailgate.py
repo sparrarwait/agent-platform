@@ -1,13 +1,22 @@
 """The mail gate (B345 to B347): only an approved email, from the listed account, to a listed address, once."""
 
 import hashlib
+import io
 import json
 import smtplib
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 import yaml
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import (
+    ArrayObject,
+    DictionaryObject,
+    FloatObject,
+    NameObject,
+    TextStringObject,
+)
 
 from agent_platform.agents.appliance import ApplianceError
 from agent_platform.agents.mailgate import jobs, send
@@ -15,6 +24,7 @@ from agent_platform.agents.mailgate import rules as mail_rules
 from agent_platform.host import mailgate as host
 from agent_platform.identity import registry
 from agent_platform.journal import Journal
+from agent_platform.pages import notice
 from agent_platform.pages.mail import Mail
 from agent_platform.pages.roadmap import Refused
 
@@ -55,7 +65,7 @@ def never(*_):
 def test_an_allowed_email_goes_once_from_the_listed_account(journal, keys):
     sent = []
     assert run(raw(), journal, keys, lambda *a: sent.append(a))["state"] == "sent"
-    assert sent == [("outlook", ORACLE, "Notice", "Hello.")]
+    assert sent == [("outlook", ORACLE, "Notice", "Hello.", None)]
     for again in (raw(), raw(body="Changed.")):  # the same draft, or the same name with other words
         assert run(again, journal, keys, never)["state"] == "refused"
     written = json.dumps([e.payload for e in journal.events()])
@@ -176,11 +186,12 @@ def desk(tmp_path):
     return host.Desk(tmp_path / "outbox", tmp_path / "decisions", tmp_path / "agent", tmp_path / "mail.jsonl")
 
 
-def gate_run(desk, journal, keys, deliver):
+def gate_run(desk, journal, keys, deliver, private=None):
     """Stands in for the container: what it does with the file it is handed."""
     def start():
         ask = json.loads((desk.agent / "ask" / jobs.ASK).read_text())
-        answer = jobs.gate(ask["draft"].encode(), ask["sha256"], RULES, journal, keys, deliver)
+        answer = jobs.gate(ask["draft"].encode(), ask["sha256"], RULES, journal, keys, deliver, private=private,
+                           **({"now": lambda: DAY} if private else {}))
         (desk.agent / "answer" / jobs.ANSWER).write_text(json.dumps(answer))
         return 0
     return start
@@ -266,7 +277,8 @@ def test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes():
     agents = yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())["services"]
     pages = yaml.safe_load((ROOT / "mac/pages/compose.yaml").read_text())["services"]["pages"]
     assert [n for n, s in agents.items() if any("mailgate/keys" in v for v in s["volumes"])] == ["mailgate"]
-    assert not any("keys" in v or "mailgate" in v for v in pages["volumes"])
+    # The page sees your details for the Oracle notice, to show them to you, and no sign-in.
+    assert [v for v in pages["volumes"] if "private" in v or "keys" in v or "mailgate" in v] == ["../notice:/private:ro"]
     assert "./outbox:/outbox:ro" in pages["volumes"]
     assert not any("state" in v or "outbox" in v for s in agents.values() for v in s["volumes"])
 
@@ -298,3 +310,129 @@ def test_old_sends_leave_the_daily_limit(journal, keys):
     text = raw(id="zzzzzzzzzzzz")
     assert jobs.gate(text, hashlib.sha256(text).hexdigest(), RULES, journal, keys, lambda *_: None,
                      now=lambda: later)["state"] == "sent"
+
+
+# --- the Oracle notice, with its form and your details (B348) ----------------------------------
+
+YOU = {key: f"x-{key}" for key in notice.PRIVATE} | {
+    "first_name": "Pat", "tenancy": "secretten", "home_ip": "1.1.1.1", "private_ip": "10.0.0.2", "tailnet_ip": "10.0.0.3"}
+DAY = datetime(2027, 1, 4, 12, tzinfo=UTC)
+
+
+def blank_form(path, names):
+    """A small PDF with one text field of each name, standing in for Oracle's."""
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=595, height=842)
+    refs = ArrayObject()
+    for n, name in enumerate(names):
+        field = DictionaryObject({
+            NameObject("/Type"): NameObject("/Annot"), NameObject("/Subtype"): NameObject("/Widget"),
+            NameObject("/FT"): NameObject("/Tx"), NameObject("/T"): TextStringObject(name),
+            NameObject("/DA"): TextStringObject("/Helv 8 Tf 0 g"),
+            NameObject("/Rect"): ArrayObject([FloatObject(v) for v in (20, 20 + 15 * n, 500, 33 + 15 * n)])})
+        refs.append(writer._add_object(field))
+    page[NameObject("/Annots")] = refs
+    writer._root_object[NameObject("/AcroForm")] = DictionaryObject({NameObject("/Fields"): refs})
+    with path.open("wb") as out:
+        writer.write(out)
+
+
+@pytest.fixture
+def private(tmp_path):
+    folder = tmp_path / "private"
+    folder.mkdir()
+    (folder / notice.DETAILS).write_text(json.dumps(YOU))
+    blank_form(folder / notice.BLANK, notice.fields(YOU, "2027-01-18", "today"))
+    return folder
+
+
+def notice_draft(desk, private, start=""):
+    name = host.draft(desk.outbox, RULES, "oracle-test-notice", ORACLE, "", "", now=lambda: DAY, start=start)
+    return (desk.outbox / "drafts" / f"{name}.json").read_bytes()
+
+
+@pytest.mark.parametrize(("sent", "start"), [("2026-12-31", "2027-01-11"), ("2027-01-04", "2027-01-18"),
+                                             ("2027-01-08", "2027-01-18"), ("2027-01-11", "2027-01-25")])
+def test_testing_starts_five_full_working_days_after_sending(sent, start):
+    assert notice.earliest_start(date.fromisoformat(sent)).isoformat() == start
+
+
+def test_the_notice_carries_the_filled_form_and_keeps_your_details_out_of_everything_else(desk, journal, keys, private):
+    text = notice_draft(desk, private)
+    sent = []
+    done = jobs.gate(text, notice.fingerprint(text, private), RULES, journal, keys, lambda *a: sent.append(a),
+                     now=lambda: DAY, private=private)
+    assert done["state"] == "sent", done["note"]
+    provider, to, subject, body, (name, data) = sent[0]
+    assert (provider, to, name) == ("outlook", ORACLE, notice.ATTACHMENT)
+    assert "18 January 2027 to 22 January 2027" in subject and body.endswith("Pat\n")
+    filled = PdfReader(io.BytesIO(data)).get_fields()
+    assert filled["22"]["/V"].splitlines()[1] == "Tenancy name: secretten"
+    assert filled["23"]["/V"].startswith("Home public IP: 1.1.1.1")
+    kept = text.decode() + json.dumps([e.payload for e in journal.events()]) + json.dumps(done)
+    assert not [value for value in ("Pat", "secretten", "1.1.1.1", "x-last_name") if value in kept]
+
+
+def test_the_form_goes_with_its_own_words_only_and_no_other_type_may_have_one(desk, journal, keys, private):
+    held = json.loads(notice_draft(desk, private))
+    for changed in ({"body": "Something else."}, {"subject": "Hi"}, {"type": "oracle-notice"}, {"start": "2027-01-19"}):
+        text = json.dumps({**held, **changed}).encode()
+        done = jobs.gate(text, notice.fingerprint(text, private), RULES, journal, keys, never, now=lambda: DAY, private=private)
+        assert done["state"] == "refused", changed
+
+
+def test_a_yes_covers_your_details_and_the_dates(desk, journal, keys, private):
+    text = notice_draft(desk, private)
+    seen = notice.fingerprint(text, private)
+    (private / notice.DETAILS).write_text(json.dumps(YOU | {"tenancy": "other"}))
+    assert jobs.gate(text, seen, RULES, journal, keys, never, now=lambda: DAY, private=private)["state"] == "refused"
+    late = lambda: datetime(2027, 1, 12, tzinfo=UTC)  # approved too late for that start
+    done = jobs.gate(text, notice.fingerprint(text, private), RULES, journal, keys, never, now=late, private=private)
+    assert done["state"] == "refused" and "earliest start" in done["note"]
+
+
+def test_the_page_shows_the_real_values_and_approves_the_notice(desk, journal, keys, private):
+    notice_draft(desk, private)
+    desk.private = private
+    desk.status(RULES, True)
+    page = Mail(desk.outbox, desk.decisions, private)
+    shown = page.view()["drafts"][0]
+    assert ["Lsst name", "x-last_name"] in [list(f) for f in shown["fields"]] and shown["body"].endswith("Pat\n")
+    assert "Pat" not in (desk.outbox / "status.json").read_text()
+    page.decide({"id": shown["id"], "sha256": shown["sha256"], "say": "send"})
+    sent = []
+    assert host.work(desk, RULES, journal, lambda: False, gate_run(desk, journal, keys, lambda *a: sent.append(a), private),
+                     now=lambda: DAY) == (0, "1 sent")
+    assert "Pat" not in (desk.kept).read_text() and len(sent) == 1
+    missing = Mail(desk.outbox, desk.decisions, private.parent / "gone")
+    notice_draft(desk, private)
+    shown = missing.view()["drafts"][0]
+    with pytest.raises(Refused):
+        missing.decide({"id": shown["id"], "sha256": shown["sha256"], "say": "send"})
+
+
+def test_your_details_are_asked_once_and_checked(tmp_path, capsys):
+    blank = tmp_path / "blank.pdf"
+    blank.write_bytes(b"%PDF-1.7 stand-in")
+    answers = list(YOU.values())
+    host.details(tmp_path, blank, ask=lambda _: answers.pop(0))
+    assert notice.read_details(tmp_path) == YOU
+    assert (tmp_path / notice.DETAILS).stat().st_mode & 0o777 == 0o600
+    host.details(tmp_path, blank, ask=lambda _: "")  # Enter keeps each
+    assert notice.read_details(tmp_path) == YOU
+    with pytest.raises(SystemExit):
+        host.details(tmp_path, blank, ask=lambda q: "192.168.1.4" if q.startswith("Home internet") else "")
+
+
+def test_the_filled_form_is_attached_to_both_kinds_of_send(keys):
+    message = send._message("a@example.org", ME, "Hi", "Words.", ("form.pdf", b"%PDF"))
+    assert [p.get_filename() for p in message.iter_attachments()] == ["form.pdf"]
+    (keys / "outlook.json").write_text(json.dumps({"address": "a@example.org", "client_id": "c", "refresh_token": "old"}))
+    seen = []
+
+    def request(identity, host_name, method, path, headers, body):
+        seen.append(body)
+        return (200, json.dumps({"access_token": "t"}).encode()) if host_name == send.LOGIN else (202, b"")
+
+    send.outlook(None, keys, ORACLE, "Hi", "Words.", ("form.pdf", b"%PDF"), request=request)
+    assert json.loads(seen[1])["message"]["attachments"][0]["contentBytes"] == "JVBERg=="

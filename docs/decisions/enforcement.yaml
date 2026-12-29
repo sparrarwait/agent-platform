@@ -1533,3 +1533,11 @@ B347:
     - test_mailgate.py::test_the_page_approves_only_what_it_showed_and_only_while_sending_is_on
     - test_mailgate.py::test_a_draft_changed_after_approval_is_refused
   review: The mail page on the Mac shows a test draft, and Send delivers exactly those words.
+B348:
+  state: built
+  tests:
+    - test_mailgate.py::test_the_notice_carries_the_filled_form_and_keeps_your_details_out_of_everything_else
+    - test_mailgate.py::test_the_form_goes_with_its_own_words_only_and_no_other_type_may_have_one
+    - test_mailgate.py::test_a_yes_covers_your_details_and_the_dates
+    - test_mailgate.py::test_testing_starts_five_full_working_days_after_sending
+  review: A rehearsal to yourself arrives with Oracle's real form correctly filled in, before anything goes to Oracle.
