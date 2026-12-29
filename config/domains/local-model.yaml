@@ -17,5 +17,20 @@ owns:
       model-trials, harness-ops, model-gemma, harness, harness-tests, local-first, command-read,
       command-approve, local-front-door, build-tasks, email-summary]
   decisions: [
-      B11, B52, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174,
-      B215, B216, B217, B218, B219, B261, B267, B270, B271, B273, B274, B275, B276, B277, B278, B279]
+      B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,
+      B216, B217, B218, B219]
+  left_out:  # decisions no learning page explains, under why not, each with its plain name
+    setting:
+      B52: Where the software that runs the local model is downloaded from
+    detail:
+      B261: Why the ops agent lets the local model think before it answers
+      B267: How a job and a model are judged good enough on the Mac
+      B270: The big test that decides which local model studies your ideas
+      B271: The trial of one domain on your own ideas, to see what a model adds to plain code
+      B273: Whether the Mac's model can answer questions from one domain's file
+      B274: One harness for every test, and why the Mac's model no longer judges ideas
+      B275: When Claude's answers can be used as tests without you approving each one
+      B276: Who marks written answers, and what a job is judged on
+      B277: What every job states about when it starts, stops and asks you
+      B278: The same question test, asking about one part of the file at a time
+      B279: The broken rule and finding checks, asked in small pieces

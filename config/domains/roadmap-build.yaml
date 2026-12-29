@@ -16,5 +16,18 @@ owns:
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
       licence, servicenow]
   decisions: [
-      B13, B14, B22, B62, B126, B154, B195, B210, B211, B212, B213, B214, B220, B221, B222, B232, B233,
-      B234, B240, B254, B255, B268, B269, B272, B285]
+      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B268, B269]
+  left_out:  # decisions no learning page explains, under why not, each with its plain name
+    detail:
+      B222: Where the installer looks up the settings that only your Mac has
+      B254: How the roadmap is kept in step with what is built
+      B255: How the roadmap is grouped into epics
+      B272: A trial of three steps on your own rough epics, keeping a record of each
+      B285: The nine domains the platform's facts are being gathered into
+    unbuilt:
+      B126: How to tell whether an improvement improved anything
+      B233: What the roadmap app may ask Claude, and why it never starts a build
+      B234: How your answers in the roadmap app teach us about the Mac's model
+    tracking:
+      B195: The home page of links
+      B286: Where each domain keeps the decisions its pages leave out
