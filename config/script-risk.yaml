@@ -48,6 +48,23 @@ scripts:
   risk: high
   undo: Partly. Oracle keeps the old version.
   never_by_model: true
+- id: mail-account
+  command: scripts/mail-account.sh
+  file: scripts/mail-account.sh
+  group: Mac, run by hand
+  does: Keeps one mailbox's sign-in on the Mac for the mail gate.
+  risk: high
+  undo: Yes, by removing the sign-in at the provider.
+  admin: true
+  never_by_model: true
+- id: mail-draft
+  command: scripts/mail-draft.sh
+  file: scripts/mail-draft.sh
+  group: Mac, run by hand
+  does: Puts a draft email on the mail page. It sends nothing.
+  risk: low
+  undo: Yes, reject it.
+  admin: true
 - id: roadmap-password
   command: scripts/roadmap-password.sh
   file: scripts/roadmap-password.sh
@@ -276,6 +293,14 @@ scripts:
   does: Puts finished digests where their page reads them.
   risk: low
   undo: Yes, the next run replaces it.
+- id: mailgate
+  command: python -m agent_platform.host.mailgate
+  file: src/agent_platform/host/mailgate.py
+  group: Mac, jobs that already run by themselves
+  does: Takes an email you approved on the mail page to the mail gate, which sends it.
+  risk: high
+  undo: No. An email can't be called back.
+  never_by_model: true
 - id: heartbeat
   command: python -m agent_platform.host.heartbeat
   file: src/agent_platform/host/heartbeat.py
@@ -459,11 +484,19 @@ scripts:
   risk: high
   undo: Yes, restart it.
   never_by_model: true
+- id: mailgate-agent
+  command: python -m agent_platform.agents.mailgate
+  file: src/agent_platform/agents/mailgate/__main__.py
+  group: Agent containers (started by the Mac's jobs, never by hand)
+  does: Sends the one email that was approved.
+  risk: high
+  undo: No. An email can't be called back.
+  never_by_model: true
 - id: pages-server
   command: python -m agent_platform.pages.server
   file: src/agent_platform/pages/server.py
   group: Long-running services (started by the installer, never by hand)
-  does: Serves the roadmap, home and digest pages.
+  does: Serves the roadmap, home, digest and mail pages.
   risk: high
   undo: Yes, restart it.
   never_by_model: true
@@ -734,9 +767,27 @@ scripts:
   command: python -m agent_platform.host.infrastructure
   file: src/agent_platform/host/infrastructure.py
   group: Mac, jobs that already run by themselves
-  does: Looks at the machine under the containers, the private network and GitHub's protection, and records it.
+  does: Looks at the machine under the containers, the private network, GitHub's protection and Azure, and records it.
   risk: low
   undo: Partly. What it records stays.
+- id: azure-watch
+  command: scripts/azure-watch.sh
+  file: scripts/azure-watch.sh
+  group: Mac, run by hand
+  does: Keeps the look-only Azure sign-in on the Mac for the daily check.
+  risk: high
+  undo: Yes, by removing that app's access in Azure.
+  admin: true
+  never_by_model: true
+- id: azure-watch-setup
+  command: python -m agent_platform.host.azure_watch
+  file: src/agent_platform/host/azure_watch.py
+  group: Mac, run by hand
+  does: Saves the look-only Azure sign-in and takes one look.
+  risk: high
+  undo: Yes, by removing that app's access in Azure.
+  admin: true
+  never_by_model: true
 - id: oracle-notices
   command: python -m agent_platform.host.notices
   file: src/agent_platform/host/notices.py

@@ -19,6 +19,10 @@
     - { path: analyses, mode: "0700" } # its latest answers, for the page to show
     - { path: analyses-kept, mode: "0700" } # every question and answer. No container can see it
     - { path: digest, mode: "0700" } # finished digests, for the page to show
+    - { path: outbox, mode: "0700" } # email drafts and what became of them (B347)
+    - { path: outbox/drafts, mode: "0700" }
+    - { path: state/mail-decisions, mode: "0700" } # your yes or no to each draft
+    - { path: mail-kept, mode: "0700" } # every email decided on. No container can see it
     - { path: sign-in, mode: "0700" } # scripts/roadmap-password.sh puts the password's hash here
   become: true
 
@@ -112,6 +116,16 @@
   vars:
     daemon_name: analyst
     daemon_template: "{{ playbook_dir }}/roles/pages/templates/analyst.plist.j2"
+  when: appliance_missing | length == 0
+
+# In this role, because it needs the outbox above. It starts the gate, which the agents role installed.
+- name: Take each approved email to the mail gate (B345)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: mailgate
+    daemon_template: "{{ playbook_dir }}/roles/pages/templates/mailgate.plist.j2"
   when: appliance_missing | length == 0
 
 - name: Start the pages

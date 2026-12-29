@@ -12,7 +12,7 @@ principles:
   - {says: "A new agent starts switched off.", decision: B165}
 owns:
   parts: [identity, mac-locks, vault]
-  agents: [chaos]
+  agents: [chaos, mailgate]
   roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk, watchman-care,
             compliance-page, compliance-schedule,
             one-sign-in]
@@ -27,6 +27,10 @@ owns:
       B81: How our own programs' libraries are installed
       B105: Which strength of key each part uses
     detail:
+      B345: Which emails the platform can send, and from which account
+      B346: How the mail gate reaches Gmail and Microsoft
+      B347: How you approve each email
+      B348: How the Oracle test notice is filled in without publishing your details
       B235: What the nightly flaw check looks at, and with which tools
       B236: Which flaws reach your phone, and when the 14 days start
       B237: How a flaw that doesn't matter here is set aside for a while
@@ -41,6 +45,7 @@ owns:
       B260: Why one of the attacks on our pages is tried twice
       B295: What the daily check of the infrastructure looks at, and where it reports
       B296: What the Mac may look at in Oracle, to compare it with the code
+      B370: How the Azure account is guarded, and checked
       B297: That the containers' Linux machine installs its own security updates each day
       B305: Which changes in Oracle send an email
       B355: What the reporting app's Compliance page shows, and where it gets it
@@ -90,6 +95,15 @@ explains:
       - Reach any website, spend money on Claude or touch a broker.
     if_it_fails: Two days without a complete test shows in your daily digest.
     code: [src/agent_platform/agents/chaos, src/agent_platform/host/chaos.py]
+  - id: mailgate
+    name: the mail gate, the only part that can send email
+    does:
+      - Sends an email you have approved on the Mac, only from the account and to the addresses its type lists.
+      - Fills in Oracle's test notice with your details, which stay on the Mac.
+    does_not:
+      - Read any mail, use a model, or send anything you haven't approved.
+    if_it_fails: Nothing is sent, and the draft or what became of it shows on the mail page.
+    code: [src/agent_platform/agents/mailgate, src/agent_platform/host/mailgate.py]
 
 today:
   B4: Your machines join one private network, and nothing at home or in Oracle is open to the internet.
@@ -150,8 +164,14 @@ today:
   B310: The watchman checks its own hardening every night and after each restart.
   B311: The watchman restarts itself at night when an update needs it.
   B312: The watchman follows the parts of a standard hardening benchmark that fit it.
+  B345: The platform sends email only through the mail gate, and only the types, accounts and addresses on a reviewed list.
+  B346: The mail gate reaches Gmail and Microsoft only on their sending services, and its sign-ins stay on the Mac.
+  B347: You approve every email on a signed-in page on the Mac.
+  B348: Oracle's test notice is filled in with your details as it is sent, and nothing else may carry a file.
+  B370: The Mac checks the Azure account each day, and you are messaged if anything appears or it could be charged.
   B355: The reporting app shows how far each security standard is met, and what is missing.
   B365: The Mac's pages are to have one sign-in, with Face ID and a password, and Oracle keeps its own. Not built yet.
+
 history: {}
 
 depends_on:

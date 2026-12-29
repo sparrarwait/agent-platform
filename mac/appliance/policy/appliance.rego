@@ -108,11 +108,17 @@ allow if {
 }
 
 # Outbound tunnels on the egress listener (10000): CONNECT to port 443 of an exact host on
-# the agent's allow-list. Broker hosts additionally need broker access.
-connect_host := split(request.host, ":")[0] if {
+# the agent's allow-list. Broker hosts additionally need broker access. A mail server is
+# reached on its sending port (data.mail_ports, B346) and no other.
+connect_host := host if {
 	request.method == "CONNECT"
-	endswith(request.host, ":443")
+	[host, port_text] := split(request.host, ":")
+	port_text == format_int(sending_port(host), 10)
 }
+
+sending_port(host) := data.mail_ports[host]
+
+sending_port(host) := 443 if not data.mail_ports[host]
 
 allow if {
 	not engaged

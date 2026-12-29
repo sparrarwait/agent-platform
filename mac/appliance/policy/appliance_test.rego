@@ -51,6 +51,32 @@ test_only_port_443 if {
 		with data.agents as agents with data.broker_hosts as broker_hosts with data.models as models with http.send as off
 }
 
+mail_ports := {"smtp.gmail.com": 465}
+
+posting := {"mailgate": {"egress": ["smtp.gmail.com", "graph.microsoft.com"], "claude_budget_usd_month": 0, "broker": false, "services": ["journal-own"]}}
+
+test_a_mail_server_is_reached_on_its_sending_port if {
+	authz.allow with input as connect("mailgate", "smtp.gmail.com:465")
+		with data.agents as posting with data.mail_ports as mail_ports with data.broker_hosts as broker_hosts with http.send as off
+}
+
+test_a_mail_server_is_not_reached_on_any_other_port if {
+	every port in ["443", "993", "25", "587"] {
+		not authz.allow with input as connect("mailgate", sprintf("smtp.gmail.com:%s", [port]))
+			with data.agents as posting with data.mail_ports as mail_ports with data.broker_hosts as broker_hosts with http.send as off
+	}
+}
+
+test_the_sending_port_opens_no_other_host if {
+	not authz.allow with input as connect("mailgate", "graph.microsoft.com:465")
+		with data.agents as posting with data.mail_ports as mail_ports with data.broker_hosts as broker_hosts with http.send as off
+}
+
+test_another_agent_cannot_reach_the_mail_server if {
+	not authz.allow with input as connect("news", "smtp.gmail.com:465")
+		with data.agents as agents with data.mail_ports as mail_ports with data.broker_hosts as broker_hosts with http.send as off
+}
+
 test_execution_reaches_the_broker if {
 	authz.allow with input as connect("execution", "demo.trading212.com:443")
 		with data.agents as agents with data.broker_hosts as broker_hosts with data.models as models with http.send as off

@@ -734,3 +734,94 @@ agents:
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
     before_live:
       - It is rebuilt on the shared harness (B274), and its cases pass there.
+
+  mailgate:
+    reviewed: 2026-12-29
+    access:
+      egress: [smtp.gmail.com, login.microsoftonline.com, graph.microsoft.com]
+      services: [journal-own]
+      claude_budget_usd_month: 0
+      broker: false
+    untrusted_input: >-
+      The words of an approved draft, which may have come from a model or a web page, and what
+      Google's and Microsoft's servers answer.
+    worst_case: >-
+      An email leaves in Chris's name that he did not mean to send. If the program itself were taken
+      over, it could use the Gmail app password to send anything from that mailbox or read it, and the
+      Microsoft sign-in to send anything from Chris's Hotmail. It can't read the Hotmail. It also reads the folder
+      with Chris's details for the Oracle notice, which the approval page's container can read too (B348).
+    risks:
+      ASI01:
+        defence: >-
+          No model. Words in a draft are only ever sent or shown. Code checks the type and the address
+          against a reviewed list after your yes.
+        tests:
+          - test_mailgate.py::test_anything_the_rules_do_not_list_is_refused_even_when_approved
+      ASI02:
+        defence: >-
+          One email a run, from the account its type names, to an address listed for it, ten a day at
+          most, and never twice.
+        tests:
+          - test_mailgate.py::test_an_allowed_email_goes_once_from_the_listed_account
+          - test_mailgate.py::test_the_daily_limit_holds
+          - test_mailgate.py::test_a_failure_is_never_tried_again
+      ASI03:
+        defence: >-
+          Its own one-hour certificate, only while it runs. The mailbox sign-ins are in one folder that
+          no other container sees. The Microsoft sign-in asks only to send.
+        tests:
+          - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
+          - test_mailgate.py::test_outlook_asks_only_to_send_and_keeps_the_newer_sign_in
+          - test_mailgate.py::test_the_notice_carries_the_filled_form_and_keeps_your_details_out_of_everything_else
+          - test_identity.py::test_certificate_expires_after_one_hour
+        accepted: A Gmail app password can read the platform's own mailbox, so keep nothing private there.
+      ASI04:
+        defence: >-
+          A pinned image, hash-checked packages, and code and rules from reviewed pull requests, mounted
+          read-only. The mail code is Python's own, and pypdf, hash-checked, fills Oracle's form from a blank kept on
+          the Mac.
+        tests:
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+          - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
+      ASI05:
+        defence: Drafts and answers are parsed, never run. A subject can't hold a line break that adds a header.
+        tests:
+          - test_mailgate.py::test_anything_the_rules_do_not_list_is_refused_even_when_approved
+      ASI06:
+        defence: >-
+          It remembers nothing but its own journal entries, which say only that a draft was tried.
+        tests:
+          - test_mailgate.py::test_a_run_that_dies_after_sending_is_not_repeated
+          - test_platformd.py::test_an_agent_with_its_own_journal_only_sees_nothing_else
+      ASI07:
+        defence: >-
+          No agent can write a draft or a yes: neither folder is in any agent's container, and the gate
+          checks the draft against the fingerprint you approved.
+        tests:
+          - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
+          - test_mailgate.py::test_a_draft_changed_after_approval_is_refused
+      ASI08:
+        defence: >-
+          Nothing is retried once it may have gone. It waits while the kill switch is on, and nothing
+          depends on it.
+        tests:
+          - test_mailgate.py::test_approved_email_waits_for_the_kill_switch
+          - test_mailgate.py::test_a_run_that_dies_after_sending_is_not_repeated
+      ASI09:
+        defence: >-
+          The page shows the address, the account and every word as plain text, and approves only the
+          draft that was on the screen.
+        tests:
+          - test_mailgate.py::test_the_page_approves_only_what_it_showed_and_only_while_sending_is_on
+      ASI10:
+        defence: >-
+          It runs only when you have approved something, its `live` switch turns it off alone, and the
+          kill switch cuts its connections.
+        tests:
+          - test_mailgate.py::test_it_starts_switched_off_and_only_it_may_reach_a_mail_server
+          - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+    before_live:
+      - A rehearsal of the Oracle notice to Chris's own address arrives with the real form filled in (B348).
+      - Chris has set up the accounts on the Mac and sent a test to himself from each.
+      - The Gmail connection is tried once through the running gateway, on port 465.
+
