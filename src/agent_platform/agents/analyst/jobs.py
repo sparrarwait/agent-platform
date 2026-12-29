@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_platform import context
+from agent_platform.agents import trail
 from agent_platform.agents.appliance import Appliance, record_patiently
 from agent_platform.agents.model import Models
 from agent_platform.pages import analyse, feedback
@@ -39,6 +40,10 @@ class Analyst:
     log: Callable[[str], None] = lambda line: print(line, flush=True)
 
     def run(self, ask: dict[str, Any], out: Path) -> None:
+        with trail.recorded(self.appliance, NAME, "analyse"):
+            self._run(ask, out)
+
+    def _run(self, ask: dict[str, Any], out: Path) -> None:
         prompts = analyse.load_prompts(self.prompts / "roadmap")
         names = {system: name for name, system in prompts.items()}
         models = Models(NAME, self.appliance, self.limits, 0, self.prompts, record_as="local_call")
