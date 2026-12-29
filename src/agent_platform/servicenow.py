@@ -26,6 +26,7 @@ CONFIG = ROOT / "config" / "servicenow.yaml"
 RECORD = ("table", "name", "short_description", "correlation_id")
 LINK = ("parent", "relationship", "child")
 ID = "agent-platform:"
+LINK_FILES = ("relationships", "asset_links")
 OUT = "servicenow-preview"
 
 
@@ -157,9 +158,12 @@ def build(config: dict) -> dict[str, list[dict]]:
     for v in config["agents"].values():
         link(service["name"], "Depends on::Used by", v["name"])
         link(v["name"], "Runs on::Runs", config["infrastructure"]["mac"]["name"])
-        # An asset and its CI are joined in cmdb_rel_asset_ci, not as a CI relationship.
-        link(v["name"], "Asset of::CI (cmdb_rel_asset_ci)", v["name"])
     out["relationships"] = links
+    # An AI asset and its CI are joined in cmdb_rel_asset_ci, which is not a CI relationship.
+    out["asset_links"] = [
+        {"parent": v["name"], "relationship": "cmdb_rel_asset_ci", "child": v["name"]}
+        for v in config["agents"].values()
+    ]
     return out
 
 
@@ -172,7 +176,7 @@ def write(config: dict, folder: Path) -> list[Path]:
     for name, rows in build(config).items():
         path = folder / f"{name}.csv"
         with path.open("w", newline="") as handle:
-            writer = csv.DictWriter(handle, LINK if name == "relationships" else RECORD)
+            writer = csv.DictWriter(handle, LINK if name in LINK_FILES else RECORD)
             writer.writeheader()
             writer.writerows(rows)
         files.append(path)

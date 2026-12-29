@@ -46,12 +46,17 @@ def test_only_the_approved_columns_leave(config, tmp_path):
     for path in servicenow.write(copy.deepcopy(config), tmp_path):
         header = tuple(next(csv.reader(path.open())))
         assert header == (
-            servicenow.LINK if path.stem == "relationships" else servicenow.RECORD
+            servicenow.LINK if path.stem in servicenow.LINK_FILES else servicenow.RECORD
         )
 
 
 def test_every_link_names_a_record(config):
     out = servicenow.build(config)
-    names = {r["name"] for k, rows in out.items() if k != "relationships" for r in rows}
-    for link in out["relationships"]:
+    names = {
+        r["name"]
+        for k, rows in out.items()
+        if k not in servicenow.LINK_FILES
+        for r in rows
+    }
+    for link in out["relationships"] + out["asset_links"]:
         assert {link["parent"], link["child"]} <= names
