@@ -1,7 +1,7 @@
 id: analyst
 name: analyst
 title: analyst, the one that answers the Analyse button
-what: Switched off since 28 December 2026 (B274), because the small model judged ideas no better than plain code. It was built to look at one of your ideas beside the whole roadmap, and says whether to add it, whether we already have it, whether it should replace something, or not now.
+what: Switched off since 28 December 2026 (B274), because the small model judged ideas no better than plain code. Its next job is to read a comment you leave on the learning area and suggest what may be missing (B328), once it passes its tests on your Mac. It was built to look at one of your ideas beside the whole roadmap, and says whether to add it, whether we already have it, whether it should replace something, or not now.
 about: [local-model, gateway, journal]
 short:
   - heading: Think of it as
@@ -10,7 +10,7 @@ short:
     text: The same idea goes on the list twice in different words, or a better one sits beside the weaker one it should replace.
   - heading: The idea to take away
     text: A small model is poor at one big question and good at three narrow ones. Code asks them in turn and puts the verdict together.
-card: "2026-12-26"  # the threat card this was written from; read it again when the two dates differ
+card: "2026-12-29"  # the threat card this was written from; read it again when the two dates differ
 reads: Your own ideas and the roadmap. Nobody else's words, unless you paste them into an idea.
 worst: It gives you a wrong opinion and you believe it. It can't change the roadmap, start a build, spend money, message you or reach the internet.
 steps_heading: What happens when you press Analyse

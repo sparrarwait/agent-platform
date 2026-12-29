@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from agent_platform.pages import feedback
 from agent_platform.pages.asks import MOST_WAITING, Asks, listed
 
 KINDS = ("new", "improve", "safe")
@@ -30,6 +31,8 @@ NOTES = ("review", "thought")
 VERDICTS = ("happy", "change", "unsure")
 MOST_NAME, MOST_WHAT, MOST_NOTE = 90, 400, 4000
 MOST_UNDO, MOST_LOG = 100, 500
+MOST_COMMENTS = 100
+JUDGING = False  # the Analyse button stays off until the analyst can judge an idea again (B274)
 MOST_BYTES = 1_000_000  # of the whole file, and it is held in memory
 ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
 ITEM_KEYS = {"id", "kind", "name", "what", "state", "needs", "done", "parked", "decisions", "built", "partly", "epic", "urgent"}
@@ -41,12 +44,13 @@ WAS = {"local": "local-model", "platform": "roadmap-build"}
 SPLIT = {"roadmap-build": ("optimise", "monitoring")}
 
 # What undo has to put back. The history is only ever added to.
-PARTS = ("order", "own", "parked", "dropped", "opened", "asked", "notes", "epics", "own_epics", "grouped", "alarm")
+PARTS = ("order", "own", "parked", "dropped", "opened", "asked", "notes", "epics", "own_epics", "grouped", "alarm",
+         "comments")
 EMPTY: dict[str, Any] = {"version": 1, "rev": 0, "order": [], "own": {}, "parked": {}, "dropped": {}, "opened": {},
                          "asked": {}, "notes": {}, "back": [], "log": [], "undo": [],
-                         "epics": [], "own_epics": {}, "grouped": {}, "alarm": {}}
+                         "epics": [], "own_epics": {}, "grouped": {}, "alarm": {}, "comments": {}}
 # Added after the first version, so a file from before them is still read.
-LATER = ("epics", "own_epics", "grouped", "alarm")
+LATER = ("epics", "own_epics", "grouped", "alarm", "comments")
 
 
 class Refused(ValueError):
@@ -131,8 +135,9 @@ class Roadmap:
     def __init__(self, items: list[dict[str, Any]], path: Path,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC),
                  delivered: Path | None = None, epics: Any = (), security: Path | None = None,
-                 asks: Asks | None = None) -> None:
+                 asks: Asks | None = None, learning: dict[str, Any] | None = None) -> None:
         self.delivered, self.security, self.asks = delivered, security, asks
+        self.learning = learning or {"pages": {}, "ideas": []}
         self.items = {item["id"]: item for item in catalogue(items)}
         self.epics = {e["id"]: e for e in headings(epics, items)}
         self.path, self.clock, self.lock = path, clock, threading.Lock()
@@ -278,6 +283,7 @@ class Roadmap:
             for name, item in known.items():
                 if item.get("built") and "done" not in item:
                     known[name] = {**item, "state": "Built, waiting for its install"}
+            held = self.asks.view() if self.asks else {"ready": False, "waiting": {}, "answers": {}}
             return {
                 "rev": data["rev"],
                 "items": known,
@@ -294,7 +300,9 @@ class Roadmap:
                 "opened": data["opened"],
                 "asked": data["asked"],
                 "notes": data["notes"],
-                "analyse": self.asks.view() if self.asks else {"ready": False, "waiting": {}, "answers": {}},
+                "analyse": {**held, "ready": held["ready"] and JUDGING},
+                "feedback": {"ready": held["ready"], "pages": self.learning["pages"], "comments": data["comments"],
+                             "ideas": {i["id"]: i["name"] for i in self.learning["ideas"]}},
                 "log": data["log"][:60],
                 "undo": data["undo"][-1]["said"] if data["undo"] else None,
             }
@@ -315,7 +323,7 @@ class Roadmap:
             data = copy.deepcopy(self.data)
             said = known[0](self, data, **rest)
             now = self.clock().isoformat(timespec="seconds")
-            if asked["do"] not in ("undo", "analyse"):  # a question that has been asked can't be taken back
+            if asked["do"] not in ("undo", "analyse", "comment"):  # a question that has been asked can't be taken back
                 data["undo"] = [*data["undo"], {"said": said, "was": _difference(self.data, data)}][-MOST_UNDO:]
             data["log"] = [{"at": now, "said": said}, *data["log"]][:MOST_LOG]
             data["rev"] += 1
@@ -461,7 +469,7 @@ class Roadmap:
         if name not in data["order"]:
             raise Refused("Bring the idea back first")
         held = self.asks.view() if self.asks else {"ready": False}
-        if not held["ready"]:
+        if not (held["ready"] and JUDGING):
             raise Refused("Nothing on the Mac is set up to answer yet")
         if name in held["waiting"]:
             raise Refused("The Mac's model is already looking at that one")
@@ -476,6 +484,31 @@ class Roadmap:
             "idea": f"{own['name']}. {own['what']}".strip(),
             "items": listed([{**i, "parked": i["id"] in data["parked"]} for i in others])}, ensure_ascii=False))
         return f"Asked the Mac's model about {self._called(data, name)}"
+
+    def _comment(self, data: dict[str, Any], page: Any, words: Any) -> str:
+        """Keep a comment on a learning page, and leave it for the Mac's model to read (B328)."""
+        if not isinstance(page, str) or page not in self.learning["pages"]:
+            raise Refused("That page isn't in the learning area")
+        words = _text(words, "Your comment", feedback.MOST_WORDS)
+        if len(data["comments"]) >= MOST_COMMENTS:
+            raise Refused("There are a lot of comments. Remove some old ones first.")
+        name = f"comment-{_random()}"
+        now = self.clock().isoformat(timespec="seconds")
+        data["comments"][name] = {"page": page, "words": words, "at": now}
+        held = self.asks.view() if self.asks else {"ready": False, "waiting": {}}
+        # Kept either way. The model is asked only if it is there and not already behind.
+        if held["ready"] and len(held["waiting"]) < MOST_WAITING and self.learning["ideas"]:
+            run = _random()
+            self.asks.folder.mkdir(mode=0o700, exist_ok=True)
+            keep(self.asks.folder / f"{run}.json", json.dumps({
+                "run": run, "id": name, "at": now, "idea": words, "kind": "comment", "page": self.learning["pages"][page],
+                "items": [{**i, "built": True, "parked": False}
+                          for i in feedback.closest(words, self.learning["ideas"])]}, ensure_ascii=False))
+        return f"Commented on {self.learning['pages'][page]}"
+
+    def _remove_comment(self, data: dict[str, Any], id: Any) -> str:
+        data["comments"].pop(self._name(data, id, "comments"))
+        return "Removed a comment"
 
     def _note(self, data: dict[str, Any], on: Any, kind: Any, verdict: Any, text: Any) -> str:
         if on is not None and (not isinstance(on, str) or on not in {*self.items, *data["own"]}):
@@ -524,6 +557,8 @@ class Roadmap:
         "back": (_back, {"id"}),
         "asked": (_asked, {"id"}),
         "analyse": (_analyse, {"id"}),
+        "comment": (_comment, {"page", "words"}),
+        "remove-comment": (_remove_comment, {"id"}),
         "note": (_note, {"on", "kind", "verdict", "text"}),
         "edit-note": (_edit_note, {"id", "text"}),
         "remove-note": (_remove_note, {"id"}),

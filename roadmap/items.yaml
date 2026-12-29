@@ -190,6 +190,13 @@ items:
     built: true
     what: Each of the nine domains has a page made from its own file, with its ideas, decisions and roadmap.
     needs: [learning-components]
+  - id: learning-comments
+    kind: new
+    name: Comment on the learning pages
+    decisions: [B328]
+    built: true
+    what: Leave a comment on a learning page and copy it into the project. The Mac's model adds suggestions once it passes its tests.
+    needs: [learning-domains]
   - id: learning-views
     kind: new
     name: The other four views

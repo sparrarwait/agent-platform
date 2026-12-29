@@ -37,11 +37,12 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -54,6 +55,7 @@ from agent_platform.evals import ops, private, readers
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone
 from agent_platform.identity import registry
 from agent_platform.models import compare
+from agent_platform.pages import feedback
 
 ROUNDS = 3
 CLAUDE = Path("config/claude-answers.jsonl")  # this checkout's, which harness.sh starts in
@@ -260,7 +262,21 @@ def jobs(config: Path, prompts: Path) -> list[Job]:
     # The short questions' file is also read by the model comparison, which takes no other keys.
     short = Loop("a harness run or a model trial", "code compares each answer with the expected one", 1,
                  "never: it is only a test, and its score is for you to read")
-    return found + [file_job(name, path, short if name == "short-questions" else None) for name, path in files.items()]
+    made_of_files = [file_job(name, path, short if name == "short-questions" else None) for name, path in files.items()]
+    return found + [replace(j, code=by_words(j.cases)) if j.name == "learning-comments" else j for j in made_of_files]
+
+
+def by_words(cases: Sequence[compare.Case]) -> Callable[[compare.Case], ops.Result]:
+    """With no AI, a comment bears on the listed idea that shares the most words with it (B328)."""
+    suite = compare.Suite(1, "by words", tuple(cases), "")
+
+    def code(case: compare.Case) -> ops.Result:
+        listed, _, words = case.prompt.partition("\n\nThe comment:\n")
+        ideas = [{"id": i, "name": n, "what": ""} for i, n in re.findall(r"^- (idea-[\w-]+): (.*)$", listed, re.MULTILINE)]
+        said = json.dumps({"related": [i["id"] for i in feedback.closest(words, ideas, 1)], "missed": [], "change": "-"})
+        return _answer(case, said, suite, 0)
+
+    return code
 
 
 def private_job(found: private.Found) -> Job:
