@@ -49,6 +49,8 @@ groups:
       B295: What the daily check of the infrastructure looks at, and where it reports
       B296: What the Mac may look at in Oracle, to compare it with the code
       B320: Why an install no longer waits for a check that only looks
+      B305: Which changes in Oracle send an email
+      B306: How the Mac reads Oracle's notices and holds work for planned downtime
       B261: Why the ops agent lets the local model think before it answers
       B267: How a job and a model are judged good enough on the Mac
       B270: The big test that decides which local model studies your ideas

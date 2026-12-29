@@ -20,7 +20,7 @@ import resource
 import sys
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 # The playbook makes it, because only root can add a file to its folder.
@@ -31,7 +31,7 @@ MB = 1024 * 1024
 def line(job: str, where: str, at: datetime, seconds: float, cpu_seconds: float, memory_bytes: float,
          exit_code: int | None) -> str:
     return json.dumps({
-        "at": at.astimezone(UTC).isoformat(timespec="seconds"), "job": job, "where": where, "seconds": round(seconds, 1),
+        "at": at.astimezone(timezone.utc).isoformat(timespec="seconds"), "job": job, "where": where, "seconds": round(seconds, 1),
         "cpu_seconds": round(cpu_seconds, 2), "memory_mb": round(memory_bytes / MB, 1), "exit": exit_code,
     }, sort_keys=True) + "\n"
 
@@ -70,6 +70,6 @@ def measured(job: str, main: Callable[[], int | None], log: Path | None = None) 
     finally:
         try:
             cpu, memory = used()
-            append(line(job, "mac", datetime.now(UTC), time.monotonic() - began, cpu, memory, code), log)
+            append(line(job, "mac", datetime.now(timezone.utc), time.monotonic() - began, cpu, memory, code), log)
         except (OSError, ValueError) as exc:
             print(f"this run was not measured: {type(exc).__name__}", file=sys.stderr)
