@@ -229,6 +229,61 @@
   become: true
   when: appliance_missing | length == 0
 
+# Docker can't change a network's options in place, and won't remove one that is in use. Once, on the
+# first install that needs it, the containers on the old one go; the next tasks start them again.
+- name: Read the agents' network settings
+  ansible.builtin.command:
+    argv: [docker, network, inspect, agents, --format, '{%raw%}{{index .Options "com.docker.network.bridge.gateway_mode_ipv4"}}{%endraw%}']
+  environment: "{{ platform_docker_env }}"
+  register: appliance_network
+  changed_when: false
+  failed_when: false # there is no network on a first install
+  become: true
+  become_user: "{{ platform_user }}"
+  when: appliance_missing | length == 0
+
+- name: Ask which Docker runs the containers
+  ansible.builtin.command:
+    argv: [docker, version, --format, '{%raw%}{{.Server.Version}}{%endraw%}']
+  register: appliance_docker
+  changed_when: false
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != 'isolated'
+
+- name: Stop before anything changes if Docker is too old for this setting
+  ansible.builtin.assert:
+    that: appliance_docker.stdout is version('28.0', '>=')
+    fail_msg: Docker {{ appliance_docker.stdout }} is too old for the agents' network setting. Nothing was changed.
+  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != 'isolated'
+
+- name: Find what is on the old network
+  ansible.builtin.command: docker ps --all --quiet --filter network=agents
+  register: appliance_attached
+  changed_when: false
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != 'isolated'
+
+- name: Remove the containers on the old network
+  ansible.builtin.command:
+    argv: "{{ ['docker', 'rm', '--force'] + appliance_attached.stdout_lines | default([]) }}"
+  changed_when: true
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  when: appliance_attached.stdout_lines | default([]) | length > 0
+
+- name: Remove the old network
+  ansible.builtin.command: docker network rm agents
+  changed_when: true
+  environment: "{{ platform_docker_env }}"
+  become: true
+  become_user: "{{ platform_user }}"
+  when: appliance_network.rc | default(1) == 0 and appliance_network.stdout != 'isolated'
+
 - name: Start the appliance
   ansible.builtin.command:
     argv: [docker-compose, --project-directory, "{{ appliance_dir }}", up, --detach, --remove-orphans, --wait, --wait-timeout, "300"]

@@ -118,6 +118,9 @@ networks:
   agents:
     name: agents
     internal: true
+    driver_opts:
+      # The gateway is all an agent needs, so this network gets nothing else.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
   control:
     name: appliance-control
     internal: true
