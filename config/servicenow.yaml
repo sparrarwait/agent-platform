@@ -1,0 +1,77 @@
+# Everything ServiceNow is told about the platform (decision B360). Nothing else is sent: the preview
+# is built from the words in this file and from nowhere else, and you import it by hand.
+#
+# The readers are architects at the owner's company, and anyone who administers that instance can
+# read it. So: no financial numbers, no addresses, no secrets, no personal details. A test refuses
+# digits and currency signs in descriptions, and the words under `never`.
+#
+# The keys are ids from this repository (a domain, a container, an agent, a model). A test fails
+# when something new has no entry here, so nothing is left out by accident.
+#
+# `table` names are ServiceNow's, not yet checked against the instance's release.
+version: 1
+
+# Put before every name, so nothing here can be matched with a record that is already on the instance.
+mark: AP
+
+never: [balance, profit, portfolio, share price, shares, trading 212, password, token, salary]
+
+platform:
+  id: agent-platform
+  name: Agent platform
+  description: A personal platform that runs small AI agents behind one guarded gateway, built to learn how such a platform is run.
+  service_instance: Agent platform (live)
+
+# The nine domains, as business capabilities.
+capabilities:
+  gateway: {name: Access gateway, description: "Decides what each agent may reach, and refuses when in doubt."}
+  security: {name: Security, description: "Proves who is asking, protects the hosts and finds known flaws."}
+  monitoring: {name: Monitoring, description: "Notices what is wrong or slow and tells the owner."}
+  optimise: {name: Optimisation, description: "Uses the available capacity well."}
+  local-model: {name: Local models, description: "Runs models on the platform's own hardware and tests what they can be trusted with."}
+  learning: {name: Learning, description: "Explains the platform and keeps its owner up with the field."}
+  roadmap-build: {name: Roadmap and build, description: "Decides what to do next, builds it and installs it."}
+  investing: {name: Investing research, description: "Tests investment strategies with pretend money."}
+  infrastructure-data: {name: Infrastructure and data, description: "The hosts, the network and the record of what happened."}
+
+# What runs, as application CIs. `part` is the id on the learning map, which gives the domain.
+# `host` is a key under `infrastructure`.
+components:
+  prometheus: {name: Prometheus, part: monitoring, host: mac, description: Collects measurements.}
+  alertmanager: {name: Alertmanager, part: monitoring, host: mac, description: Routes alerts.}
+  loki: {name: Loki, part: monitoring, host: mac, description: Stores logs.}
+  alloy: {name: Grafana Alloy, part: monitoring, host: mac, description: Gathers logs and telemetry.}
+  grafana: {name: Grafana, part: monitoring, host: mac, description: Draws the dashboards.}
+  envoy: {name: Envoy, part: gateway, host: mac, description: The proxy every agent request passes through.}
+  opa: {name: Open Policy Agent, part: gateway, host: mac, description: Decides whether each request is allowed.}
+  litellm: {name: LiteLLM, part: gateway, host: mac, description: Passes model requests to the right model and caps spending.}
+  killswitch: {name: Kill switch, part: gateway, host: mac, description: Stops every agent at once.}
+  platformd: {name: Platform services, part: services, host: mac, description: "The few things an agent may ask the host to do."}
+  identity-issuer: {name: Agent identity issuer, part: identity, host: mac, description: Gives each live agent a short-lived certificate.}
+  journal: {name: Run journal, part: journal, host: mac, description: An add-only record of what every agent did.}
+  local-model-server: {name: Local model server, part: local-model, host: mac, description: Serves the local model.}
+  scheduled-jobs: {name: Scheduled jobs, part: jobs, host: mac, description: "Plain programs for backups, copies and checks, with no AI in them."}
+  pages: {name: Platform web pages, part: you, host: mac, description: The pages the owner reads and approves from.}
+  watchman-service: {name: Watchman, part: watchman, host: watchman, description: Raises the alarm if the main host goes quiet.}
+  reporting-app: {name: Reporting app, part: reporting, host: database, description: Reports built from a nightly copy of the journal.}
+
+infrastructure:
+  mac: {name: Agent platform main host, table: cmdb_ci_computer, description: A small desktop computer that runs the agents.}
+  watchman: {name: Agent platform watchman host, table: cmdb_ci_linux_server, description: A small cloud server that watches the main host.}
+  database: {name: Agent platform reporting database, table: cmdb_ci_cloud_database, description: A managed cloud database holding a copy of the journal.}
+  storage: {name: Agent platform backup storage, table: cmdb_ci_cloud_object_storage_account, description: Locked cloud storage for backups.}
+
+# Only agents that are switched on in the register.
+agents:
+  news: {name: Weekly reading digest, description: "Each week chooses what is worth reading from a few public sources."}
+  execution: {name: Practice account checker, description: "Compares a practice trading account with the platform's own record."}
+  ops: {name: Operations watcher, description: "Reads alerts and logs, writes a daily health note and can stop all agents."}
+  chaos: {name: Resilience tester, description: "Tries each night what no agent should be able to do, and records that each control held."}
+  crazy-dave: {name: Strategy idea finder, description: "Lists unusual strategies from public sources for a person to consider."}
+  architecture-scout: {name: Architecture scout, description: "Each month suggests improvements to the platform from public talks and papers."}
+  model-scout: {name: Model scout, description: "Each month suggests newer small models worth a trial."}
+
+# Only models whose status is `in use` in the model registry.
+models:
+  qwen3-8b-4bit: {name: Qwen3 8B (local), maker: Alibaba, description: "An open model that runs on the platform's own hardware."}
+  claude-sonnet-5.5: {name: Claude Sonnet, maker: Anthropic, description: "A hosted model kept for the few judgement calls."}

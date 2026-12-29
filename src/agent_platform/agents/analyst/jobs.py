@@ -20,13 +20,14 @@ from agent_platform import context
 from agent_platform.agents import trail
 from agent_platform.agents.appliance import Appliance, record_patiently
 from agent_platform.agents.model import Models
-from agent_platform.pages import analyse
+from agent_platform.pages import analyse, feedback
 from agent_platform.pages.roadmap import keep
 
 NAME = "analyst"
 ANALYSIS = "analyst.analysis"
 ASK, ANSWER = "ask.json", "answer.json"
 NO_VERDICT = "none"
+COMMENT = "comment"  # the answer to a comment on the learning area (B328)
 MOST_REPLY = 12_000  # characters kept of one reply, which has room for all the model's reasoning
 
 
@@ -56,12 +57,15 @@ class Analyst:
                             "text": _words(answer)[-MOST_REPLY:]})
             return answer
 
-        try:
-            got = analyse.settle(analyse.analyse(chat, prompts, ask["idea"], ask["items"], said), ask["items"])
-        except analyse.Unusable:
-            got = analyse.Analysis(NO_VERDICT, "", "The model gave no answer that could be used. Try putting the idea in other words.")
-        except context.ContextBudgetError:
-            got = analyse.Analysis(NO_VERDICT, "", "The roadmap and this idea are too long for the Mac's model to read together.")
+        if ask.get("kind") == COMMENT:
+            got, said, prompts = self._feedback(ask, models, replies)
+        else:
+            try:
+                got = analyse.settle(analyse.analyse(chat, prompts, ask["idea"], ask["items"], said), ask["items"])
+            except analyse.Unusable:
+                got = analyse.Analysis(NO_VERDICT, "", "The model gave no answer that could be used. Try putting the idea in other words.")
+            except context.ContextBudgetError:
+                got = analyse.Analysis(NO_VERDICT, "", "The roadmap and this idea are too long for the Mac's model to read together.")
         text = json.dumps({
             "run": ask["run"], "at": self.clock().isoformat(timespec="seconds"), "verdict": got.verdict, "item": got.item,
             "why": got.why, "said": said, "replies": replies,
@@ -71,6 +75,24 @@ class Analyst:
         record_patiently(self.appliance, ANALYSIS, {
             "run": ask["run"], "verdict": got.verdict, "sha256": hashlib.sha256(text.encode()).hexdigest()})
         self.log(f"{ask['run']}: {got.verdict}")
+
+    def _feedback(self, ask: dict[str, Any], models: Models,
+                  replies: list[dict[str, Any]]) -> tuple[analyse.Analysis, list[str], dict[str, str]]:
+        """Which listed ideas bear on a comment, what may be missing, and a drafted change (B328)."""
+        system = (self.prompts / "roadmap" / f"{feedback.QUESTION}.md").read_text()
+
+        def chat(body: dict[str, Any]) -> dict[str, Any]:
+            return models.send(feedback.QUESTION, body)
+
+        def heard(text: str) -> None:
+            replies.append({"question": feedback.QUESTION, "text": text[-MOST_REPLY:]})
+
+        try:
+            related, missed, change = feedback.suggest(chat, system, ask["page"], ask["idea"], ask["items"], heard)
+        except (analyse.Unusable, context.ContextBudgetError):
+            return (analyse.Analysis(NO_VERDICT, "", "The model gave no answer that could be used."), [],
+                    {feedback.QUESTION: system})
+        return analyse.Analysis(COMMENT, "", change), [*related, *missed], {feedback.QUESTION: system}
 
 
 def _words(answer: dict[str, Any]) -> str:
