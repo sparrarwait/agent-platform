@@ -52,7 +52,7 @@
     dest: "{{ pages_dir }}/runtime/learning.json"
     owner: "{{ platform_user }}"
     group: staff
-    mode: "0644"
+    mode: "0640" # the service runs as this account
   become: true
 
 - name: Build the home page and the learning area for a web service
