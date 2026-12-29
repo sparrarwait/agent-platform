@@ -36,6 +36,7 @@ def certificate(folder, host):
 
 def server_tls(pem):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(pem)
     return context
 

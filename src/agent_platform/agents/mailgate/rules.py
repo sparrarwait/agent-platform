@@ -61,6 +61,10 @@ def parse(data: Any) -> Rules:
 
 
 def load(path: Path) -> Rules:
+    """Reads only a file called mail.yaml or mail.json, whatever a command line says."""
+    path = path.resolve()
+    if path.name not in ("mail.yaml", "mail.json"):
+        raise Refused("the mail rules are in a file called mail.yaml or mail.json")
     if path.suffix == ".json":
         return parse(json.loads(path.read_text()))
     import yaml  # only the repository's copy is YAML

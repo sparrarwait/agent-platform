@@ -49,7 +49,7 @@ function card(draft, view) {
         draw(answer.data);
       } else {
         $("message").textContent = answer.data.error || "That didn't work.";
-        load();
+        await load();
       }
     });
     box.append(button);
@@ -81,13 +81,13 @@ $("sign-in").addEventListener("submit", async (event) => {
   const answer = await call("/api/sign-in", { password: $("password").value });
   $("password").value = "";
   $("message").textContent = answer.status === 200 ? "" : answer.data.error || "That didn't work.";
-  if (answer.status === 200) load();
+  if (answer.status === 200) await load();
 });
-$("refresh").addEventListener("click", load);
+$("refresh").addEventListener("click", () => void load());
 $("sign-out").addEventListener("click", async () => {
   await call("/api/sign-out", {});
   $("drafts").replaceChildren();
   $("done").replaceChildren();
   show(false);
 });
-load();
+void load();

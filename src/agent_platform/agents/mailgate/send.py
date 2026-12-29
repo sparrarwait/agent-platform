@@ -40,8 +40,10 @@ class Unsure(Exception):
 class _Tunnelled(smtplib.SMTP):
     """SMTP over our own tunnel, with TLS from the first byte to Gmail itself."""
 
-    def __init__(self, identity: Identity, context: ssl.SSLContext) -> None:
-        self._identity, self._context = identity, context
+    def __init__(self, identity: Identity) -> None:
+        self._identity = identity
+        self._context = ssl.create_default_context()  # checks Gmail's certificate and name
+        self._context.minimum_version = ssl.TLSVersion.TLSv1_2
         self._open: list[socket.socket] = []
         super().__init__(local_hostname="localhost", timeout=60)
 
@@ -69,7 +71,7 @@ def _message(sender: str, to: str, subject: str, body: str) -> EmailMessage:
 def gmail(identity: Identity, keys: Path, to: str, subject: str, body: str, *,
           client: Callable[[], smtplib.SMTP] | None = None) -> None:
     account = json.loads((keys / "gmail.json").read_text())
-    smtp = client() if client else _Tunnelled(identity, ssl.create_default_context())
+    smtp = client() if client else _Tunnelled(identity)
     handed_over = False
     try:
         code, _ = smtp.connect(GMAIL, GMAIL_PORT)
