@@ -12,6 +12,18 @@ owns:
   parts: [journal, jobs, backups, reporting, network]
   agents: []
   roadmap: []
-  decisions: [
-      B1, B2, B3, B10, B18, B19, B25, B29, B32, B33, B35, B37, B38, B39, B57, B60, B96, B109, B111, B112,
-      B124, B125, B132, B133, B141, B144, B176, B177, B178]
+  decisions: [B1, B2, B3, B10, B18, B19, B25, B32, B33, B35, B37, B38, B39, B57, B96, B112, B124, B132]
+  left_out:  # decisions no learning page explains, under why not, each with its plain name
+    setting:
+      B29: Which parts of the install tool may be used
+      B60: Where the record of what was built in Oracle is kept
+      B133: Where the same record is kept for GitHub and the network
+      B141: Which address the reporting database sees us arrive from
+    detail:
+      B109: Which of Oracle's analysis tools are used, and which aren't
+      B111: What file format the nightly copy travels in
+      B125: What else goes with the nightly copy
+      B144: Which login the reports are read with
+      B176: How facts about the platform reach the reports
+      B177: How the reporting app is installed
+      B178: How Safari finds the reporting app

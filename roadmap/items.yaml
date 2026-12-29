@@ -88,7 +88,7 @@ items:
     what: Each change names its roadmap item, a check holds the list to the decision record, and an install marks what it delivered.
   - id: domain-files
     epic: platform
-    decisions: [B285]
+    decisions: [B285, B286]
     kind: improve
     name: Write each fact once, in its domain's file
     state: Under way

@@ -15,6 +15,18 @@ owns:
       strategy-questions, gate-settled, evidence, gate-practice, practice-orders, shortlist, real-money,
       bank-access]
   decisions: [
-      B90, B91, B92, B93, B94, B95, B98, B110, B121, B122, B127, B128, B129, B130, B131, B135, B137, B138,
-      B139, B140, B146, B147, B160, B161, B162, B190, B191, B192, B193, B194, B200, B201, B202, B203,
-      B204, B225, B226, B227, B228, B229]
+      B90, B91, B92, B93, B94, B95, B98, B110, B122, B128, B129, B130, B131, B137, B138, B139, B140, B146,
+      B147, B160, B161, B162, B190, B191, B193, B194, B200, B201, B202, B203, B204]
+  left_out:  # decisions no learning page explains, under why not, each with its plain name
+    detail:
+      B135: How the big strategy searches run inside the database
+      B192: When each day's share prices are collected
+    unbuilt:
+      B121: One calendar of market days for every agent
+      B225: An agent that can stop a purchase and do nothing else
+      B226: Which official sources it reads
+      B227: How the Mac, code and Claude share its work
+      B228: What happens when it stops a purchase, or can't check
+      B229: The steps it must pass before it may act
+    tracking:
+      B127: A card that describes each strategy

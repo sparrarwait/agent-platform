@@ -13,5 +13,12 @@ owns:
   agents: [ops]
   roadmap: [telemetry, oracle-notices]
   decisions: [
-      B8, B9, B15, B17, B41, B45, B99, B100, B101, B102, B103, B104, B142, B143, B145, B152, B153, B205,
-      B250, B251, B253, B263, B264, B265, B306, B340]
+      B8, B9, B15, B17, B41, B45, B99, B100, B103, B104, B142, B143, B152, B153, B205, B250, B253, B263,
+      B264, B265, B340]
+  left_out:  # decisions no learning page explains, under why not, each with its plain name
+    detail:
+      B101: Which measurements monitoring collects from the gateway and the model
+      B102: How the Mac watches Oracle in return
+      B145: How the database's own use is measured
+      B251: How the graphics chip and the containers are measured
+      B306: How the Mac reads Oracle's notices and holds work for planned downtime
