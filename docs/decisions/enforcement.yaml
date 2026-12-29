@@ -1414,3 +1414,9 @@ B278:
     - test_one_part.py::test_saying_it_does_not_know_is_unsure_where_the_file_answers_and_right_where_not
     - test_one_part.py::test_it_is_left_out_of_a_run_unless_named
   review: Chris runs it on the Mac after the run of the other jobs, and Claude marks the written answers.
+B295:
+  state: built
+  tests:
+    - test_infrastructure.py::test_a_part_that_fails_keeps_its_last_answer_and_its_old_time
+    - test_infrastructure.py::test_it_runs_once_a_day_as_the_platform_user_and_never_reaches_telegram
+  review: After the first install, infrastructure.log has an answer for all three parts. It was written from documentation and hasn't run on the Mac.

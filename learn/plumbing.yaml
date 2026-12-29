@@ -46,6 +46,7 @@ groups:
       B257: What sets off a new scan of all the code
       B259: What moves security to the top of the roadmap by itself
       B260: Why one of the attacks on our pages is tried twice
+      B295: What the daily check of the infrastructure looks at, and where it reports
       B261: Why the ops agent lets the local model think before it answers
       B267: How a job and a model are judged good enough on the Mac
       B270: The big test that decides which local model studies your ideas
