@@ -74,9 +74,9 @@ class _InnerTLS(io.RawIOBase):
         return io.BufferedReader(self)
 
 
-def _connect(outer: ssl.SSLSocket, host: str) -> None:
+def _connect(outer: ssl.SSLSocket, host: str, port: int = 443) -> None:
     """Ask Envoy for the tunnel. Raises before anything has been sent to the host."""
-    outer.sendall(f"CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n\r\n".encode())
+    outer.sendall(f"CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n".encode())
     head = b""
     while not head.endswith(b"\r\n\r\n"):  # a byte at a time: what follows belongs to the inner TLS
         byte = outer.recv(1)

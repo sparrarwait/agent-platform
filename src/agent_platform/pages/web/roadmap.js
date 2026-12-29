@@ -192,6 +192,37 @@ function section(e, i, all) {
     ${inEpic(e.id).length ? '' : `<p class="soft">Nothing in it yet.${e.own ? ` <button class="link" type="button" data-unepic="${e.id}">Remove this domain</button>` : ''}</p>`}</section>`;
 }
 
+// --- comments on the learning area (B328) ----------------------------------------------------------
+
+function commentText(c, a) {
+  const named = (a?.related || []).map(i => V.feedback.ideas[i]).filter(Boolean);
+  return [`Please change the learning page "${V.feedback.pages[c.page] || c.page}".`, `My comment: ${c.words}`,
+    ...(a && a.verdict === 'comment' ? [`The Mac’s model suggests: ${a.why}`] : []),
+    ...(named.length ? [`Ideas it links to this: ${named.join(', ')}.`] : []),
+    ...(a?.missed?.length ? [`Ideas it thinks are missing: ${a.missed.join(', ')}.`] : [])].join('\n');
+}
+
+function commentHtml([key, c]) {
+  const a = V.analyse.answers[key], named = (a?.related || []).map(i => V.feedback.ideas[i]).filter(Boolean);
+  const model = V.analyse.waiting[key] ? '<p class="soft">The Mac’s model is reading this.</p>'
+    : !a ? '' : `<p class="words">${E(a.why)}</p>${named.length ? `<p class="soft">Already on the list: ${E(named.join(', '))}.</p>` : ''}${a.missed?.length ? `<p class="soft">Possibly missing: ${E(a.missed.join(', '))}.</p>` : ''}${a.verdict === 'comment' ? '<p class="soft">From a small model, so check it. Nothing has changed.</p>' : ''}`;
+  return `<div class="note"><p><b>${E(V.feedback.pages[c.page] || c.page)}</b> <span class="soft">${day(c.at)}</span></p><p class="words">${E(c.words)}</p>${model}
+    <div class="row"><button class="btn" type="button" data-copy-comment="${key}">Copy for the project chat</button><button class="link" type="button" data-uncomment="${key}">Remove</button></div></div>`;
+}
+
+async function copyComment(key) {
+  const words = commentText(V.feedback.comments[key], V.analyse.answers[key]);
+  try { await navigator.clipboard.writeText(words); say('Copied. Paste it into the project chat.', false); }
+  catch { say('Safari wouldn’t copy it.', false); }
+}
+
+function drawComments() {
+  const chosen = $('comment-page').value || new URLSearchParams(location.hash.slice(1)).get('comment') || 'map';
+  $('comment-page').innerHTML = Object.entries(V.feedback.pages).map(([id, name]) => `<option value="${E(id)}">${E(name)}</option>`).join('');
+  if (chosen in V.feedback.pages) $('comment-page').value = chosen;
+  $('comments').innerHTML = Object.entries(V.feedback.comments).reverse().map(commentHtml).join('') || '<p class="soft">None yet.</p>';
+}
+
 function aside(where, names, why, empty, back = true) {
   $(where).innerHTML = names.map(id => `<div class="pick"><b>${E(item(id).name)}</b><p class="soft">${E(why(id))}</p>${back ? `<button class="btn" type="button" data-back="${id}">Bring back</button>` : ''}</div>`).join('') || `<p class="soft">${empty}</p>`;
 }
@@ -211,6 +242,7 @@ function draw() {
   $('where').innerHTML = V.epics.filter(e => e.id).map(e => `<option value="${e.id}">${E(e.name)}</option>`).join('');
   if (V.epics.some(e => e.id === kept)) $('where').value = kept;
   $('thoughts').innerHTML = notes(null).map(noteHtml).join('');
+  drawComments();
   aside('parked', Object.keys(V.parked), id => V.parked[id] || 'No reason given', 'Nothing is parked.');
   aside('dropped', Object.keys(V.dropped), id => V.dropped[id] || 'No reason given', 'Nothing has been dropped.');
   aside('done', V.done, id => day(item(id).done), 'Nothing yet.', false);
@@ -289,6 +321,8 @@ document.addEventListener('click', e => {
   if (d.change) { clean(); mode = {note: d.change}; drafts['note-text'] = V.notes[d.change].text; draw(); return $('note-text').focus(); }
   if (d.keep) return change({do: 'edit-note', id: d.keep, text: drafts['note-text']}, clean);
   if (d.remove) return change({do: 'remove-note', id: d.remove}, clean);
+  if (d.copyComment) return copyComment(d.copyComment);
+  if (d.uncomment) return change({do: 'remove-comment', id: d.uncomment});
 });
 
 document.addEventListener('input', e => {
@@ -315,6 +349,10 @@ document.addEventListener('change', e => {
   if (V && e.target.dataset.regroup) void change({do: 'regroup', id: e.target.dataset.regroup, epic: e.target.value});
 });
 
+$('say').onsubmit = async e => {
+  e.preventDefault();
+  if (await change({do: 'comment', page: $('comment-page').value, words: $('comment').value}, () => { $('comment').value = ''; })) lookAgain();
+};
 $('think').onsubmit = async e => {
   e.preventDefault();
   if (await change({do: 'note', on: null, kind: 'thought', verdict: null, text: $('thought').value})) $('thought').value = '';

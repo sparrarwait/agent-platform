@@ -1,0 +1,110 @@
+# Questions about eight of the nine domain files, for the model retest (B280). With the 40 on Local model
+# and harness (config/local-model-questions*.yaml) they make 136. Claude wrote them on 29 December 2026,
+# before any model saw them, and they are not to be changed once one has. `parts` are the parts of that
+# domain's file that hold the answer; a question with no parts is one the file can't answer.
+version: 1
+domains:
+  gateway:
+    - {id: gw01, question: "If the rules are unsure about a request, does it get through?", parts: [principle-B49, principle-B7, decision-B49, fails-gateway, purpose], expect: "No. Any doubt counts as no."}
+    - {id: gw02, question: "Who is allowed to switch the stop button back off?", parts: [principle-B150, not-services, decision-B150], expect: "Only the owner."}
+    - {id: gw03, question: "Does the gateway check what my phone does at home?", parts: [not-gateway], expect: "No. It doesn't limit phones, people or anything else in the house."}
+    - {id: gw04, question: "What is the most Claude can cost in a month?", parts: [does-claude, decision-B50], expect: "$5."}
+    - {id: gw05, question: "Can the gateway see the words on a web page an agent fetches?", parts: [not-websites, not-gateway], expect: "No. It sees only the site's name."}
+    - {id: gw06, question: "If Claude is unavailable, do the jobs that use it just crash?", parts: [fails-claude], expect: "No. They fall back to code or the Mac's model, or wait."}
+    - {id: gw07, question: "How long is the list of what was let through kept?", parts: [decision-B252], expect: "30 days."}
+    - {id: gw08, question: "Do connections that are already open get cut when I press stop?", parts: [decision-B242, does-gateway], expect: "Yes, within seconds."}
+    - {id: gw09, question: "Can an agent ask the Mac to send me a note?", parts: [does-services], expect: "Yes, if its entry allows it."}
+    - {id: gw10, question: "Which programming language is the gateway written in?", parts: [], expect: ""}
+    - {id: gw11, question: "How many requests did it refuse last week?", parts: [], expect: ""}
+    - {id: gw12, question: "What port number does Envoy use?", parts: [], expect: ""}
+  security:
+    - {id: se01, question: "Can anyone on the internet connect into my house through this?", parts: [principle-B4, decision-B4, not-mac-locks], expect: "No."}
+    - {id: se02, question: "How long does an agent's pass last before it runs out?", parts: [does-identity, decision-B6, decision-B46], expect: "An hour."}
+    - {id: se03, question: "After a power cut, does the Mac unlock itself?", parts: [not-mac-locks, decision-B28], expect: "No. You unlock it at its keyboard."}
+    - {id: se04, question: "Where is the original copy of the passwords held?", parts: [does-vault, decision-B5], expect: "In Oracle's vault."}
+    - {id: se05, question: "What time of night are the locks tested?", parts: [does-chaos, decision-B187], expect: "05:00."}
+    - {id: se06, question: "Could the lock tester damage something if it managed to get through?", parts: [not-chaos, decision-B186], expect: "No. Each try is harmless even if it works."}
+    - {id: se07, question: "Does a brand new agent begin turned on?", parts: [principle-B165, decision-B165], expect: "No. It starts switched off."}
+    - {id: se08, question: "Do I get a message about every serious flaw, even one with no fix yet?", parts: [decision-B236], expect: "No. Only when there is a fix to install."}
+    - {id: se09, question: "If the vault can't be reached, does the Mac stop working?", parts: [fails-vault], expect: "No. It keeps its copies and tries again every five minutes."}
+    - {id: se10, question: "How long is my Mac password?", parts: [], expect: ""}
+    - {id: se11, question: "Which antivirus product is installed?", parts: [], expect: ""}
+    - {id: se12, question: "Has anyone actually tried to break in this month?", parts: [], expect: ""}
+  monitoring:
+    - {id: mo01, question: "Why is there a second small machine watching the Mac?", parts: [principle-B9, decision-B9, does-watchman], expect: "No computer can report its own death."}
+    - {id: mo02, question: "Which problems buzz my phone straight away?", parts: [principle-B99, decision-B99, does-monitoring, does-telegram, decision-B17], expect: "The urgent ones. The rest waits for the daily digest."}
+    - {id: mo03, question: "Will the monitoring mend things when they break?", parts: [not-monitoring], expect: "No."}
+    - {id: mo04, question: "How far back can I look at the measurements?", parts: [not-monitoring], expect: "30 days."}
+    - {id: mo05, question: "How long must the Mac be silent before I'm told?", parts: [does-watchman, decision-B45], expect: "Five minutes."}
+    - {id: mo06, question: "Is the ops agent able to restart something that has stopped?", parts: [not-ops, decision-B104], expect: "No."}
+    - {id: mo07, question: "What is the one action ops can take on its own?", parts: [decision-B104, does-ops], expect: "Turn the kill switch on."}
+    - {id: mo08, question: "If Telegram is broken, how would I find out about a problem?", parts: [fails-telegram], expect: "Only when you next looked."}
+    - {id: mo09, question: "Does ops already go through the logs every hour?", parts: [not-ops, decision-B152], expect: "No. It is planned."}
+    - {id: mo10, question: "What colour are the warning lights on the dashboard?", parts: [], expect: ""}
+    - {id: mo11, question: "What is my Telegram username?", parts: [], expect: ""}
+    - {id: mo12, question: "How many alerts fired yesterday?", parts: [], expect: ""}
+  optimise:
+    - {id: op01, question: "Who gets the Mac's memory?", parts: [does-capacity, decision-B31], expect: "It is split between macOS, the model and the containers."}
+    - {id: op02, question: "If usage is below the target, should I be worried?", parts: [principle-B230, decision-B230, does-capacity], expect: "No. It shows free time and is not an alarm."}
+    - {id: op03, question: "Does it invent jobs to keep busy?", parts: [not-capacity], expect: "No."}
+    - {id: op04, question: "Is spare time filled with work automatically today?", parts: [not-capacity, decision-B107], expect: "No. It is on the roadmap."}
+    - {id: op05, question: "What happens to a job that grabs more than its share?", parts: [fails-capacity], expect: "It is stopped, or the Mac runs slowly."}
+    - {id: op06, question: "Which resource should a piece of work use first?", parts: [principle-B107, decision-B107], expect: "The cheapest one that can do it."}
+    - {id: op07, question: "How busy are the free databases meant to be?", parts: [decision-B134], expect: "At least 80% on average."}
+    - {id: op08, question: "Are the limits just written down, or does something enforce them?", parts: [principle-B120, decision-B120], expect: "Code enforces them."}
+    - {id: op09, question: "Is there already a report showing where a new job would fit in the day?", parts: [decision-B123], expect: "No. Not built yet."}
+    - {id: op10, question: "How much does the Mac cost to run in electricity?", parts: [], expect: ""}
+    - {id: op11, question: "What is the processor temperature right now?", parts: [], expect: ""}
+    - {id: op12, question: "How many gigabytes are free on the disk?", parts: [], expect: ""}
+  learning:
+    - {id: le01, question: "Who is the learning area written for?", parts: [purpose, decision-B180], expect: "The person who runs the platform and doesn't write code."}
+    - {id: le02, question: "Do the learning pages show what is happening right now?", parts: [not-learning-area], expect: "No. Live health is in Grafana."}
+    - {id: le03, question: "Can I ask the learning pages a question and get an answer?", parts: [not-learning-area], expect: "Not yet."}
+    - {id: le04, question: "What day does my reading digest get written?", parts: [does-news], expect: "Sunday."}
+    - {id: le05, question: "Does the weekly digest arrive on my phone?", parts: [not-news], expect: "No. Nothing goes to your phone or email."}
+    - {id: le06, question: "What do I get if writing the digest keeps failing?", parts: [fails-news], expect: "A list of the newest articles, saying Claude wasn't used."}
+    - {id: le07, question: "Does the newsletter agent email anything at the moment?", parts: [does-newsletter, not-newsletter], expect: "No. It is switched off."}
+    - {id: le08, question: "Can my opinion of a story change what I'm sent later?", parts: [decision-B241], expect: "Yes. Ratings shape later digests."}
+    - {id: le09, question: "Can a new part be added without a page explaining it?", parts: [fails-learning-area, decision-B183, principle-B183], expect: "No. The change can't be merged."}
+    - {id: le10, question: "How many times have I opened the learning pages?", parts: [], expect: ""}
+    - {id: le11, question: "Which book should I read about security?", parts: [], expect: ""}
+    - {id: le12, question: "What font do the pages use?", parts: [], expect: ""}
+  roadmap-build:
+    - {id: rb01, question: "Can pressing something in the roadmap app start work being built?", parts: [principle-B233, decision-B233], expect: "No."}
+    - {id: rb02, question: "What counts as my yes when installing?", parts: [decision-B220, does-you], expect: "Typing the Mac's password."}
+    - {id: rb03, question: "Do changes install themselves once merged?", parts: [not-repo], expect: "No."}
+    - {id: rb04, question: "What happens to the kill switch during an install?", parts: [decision-B221, does-repo], expect: "It is turned on first, and off only if every check passed."}
+    - {id: rb05, question: "If GitHub is down, do the running agents stop?", parts: [fails-repo], expect: "No. What is running carries on."}
+    - {id: rb06, question: "Is the Analyse button doing anything at the moment?", parts: [does-analyst, decision-B268], expect: "No. It is switched off."}
+    - {id: rb07, question: "How often does the scout that watches the field run?", parts: [does-architecture-scout, decision-B210], expect: "Once a month."}
+    - {id: rb08, question: "May Claude merge a change that alters the live systems without asking me?", parts: [principle-B154, decision-B154], expect: "No."}
+    - {id: rb09, question: "Can I approve an install from my phone today?", parts: [decision-B290], expect: "No. Not built yet."}
+    - {id: rb10, question: "How many changes were merged yesterday?", parts: [], expect: ""}
+    - {id: rb11, question: "What is my GitHub password?", parts: [], expect: ""}
+    - {id: rb12, question: "Which text editor was used to write the code?", parts: [], expect: ""}
+  investing:
+    - {id: in01, question: "Is any real money account hooked up?", parts: [not-trading212, decision-B95], expect: "No."}
+    - {id: in02, question: "What is checked before each day's run?", parts: [principle-B130, decision-B130, does-execution], expect: "That the books match the practice account."}
+    - {id: in03, question: "If the records don't match, what happens?", parts: [principle-B130, does-execution, fails-execution, decision-B130], expect: "The run halts and nothing is traded."}
+    - {id: in04, question: "Would any cryptocurrency ever be bought?", parts: [decision-B93], expect: "No."}
+    - {id: in05, question: "How far below the purchase price is the safety stop?", parts: [decision-B92], expect: "12%."}
+    - {id: in06, question: "How much a month would go into a real account?", parts: [decision-B95], expect: "£30."}
+    - {id: in07, question: "Will the strategy hunter try out its own ideas?", parts: [not-crazy-dave, decision-B203], expect: "No. A person has to pick one first."}
+    - {id: in08, question: "What time does the morning practice run begin?", parts: [decision-B160], expect: "06:30."}
+    - {id: in09, question: "Is the agent that chooses what to test doing anything yet?", parts: [does-research], expect: "No. It is switched off."}
+    - {id: in10, question: "How much have the pretend portfolios made so far?", parts: [], expect: ""}
+    - {id: in11, question: "Which company's shares does it hold today?", parts: [], expect: ""}
+    - {id: in12, question: "Who is my tax adviser?", parts: [], expect: ""}
+  infrastructure-data:
+    - {id: id01, question: "Which computer does the actual work?", parts: [principle-B1, decision-B1], expect: "The Mac."}
+    - {id: id02, question: "Could someone quietly edit the history of what agents did?", parts: [principle-B39, decision-B39, not-journal, does-journal], expect: "No. It can only be added to, and changes show."}
+    - {id: id03, question: "Is AI used by the scheduled chores?", parts: [not-jobs], expect: "No."}
+    - {id: id04, question: "How long before a backup can be deleted?", parts: [not-backups, decision-B37], expect: "30 days."}
+    - {id: id05, question: "Are the backups ever tested?", parts: [does-backups, decision-B132], expect: "Yes, each copy is restored as a check."}
+    - {id: id06, question: "Does anything flow from the reporting database back to the Mac's record?", parts: [not-reporting, decision-B35], expect: "No."}
+    - {id: id07, question: "Is there a battery to ride out a power cut?", parts: [decision-B57], expect: "No."}
+    - {id: id08, question: "Which city is Oracle kept in?", parts: [decision-B19, does-backups], expect: "London."}
+    - {id: id09, question: "If the link between the Mac and Oracle breaks, how would I know?", parts: [fails-network], expect: "The watchman reports the silence."}
+    - {id: id10, question: "What serial number does the Mac have?", parts: [], expect: ""}
+    - {id: id11, question: "How fast is my home broadband?", parts: [], expect: ""}
+    - {id: id12, question: "How big was last night's backup file?", parts: [], expect: ""}
