@@ -186,7 +186,9 @@ def draft(outbox: Path, rules: mail_rules.Rules, kind: str, to: str, subject: st
 
 def _post(path: str, form: dict[str, str]) -> dict[str, Any]:
     """A form to Microsoft's sign-in, and no other host. This runs on the Mac itself, not through the gateway."""
-    connection = http.client.HTTPSConnection(send.LOGIN, timeout=30, context=ssl.create_default_context())
+    # A fixed host, with the certificate checked.
+    connection = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected
+        send.LOGIN, timeout=30, context=ssl.create_default_context())
     try:
         connection.request("POST", path, urllib.parse.urlencode(form), {"Content-Type": "application/x-www-form-urlencoded"})
         return json.loads(connection.getresponse().read(100_000))

@@ -13,6 +13,7 @@ Needs Docker, about 2 GB of memory and a few minutes.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -26,7 +27,14 @@ import yaml
 
 from agent_platform.home import build as home
 from agent_platform.learning import build as learning
-from agent_platform.pages import DIGEST_PORT, DOORS, HOME_PORT, MAIL_PORT, ROADMAP_PORT, signin
+from agent_platform.pages import (
+    DIGEST_PORT,
+    DOORS,
+    HOME_PORT,
+    MAIL_PORT,
+    ROADMAP_PORT,
+    signin,
+)
 from agent_platform.pages.grouping import grouped
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,8 +87,8 @@ SENDS: dict[tuple[int, str], list[dict[str, Any]]] = {
     (DIGEST_PORT, "/api/sign-in"): [{"password": PASSWORD}],
     (DIGEST_PORT, "/api/rate"): [{"edition": "1", "story": "read-1", "said": "less", "why": "too basic"}],
     (MAIL_PORT, "/api/sign-in"): [{"password": PASSWORD}],
-    # The fingerprint matches no draft, so ZAP's tries are read and checked but approve nothing.
-    (MAIL_PORT, "/api/decide"): [{"id": MAIL_ID, "sha256": "0" * 64, "say": "reject"}],
+    # The draft's own fingerprint, so the example is accepted. Nothing here could send it.
+    (MAIL_PORT, "/api/decide"): [{"id": MAIL_ID, "sha256": hashlib.sha256(json.dumps(DRAFT).encode()).hexdigest(), "say": "reject"}],
 }
 # Signing out would end ZAP's own session, and it would then attack only the "sign in first" answer.
 LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out"), (MAIL_PORT, "/api/sign-out")}
