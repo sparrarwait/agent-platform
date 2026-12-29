@@ -167,4 +167,19 @@ list navigation-menu (
         }
     )
 
+    entry compliance (
+        label: Compliance
+        icon {
+            imageIconCssClasses: fa-shield
+        }
+        layout {
+            sequence: 80
+        }
+        link {
+            target: {
+                page: 8
+            }
+        }
+    )
+
 )
