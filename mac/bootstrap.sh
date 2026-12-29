@@ -48,7 +48,7 @@ uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-
 
 say "Attestation: is the door still shut?"
 # Runs the root-owned copy that the nightly job uses, from its own directory.
-(cd /opt/agent-platform/lib && sudo /opt/homebrew/bin/python3.12 -E -s -m agent_platform.host.attest) || {
+(cd /opt/agent-platform/lib && sudo /Library/Developer/CommandLineTools/usr/bin/python3 -E -s -m agent_platform.host.attest) || {
   echo
   echo "Some checks failed. Fix them (docs/mac-setup.md explains each) and re-run."
   exit 1

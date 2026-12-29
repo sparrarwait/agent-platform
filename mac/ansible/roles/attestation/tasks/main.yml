@@ -1,6 +1,21 @@
 # Deploy a root-owned copy of the attestation code and run it nightly (decision B30).
 # Root only ever executes files that root owns, never anything in a user's home.
 
+- name: Look at the Python that root runs
+  ansible.builtin.stat:
+    path: "{{ root_python }}"
+    follow: true
+  register: root_python_file
+
+- name: It must be there, and only root may be able to change it
+  ansible.builtin.assert:
+    that:
+      - root_python_file.stat.exists
+      - root_python_file.stat.uid == 0
+      - not root_python_file.stat.wgrp
+      - not root_python_file.stat.woth
+    fail_msg: "{{ root_python }} is missing or not root's. Run: xcode-select --install"
+
 - name: Create the deploy and log directories
   ansible.builtin.file:
     path: "{{ item.path }}"
