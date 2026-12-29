@@ -36,6 +36,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from agent_platform import maintenance
 from agent_platform import tax_check
 from agent_platform.appliance import killswitch
 from agent_platform.host import runs, textfile
@@ -347,6 +348,7 @@ def main(argv: list[str] | None = None, ask: Callable[[Path], bytes] = ask_datab
     parser = argparse.ArgumentParser(prog="agent_platform.investment.paper", description=__doc__.splitlines()[0])
     for name in ("config", "registry", "names", "tax", "folder", "journal", "killswitch", "settings", "textfile-dir"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--calendar", type=Path, help="the maintenance calendar (B306)")
     args = parser.parse_args(argv)
     at = datetime.now(UTC).isoformat(timespec="seconds")
     try:
@@ -357,6 +359,9 @@ def main(argv: list[str] | None = None, ask: Callable[[Path], bytes] = ask_datab
             print(f"{at} the kill switch is on; the missed days are worked through afterwards")
             return 0
         now = datetime.now(UTC)
+        if why := maintenance.held(args.calendar, ("watchman", "database"), now):
+            print(f"{at} HELD  {why}; the missed days are worked through afterwards")
+            return 0
         gateway = registry.load(args.registry).broker_gateway
         with Journal(args.journal) as journal:
             line, current = advance(journal, args.folder, lambda: ask(args.settings), now, twin=gateway.orders_on)

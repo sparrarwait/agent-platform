@@ -130,6 +130,9 @@ groups:
           (time() - max(platform_heartbeat_last_success_timestamp_seconds) > 600)
           and on()
           (max(max_over_time(up{job="watchman"}[10m])) < 1)
+          unless on()
+          (platform_maintenance_start_timestamp_seconds{affects="watchman"} <= time()
+           and platform_maintenance_end_timestamp_seconds{affects="watchman"} > time())
         for: 1m
         labels:
           tier: urgent
@@ -595,6 +598,28 @@ groups:
             It found something in our own code, or couldn't finish. Ask Claude to look at the latest
             {{ if eq $labels.part "rules" }}sweep{{ else }}security{{ end }} run on
             https://github.com/sparrarwait/agent-platform/actions.
+
+      # --- what Oracle says (B306) ------------------------------------------------------------
+      # Digest only: planned work is handled by holding jobs, not by a message.
+      - alert: OracleSaysSomething
+        expr: platform_oracle_notice > 0
+        labels:
+          tier: digest
+          decision: B306
+        annotations:
+          summary: 'Oracle, {{ $labels.kind }}'
+          description: "{{ $labels.what }}"
+
+      - alert: OracleNoticesUnread
+        expr: time() - platform_notices_checked_timestamp_seconds > 2 * 86400
+        labels:
+          tier: digest
+          decision: B306
+        annotations:
+          summary: "Oracle's {{ $labels.source }} not read for two days"
+          description: >-
+            The hourly look at Oracle isn't getting an answer. It is in
+            /var/log/agent-platform/notices.log.
 
       # --- what the software stands on (B295) ------------------------------------------------
       # Digest only: neither of these sends a message of its own.

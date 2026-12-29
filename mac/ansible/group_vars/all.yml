@@ -127,6 +127,8 @@ oci_region: uk-london-1
 oci_configured: "{{ oci_user_ocid is defined and oci_tenancy_ocid is defined and oci_vault_id is defined }}"
 oci_dir: "{{ platform_home }}/.oci"
 oci_key_bits: 3072
+# When Oracle, or the owner, says a part will be down. Jobs read it before they start (B306).
+maintenance_calendar: "{{ platform_home }}/data/maintenance.json"
 appliance_dir: "{{ platform_home }}/appliance"
 agents_dir: "{{ platform_home }}/agents"
 
