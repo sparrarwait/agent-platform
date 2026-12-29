@@ -767,9 +767,27 @@ scripts:
   command: python -m agent_platform.host.infrastructure
   file: src/agent_platform/host/infrastructure.py
   group: Mac, jobs that already run by themselves
-  does: Looks at the machine under the containers, the private network and GitHub's protection, and records it.
+  does: Looks at the machine under the containers, the private network, GitHub's protection and Azure, and records it.
   risk: low
   undo: Partly. What it records stays.
+- id: azure-watch
+  command: scripts/azure-watch.sh
+  file: scripts/azure-watch.sh
+  group: Mac, run by hand
+  does: Keeps the look-only Azure sign-in on the Mac for the daily check.
+  risk: high
+  undo: Yes, by removing that app's access in Azure.
+  admin: true
+  never_by_model: true
+- id: azure-watch-setup
+  command: python -m agent_platform.host.azure_watch
+  file: src/agent_platform/host/azure_watch.py
+  group: Mac, run by hand
+  does: Saves the look-only Azure sign-in and takes one look.
+  risk: high
+  undo: Yes, by removing that app's access in Azure.
+  admin: true
+  never_by_model: true
 - id: oracle-notices
   command: python -m agent_platform.host.notices
   file: src/agent_platform/host/notices.py

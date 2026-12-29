@@ -43,6 +43,7 @@ owns:
       B260: Why one of the attacks on our pages is tried twice
       B295: What the daily check of the infrastructure looks at, and where it reports
       B296: What the Mac may look at in Oracle, to compare it with the code
+      B370: How the Azure account is guarded, and checked
       B297: That the containers' Linux machine installs its own security updates each day
       B305: Which changes in Oracle send an email
     unbuilt:
@@ -163,6 +164,7 @@ today:
   B346: The mail gate reaches Gmail and Microsoft only on their sending services, and its sign-ins stay on the Mac.
   B347: You approve every email on a signed-in page on the Mac.
   B348: Oracle's test notice is filled in with your details as it is sent, and nothing else may carry a file.
+  B370: The Mac checks the Azure account each day, and you are messaged if anything appears or it could be charged.
 
 history: {}
 

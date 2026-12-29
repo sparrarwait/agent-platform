@@ -1549,3 +1549,10 @@ B348:
     - test_mailgate.py::test_a_yes_covers_your_details_and_the_dates
     - test_mailgate.py::test_testing_starts_five_full_working_days_after_sending
   review: A rehearsal to yourself arrives with Oracle's real form correctly filled in, before anything goes to Oracle.
+B370:
+  state: built
+  tests:
+    - test_azure_watch.py::test_anything_switched_on_or_inside_is_found
+    - test_azure_watch.py::test_being_refused_is_itself_a_finding
+    - test_azure_watch.py::test_it_is_looked_at_only_once_set_up
+  review: With the sign-in given, the daily check reads azure as ok with nothing to look at. Written from documentation and not yet tried against Azure.
