@@ -11,4 +11,8 @@ a decision was made, stay where they are until the pages are made from these fil
 
 Settings that code enforces, such as what each agent may reach, stay where code reads them.
 
+A decision that no learning page explains goes under `owns: left_out:` in place of `decisions:`, with
+its plain name, under one of the reasons in `learn/plumbing.yaml`. The learning area's "Left out" list is
+made from these lines.
+
 The repository is public, so the owner's own ideas and test cases are never written here.

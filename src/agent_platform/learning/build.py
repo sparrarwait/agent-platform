@@ -191,6 +191,22 @@ def with_block(readme: str) -> str:
     return before + readme_block() + rest.split(MARKERS[1])[1]
 
 
+def left_out() -> dict[str, Any]:
+    """The decisions no page explains (B183), gathered from the domain files (B286)."""
+    said = yaml.safe_load((LEARN / "plumbing.yaml").read_text())
+    if set(said) != {"intro", "why"}:
+        raise ValueError("learn/plumbing.yaml holds the reasons only. A decision goes in its domain's file")
+    files = sorted((LEARN.parent / "config/domains").glob("*.yaml"))
+    owned = [yaml.safe_load(f.read_text())["owns"].get("left_out", {}) for f in files]
+    if unknown := {why for one in owned for why in one} - set(said["why"]):
+        raise ValueError(f"left_out under a reason that learn/plumbing.yaml doesn't give: {sorted(unknown)}")
+    groups = []
+    for key, why in said["why"].items():
+        items = [item for one in owned for item in one.get(key, {}).items()]
+        groups.append({"why": why, "items": dict(sorted(items, key=lambda item: int(item[0][1:])))})
+    return {"intro": said["intro"], "groups": groups}
+
+
 def content(registry: Registry | None = None) -> dict[str, Any]:
     registry = registry or registry_mod.load()
     values = facts(registry)
@@ -199,7 +215,7 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "pages": load("components", values),
         "topics": topics(values),
         "agents": load("agents", values),
-        "plumbing": fill(yaml.safe_load((LEARN / "plumbing.yaml").read_text()), values),
+        "plumbing": fill(left_out(), values),
         "budget": {"most": context.load().agents["ops"].input_tokens["local"], "window": context.load().windows["local"]},
         "dials": dials(),
         "states": decision_states(),
