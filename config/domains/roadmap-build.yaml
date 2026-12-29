@@ -31,6 +31,11 @@ owns:
       B233: What the roadmap app may ask Claude, and why it never starts a build
       B234: How your answers in the roadmap app teach us about the Mac's model
       B290: Approving an install from your phone, with Face ID and a password
+      B335: How the Mac checks an approval from your phone
+      B336: The small program that waits for your approval
+      B337: Which changes your phone can approve
+      B338: Why other software's updates stay at the keyboard at first
+      B339: What a retry from your phone does to the kill switch
     tracking:
       B195: The home page of links
       B286: Where each domain keeps the decisions its pages leave out
@@ -102,6 +107,11 @@ today:
   B286: A decision that no learning page explains is listed in its domain's file.
   B287: The roadmap is grouped by the nine domains.
   B290: You are to be able to approve an install from your phone, with Face ID and a password. Not built yet.
+  B335: The Mac is to check a phone approval itself, for one exact version, once. Not built yet.
+  B336: One small program with admin rights is to wait for approvals. Not built yet.
+  B337: Your phone is to approve changes to the locks, but not to the approval program. Not built yet.
+  B338: Homebrew's security updates are to stay at the keyboard at first. Not built yet.
+  B339: A retry from your phone that passes is to turn the agents back on if they were on before. Not built yet.
   B320: An install waits for a timed job only when starting over it could matter.
 history:
   B255: The roadmap was ordered by five epics. The nine domains replaced them (B287).

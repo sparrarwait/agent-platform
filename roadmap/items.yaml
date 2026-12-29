@@ -143,7 +143,7 @@ items:
   - id: install-approve
     kind: new
     name: Approve an install from your phone
-    decisions: [B290]
+    decisions: [B290, B335, B336, B337, B338, B339]
     state: Agreed, not built
     what: See what will install on your iPhone or iPad, approve it with Face ID and a password, and the Mac runs it. An unlocked device alone can do nothing.
   - id: one-sign-in
