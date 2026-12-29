@@ -26,6 +26,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+from agent_platform.agents import trail
 from agent_platform.identity.agentcerts import ISSUED, REQUEST
 from agent_platform.identity.requests import sign_request
 
@@ -149,6 +150,24 @@ def broker_request(identity: Identity, method: str, path: str, headers: dict[str
     return response.status, answer
 
 
+def _step(method: str, target: str) -> str:
+    """What a call to the gateway does, in a run's trail (B340). The query is never part of it."""
+    path = target.split("?")[0]
+    if path.endswith(("/tokenize", "/token_counter")):
+        return "count tokens"
+    if path.startswith("/platform/journal"):
+        return "write journal" if method == "POST" else "read journal"
+    for start, did in STEPS:
+        if path.startswith(start):
+            return did
+    return "another call"
+
+
+STEPS = (("/v1/chat", "ask model"), ("/prometheus", "read measurements"), ("/loki", "read logs"),
+         ("/alertmanager", "read alerts"), ("/platform/notes", "send note"),
+         ("/platform/killswitch", "engage kill switch"))
+
+
 class Appliance:
     def __init__(self, identity: Identity) -> None:
         self.identity = identity
@@ -156,6 +175,10 @@ class Appliance:
     def call(self, port: int, method: str, target: str, body: Any = None, *, signed: bool = False,
              timeout: float = 30) -> Any:
         """One request, one JSON answer. Never retried here: the caller knows what is safe to repeat."""
+        with trail.step(_step(method, target)):
+            return self._call(port, method, target, body, signed=signed, timeout=timeout)
+
+    def _call(self, port: int, method: str, target: str, body: Any, *, signed: bool, timeout: float) -> Any:
         data = b"" if body is None else json.dumps(body).encode()
         headers = {"Accept": "application/json"}
         if data:
