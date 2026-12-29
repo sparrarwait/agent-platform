@@ -14,4 +14,4 @@ owns:
   roadmap: [telemetry, oracle-notices]
   decisions: [
       B8, B9, B15, B17, B41, B45, B99, B100, B101, B102, B103, B104, B142, B143, B145, B152, B153, B205,
-      B250, B251, B253, B263, B264, B265, B306]
+      B250, B251, B253, B263, B264, B265, B306, B340]

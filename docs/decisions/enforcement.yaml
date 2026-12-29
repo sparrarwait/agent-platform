@@ -1459,3 +1459,11 @@ B320:
     - test_update.py::test_a_job_that_only_looks_holds_an_install_up_only_while_it_runs
     - test_update.py::test_only_the_two_checks_say_they_only_look
   review: At an install near a flaw check's start, the installer goes ahead without waiting for it.
+B340:
+  state: built
+  tests:
+    - test_trail.py::test_each_step_is_kept_in_order_with_what_went_wrong
+    - test_trail.py::test_a_run_that_stops_part_way_still_leaves_its_trail
+    - test_trail.py::test_a_call_that_fails_says_which_task_and_why
+    - test_trail.py::test_the_words_never_set_off_ops_own_log_search
+  review: After the next install, a news, ops or monthly run leaves a `.trail` event in the journal.
