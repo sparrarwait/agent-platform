@@ -1,0 +1,25 @@
+# Questions about the Local model and harness domain's file, for asking about one part at a time (B278).
+# Claude wrote them before any model was run on them. These are held back: the harness counts them and never says which were wrong. `parts` are the parts of the file that hold the
+# answer and `expect` is what a right answer says; a question with no parts is one the file can't answer.
+version: 1
+questions:
+  - {id: m01, question: "What stops the agents reaching a model when I press stop?", parts: [depends-gateway], expect: "The gateway, with the kill switch."}
+  - {id: m02, question: "Are agents allowed to pass whole documents to each other?", parts: [principle-B115, decision-B115], expect: "No. They are to pass short typed records, and that isn't built yet."}
+  - {id: m03, question: "Does the warning for an over-full prompt work yet?", parts: [decision-B118], expect: "No. It isn't built."}
+  - {id: m04, question: "What does it cost to re-check Claude on one alert?", parts: [decision-B174], expect: "About a penny."}
+  - {id: m05, question: "How good must a job be to pass today?", parts: [decision-B267], expect: "Right seven times in eight in each of three rounds."}
+  - {id: m06, question: "How many real runs can become test cases in a week?", parts: [decision-B173], expect: "At most three."}
+  - {id: m07, question: "Do I have to approve a new model being tried?", parts: [decision-B219], expect: "Yes, one at a time."}
+  - {id: m08, question: "Is Claude already marking the written answers?", parts: [not-harness, decision-B276], expect: "No. It is agreed and not built."}
+  - {id: m09, question: "Which agent is allowed to think before answering?", parts: [does-local-model, decision-B261], expect: "The ops agent."}
+  - {id: m10, question: "Did we keep the 8-bit version?", parts: [past-B54], expect: "No. The 4-bit one was kept."}
+  - {id: m11, question: "How much does the Mac's electricity cost to run the model?", parts: [], expect: ""}
+  - {id: m12, question: "How fast does the model answer, in seconds?", parts: [], expect: ""}
+  - {id: m13, question: "When was the model last changed?", parts: [], expect: ""}
+  - {id: m14, question: "Which port does the model listen on?", parts: [], expect: ""}
+  - {id: m15, question: "How many tests did it fail last night?", parts: [], expect: ""}
+  - {id: m16, question: "Can the model read my emails?", parts: [], expect: ""}
+  - {id: m17, question: "How big is the model's file on disk?", parts: [], expect: ""}
+  - {id: m18, question: "Who at Alibaba made the model?", parts: [], expect: ""}
+  - {id: m19, question: "Will a second Mac make it faster?", parts: [], expect: ""}
+  - {id: m20, question: "What happens to the model in a power cut?", parts: [], expect: ""}

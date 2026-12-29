@@ -27,6 +27,8 @@ from agent_platform.pages.analyse import body
 
 NAME = "domain-questions"
 SETS = ("gateway-questions.yaml", "domain-questions.yaml")  # the second is held back
+LOCAL_NAME = "local-model-questions"  # the same job on a file that explains its own domain (B278)
+LOCAL_SETS = ("local-model-questions.yaml", "local-model-questions-held.yaml")
 MOST_PICKED, MOST_CLOSEST = 3, 3
 CUT = 0.09  # for the look-up with no AI. The best on the first 20, so not tuned to the held-back ones
 ROOM = 100  # tokens, on top of what a short answer gets
@@ -41,9 +43,9 @@ class Question:
     hidden: bool = False
 
 
-def cases(config: Path, known: Mapping[str, str]) -> tuple[Question, ...]:
-    made = [Question(q["id"], q["text"], tuple(q["parts"]), [q["expect"]] if q["expect"] else [], hidden=name == SETS[1])
-            for name in SETS for q in questions.load(config / name, known)]
+def cases(config: Path, known: Mapping[str, str], sets: tuple[str, str] = SETS) -> tuple[Question, ...]:
+    made = [Question(q["id"], q["text"], tuple(q["parts"]), [q["expect"]] if q["expect"] else [], hidden=name == sets[1])
+            for name in sets for q in questions.load(config / name, known)]
     if len({q.id for q in made}) != len(made):
         raise ops.CaseError("two questions share an id")
     return tuple(made)
@@ -79,8 +81,10 @@ def answer(backend: Backend, pick: str, one: str, question: str, known: Mapping[
     return "", ""
 
 
-def job(root: Path, prompts: Path, marks: private.Marks) -> harness.Job:
-    known = questions.parts(root)
+def job(root: Path, prompts: Path, marks: private.Marks, domain_name: str = "gateway") -> harness.Job:
+    own = domain_name != "gateway"  # the Gateway's file is read with its learning page; a newer file explains itself
+    known = questions.file_parts(root, domain_name) if own else questions.parts(root)
+    name, sets = (LOCAL_NAME, LOCAL_SETS) if own else (NAME, SETS)
     pick, one, rubric = ((prompts / p).read_text().strip() for p in ("trial/pick.md", "trial/one-part.md", "marking/answer.md"))
 
     def result(case: Question, part: str, said: str, seconds: float, *, wording: bool) -> ops.Result:
@@ -105,8 +109,8 @@ def job(root: Path, prompts: Path, marks: private.Marks) -> harness.Job:
         part, score = questions.closest(case.message, known)
         return result(case, part if score >= CUT else "", "", 0, wording=False)
 
-    every = cases(root / "config", known)
-    return harness.Job(NAME, every, run,
-                       harness.Loop("a question about the Gateway", "the part named must hold the answer, and Claude marks the wording",
+    every = cases(root / "config", known, sets)
+    return harness.Job(name, every, run,
+                       harness.Loop(f"a question about the {'Local model and harness' if own else 'Gateway'} domain", "the part named must hold the answer, and Claude marks the wording",
                                     1, "it says it doesn't know, and the question is yours to put on the roadmap"),
                        code, hidden=frozenset(c.id for c in every if c.hidden), only_when_named=True)

@@ -30,3 +30,91 @@ owns:
       B229: The steps it must pass before it may act
     tracking:
       B127: A card that describes each strategy
+
+# What is true about the domain, in plain words.
+explains:
+  - id: trading212
+    name: The link to Trading 212
+    does:
+      - Lets one agent reach your practice account, and only that one.
+    does_not:
+      - Reach a real money account. There isn't one connected.
+      - Place orders yet.
+    if_it_fails: The day's check doesn't run, and investing stays on paper.
+    code: [src/agent_platform/investment/trading212.py, config/agents.yaml]
+  - id: research
+    name: research, which picks what to test
+    does:
+      - Nothing yet. It is switched off. It is meant to pick the next question to test from the evidence so far.
+    does_not:
+      - Place orders.
+    if_it_fails: Questions are taken from the reviewed list as they stand.
+    code: [config/sweep-questions.yaml, config/agents.yaml]
+  - id: execution
+    name: execution, which checks the books
+    does:
+      - Runs once a day and checks that the practice account matches the platform's own record.
+      - Halts if they differ.
+    does_not:
+      - Place orders. The part that would is not switched on.
+    if_it_fails: No run happens until it is put right, and nothing is traded.
+    code: [src/agent_platform/investment/daily.py, src/agent_platform/investment/reconcile.py, src/agent_platform/investment/run.py]
+  - id: crazy-dave
+    name: crazy-dave, which hunts for unusual strategies
+    does:
+      - On Saturdays, reads four places and has the Mac's model pick out trading ideas.
+      - Lists the ideas in Grafana for you.
+    does_not:
+      - Test or trade any idea. A person has to pick one first.
+      - Use Claude or reach a broker.
+    if_it_fails: There is no new list that week.
+    code: [src/agent_platform/agents/crazy_dave, config/crazy-dave.yaml]
+
+today:
+  B90: When agents choose shares, it is only from a list that fixed rules produce. Not built yet.
+  B91: Old history tests the fixed rules only. An agent's choices are judged going forward. Not built yet.
+  B92: Every holding gets a stop 12% below what was paid, which can only move up. The rule for real money is not built.
+  B93: No crypto. Everything is held in a Stocks ISA.
+  B94: Prices are free end of day figures for now.
+  B95: The only real account would be a Stocks ISA with £30 a month, and until then practice only.
+  B98: Before any money moves, code flags anything that might cross a UK tax line.
+  B110: Each night's tests are to run on the Mac, and big ones in Oracle. Not built yet.
+  B121: One trading calendar is to set every agent's hours. Not built yet.
+  B122: Trading agents are to exist only in market hours. Not built yet.
+  B127: Each strategy has a page in plain English.
+  B128: Testing, pretend money and the practice account all work through one common interface.
+  B129: Every order is written down before it is sent.
+  B130: The books are checked before every run, and a mismatch halts it.
+  B131: A run is one pass through fixed steps that ends with a record of what it did.
+  B135: Big tests run in the reporting database on a copy of past prices.
+  B137: Every test is counted, and a result goes forward only if it beats luck.
+  B138: Every test must answer a listed question that could change a rule.
+  B139: A new set of rules replaces the paper one only after three months of better results. Not built yet.
+  B140: Real money would follow the same evidence rules, behind a gate only you open. Not built yet.
+  B146: Past prices are US shares from Tiingo's free plan, picked without looking at results.
+  B147: The tests start from written rules, coded twice and checked to agree.
+  B160: One practice run starts each morning at 06:30.
+  B161: The execution agent may record its runs and checks, and can't record orders.
+  B162: The practice key could place orders, and the platform places none with it yet.
+  B190: Paper portfolios carry each set of rules forward day by day with pretend money.
+  B191: A separate check refuses any order that breaks the limits.
+  B192: The price job uses its spare allowance to keep the newest days.
+  B193: The practice account is to copy one paper portfolio once practice orders are switched on.
+  B194: The platform keeps each stop itself rather than leaving an order at the broker.
+  B200: Crazy Dave suggests strategy ideas once a week and does nothing else.
+  B201: It reads four places that offer themselves to programs.
+  B202: The Mac's model reads each post, and code throws out bad answers.
+  B203: An idea goes nowhere unless a person picks it.
+  B204: An idea must quote the post's own words for when to buy and sell.
+  B225: An evidence agent is to gather company facts that can only stop a purchase. Not built yet.
+  B226: It would read the US regulator's filings and Nasdaq's halt notices only. Not built yet.
+  B227: Code would act on the gravest filings, and the Mac's model would read the rest. Not built yet.
+  B228: A stopped purchase would leave its money in cash. Not built yet.
+  B229: It would have to pass a test on real past filings first. Not built yet.
+history: {}
+
+depends_on:
+  - {domain: gateway, for: "The broker is reached only through it, and the kill switch stops that."}
+  - {domain: local-model, for: "The Mac's model reads posts for Crazy Dave."}
+  - {domain: security, for: "Keys, certificates and each agent's switch."}
+  - {domain: infrastructure-data, for: "Prices, the journal and the reporting database."}

@@ -1,0 +1,25 @@
+# Questions about the Local model and harness domain's file, for asking about one part at a time (B278).
+# Claude wrote them before any model was run on them. `parts` are the parts of the file that hold the
+# answer and `expect` is what a right answer says; a question with no parts is one the file can't answer.
+version: 1
+questions:
+  - {id: l01, question: "Does it cost anything to ask the model on the Mac?", parts: [does-local-model], expect: "No. It costs nothing and nothing leaves the house."}
+  - {id: l02, question: "Which model is running today?", parts: [does-local-model], expect: "Qwen3 8B, 4-bit."}
+  - {id: l03, question: "Can the Mac's model look something up on the web?", parts: [not-local-model], expect: "No. It can't reach the internet."}
+  - {id: l04, question: "Will it remember what I asked it yesterday?", parts: [not-local-model], expect: "No. It remembers nothing from one question to the next."}
+  - {id: l05, question: "Can I paste a very long report into it?", parts: [not-local-model, decision-B53], expect: "Only about 4,500 words at once."}
+  - {id: l06, question: "What happens to an agent's run if the model is down?", parts: [fails-local-model], expect: "It carries on without the answer."}
+  - {id: l07, question: "If a call is too big, is it trimmed to fit?", parts: [not-agents, does-agents, decision-B113], expect: "No. The call is refused and nothing is cut."}
+  - {id: l08, question: "Can an agent with no money for Claude still use it?", parts: [not-agents], expect: "No."}
+  - {id: l09, question: "Do agents carry on a conversation from their last run?", parts: [does-agents, decision-B114], expect: "No. Every run starts fresh."}
+  - {id: l10, question: "Who marks an answer that has a fixed right value?", parts: [does-harness, decision-B171, decision-B276], expect: "Code."}
+  - {id: l11, question: "How often are the agents tried on the Mac's model?", parts: [does-harness, decision-B172], expect: "Every night."}
+  - {id: l12, question: "Will the harness swap the model for a better one by itself?", parts: [not-harness], expect: "No. Changing the model is a separate change you agree."}
+  - {id: l13, question: "Is the model used to match my ideas to the roadmap?", parts: [not-harness], expect: "No. That job is parked."}
+  - {id: l14, question: "Can a change go in if it breaks the stored test cases?", parts: [fails-harness, decision-B172], expect: "No."}
+  - {id: l15, question: "How many new models will the scout suggest in a month?", parts: [does-model-scout], expect: "At most two."}
+  - {id: l16, question: "Can the scout download a model itself?", parts: [not-model-scout], expect: "No."}
+  - {id: l17, question: "If the scout can't read a website, does anything else stop?", parts: [fails-model-scout], expect: "No."}
+  - {id: l18, question: "Where does the code for the scout live?", parts: [code-model-scout], expect: "src/agent_platform/agents/model_scout and config/model-scout.yaml."}
+  - {id: l19, question: "Who makes the judgement calls?", parts: [principle-B215, decision-B215], expect: "Claude, and only a few."}
+  - {id: l20, question: "What needs to be in place for the model to run at all?", parts: [depends-infrastructure-data], expect: "The Mac, and the install that sets it up."}

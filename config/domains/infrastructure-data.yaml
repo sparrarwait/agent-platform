@@ -27,3 +27,83 @@ owns:
       B176: How facts about the platform reach the reports
       B177: How the reporting app is installed
       B178: How Safari finds the reporting app
+
+# What is true about the domain, in plain words.
+explains:
+  - id: journal
+    name: The journal
+    does:
+      - Keeps a record of what every agent did, each entry locked to the one before.
+    does_not:
+      - Let an entry be changed or deleted.
+    if_it_fails: Agents can't record what they do, and have no memory between runs.
+    code: [src/agent_platform/journal.py]
+  - id: jobs
+    name: The timed jobs
+    does:
+      - Back up, copy data to Oracle, fetch secrets and prices, and check the Mac, all at set times.
+    does_not:
+      - Use any AI.
+    if_it_fails: What the job keeps up to date goes stale until it runs again.
+    code: [mac/ansible/roles/backup, mac/ansible/roles/reporting, mac/ansible/roles/analytics, src/agent_platform/host]
+  - id: backups
+    name: Backups
+    does:
+      - Copies the journal to locked storage in London every night, and tests the copy restores.
+    does_not:
+      - Let anyone delete a backup for 30 days, administrators included.
+    if_it_fails: One broken disk or a theft would lose what was written since the last good copy.
+    code: [src/agent_platform/backup, mac/ansible/roles/backup, infra/oci/storage.tf]
+  - id: reporting
+    name: The reporting database
+    does:
+      - Takes a one-way copy of the journal each night, feeds your reports and tests strategies on past prices.
+    does_not:
+      - Send anything back to the Mac's journal.
+    if_it_fails: Reports go stale and big tests wait. The agents carry on.
+    code: [src/agent_platform/reporting, infra/oci/reporting.tf, apex]
+  - id: network
+    name: The private network
+    does:
+      - Joins the Mac, your devices and Oracle with encrypted links.
+    does_not:
+      - Listen to the open internet at home or in Oracle.
+    if_it_fails: The Mac and Oracle can't reach each other, and the watchman reports the silence.
+    code: [infra/tailscale, infra/oci/network.tf]
+
+today:
+  B1: The Mac does the work, and Oracle watches, keeps backups and holds reports.
+  B2: One tool sets up both the Mac and the Oracle machines.
+  B3: Oracle's resources are written as code.
+  B10: Agents run in containers, and the model runs directly on macOS.
+  B18: Data from the platform may go to your ServiceNow instance.
+  B19: Oracle stays in London, pay as you go, with a $1 budget warning.
+  B25: The Oracle machines sit on a private network with no way in from the internet.
+  B29: The Mac's setup uses only built-in steps and no shell commands.
+  B32: The Mac reaches Oracle's fixed address through two narrow proxies on the watchman.
+  B33: The private network's rules are code, and tested.
+  B35: A free Oracle database holds a one-way nightly copy of the journal.
+  B37: Backups can't be deleted for 30 days.
+  B38: The watchman runs two single-purpose proxies and takes its key from the vault.
+  B39: The journal can only be added to, and shows if history was changed.
+  B57: There is no battery backup. After a power cut the Mac restarts and waits for you to unlock it.
+  B60: Oracle's setup records are kept in a storage bucket.
+  B96: You apply Oracle changes from the Mac with a sign-in that expires within the hour.
+  B109: Heavy analysis is to run in the database on its copy. Not built yet.
+  B111: The nightly copy travels as files through a private bucket.
+  B112: At 04:15 the whole journal is added to the reporting feed.
+  B124: One read-only app is your reporting screen.
+  B125: The nightly copy also carries usage and job results. Oracle's limits and spend are still to come.
+  B132: The journal is backed up at 03:30 and the copy is checked by restoring it.
+  B133: All of Oracle's and Tailscale's setup records are kept in one place.
+  B141: Only the platform's own network can reach the database.
+  B144: Reading the database never uses the administrator's account.
+  B176: The reports also get the agent list, strategies and change log each night.
+  B177: A script installs the reporting app.
+  B178: The reporting app opens in Safari on the Mac.
+
+history: {}
+
+depends_on:
+  - {domain: security, for: "Secrets, the Mac's locks and the rule that nothing listens to the internet."}
+  - {domain: monitoring, for: "Being told when a job, a backup or a machine stops."}

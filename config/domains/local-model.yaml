@@ -9,7 +9,7 @@ principles:
   - {says: "Local models read and sort, code scores and checks, and Claude makes only the few judgement calls.", decision: B215}
   - {says: "Judging a whole idea is passed to Claude.", decision: B274}
   - {says: "Every agent starts each run fresh.", decision: B114}
-  - {says: "Agents hand each other short typed records, never transcripts.", decision: B115}
+  - {says: "Agents are to hand each other short typed records, never transcripts.", decision: B115}
 owns:
   parts: [local-model, agents]
   agents: [model-scout]
@@ -34,3 +34,97 @@ owns:
       B277: What every job states about when it starts, stops and asks you
       B278: The same question test, asking about one part of the file at a time
       B279: The broken rule and finding checks, asked in small pieces
+
+# What is true about the domain, in plain words. A part is something the domain owns, or a piece of it
+# that has no entry of its own on the learning map (the harness).
+explains:
+  - id: local-model
+    name: The model on the Mac
+    does:
+      - Answers any agent that is switched on, through the gateway. Nothing leaves the house and it costs nothing.
+      - Today it is Qwen3 8B, 4-bit. It answers straight off, except for the ops agent, which lets it reason first.
+    does_not:
+      - Use tools, open files or reach the internet. It only reads what it is sent and answers.
+      - Remember anything from one question to the next.
+      - Read more than about 4,500 words at once.
+      - Judge a whole idea well. That is passed to Claude.
+    if_it_fails: >-
+      An alert says it is down. A run that needs its answer carries on without it, and a test it misses is
+      recorded as missed, not as a low score.
+    code: [mac/ansible/roles/local_models, config/models.yaml, config/model-eval.yaml]
+  - id: agents
+    name: How the agents use a model
+    does:
+      - Sends every model call through one piece of code, which builds the prompt in a fixed order from dated facts.
+      - Counts the words first, and refuses a call that is over the agent's limit. Nothing is cut to fit.
+      - Starts every run fresh, and stops a run that reaches its limit of turns.
+    does_not:
+      - Let an agent with no Claude budget reach Claude.
+      - Pass typed records from one agent to the next yet. That is agreed and not built.
+    if_it_fails: A refused call is written down, the agent does without that answer, and the run goes on.
+    code: [src/agent_platform/agents/model.py, src/agent_platform/context.py, config/context.yaml, config/agents.yaml, prompts]
+  - id: harness
+    name: The harness, which tests what a model can be trusted with
+    does:
+      - Gives each job its cases, its steps and its marking, and shows no AI, the Mac's model and Claude side by side.
+      - Marks anything with a fixed answer by code.
+      - Runs the agents' cases on the Mac's model every night.
+      - Makes every job say what starts it, how it is checked, how many tries it gets and when it asks you.
+    does_not:
+      - Have Claude mark written answers yet. That is agreed and not built.
+      - Change which model an agent uses. That is a separate change you agree.
+      - Match an idea to roadmap items. That job is parked, because this model does it badly.
+    if_it_fails: A change that fails the stored cases can't be merged. A bad score two nights running reaches the daily digest.
+    code: [src/agent_platform/evals, scripts/harness.sh, scripts/ops-eval.sh, scripts/model-trial.sh]
+  - id: model-scout
+    name: model-scout, which looks for a better model
+    does:
+      - Once a month, reads what is new and suggests at most two models and three tests to try.
+    does_not:
+      - Download, start or change a model. It has no Claude budget.
+    if_it_fails: Nothing else stops. The model in use stays, and a site it can't read is counted in its log.
+    code: [src/agent_platform/agents/model_scout, config/model-scout.yaml]
+
+# Each decision the domain owns, as what it means today. `history` is for one that no longer says anything.
+today:
+  B11: The model is served by vllm-metal.
+  B52: vllm-metal is the one piece of software installed from outside the usual sources.
+  B53: One model runs at a time, on the Mac only, with half the memory set aside and room to read about 4,500 words at once.
+  B55: A new model is compared on fixed short cases that code marks, some with hidden orders in them.
+  B113: Every agent has a limit on what it may send in one call, and going over refuses the call.
+  B114: Every run starts fresh.
+  B115: Agents are to hand each other short typed records, never whole documents. Not built yet.
+  B116: What a tool gives an agent is capped, and says when something was left out.
+  B117: Everything in a prompt carries its source and date, and old items are left out.
+  B118: How full each call is gets recorded. The warning when it stays too full is not built yet.
+  B119: Each agent's instructions are reviewed files, and every call records which version it used.
+  B170: An agent is tested on frozen days, run by its own code, with only the model real.
+  B171: Code marks an agent's answers, and every case keeps a good and a bad answer to prove the marking.
+  B172: Every change is checked against stored answers, and the Mac's model sits the cases each night.
+  B173: At most three real runs a week become new cases.
+  B174: Claude is re-tested on an alert case only when something has changed, for about a penny a case.
+  B215: Local models read and sort, code scores, and Claude only judges. You approve each job that moves.
+  B216: One file lists every model considered and every test, and scores come only from real runs.
+  B217: Models sit three general tests, and each agent that uses one has its own.
+  B218: model-scout looks once a month and only suggests.
+  B219: A new model is tried one at a time with your yes, on a door no agent can reach.
+  B261: The ops agent lets the model think before it answers.
+  B267: A job or a model passes if it is right seven times in eight in each of three rounds, until a job has 100 cases.
+  B273: A chat for a domain comes only after the model answers questions from its file well enough.
+  B274: Judging a whole idea went to Claude, and there is one harness for every job.
+  B275: Claude's answers can become test cases if you agree with nine in ten of a sample. Not built yet.
+  B276: Claude is to mark written answers, with your sample check. Not built yet.
+  B277: Every job states what starts it, its check, its tries and when it asks you.
+  B278: The model is asked about one part of a domain's file at a time, and may say it doesn't know.
+  B279: Broken rules are checked one rule at a time, and a yes must quote the idea.
+history:
+  B54: The 4-bit and 8-bit comparison is done, and 4-bit was kept.
+  B270: The big test of idea studying is no longer run (B274).
+  B271: The one-domain trial is no longer run (B274).
+
+# What this domain can't work without, and why.
+depends_on:
+  - {domain: gateway, for: "Every call to a model passes through it, and the kill switch stops them there."}
+  - {domain: security, for: "Which agents exist and what each may do."}
+  - {domain: monitoring, for: "The alert that the model is down, the nightly scores and the record of each call."}
+  - {domain: infrastructure-data, for: "The Mac it runs on, and the install that sets it up."}
