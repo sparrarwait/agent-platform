@@ -102,7 +102,7 @@ function request(id) {
   const x = item(id), waits = needs(id).map(n => item(n).name);
   const said = notes(id).map(([, n]) => `- ${n.verdict ? VERDICTS[n.verdict] + (n.text ? ': ' : '') : ''}${n.text}`);
   return [`Please write a plan for this roadmap item: "${x.name}".${x.what ? ' ' + x.what : ''}`,
-    `Kind of work: ${KINDS[x.kind]}. Epic: ${epic(id).name}. Place on my list: ${rank(id)}.`,
+    `Kind of work: ${KINDS[x.kind]}. Domain: ${epic(id).name}. Place on my list: ${rank(id)}.`,
     ...(waits.length ? [`It waits for: ${waits.join(', ')}.`] : []),
     ...(said.length ? ['What I have written about it:', ...said] : []),
     'This is for a plan only. Don’t build anything until I say yes.'].join('\n');
@@ -151,7 +151,7 @@ function doing(id) {
     case 'edit': return `<p><label for="new-name">What is it?</label><input id="new-name" maxlength="90" autocomplete="off" value="${E(drafts['new-name'])}"></p>${box('words', 'Say more, if you like', 3, 400)}${ends(id, 'Keep it')}`;
   }
   const epics = V.epics.filter(e => e.id);
-  const where = epics.length ? `<p><label for="regroup">Epic</label><select id="regroup" data-regroup="${id}">${V.epic_of[id] ? '' : '<option value="">Not grouped yet</option>'}${epics.map(e => `<option value="${e.id}" ${e.id === V.epic_of[id] ? 'selected' : ''}>${E(e.name)}</option>`).join('')}</select></p>` : '';
+  const where = epics.length ? `<p><label for="regroup">Domain</label><select id="regroup" data-regroup="${id}">${V.epic_of[id] ? '' : '<option value="">Not grouped yet</option>'}${epics.map(e => `<option value="${e.id}" ${e.id === V.epic_of[id] ? 'selected' : ''}>${E(e.name)}</option>`).join('')}</select></p>` : '';
   return where + `<div class="row">${gate(id)
     ? `<button class="btn main" type="button" data-gate="${id}">${V.opened[id] ? 'Close this gate' : 'Open this gate'}</button>`
     : `<button class="btn main" type="button" data-mode="plan">Ask for a plan</button><button class="btn" type="button" data-mode="review">Review it</button>`}
@@ -166,7 +166,7 @@ function row(id, i, L, held) {
   const early = needs(id).filter(n => V.epic_of[n] === V.epic_of[id] && V.order.indexOf(n) > V.order.indexOf(id));
   const away = needs(id).filter(n => n in V.parked || n in V.dropped);
   const said = notes(id);
-  const state = g ? (opened ? `Open since ${day(opened)}` : 'Closed. It holds everything below it in this epic.') : V.analyse.waiting[id] ? 'Being analysed' : V.asked[id] ? 'Plan asked for' : x.own ? 'Your idea' : x.state;
+  const state = g ? (opened ? `Open since ${day(opened)}` : 'Closed. It holds everything below it in this domain.') : V.analyse.waiting[id] ? 'Being analysed' : V.asked[id] ? 'Plan asked for' : x.own ? 'Your idea' : x.state;
   return `<li class="it${g ? ' gate' : ''}${opened ? ' open' : ''}${flash === id ? ' flash' : ''}" data-id="${id}"><div class="top">
     <button class="grip" type="button" data-grip="${id}" aria-hidden="true" tabindex="-1" title="Drag to move"><svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor"><path d="M2 3h3v3H2zM9 3h3v3H9zM2 10h3v3H2zM9 10h3v3H9zM2 17h3v3H2zM9 17h3v3H9z"/></svg></button>
     ${g ? '' : `<span class="no">${rank(id)}</span>`}
@@ -184,12 +184,12 @@ function section(e, i, all) {
   let closed = null;
   for (const id of inEpic(e.id)) { held[id] = closed; if (gate(id) && !V.opened[id]) closed = id; }
   const alarm = V.alarm || V.urgent || V.waiting.length > 0, first = e.id === 'security' && alarm;
-  const moves = e.id && !first ? `<span class="mv"><button type="button" data-epic-up="${e.id}" aria-label="Move the epic ${E(e.name)} up" ${i && !(all[i - 1].id === 'security' && alarm) ? '' : 'disabled'}>↑</button><button type="button" data-epic-down="${e.id}" aria-label="Move the epic ${E(e.name)} down" ${all[i + 1]?.id ? '' : 'disabled'}>↓</button></span>` : '';
+  const moves = e.id && !first ? `<span class="mv"><button type="button" data-epic-up="${e.id}" aria-label="Move the domain ${E(e.name)} up" ${i && !(all[i - 1].id === 'security' && alarm) ? '' : 'disabled'}>↑</button><button type="button" data-epic-down="${e.id}" aria-label="Move the domain ${E(e.name)} down" ${all[i + 1]?.id ? '' : 'disabled'}>↓</button></span>` : '';
   const problem = e.id !== 'security' ? '' : V.alarm ? '<button class="btn" type="button" data-problem="0">The problem is fixed</button>' : alarm ? '' : '<button class="link" type="button" data-problem="1">There’s a security problem: put this first</button>';
   return `<section class="epic${first ? ' first' : ''}"><div class="epichead"><h2>${E(e.name)}</h2>${moves}</div>
     ${first ? `<p class="warn">${V.waiting.length ? `A security fix is waiting for ${E(V.waiting.join(', '))}, so this comes first. It goes back to its place once the fix is installed.` : 'There is a security problem, so this comes first.'}</p>` : ''}${e.what ? `<p class="soft">${E(e.what)}</p>` : ''}${problem}
     <ol aria-label="${E(e.name)}, in order">${L.map((id, n) => row(id, n, L, held[id])).join('')}</ol>
-    ${inEpic(e.id).length ? '' : `<p class="soft">Nothing in it yet.${e.own ? ` <button class="link" type="button" data-unepic="${e.id}">Remove this epic</button>` : ''}</p>`}</section>`;
+    ${inEpic(e.id).length ? '' : `<p class="soft">Nothing in it yet.${e.own ? ` <button class="link" type="button" data-unepic="${e.id}">Remove this domain</button>` : ''}</p>`}</section>`;
 }
 
 function aside(where, names, why, empty, back = true) {

@@ -7,6 +7,9 @@ decisions call it home. A thing has one home, and a test fails until anything ne
 the right list under `owns:`. For now these are references: what a part does, and why
 a decision was made, stay where they are until the pages are made from these files.
 
+The roadmap is grouped from these files: an item sits under the domain that lists it in `owns: roadmap:`
+(B287). `roadmap/items.yaml` gives only the order the domains start in.
+
 `gateway.yaml` also holds the cards from the Gateway trial, which the local model reads.
 
 Settings that code enforces, such as what each agent may reach, stay where code reads them.

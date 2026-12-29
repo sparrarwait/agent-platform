@@ -27,6 +27,7 @@ import yaml
 from agent_platform.home import build as home
 from agent_platform.learning import build as learning
 from agent_platform.pages import DIGEST_PORT, DOORS, HOME_PORT, ROADMAP_PORT, signin
+from agent_platform.pages.grouping import grouped
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = yaml.safe_load((ROOT / "mac/pages/compose.yaml").read_text())["services"]["pages"]
@@ -52,8 +53,7 @@ ACCEPTED = {
 # chance. The numbers are new each time, so a real one is found again and a chance one isn't (B260).
 BY_CHANCE = "90035"
 
-ROADMAP = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
-ITEMS, EPICS = ROADMAP["items"], ROADMAP["epics"]
+ITEMS, EPICS = grouped(ROOT)
 ITEM = next(i["id"] for i in ITEMS if i["kind"] != "gate" and not {"done", "parked"} & set(i))
 GATE = next(i["id"] for i in ITEMS if i["kind"] == "gate" and not {"done", "parked"} & set(i))
 STORY = {"id": "read-1", "part": "read", "source": "Example", "subject": "local models", "title": "A story",
