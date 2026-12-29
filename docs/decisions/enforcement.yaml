@@ -1426,6 +1426,7 @@ B285:
   state: built
   tests:
     - test_domain_files.py::test_the_domain_files_name_real_things_and_each_has_one_home
+    - test_domain_files.py::test_something_new_with_no_home_is_named_with_where_to_put_it
   review: The owner approved the nine domains and their wording. A change to either is shown to them.
 B295:
   state: built
