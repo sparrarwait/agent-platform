@@ -682,10 +682,10 @@ scripts:
   risk: none
   undo: nothing to undo
 - id: servicenow-preview
-  command: python -m agent_platform.servicenow --out <folder>
+  command: python -m agent_platform.servicenow
   file: src/agent_platform/servicenow.py
   group: Tests and builders (from a copy of the code)
-  does: Writes the preview of what ServiceNow would hold into a folder, as files to read. Connects to nothing.
+  does: Writes the preview of what ServiceNow would hold into the folder servicenow-preview, as files to read. Connects to nothing.
   risk: none
   undo: delete the folder
 - id: scanner-rules

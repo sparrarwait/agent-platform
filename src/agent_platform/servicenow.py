@@ -4,12 +4,14 @@ Nothing here talks to ServiceNow or to anything else. It writes CSV files that a
 then imports by hand. Every word in them comes from config/servicenow.yaml; the rest of the
 repository is read only to check that nothing has been left out.
 
-    python -m agent_platform.servicenow --out /tmp/servicenow-preview
+    python -m agent_platform.servicenow
+
+The files go in `servicenow-preview/` under the folder it is run from. It takes no path, so nothing
+that runs it can choose where it writes.
 """
 
 from __future__ import annotations
 
-import argparse
 import csv
 import re
 from pathlib import Path
@@ -24,6 +26,7 @@ CONFIG = ROOT / "config" / "servicenow.yaml"
 RECORD = ("table", "name", "short_description", "correlation_id")
 LINK = ("parent", "relationship", "child")
 ID = "agent-platform:"
+OUT = "servicenow-preview"
 
 
 def _yaml(path: str | Path) -> dict:
@@ -176,10 +179,8 @@ def write(config: dict, folder: Path) -> list[Path]:
     return files
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", type=Path, required=True)
-    for path in write(yaml.safe_load(CONFIG.read_text()), parser.parse_args(argv).out):
+def main() -> None:
+    for path in write(yaml.safe_load(CONFIG.read_text()), Path.cwd() / OUT):
         print(path)
 
 
