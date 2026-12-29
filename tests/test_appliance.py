@@ -194,15 +194,13 @@ def test_a_fetched_page_can_only_go_to_the_site_it_names(envoy):
     listed = {h for a in load().agents.values() if a.gateway_fetch for h in a.egress}
     assert {d for v in sites for d in v["domains"]} == listed
     for site in sites:
-        [host] = site["domains"]
         fetch, otherwise = site["routes"]
-        cluster = clusters(envoy)[fetch["route"]["cluster"]]
-        address = cluster["load_assignment"]["endpoints"][0]["lb_endpoints"][0]["endpoint"]["address"]["socket_address"]
-        tls = cluster["transport_socket"]["typed_config"]
-        assert (address["address"], address["port_value"], tls["sni"]) == (host, 443, host)
-        [name] = tls["common_tls_context"]["validation_context"]["match_typed_subject_alt_names"]
-        assert name["matcher"] == {"exact": host}
-        assert otherwise["direct_response"] == {"status": 403}
+        assert fetch["route"]["cluster"] == "web" and otherwise["direct_response"] == {"status": 403}
+    upstream = clusters(envoy)["web"]["typed_extension_protocol_options"]
+    [options] = upstream.values()  # the certificate has to be the one for the name that was asked for
+    assert options["upstream_http_protocol_options"] == {"auto_sni": True, "auto_san_validation": True}
+    names = [f["name"].rsplit(".", 1)[-1] for f in hcm(listeners(envoy)["web"])["http_filters"]]
+    assert names == ["ext_authz", "lua", "local_ratelimit", "dynamic_forward_proxy", "rbac", "router"]
     assert rest["domains"] == ["*"] and [r["direct_response"] for r in rest["routes"]] == [{"status": 403}]
 
 

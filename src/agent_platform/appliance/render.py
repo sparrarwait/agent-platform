@@ -48,6 +48,10 @@ WEB_PORT = 10004
 # Pages one agent may ask for in a minute. An agent waits 3 seconds between pages (agents/web.py).
 WEB_PER_MINUTE = 30
 WEB_USER_AGENT = "agent-platform/1.0"
+# Addresses that are never a public website: this machine, private and tailnet ranges, link-local and
+# the reserved blocks. IPv4 only, because that is all the gateway looks up.
+INSIDE_RANGES = (("0.0.0.0", 8), ("10.0.0.0", 8), ("100.64.0.0", 10), ("127.0.0.0", 8), ("169.254.0.0", 16),
+                 ("172.16.0.0", 12), ("192.168.0.0", 16), ("198.18.0.0", 15), ("224.0.0.0", 3))
 # The Mac's own loopback, as a container in Colima sees it.
 MAC = "host.docker.internal"
 LOCAL_MODEL_PORT = 8000
@@ -569,10 +573,6 @@ def broker_api_cluster() -> dict[str, Any]:
     }
 
 
-def web_cluster_name(host: str) -> str:
-    return "web_" + host.replace(".", "_")
-
-
 def _public_tls(host: str) -> dict[str, Any]:
     """Our own TLS to a public host, checked against its certificate and its name."""
     return {
@@ -591,19 +591,65 @@ def _public_tls(host: str) -> dict[str, Any]:
     }
 
 
-def web_cluster(host: str) -> dict[str, Any]:
+# The names fetched pages are looked up under, kept apart from the tunnels' cache.
+WEB_DNS = {"name": "web_dns", "dns_lookup_family": "V4_ONLY", "max_hosts": 256}
+
+
+def web_cluster() -> dict[str, Any]:
+    """One way out for fetched pages. Each connection is checked against the certificate of the
+    name it was asked for, and the listener only lets listed names this far."""
     return {
-        "name": web_cluster_name(host),
-        "type": "LOGICAL_DNS",
-        "dns_lookup_family": "V4_ONLY",
+        "name": "web",
         "connect_timeout": "5s",
-        "load_assignment": {
-            "cluster_name": web_cluster_name(host),
-            "endpoints": [{"lb_endpoints": [{"endpoint": {"address": {
-                "socket_address": {"address": host, "port_value": 443}}}}]}],
+        "lb_policy": "CLUSTER_PROVIDED",
+        "cluster_type": {
+            "name": "envoy.clusters.dynamic_forward_proxy",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig",
+                "dns_cache_config": WEB_DNS,
+            },
         },
-        "transport_socket": _public_tls(host),
+        "typed_extension_protocol_options": {
+            "envoy.extensions.upstreams.http.v3.HttpProtocolOptions": {
+                "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions",
+                "upstream_http_protocol_options": {"auto_sni": True, "auto_san_validation": True},
+                "explicit_http_config": {"http_protocol_options": {}},
+            }
+        },
+        "transport_socket": {
+            "name": "envoy.transport_sockets.tls",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
+                "common_tls_context": {
+                    "tls_params": {"tls_minimum_protocol_version": "TLSv1_2"},
+                    "validation_context": {"trusted_ca": {"filename": "/etc/ssl/certs/ca-certificates.crt"}},
+                },
+            },
+        },
     }
+
+
+def _only_public_addresses() -> list[dict[str, Any]]:
+    """Look the site's name up, then refuse it if the answer is an address on the inside. So a
+    listed name that someone points inwards gets no connection at all."""
+    lookup = {"name": "envoy.filters.http.dynamic_forward_proxy", "typed_config": {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.FilterConfig",
+        "dns_cache_config": WEB_DNS, "save_upstream_address": True,
+    }}
+    refuse = {"name": "envoy.filters.http.rbac", "typed_config": {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC",
+        "rules": {"action": "DENY", "policies": {"inside": {
+            "principals": [{"any": True}],
+            "permissions": [{"matcher": {
+                "name": "envoy.rbac.matchers.upstream_ip_port",
+                "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.rbac.matchers.upstream_ip_port.v3.UpstreamIpPortMatcher",
+                    "upstream_ip": {"address_prefix": address, "prefix_len": length},
+                },
+            }} for address, length in INSIDE_RANGES],
+        }}},
+    }}
+    return [lookup, refuse]
 
 
 def web_listener(hosts: list[str], registry: Registry) -> dict[str, Any]:
@@ -638,15 +684,16 @@ def web_listener(hosts: list[str], registry: Registry) -> dict[str, Any]:
             "function envoy_on_request(h)\n"
             "  if h:body() then h:respond({[':status'] = '403'}, '') end\n"
             "end\n")}}}
-    hcm = _hcm("web", [], [_ext_authz(read_body=False), no_body, per_agent, router], query=True)
+    hcm = _hcm("web", [], [_ext_authz(read_body=False), no_body, per_agent, *_only_public_addresses(), router],
+               query=True)
     config = hcm["typed_config"]
     # Without a route, Envoy answers before it asks OPA, and a refusal would go unlogged and uncounted.
     nowhere = {"match": {"prefix": "/"}, "direct_response": {"status": 403}}
     config["route_config"]["virtual_hosts"] = [{
-        "name": web_cluster_name(h), "domains": [h],
+        "name": "web_" + h, "domains": [h],
         "routes": [{
             "match": {"prefix": "/", "headers": [{"name": ":method", "string_match": {"exact": "GET"}}]},
-            "route": {"cluster": web_cluster_name(h), "timeout": "30s"},
+            "route": {"cluster": "web", "timeout": "30s"},
             "request_headers_to_add": [{"header": {"key": "user-agent", "value": WEB_USER_AGENT},
                                         "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"},
                                        {"header": {"key": "accept-encoding", "value": "identity"},
@@ -787,7 +834,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     ]
     clusters += [_gated_cluster(name) for name in (OUTSIDE, *map(broker_listener_name, broker_hosts))]
 
-    clusters += [web_cluster(h) for h in web_hosts]
+    clusters.append(web_cluster())
     if gateway.live:
         clusters.append(broker_api_cluster())
 

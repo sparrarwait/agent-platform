@@ -25,6 +25,8 @@ ALLOWED_FORBIDDEN = {".env.example"}
 OCID = re.compile(r"ocid1\.[a-z0-9]+\.", re.IGNORECASE)
 IPV4 = re.compile(r"(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])")
 ALLOWED_IPS = {"127.0.0.1", "0.0.0.0", "1.1.1.1"}  # the last is a public resolver, used as "the internet"
+# The first address of blocks the standards set aside, as written in a rule that refuses them. No machine has one.
+ALLOWED_IPS |= {"100.64.0.0", "169.254.0.0", "224.0.0.0"}
 SKIP_CONTENT_SCAN = {"uv.lock"}
 SKIP_CONTENT_DIRS = ("requirements/",)
 

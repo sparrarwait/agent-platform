@@ -28,6 +28,9 @@ from agent_platform.appliance import render
 
 SITE = "www.elitetrader.com"  # crazy-dave's
 WRONG = "hn.algolia.com"  # also crazy-dave's: here its certificate is for another name
+INWARD = "feeds.feedburner.com"  # also crazy-dave's: here its name points at a private address
+# The stand-in site needs an address that looks public. This block is set aside for examples.
+PUBLIC_SUBNET, PRIVATE_SUBNET = "203.0.113.0/24", "10.231.77.0/24"
 
 SERVE = """
 import http.server, json, ssl
@@ -39,9 +42,13 @@ class Site(http.server.BaseHTTPRequestHandler):
         self.send_response(403 if self.path == "/forbidden" else 200)
         self.send_header("Content-Length", str(len(body))); self.end_headers()
         self.wfile.write(body)
-server = http.server.ThreadingHTTPServer(("0.0.0.0", 443), Site)
+class Counted(http.server.ThreadingHTTPServer):
+    def get_request(self):
+        print("connection", flush=True)
+        return super().get_request()
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain("/site/pair.pem")
+server = Counted(("0.0.0.0", 443), Site)
 server.socket = context.wrap_socket(server.socket, server_side=True)
 server.serve_forever()
 """
@@ -64,7 +71,7 @@ def authority(folder: Path) -> None:
     ski = x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key())
     ca = build("test ca", "test ca", ca_key, ca_key, x509.BasicConstraints(ca=True, path_length=None), ski)
     cert = build("site", "test ca", key, ca_key,
-                 x509.SubjectAlternativeName([x509.DNSName("*.elitetrader.com")]),
+                 x509.SubjectAlternativeName([x509.DNSName("*.elitetrader.com"), x509.DNSName(INWARD)]),
                  x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ski))
     pem = serialization.Encoding.PEM
     (folder / "ca.pem").write_bytes(ca.public_bytes(pem))
@@ -83,18 +90,23 @@ class WebGateway(Gateway):
         self.envoy_args = ("-p", f"127.0.0.1::{render.WEB_PORT}",
                            "-v", f"{site}/ca.pem:/etc/ssl/certs/ca-certificates.crt:ro")
         # The site first, so that its names resolve when Envoy first looks.
-        docker("network", "create", f"{self.id}-site")
+        docker("network", "create", "--subnet", PUBLIC_SUBNET, f"{self.id}-site")
+        docker("network", "create", "--subnet", PRIVATE_SUBNET, f"{self.id}-inside")
+        docker("run", "-d", "--name", f"{self.id}-inward", "--network", f"{self.id}-inside",
+               "--network-alias", INWARD, "-v", f"{site}:/site:ro",
+               SERVICES["killswitch"]["image"], "python", "-c", SERVE)
         docker("run", "-d", "--name", f"{self.id}-site", "--network", f"{self.id}-site",
                "--network-alias", SITE, "--network-alias", WRONG, "-v", f"{site}:/site:ro",
                SERVICES["killswitch"]["image"], "python", "-c", SERVE)
         super().start()
         docker("network", "connect", f"{self.id}-site", f"{self.id}-envoy")
+        docker("network", "connect", f"{self.id}-inside", f"{self.id}-envoy")
         self.web_port = int(docker("port", f"{self.id}-envoy", str(render.WEB_PORT)).splitlines()[0].rsplit(":", 1)[1])
 
     def stop(self) -> None:
-        docker("rm", "-f", f"{self.id}-site")
+        docker("rm", "-f", f"{self.id}-site", f"{self.id}-inward")
         super().stop()
-        docker("network", "rm", f"{self.id}-site")
+        docker("network", "rm", f"{self.id}-site", f"{self.id}-inside")
 
     def identity(self, agent: str):
         if agent not in self.identities:
@@ -192,6 +204,12 @@ def test_the_gateway_fetches_listed_pages_and_nothing_else(gateway):
     # A certificate for another name is not accepted, though the authority is trusted.
     status, _, mark = fetch(gateway, host=WRONG)
     assert (status, mark) == (503, "refused")
+
+    # A listed name that points inwards gets no connection, though its certificate would pass.
+    status, _, mark = fetch(gateway, host=INWARD)
+    assert (status, mark) == (403, "refused")
+    assert "connection" not in docker("logs", f"{gateway.id}-inward")
+    assert "connection" in docker("logs", f"{gateway.id}-site")
 
     # An agent whose pages are fetched opens no tunnel, so there is no way round.
     with pytest.raises(ApplianceError, match="HTTP 403"):
