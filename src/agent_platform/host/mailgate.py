@@ -227,6 +227,9 @@ def microsoft_sign_in(client_id: str, post: Callable[[str, dict[str, str]], dict
 
 def details(folder: Path, form: Path, ask: Callable[[str], str] = input) -> None:
     """Ask for what the Oracle notice says about you, and keep it beside Oracle's blank form. Enter keeps a value."""
+    form = form.resolve()
+    if not form.name.startswith("oracle-form."):  # only the copy scripts/mail-account.sh makes
+        raise SystemExit("Nothing was changed: run this through scripts/mail-account.sh details.")
     blank = form.read_bytes()
     if not blank.startswith(b"%PDF") or len(blank) > notice.MOST_FORM:
         raise SystemExit("Nothing was changed: that isn't Oracle's form (a PDF).")

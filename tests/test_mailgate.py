@@ -412,7 +412,7 @@ def test_the_page_shows_the_real_values_and_approves_the_notice(desk, journal, k
 
 
 def test_your_details_are_asked_once_and_checked(tmp_path, capsys):
-    blank = tmp_path / "blank.pdf"
+    blank = tmp_path / "oracle-form.test"
     blank.write_bytes(b"%PDF-1.7 stand-in")
     answers = list(YOU.values())
     host.details(tmp_path, blank, ask=lambda _: answers.pop(0))

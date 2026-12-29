@@ -24,6 +24,7 @@ dev = [
     { name = "ansible-core", version = "2.21.7", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
     { name = "ansible-core", version = "2.22.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
     { name = "duckdb" },
+    { name = "pypdf" },
     { name = "pytest" },
     { name = "pyyaml" },
 ]
@@ -43,6 +44,7 @@ requires-dist = [
 dev = [
     { name = "ansible-core", specifier = ">=2.21.7" },
     { name = "duckdb", specifier = ">=2" },
+    { name = "pypdf", specifier = ">=6" },
     { name = "pytest", specifier = ">=8" },
     { name = "pyyaml", specifier = ">=6.0.5" },
 ]
