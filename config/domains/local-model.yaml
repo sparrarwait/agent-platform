@@ -8,12 +8,14 @@ purpose: >-
 principles:
   - {says: "Local models read and sort, code scores and checks, and Claude makes only the few judgement calls.", decision: B215}
   - {says: "Judging a whole idea is passed to Claude.", decision: B274}
+  - {says: "Every agent starts each run fresh.", decision: B114}
+  - {says: "Agents hand each other short typed records, never transcripts.", decision: B115}
 owns:
-  parts: [local-model]
+  parts: [local-model, agents]
   agents: [model-scout]
   roadmap: [
       model-trials, harness-ops, model-gemma, harness, harness-tests, local-first, command-read,
       command-approve, local-front-door, build-tasks, email-summary]
   decisions: [
-      B11, B52, B53, B54, B55, B113, B116, B117, B118, B215, B216, B217, B218, B219, B261, B267, B270,
-      B271, B273, B274, B275, B276, B277, B278]
+      B11, B52, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174,
+      B215, B216, B217, B218, B219, B261, B267, B270, B271, B273, B274, B275, B276, B277, B278, B279]
