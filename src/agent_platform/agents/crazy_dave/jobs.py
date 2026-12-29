@@ -17,7 +17,7 @@ from pathlib import Path
 
 from agent_platform import context
 from agent_platform.agents import reading
-from agent_platform.agents.appliance import Appliance, ApplianceError, record_patiently
+from agent_platform.agents.appliance import Appliance, record_patiently
 from agent_platform.agents.crazy_dave import ideas, sources
 from agent_platform.agents.crazy_dave.ideas import Idea, Rejected
 from agent_platform.agents.crazy_dave.sources import Post
