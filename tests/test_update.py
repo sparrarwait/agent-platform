@@ -421,6 +421,37 @@ def test_it_waits_for_a_job_that_is_due_or_running(tmp_path, monkeypatch):
     assert len(said) == 1 and "chaos runs at 10:30" in said[0]
 
 
+def test_a_job_that_only_looks_holds_an_install_up_only_while_it_runs(tmp_path, monkeypatch):
+    monkeypatch.setattr(u, "DAEMONS", tmp_path)
+
+    def job(**keys):
+        (tmp_path / f"{u.PREFIX}patching.plist").write_bytes(
+            plistlib.dumps({"StartCalendarInterval": {"Hour": 10, "Minute": 30}, **keys}))
+
+    state = ["waiting"]
+
+    class Launchd(u.Shell):
+        def run(self, argv, **_):
+            return u.Done(0, f"\tstate = {state[0]}\n")
+
+    shell = Launchd(tmp_path / "log")
+    job(**{u.LOOKS_ONLY: True})
+    assert u.busy(shell, NOW) is None
+    state[0] = "running"
+    assert u.busy(shell, NOW) == "patching is running"
+    state[0] = "waiting"
+    for unclear in ({}, {u.LOOKS_ONLY: False}, {u.LOOKS_ONLY: "yes"}):  # anything but a plain yes waits
+        job(**unclear)
+        assert u.busy(shell, NOW) == "patching runs at 10:30"
+
+
+def test_only_the_two_checks_say_they_only_look():
+    """A job added here must be harmless if it starts while the Mac is half installed (B320)."""
+    marked = {p.name.removesuffix(".plist.j2") for p in (u.ROOT / "mac/ansible/roles").glob("*/templates/*.plist.j2")
+              if re.search(rf"<key>{u.LOOKS_ONLY}</key>\s*<true/>", p.read_text())}
+    assert marked == {"patching", "infrastructure"}
+
+
 # --- settings (B222) --------------------------------------------------------------------------
 
 # Put together here, because test_repo_hygiene.py refuses anything that looks like a real one.

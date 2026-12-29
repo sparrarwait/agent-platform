@@ -1442,3 +1442,9 @@ B296:
     - test_infrastructure.py::test_oracle_as_the_code_has_it_is_clean
     - test_infrastructure.py::test_what_oracle_should_not_have_is_reported
   review: After applying the policy and installing, infrastructure.log shows oracle with nothing to look at. Written from Oracle's documentation and not yet run against the account.
+B320:
+  state: built
+  tests:
+    - test_update.py::test_a_job_that_only_looks_holds_an_install_up_only_while_it_runs
+    - test_update.py::test_only_the_two_checks_say_they_only_look
+  review: At an install near a flaw check's start, the installer goes ahead without waiting for it.
