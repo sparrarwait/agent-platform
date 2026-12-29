@@ -42,6 +42,12 @@
     - analyst/identity
     - analyst/identity/request
     - analyst/identity/issued
+    - mailgate
+    - mailgate/ask
+    - mailgate/answer
+    - mailgate/identity
+    - mailgate/identity/request
+    - mailgate/identity/issued
     - execution
     - execution/identity
     - execution/identity/request
@@ -50,6 +56,27 @@
     - chaos/identity
     - chaos/identity/request
     - chaos/identity/issued
+  become: true
+
+- name: Create the folders for the sign-ins and your details, which only the platform account can open (B345)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  loop:
+    - "{{ agents_dir }}/mailgate/keys"
+    - "{{ platform_home }}/data/notice"  # your details for the Oracle notice, which the page reads too (B348)
+  become: true
+
+- name: Put the mail rules where the gate and the Mac read them, as JSON
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../config/mail.yaml') | from_yaml | to_nice_json }}"
+    dest: "{{ agents_dir }}/runtime/config/mail.json"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0600"  # only the platform account reads it: the gate, and the Mac's mail job
   become: true
 
 - name: Create the folder for the architecture scout's map (B212)

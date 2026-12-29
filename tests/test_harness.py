@@ -49,7 +49,7 @@ def test_the_bar_is_14_of_the_ops_agents_16():
 
 def test_every_job_with_cases_is_in_the_harness():
     found = harness.jobs(ROOT / "config", ROOT / "prompts")
-    assert [j.name for j in found] == ["ops", "crazy-dave", "news", "short-questions"]
+    assert [j.name for j in found] == ["ops", "crazy-dave", "news", "short-questions", "learning-comments"]
     assert len(found[0].cases) == 16 and all(j.code and j.loop.trigger and j.loop.tries for j in found)
 
 

@@ -536,6 +536,23 @@ tests:
               summary: "Infrastructure not checked: vm"
               description: "The daily check hasn't managed to look at this for three days. The reason is in /var/log/agent-platform/infrastructure.log. Ask Claude to look into it."
 
+  - name: anything in Azure is a message, and stays out of the digest rule
+    interval: 5m
+    input_series:
+      - series: 'platform_infrastructure_finding{part="azure", finding="things-1", what="something is running"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: InfrastructureNeedsALook
+        exp_alerts: []
+      - eval_time: 1h
+        alertname: SomethingInAzure
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B370, part: azure, finding: things-1, what: something is running}
+            exp_annotations:
+              summary: "Something in Azure that shouldn't be there"
+              description: "something is running. If this wasn't you: change your Hotmail password, sign out everywhere at account.microsoft.com, then cancel the subscription in the Azure portal."
+
   # --- B310: the watchman checks its own settings ------------------------------------------
   - name: a failed watchman check is urgent
     interval: 5m

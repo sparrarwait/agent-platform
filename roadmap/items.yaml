@@ -196,6 +196,13 @@ items:
     built: true
     what: Each of the nine domains has a page made from its own file, with its ideas, decisions and roadmap.
     needs: [learning-components]
+  - id: learning-comments
+    kind: new
+    name: Comment on the learning pages
+    decisions: [B328]
+    built: true
+    what: Leave a comment on a learning page and copy it into the project. The Mac's model adds suggestions once it passes its tests.
+    needs: [learning-domains]
   - id: learning-views
     kind: new
     name: The other four views
@@ -295,6 +302,11 @@ items:
     name: One daily summary of the platform's emails
     state: Idea
     what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first.
+  - id: azure-ideas
+    kind: new
+    name: Explore what the Azure account could do for the platform
+    state: Idea
+    what: The account is kept and watched (B370). Look at what Azure's free allowances offer, what each would need, and how it would be kept from costing money, before anything runs there.
   - id: licence
     kind: safe
     name: Open the code under the freest licence

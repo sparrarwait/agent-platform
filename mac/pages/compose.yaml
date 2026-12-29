@@ -12,7 +12,8 @@ services:
     labels:
       runtime-sha256: "${PAGES_RUNTIME_SHA:-}"  # set by the playbook, so a new page or new code recreates it
     command: [python, -s, -m, agent_platform.pages.server,
-              --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in, --digest, /digest, --analyses, /analyses]
+              --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in, --digest, /digest, --analyses, /analyses,
+              --outbox, /outbox, --private, /private, --learning, /pages/learning.json]
     user: "${PLATFORM_UID:?set by the playbook}"
     working_dir: /pages
     environment:
@@ -28,6 +29,10 @@ services:
       - ./digest:/digest:ro
       # Answers about Chris's ideas, put here by agent_platform.host.analyst (B269).
       - ./analyses:/analyses:ro
+      # Email drafts and what became of them (agent_platform.host.mailgate, B347).
+      - ./outbox:/outbox:ro
+      # Your details for the Oracle notice, to show you what would be sent (B348). No sign-in is in it.
+      - ../notice:/private:ro
       - ./state:/state
     networks: [pages]
     healthcheck:
