@@ -5,6 +5,9 @@
 set -eu
 export DEBIAN_FRONTEND=noninteractive
 
+# Finish any install that was cut off last time.
+dpkg --configure -a
+
 if [ ! -x /usr/bin/unattended-upgrade ]; then
   apt-get -o DPkg::Lock::Timeout=600 update
   apt-get -o DPkg::Lock::Timeout=600 install -y unattended-upgrades

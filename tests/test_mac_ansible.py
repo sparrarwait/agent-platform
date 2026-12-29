@@ -680,3 +680,11 @@ def test_its_updates_keep_clear_of_the_macs_daily_jobs():
         ):
             at = int(hour) * 60 + int(minute)
             assert not times[0] - 30 <= at <= times[1] + 30, f"{path.name} runs at {hour}:{minute}"
+
+
+def test_a_failed_update_does_not_stop_the_install():
+    """Stopping would leave the kill switch on over something the daily check reports anyway."""
+    blocks = yaml.safe_load((ROLES / "colima" / "tasks" / "main.yml").read_text())
+    updates = next(t for t in blocks if t["name"] == "Bring the machine up to date")
+    assert [module_of(t) for t in updates["rescue"]] == ["ansible.builtin.debug"]
+    assert any("unattended-upgrade" in str(t) for t in updates["block"])

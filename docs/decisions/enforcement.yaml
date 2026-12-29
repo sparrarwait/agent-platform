@@ -1450,6 +1450,7 @@ B297:
   tests:
     - test_mac_ansible.py::test_the_linux_machine_updates_itself_and_never_restarts_itself
     - test_mac_ansible.py::test_its_updates_keep_clear_of_the_macs_daily_jobs
+    - test_mac_ansible.py::test_a_failed_update_does_not_stop_the_install
 B296:
   state: built
   tests:
