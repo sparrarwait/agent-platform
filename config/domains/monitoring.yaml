@@ -22,3 +22,77 @@ owns:
       B145: How the database's own use is measured
       B251: How the graphics chip and the containers are measured
       B306: How the Mac reads Oracle's notices and holds work for planned downtime
+
+# What is true about the domain, in plain words.
+explains:
+  - id: monitoring
+    name: Measurements, logs and alerts
+    does:
+      - Measures the Mac, the gateway and the model, keeps the logs and draws the Grafana dashboards.
+      - Sends urgent alerts at once and keeps the rest for a daily digest.
+      - Counts what each job costs in time and memory, and the tokens the platform uses.
+    does_not:
+      - Fix anything.
+      - Keep measurements or logs for more than 30 days.
+    if_it_fails: The watchman messages you when the Mac's monitoring has been down for five minutes.
+    code: [mac/monitoring, mac/ansible/roles/monitoring]
+  - id: telegram
+    name: Messages to your phone
+    does:
+      - Brings you the urgent things.
+    does_not:
+      - Carry what can wait.
+    if_it_fails: You would only learn of a problem when you next looked.
+    code: [mac/monitoring/alertmanager.yml]
+  - id: watchman
+    name: The watchman in Oracle
+    does:
+      - Expects to hear from the Mac every minute, and messages you after five quiet ones.
+      - Gives the platform one fixed address for the broker.
+    does_not:
+      - Receive anything about what the Mac is doing beyond that it is well.
+    if_it_fails: The Mac notices and alerts, so each of the two watches the other.
+    code: [infra/oci/watchman, infra/oci/watchman.tf, src/agent_platform/heartbeat.py]
+  - id: ops
+    name: ops, which reads the alerts and the logs
+    does:
+      - Writes a daily health digest and a short likely cause for an urgent alert.
+      - Can turn the kill switch on, and does so if Claude spend runs away.
+    does_not:
+      - Turn the kill switch off, restart anything or reach a website.
+      - Check the logs every hour or explain digest alerts yet. Both are planned.
+    if_it_fails: Alerts still reach you, only without a likely cause.
+    code: [src/agent_platform/agents/ops, config/ops-eval.yaml]
+
+today:
+  B8: Measurements and logs are kept on the Mac and shown in Grafana.
+  B9: The Mac and a small Oracle machine watch each other.
+  B15: The Mac is on Wi-Fi, so a dropout counts as an outage.
+  B17: Urgent alerts go to Telegram.
+  B41: The Mac tells the watchman every minute that it is alive and well.
+  B45: The watchman raises the alarm if the Mac goes quiet or reports a failure.
+  B99: Alerts are either urgent, sent at once, or kept for the daily digest.
+  B100: The Grafana dashboards are files in the repository.
+  B101: The gateway, the model and the certificate service are measured too.
+  B102: The Mac watches Oracle in return.
+  B103: The ops agent reads measurements and logs, writes a digest and has a small Claude budget.
+  B104: The one thing ops can do is turn the kill switch on.
+  B142: The watchman tells you if the Mac's own alerting stops working.
+  B143: You are warned by date before the prepaid Claude credit runs out.
+  B145: The reporting database's use is measured every five minutes.
+  B152: ops is to check the logs hourly with the Mac's model. Not built yet.
+  B153: ops is to add a likely cause to digest alerts. Not built yet.
+  B205: Tokens are counted for the Mac's model and Claude separately.
+  B250: Every timed job records how long it took and what it used.
+  B251: The graphics chip, containers and programs are measured.
+  B253: Each night the day's figures are kept in the journal.
+  B263: If more than $1 goes on Claude in a day and spend is high, ops turns the kill switch on whatever the model says.
+  B264: Code trims what the model reads for two alerts, and asks it again when it runs out of room.
+  B265: Advice to delete the journal is replaced with a warning before you see it.
+  B306: The Mac is to read Oracle's notices every hour and keep a maintenance calendar. Not built yet.
+history: {}
+
+depends_on:
+  - {domain: local-model, for: "ops uses the Mac's model for causes and the digest."}
+  - {domain: gateway, for: "ops reads measurements and engages the kill switch through it."}
+  - {domain: infrastructure-data, for: "The Mac, the Oracle machine and the reporting database that are measured."}

@@ -18,4 +18,8 @@ A decision that no learning page explains goes under `owns: left_out:` in place 
 its plain name, under one of the reasons in `learn/plumbing.yaml`. The learning area's "Left out" list is
 made from these lines.
 
+A file may also explain its domain: `explains:` (what each part does, doesn't, what happens when it fails and
+where its code is), `today:` and `history:` (each decision in one line) and `depends_on:`. A test holds a file
+that has `explains:` to covering all of it. Only Local model and harness does so far.
+
 The repository is public, so the owner's own ideas and test cases are never written here.

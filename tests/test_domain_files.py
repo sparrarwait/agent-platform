@@ -57,3 +57,19 @@ def test_something_new_with_no_home_is_named_with_where_to_put_it():
     assert homeless(domains, {"decisions": {"B7"}}) == ""
     assert homeless(domains, {"decisions": {"B7", "B999"}}) == (
         "B999 has no home. Add it to `owns: decisions:` in one file in config/domains/ (gateway, security).")
+
+
+def test_a_file_that_explains_its_domain_explains_all_of_it():
+    ids = [f.stem for f in FILES]
+    for f in FILES:
+        one = yaml.safe_load(f.read_text())
+        if "explains" not in one:
+            continue
+        told = [e["id"] for e in one["explains"]]
+        assert set(one["owns"]["parts"] + one["owns"]["agents"]) <= set(told), f.name
+        for entry in one["explains"]:
+            assert set(entry) == {"id", "name", "does", "does_not", "if_it_fails", "code"}, (f.name, entry["id"])
+            assert all((ROOT / path).exists() for path in entry["code"]), (f.name, entry["id"])
+        assert not set(one["today"]) & set(one["history"]), f.name
+        assert set(one["today"]) | set(one["history"]) == set(owned(one, "decisions")), f.name
+        assert all(d["domain"] in ids and d["domain"] != one["id"] and d["for"] for d in one["depends_on"]), f.name
