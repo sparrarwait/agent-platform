@@ -41,6 +41,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from agent_platform import maintenance
 from agent_platform.appliance import killswitch
 from agent_platform.host import runs, textfile
 from agent_platform.identity import registry
@@ -195,16 +196,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--shares", type=Path, help="with --orders: our tickers")
     parser.add_argument("--names", type=Path, help="with --orders: the reviewed list of Trading 212's names")
     parser.add_argument("--found", type=Path, help="with --orders: where to leave that list when there is none")
+    parser.add_argument("--calendar", action="store_true", help="wait while the maintenance calendar says so (B306)")
     args = parser.parse_args(argv)
     if args.orders and not (args.shares and args.names and args.found):
         parser.error("--orders needs --shares, --names and --found")
     stamp = datetime.now(UTC).isoformat(timespec="seconds")
     listed = registry.load(args.registry)
     lock = args.journal.with_name("execution.lock")
+    # Trading 212 is only reached through the watchman. Nothing is queued for later: the price an
+    # order was decided on would be old (B306).
+    waiting = maintenance.held(maintenance.CALENDAR if args.calendar else None, ("watchman",), datetime.now(UTC), strict=True)
     if args.orders and not listed.broker_gateway.orders_on:
         code, line = 0, ""
         # The gateway doesn't pass this list on, so it can only be made while the agent has the key (B163).
-        if listed.get("execution") and not listed.broker_gateway.live:
+        if listed.get("execution") and not listed.broker_gateway.live and not waiting:
             with one_at_a_time(lock):
                 code, line = find_names(
                     args.shares, args.names, args.found, lambda: killswitch.is_engaged(args.killswitch),
@@ -215,6 +220,9 @@ def main(argv: list[str] | None = None) -> int:
     if listed.get("execution") is None:
         print(f"{stamp} execution is switched off, so there is no check", flush=True)
         return 0  # and no metrics, so the alert stays quiet until it is switched on
+    if waiting:
+        print(f"{stamp} HELD  {waiting}", flush=True)
+        return 0 if args.orders else 1  # the daily check tries again in an hour; orders come round anyway
     with one_at_a_time(lock), Journal(args.journal) as journal:
         code, line = check(journal, lambda: killswitch.is_engaged(args.killswitch),
                            lambda: start_container(args.docker_compose, args.agents_dir,
