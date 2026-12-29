@@ -1,0 +1,499 @@
+page 8 (
+    name: Compliance
+    alias: COMPLIANCE
+    title: Compliance
+    appearance {
+        pageTemplate: @/standard
+        templateOptions: #DEFAULT#
+    }
+    navigation {
+        cursorFocus: doNotFocusCursor
+    }
+    security {
+        pageAccessProtection: argumentsMustHaveChecksum
+        formAutoComplete: false
+    }
+
+    region headlines (
+        name: How far each standard is met. Met means a test proves it in the code, not that it has been checked on the live machines
+        type: cards
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select place, label, value, note
+                  from reporting.app_compliance_headlines
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 10
+            slot: body
+        }
+        appearance {
+            template: @/cards-container
+            templateOptions: #DEFAULT#
+        }
+        componentAppearance {
+            layout: grid
+            gridColumns: 4
+        }
+        title {
+            column: VALUE
+        }
+        subtitle {
+            column: LABEL
+        }
+        body {
+            column: NOTE
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+    )
+
+    region shares (
+        name: What applies under each standard
+        type: chart
+        layout {
+            sequence: 20
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--scrollBody
+            ]
+        }
+        chart {
+            type: bar
+        }
+        chartAppearance {
+            stack: true
+        }
+        legend {
+            show: true
+        }
+
+        series items (
+            name: Items
+            execution {
+                sequence: 10
+            }
+            source {
+                type: sqlQuery
+                sqlQuery:
+                    ```sql
+                    select state, name, items
+                      from reporting.app_compliance_standards
+                     unpivot (items for state in (met as 'Met', partly as 'Partly', not_met as 'Not met', you_check as 'You check'))
+                     order by place, decode(state, 'Met', 1, 'Partly', 2, 'Not met', 3, 4)
+                    ```
+            }
+            columnMapping {
+                seriesName: STATE
+                label: NAME
+                value: ITEMS
+            }
+            performance {
+                maxRowsToProcess: 1000
+            }
+        )
+
+        axis x (
+            name: x
+        )
+
+        axis y (
+            name: y
+            value {
+                format: decimal
+                decimalPlaces: 0
+            }
+            majorTicks {
+                minStep: 1
+            }
+        )
+
+    )
+
+    region standards (
+        name: By standard. The NCSC Cyber Assessment Framework and the CIS benchmarks are not measured here yet
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select name, about, met_of_applies, partly, not_met, you_check, inherited
+                  from reporting.app_compliance_standards
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 30
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing yet.
+        }
+
+        column NAME (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Standard
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column ABOUT (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: What it is
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column MET_OF_APPLIES (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Met
+                alignment: end
+            }
+            layout {
+                sequence: 3
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column PARTLY (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: Partly
+                alignment: end
+            }
+            layout {
+                sequence: 4
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column NOT_MET (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Not met
+                alignment: end
+            }
+            layout {
+                sequence: 5
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column YOU_CHECK (
+            reportColumnQueryId: 6
+            derivedColumn: N
+            heading {
+                heading: You check
+                alignment: end
+            }
+            layout {
+                sequence: 6
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column INHERITED (
+            reportColumnQueryId: 7
+            derivedColumn: N
+            heading {
+                heading: Met by Oracle
+                alignment: end
+            }
+            layout {
+                sequence: 7
+                columnAlignment: end
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region gaps (
+        name: What we do not fully meet, and why
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select area, why, status, what, controls
+                  from reporting.app_compliance_gaps
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 40
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Everything that applies is met or waits for your check.
+        }
+
+        column AREA (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: Area
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column WHY (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Why it matters
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column STATUS (
+            reportColumnQueryId: 3
+            derivedColumn: N
+            heading {
+                heading: Status
+                alignment: start
+            }
+            layout {
+                sequence: 3
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column WHAT (
+            reportColumnQueryId: 4
+            derivedColumn: N
+            heading {
+                heading: What is missing
+                alignment: start
+            }
+            layout {
+                sequence: 4
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column CONTROLS (
+            reportColumnQueryId: 5
+            derivedColumn: N
+            heading {
+                heading: Controls
+                alignment: start
+            }
+            layout {
+                sequence: 5
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+    region checks (
+        name: Waiting for you to check
+        type: classicReport
+        source {
+            location: localDatabase
+            type: sqlQuery
+            sqlQuery:
+                ```sql
+                select what, controls
+                  from reporting.app_compliance_checks
+                 order by place
+                ```
+        }
+        layout {
+            sequence: 50
+            slot: body
+        }
+        appearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Region--noPadding
+                t-Region--scrollBody
+            ]
+        }
+        reportLayout {
+            numberOfRows: 50
+        }
+        componentAppearance {
+            template: @/standard
+            templateOptions: [
+                #DEFAULT#
+                t-Report--stretch
+                t-Report--staticRowColors
+                t-Report--rowHighlight
+                t-Report--inline
+                t-Report--hideNoPagination
+            ]
+        }
+        pagination {
+            type: nextAndPreviousLinks
+        }
+        performance {
+            maxRowsToProcess: 2000
+        }
+        messages {
+            whenNoDataFound: Nothing to check.
+        }
+
+        column WHAT (
+            reportColumnQueryId: 1
+            derivedColumn: N
+            heading {
+                heading: What to check
+                alignment: start
+            }
+            layout {
+                sequence: 1
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+        column CONTROLS (
+            reportColumnQueryId: 2
+            derivedColumn: N
+            heading {
+                heading: Controls
+                alignment: start
+            }
+            layout {
+                sequence: 2
+                columnAlignment: start
+            }
+            sorting {
+                sortable: false
+            }
+        )
+
+    )
+
+)

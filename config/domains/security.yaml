@@ -13,7 +13,9 @@ principles:
 owns:
   parts: [identity, mac-locks, vault]
   agents: [chaos]
-  roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk, watchman-care]
+  roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk, watchman-care,
+            compliance-page, compliance-schedule,
+            one-sign-in]
   decisions: [
       B4, B5, B6, B12, B20, B21, B23, B27, B28, B30, B34, B40, B42, B46, B56, B58, B61, B80, B83, B84,
       B97, B155, B156, B157, B165, B166, B175, B185, B186, B187, B188, B231, B258, B310, B311,
@@ -41,8 +43,10 @@ owns:
       B296: What the Mac may look at in Oracle, to compare it with the code
       B297: That the containers' Linux machine installs its own security updates each day
       B305: Which changes in Oracle send an email
+      B355: What the reporting app's Compliance page shows, and where it gets it
     unbuilt:
       B262: The system acts on its own, and changes need your authorisation
+      B365: One sign-in for the pages the Mac serves
     tracking:
       B16: Where account recovery codes are kept
 
@@ -146,6 +150,8 @@ today:
   B310: The watchman checks its own hardening every night and after each restart.
   B311: The watchman restarts itself at night when an update needs it.
   B312: The watchman follows the parts of a standard hardening benchmark that fit it.
+  B355: The reporting app shows how far each security standard is met, and what is missing.
+  B365: The Mac's pages are to have one sign-in, with Face ID and a password, and Oracle keeps its own. Not built yet.
 history: {}
 
 depends_on:
