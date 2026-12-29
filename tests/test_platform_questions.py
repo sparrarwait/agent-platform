@@ -7,6 +7,7 @@ import signal
 from pathlib import Path
 
 from agent_platform.evals import platform_questions as pq
+from agent_platform.evals import questions
 from agent_platform.host import model_trial as mt
 
 ROOT = Path(__file__).parents[1]
@@ -97,3 +98,10 @@ def test_the_retest_runs_three_models_and_skips_one_already_scored(monkeypatch, 
     assert outs == ["qwen3-8b-4bit", "gemma-4-12b"]
     told = capsys.readouterr().out
     assert "gemma-4-e4b: done in an earlier run" in told and "retest-to-mark.txt" in told
+
+
+def test_every_line_of_what_a_thing_does_not_do_says_not_itself():
+    """A model that copies one line must not turn a "does not" into a "does"."""
+    part = questions.file_parts(ROOT, "local-model")["not-harness"]
+    assert "It does not:" not in part
+    assert part.count("It does not ") >= 2
