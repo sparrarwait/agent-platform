@@ -193,7 +193,7 @@ explains:
     does:
       - Gives each agent its own short list of sites, and refuses anything else.
     does_not:
-      - See what passes through an encrypted connection to a site.
+      - Read what an agent and a website say to each other. The connection is encrypted from end to end, so it sees only the site's name.
     if_it_fails: The agents that read the web have nothing to read.
     code: [config/agents.yaml]
   - id: claude
