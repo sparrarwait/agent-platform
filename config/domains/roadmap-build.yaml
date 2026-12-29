@@ -22,6 +22,7 @@ owns:
       B222: Where the installer looks up the settings that only your Mac has
       B254: How the roadmap is kept in step with what is built
       B255: How the roadmap is grouped into epics
+      B287: Grouping the roadmap by domain
       B272: A trial of three steps on your own rough epics, keeping a record of each
       B285: The nine domains the platform's facts are being gathered into
       B320: Why an install no longer waits for a check that only looks

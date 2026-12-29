@@ -1464,6 +1464,13 @@ B320:
     - test_update.py::test_a_job_that_only_looks_holds_an_install_up_only_while_it_runs
     - test_update.py::test_only_the_two_checks_say_they_only_look
   review: At an install near a flaw check's start, the installer goes ahead without waiting for it.
+B287:
+  state: built
+  tests:
+    - test_epics.py::test_each_item_sits_in_the_domain_that_owns_it
+    - test_epics.py::test_what_chris_keeps_on_the_mac_carries_over_from_epics_to_domains
+    - test_epics.py::test_what_the_playbook_runs_prints_the_part_it_is_asked_for
+  review: After the first install, open the app and check your own order, groups and notes are still there.
 B325:
   state: built
   tests:
