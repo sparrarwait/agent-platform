@@ -108,12 +108,12 @@ const md=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*([^*]+)\*/
 const parts=Object.fromEntries(D.map.parts.map(p=>[p.id,p]));
 const W=p=>p.wide?430:150,H=p=>p.wide?48:p.zone==='you'?52:60;
 const state=ids=>ids.map(i=>`${i} (${D.states[i].toLowerCase()})`).join(', ');
-const topics=Object.values(D.topics),agents=Object.values(D.agents),pages={...D.pages,...D.topics,...D.agents};
+const topics=Object.values(D.topics),agents=Object.values(D.agents),views=Object.values(D.views),pages={...D.pages,...D.topics,...D.agents,...D.views};
 let journey=null,step=0,chosen=null;
 // Your marks stay in this browser. They are kept by the question's own words, so a question that is rewritten starts again.
 let marks={};try{marks=JSON.parse(localStorage.getItem('learn-marks'))||{}}catch{}
 const keep=()=>{try{localStorage.setItem('learn-marks',JSON.stringify(marks))}catch{}};
-const order=D.map.parts.filter(p=>p.id!=='you').concat(parts.you),every=[...topics,...agents,...order],key=(g,x)=>g.id+'|'+x.q;
+const order=D.map.parts.filter(p=>p.id!=='you').concat(parts.you),every=[...views,...topics,...agents,...order],key=(g,x)=>g.id+'|'+x.q;
 const tally=g=>{const m=g.what_if.map(x=>marks[key(g,x)]);return{right:m.filter(x=>x==='right').length,wrong:m.filter(x=>x==='wrong').length,all:m.length}};
 const score=g=>{const t=tally(g);return t.right+t.wrong?`${t.right} of ${t.all} right${t.wrong?`, ${t.wrong} to revisit`:''}`:`${t.all} questions`};
 const link=p=>`<a href="#${p.id}">${esc(p.name)}</a>`;
@@ -253,6 +253,40 @@ function explore(x){
   const run=()=>{$('cells').innerHTML=x.options[$('option').value].cells.map((c,i)=>`<div><h3>${esc(x.headings[i])}</h3><p>${md(c)}</p></div>`).join('')};
   $('option').onchange=run;run();
 }
+const rowsOf=(l,h,b)=>`<div class="rows">${l.map(x=>`<div class="row"><h3>${h(x)}</h3><div>${b(x)}</div></div>`).join('')}</div>`;
+const mb=n=>n<1024?`${n} MB`:`${+(n/1024).toFixed(1)} GB`;
+function viewPage(g){
+  const C=D.containers,stacks=Object.keys(g.stacks),kept=C.filter(c=>c.always),sum=l=>l.reduce((s,c)=>s+c.memory,0);
+  const items=l=>rowsOf(l,x=>`${esc(x.name)}<br><span class="tag">${md(x.runs_on)}</span>`,x=>`<p>${md(x.text)}</p>`);
+  const box=c=>`<details><summary><code>${esc(c.name)}</code> <span class="tag">${mb(c.memory)}, ${c.always?'runs all the time':'one run, then gone'}</span></summary><p>${md(g.about[c.name])}</p><p class="small">Image <code>${esc(c.image)}</code>${c.pinned?', pinned by fingerprint':''}. Networks: ${c.networks.map(esc).join(', ')}. ${c.doors.length?`Opens to this Mac only: ${c.doors.map(esc).join(', ')}.`:'No door to the Mac.'}<br>Locks: ${c.locks.map(l=>esc(g.locks[l].name.toLowerCase())).join(', ')}.</p></details>`;
+  $('main').innerHTML=`<h1>${esc(g.title)}</h1><p class="lead">${md(g.what)}</p>
+${g.layers.map(l=>`<h2>${esc(l.name)}</h2><p>${md(l.text)}</p>${items(l.items)}`).join('')}
+<h2>Programs that run on the Mac itself</h2><p>${md(g.jobs_intro)}</p><div class="rows">${g.jobs.map(j=>`<details><summary>${esc(j.heading)} <span class="tag">${j.items.length}</span></summary>${rowsOf(j.items,x=>`${esc(x.name)}<br><span class="tag">${esc(x.when)}</span>`,x=>`<p>${md(x.text)}</p>`)}</details>`).join('')}</div>
+<h2 id="containers">Containers</h2><p>${md(g.containers_intro)}</p>
+<p>There are ${C.length}. ${kept.length} run all the time, with limits that add up to ${mb(sum(kept))} of the virtual machine's ${mb(D.vm_memory)}. A limit is a ceiling, not what is in use.</p>
+${stacks.map(s=>{const l=C.filter(c=>c.stack===s);return `<h3 style="margin-top:28px">${esc(g.stacks[s])}</h3><div class="rows">${l.map(box).join('')}</div>`}).join('')}
+<h3 style="margin-top:28px">The locks on them</h3><p>${md(g.locks_intro)}</p>${rowsOf(Object.entries(g.locks),([k,x])=>`${esc(x.name)}<br><span class="tag">${C.filter(c=>c.locks.includes(k)).length} of ${C.length}</span>`,([k,x])=>`<p>${md(x.text)}</p>`)}
+<h3 style="margin-top:28px">The ideas behind them</h3>${rowsOf(g.ideas,x=>esc(x.heading),x=>`<p>${md(x.text)}</p>`)}
+<h2>Beyond the Mac</h2>${items(g.beyond)}
+<h2>The decisions behind it</h2>${rowsOf(g.decisions,x=>`${esc(x.question)}<br><span class="tag">${x.id}. ${D.states[x.id]}</span>`,x=>`<p><strong>You chose:</strong> ${md(x.chose)}</p><p><strong>You gave up:</strong> ${md(x.gave_up)}</p><p><strong>If you had chosen differently:</strong> ${md(x.otherwise)}</p>`)}
+<h2>What if?</h2><p>Decide on your answer, open it, then mark yourself. <span class="score" id="score">${score(g)}</span></p><div class="rows" id="quiz">${g.what_if.map(x=>`<details><summary>${md(x.q)}<span data-b>${badge(marks[key(g,x)])}</span></summary><p>${md(x.a)}</p>${mount(key(g,x))}</details>`).join('')}</div>
+<h2>Worth reading</h2>${rowsOf(g.reading,x=>`<a href="${esc(x.url)}">${esc(x.title)}</a><br><span class="tag">${esc(x.by)}, about ${x.minutes} minutes</span>`,x=>`<p>${md(x.why)}</p>`)}
+<h2>Words used here</h2>${rowsOf(g.words,x=>esc(x.word),x=>`<p>${md(x.means)}</p>`)}`;
+  marking($('quiz'),()=>{$('score').textContent=score(g)});
+}
+function conceptsPage(){
+  const K=D.concepts,all=K.groups.flatMap(g=>g.ideas),state=i=>i.pages?'Explained':i.brief?'Touched on':'Not yet';
+  const paper=Object.fromEntries(D.papers.map(p=>[p.id,p])),n=s=>all.filter(i=>state(i)===s).length;
+  const cite=p=>`<a href="${esc(p.url)}">${esc(p.title)}</a>`;
+  $('main').innerHTML=`<h1>Every idea</h1><p class="lead">${md(K.what)}</p>
+<p>${all.length} ideas: ${n('Explained')} explained, ${n('Touched on')} only touched on, ${n('Not yet')} not yet explained.</p>
+<label for="show">Show</label><select id="show" style="max-width:320px"><option value="">All of them</option><option>Explained</option><option>Touched on</option><option>Not yet</option></select>
+<div id="ideas"></div>
+<h2>Research and articles used</h2><p>${D.papers.length} sources. Most are recent and not peer reviewed.</p>${rowsOf(D.papers,p=>`${cite(p)}<br><span class="tag">${esc(p.by)}</span>`,p=>`<p>${md(p.used)}</p>`)}
+<h2>The decision behind this list</h2>${rowsOf(K.decisions,x=>`${esc(x.question)}<br><span class="tag">${x.id}. ${D.states[x.id]}</span>`,x=>`<p><strong>You chose:</strong> ${md(x.chose)}</p><p><strong>You gave up:</strong> ${md(x.gave_up)}</p><p><strong>If you had chosen differently:</strong> ${md(x.otherwise)}</p>`)}`;
+  const draw=()=>{const want=$('show').value;$('ideas').innerHTML=K.groups.map(g=>{const l=g.ideas.filter(i=>!want||state(i)===want);return l.length?`<h2>${esc(g.name)}</h2><p>${md(g.what)}</p>${rowsOf(l,i=>`${esc(i.name)}<br><span class="tag">${state(i)}</span>`,i=>`<p>${md(i.means)}</p>${i.pages||i.brief?`<p class="near">${(i.pages||i.brief).map(x=>`<a href="#${x}">${esc(pages[x].name||pages[x].title||parts[x].name)}</a>`).join('')}</p>`:''}${i.papers?`<p class="small">Research: ${i.papers.map(x=>cite(paper[x])).join('; ')}</p>`:''}`)}`:''}).join('')};
+  $('show').onchange=draw;draw();
+}
 function skippedPage(){
   const all=D.plumbing.groups.flatMap(g=>Object.keys(g.items)).length;
   $('main').innerHTML=`<h1>What these pages leave out</h1><p class="lead">${md(D.plumbing.intro)}</p><p>${all} of ${Object.keys(D.states).length} decisions are here. The rest are explained.</p>${D.plumbing.groups.map(g=>`<h2>${md(g.why)}</h2><div class="rows">${Object.entries(g.items).map(([i,t])=>`<div class="row"><h3>${i}<br><span class="tag">${D.states[i]}</span></h3><p>${md(t)}</p></div>`).join('')}</div>`).join('')}`;
@@ -275,8 +309,8 @@ function questionsPage(){
   draw();
 }
 function route(){
-  const id=location.hash.slice(1),g=pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage}[id];
-  $('nav').innerHTML=[['map','The map'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:[])].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
+  const id=location.hash.slice(1),g=D.views[id]?null:pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage,concepts:conceptsPage,...Object.fromEntries(views.map(v=>[v.id,()=>viewPage(v)]))}[id];
+  $('nav').innerHTML=[['map','The map'],['components','Components'],['concepts','Every idea'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:[])].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
   journey=chosen=null;g?componentPage(g):own?own():mapPage();scrollTo(0,0);
 }
 addEventListener('hashchange',route);route();

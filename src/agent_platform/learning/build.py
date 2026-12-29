@@ -63,6 +63,9 @@ def facts(registry: Registry) -> dict[str, str]:
         "memory_macos": str(mac["macos_reserve_gb"]),
         "memory_models": str(mac["model_budget_gb"]),
         "memory_boxes": str(mac["colima_memory_gb"]),
+        "cpus": str(mac["colima_cpus"]),
+        "disk": str(mac["colima_disk_gb"]),
+        "mounts": ", ".join(mac["colima_mounts"]),
         "minutes": str(registry.certificate_lifetime_minutes),
         "variant": mac["local_model_variant"].replace("bit", "-bit"),
         "news_sites": str(len(registry.agents["news"].egress)),
@@ -170,6 +173,36 @@ def topics(values: dict[str, str]) -> dict[str, Any]:
     return dict(sorted(pages.items(), key=lambda p: p[1]["order"]))
 
 
+def megabytes(limit: str) -> int:
+    """A compose memory limit, such as 256m or 2g."""
+    return int(limit[:-1]) * {"m": 1, "g": 1024}[limit[-1]]
+
+
+def containers() -> list[dict[str, Any]]:
+    """Every container, as the compose files start it (B326)."""
+    found = []
+    for file in sorted((ROOT / "mac").glob("*/compose.yaml")):
+        for name, s in yaml.safe_load(file.read_text())["services"].items():
+            found.append({
+                "name": name,
+                "stack": file.parent.name,
+                "image": s["image"].split("@")[0].split("/")[-1],
+                "pinned": "@sha256:" in s["image"],
+                "memory": megabytes(s["mem_limit"]),
+                "always": s.get("restart") != "no",
+                "networks": s.get("networks", ["default"]),
+                "doors": [str(p).rsplit(":", 1)[0] for p in s.get("ports", [])],
+                "locks": [key for key, on in {
+                    "read_only": s.get("read_only") is True,
+                    "no_new_privileges": "no-new-privileges:true" in s.get("security_opt", []),
+                    "cap_drop": "ALL" in s.get("cap_drop", []),
+                    "memory": "mem_limit" in s,
+                    "processes": "pids_limit" in s,
+                }.items() if on],
+            })
+    return found
+
+
 def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
     return {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / folder).glob("*.yaml"))}
 
@@ -191,6 +224,22 @@ def with_block(readme: str) -> str:
     return before + readme_block() + rest.split(MARKERS[1])[1]
 
 
+def left_out() -> dict[str, Any]:
+    """The decisions no page explains (B183), gathered from the domain files (B286)."""
+    said = yaml.safe_load((LEARN / "plumbing.yaml").read_text())
+    if set(said) != {"intro", "why"}:
+        raise ValueError("learn/plumbing.yaml holds the reasons only. A decision goes in its domain's file")
+    files = sorted((LEARN.parent / "config/domains").glob("*.yaml"))
+    owned = [yaml.safe_load(f.read_text())["owns"].get("left_out", {}) for f in files]
+    if unknown := {why for one in owned for why in one} - set(said["why"]):
+        raise ValueError(f"left_out under a reason that learn/plumbing.yaml doesn't give: {sorted(unknown)}")
+    groups = []
+    for key, why in said["why"].items():
+        items = [item for one in owned for item in one.get(key, {}).items()]
+        groups.append({"why": why, "items": dict(sorted(items, key=lambda item: int(item[0][1:])))})
+    return {"intro": said["intro"], "groups": groups}
+
+
 def content(registry: Registry | None = None) -> dict[str, Any]:
     registry = registry or registry_mod.load()
     values = facts(registry)
@@ -199,7 +248,12 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "pages": load("components", values),
         "topics": topics(values),
         "agents": load("agents", values),
-        "plumbing": fill(yaml.safe_load((LEARN / "plumbing.yaml").read_text()), values),
+        "views": load("views", values),
+        "containers": containers(),
+        "vm_memory": int(values["memory_boxes"]) * 1024,
+        "concepts": fill(yaml.safe_load((LEARN / "concepts.yaml").read_text()), values),
+        "papers": yaml.safe_load((LEARN / "papers.yaml").read_text())["papers"],
+        "plumbing": fill(left_out(), values),
         "budget": {"most": context.load().agents["ops"].input_tokens["local"], "window": context.load().windows["local"]},
         "dials": dials(),
         "states": decision_states(),

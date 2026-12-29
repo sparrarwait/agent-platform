@@ -19,6 +19,7 @@ import yaml
 from agent_platform.appliance import render
 from agent_platform.identity.registry import load
 from agent_platform.pages import DIGEST_PORT, HOME_PORT, ROADMAP_PORT, signin
+from agent_platform.pages.grouping import grouped
 
 ROOT = Path(__file__).resolve().parent.parent
 ENVOY = yaml.safe_load((ROOT / "mac/appliance/compose.yaml").read_text())["services"]["envoy"]
@@ -59,9 +60,8 @@ def gateway(tmp_path_factory):
     lib = tmp / "runtime/lib/agent_platform"  # as mac/ansible/roles/pages copies it
     shutil.copy(ROOT / "src/agent_platform/__init__.py", lib)
     shutil.copytree(ROOT / "src/agent_platform/pages", lib / "pages", ignore=shutil.ignore_patterns("__pycache__"))
-    roadmap = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
-    for part in ("items", "epics"):
-        (tmp / f"runtime/{part}.json").write_text(json.dumps(roadmap[part]))
+    for part, listed in zip(("items", "epics"), grouped(ROOT), strict=True):
+        (tmp / f"runtime/{part}.json").write_text(json.dumps(listed))
     for name in ("home", "learning"):
         (tmp / f"runtime/site/{name}.html").write_text(f"<p>{name}</p>")
     (tmp / "sign-in/password.json").write_text(signin.make(PASSWORD))

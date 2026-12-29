@@ -1,91 +1,9 @@
-# Live decisions that no page explains, and why not (B183). A new decision must either be explained,
-# by a part, topic or agent page, or be listed here. tests/test_learning.py refuses anything else.
+# Live decisions that no page explains (B183). The page's "Left out" list is made from here and from
+# the domain files (B286): each decision's plain name is in its domain's file, under `owns: left_out:`
+# and one of the reasons below. Don't list decisions in this file.
 intro: These decisions are real and in force, but knowing them wouldn't change how you see the platform. If you think one deserves a page, ask for it.
-groups:
-  - why: They set up a tool in a safe way. The idea behind each is explained elsewhere, and only the settings are new.
-    items:
-      B26: Which kinds of network address may appear in the public code
-      B29: Which parts of the install tool may be used
-      B52: Where the software that runs the local model is downloaded from
-      B59: Which type of key the Mac uses to open the Vault
-      B60: Where the record of what was built in Oracle is kept
-      B81: How our own programs' libraries are installed
-      B82: How the gateway changes its certificates without restarting
-      B105: Which strength of key each part uses
-      B133: Where the same record is kept for GitHub and the network
-      B141: Which address the reporting database sees us arrive from
-  - why: They fill in the detail of something a page already explains.
-    items:
-      B85: How much memory the analysis tool may use
-      B251: How the graphics chip and the containers are measured
-      B254: How the roadmap is kept in step with what is built
-      B255: How the roadmap is grouped into epics
-      B252: Where the gateway's list of allowed requests is kept
-      B101: Which measurements monitoring collects from the gateway and the model
-      B102: How the Mac watches Oracle in return
-      B109: Which of Oracle's analysis tools are used, and which aren't
-      B111: What file format the nightly copy travels in
-      B125: What else goes with the nightly copy
-      B135: How the big strategy searches run inside the database
-      B144: Which login the reports are read with
-      B145: How the database's own use is measured
-      B176: How facts about the platform reach the reports
-      B177: How the reporting app is installed
-      B178: How Safari finds the reporting app
-      B192: When each day's share prices are collected
-      B222: Where the installer looks up the settings that only your Mac has
-      B235: What the nightly flaw check looks at, and with which tools
-      B236: Which flaws reach your phone, and when the 14 days start
-      B237: How a flaw that doesn't matter here is set aside for a while
-      B238: How the installer updates the Mac's other software
-      B239: How the gateway counts what Claude costs without a database
-      B245: Which known flaws stop a change, and which are left to the nightly check
-      B246: Which checks a change must pass
-      B247: How our own web pages are attacked before a change to them is accepted
-      B256: How the flaw check looks again through the day without the slow part
-      B257: What sets off a new scan of all the code
-      B259: What moves security to the top of the roadmap by itself
-      B260: Why one of the attacks on our pages is tried twice
-      B295: What the daily check of the infrastructure looks at, and where it reports
-      B296: What the Mac may look at in Oracle, to compare it with the code
-      B297: That the containers' Linux machine installs its own security updates each day
-      B320: Why an install no longer waits for a check that only looks
-      B305: Which changes in Oracle send an email
-      B306: How the Mac reads Oracle's notices and holds work for planned downtime
-      B261: Why the ops agent lets the local model think before it answers
-      B267: How a job and a model are judged good enough on the Mac
-      B270: The big test that decides which local model studies your ideas
-      B271: The trial of one domain on your own ideas, to see what a model adds to plain code
-      B272: A trial of three steps on your own rough epics, keeping a record of each
-      B273: Whether the Mac's model can answer questions from one domain's file
-      B278: The same question test, asking about one part of the file at a time
-      B279: The broken rule and finding checks, asked in small pieces
-      B285: The nine domains the platform's facts are being gathered into
-      B274: One harness for every test, and why the Mac's model no longer judges ideas
-      B275: When Claude's answers can be used as tests without you approving each one
-      B276: Who marks written answers, and what a job is judged on
-      B277: What every job states about when it starts, stops and asks you
-      B248: A second opinion on how well the code is written
-  - why: They are agreed but not built, and will be explained when they are.
-    items:
-      B121: One calendar of market days for every agent
-      B123: A plan of which agent runs when, so that they don't collide
-      B262: The system acts on its own, and changes need your authorisation
-      B290: Approving an install from your phone, with Face ID and a password
-      B126: How to tell whether an improvement improved anything
-      B225: An agent that can stop a purchase and do nothing else
-      B226: Which official sources it reads
-      B227: How the Mac, code and Claude share its work
-      B228: What happens when it stops a purchase, or can't check
-      B229: The steps it must pass before it may act
-      B233: What the roadmap app may ask Claude, and why it never starts a build
-      B234: How your answers in the roadmap app teach us about the Mac's model
-  - why: They are about keeping track of things, and not about how the platform works.
-    items:
-      B16: Where account recovery codes are kept
-      B127: A card that describes each strategy
-      B180: This learning area
-      B181: How this learning area gets on to your Mac
-      B182: The topic pages here
-      B183: This list
-      B195: The home page of links
+why:
+  setting: They set up a tool in a safe way. The idea behind each is explained elsewhere, and only the settings are new.
+  detail: They fill in the detail of something a page already explains.
+  unbuilt: They are agreed but not built, and will be explained when they are.
+  tracking: They are about keeping track of things, and not about how the platform works.

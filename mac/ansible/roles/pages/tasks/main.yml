@@ -36,9 +36,9 @@
   become: true
 
 # items.json is the list itself, which the app and the installer (B254) both read.
-- name: Put the roadmap's items and epics where the app reads them
+- name: Put the roadmap's items and domains where the app reads them
   ansible.builtin.copy:
-    content: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../roadmap/items.yaml') | from_yaml)[item] | to_json }}"
+    content: "{{ lookup('ansible.builtin.pipe', 'PYTHONPATH=' ~ (playbook_dir ~ '/../../src') | quote ~ ' ' ~ ansible_playbook_python | quote ~ ' -m agent_platform.pages.grouping ' ~ item) }}"
     dest: "{{ pages_dir }}/runtime/{{ item }}.json"
     owner: "{{ platform_user }}"
     group: staff

@@ -1,0 +1,193 @@
+# The technical components view (decision B326): what each piece is and what it runs on, from the
+# bottom up. See learn/map.yaml for how to write it. What can go out of date is read from the real
+# settings when the page is built: each container's version, memory and locks, and the memory split.
+# `jobs` names every background job the playbook installs, and `about` every container. A test fails
+# if one is missing or no longer exists.
+id: components
+name: Components
+title: Technical components
+what: What each piece is, what it runs on, and how the pieces are stacked. Read it from the bottom up.
+
+layers:
+  - name: The computer
+    text: One Mac mini at home. Its memory is shared by the processor and the graphics chip, which is why it can run an AI model, and it is divided up in advance so that nothing can starve anything else.
+    items:
+      - {name: Memory for the models, runs_on: "{memory_models} GB", text: "The local model runs straight on the Mac, because only there can it use the graphics chip."}
+      - {name: Memory for the containers, runs_on: "{memory_boxes} GB", text: "A fixed slice for the virtual machine that every container lives in."}
+      - {name: Memory for the Mac itself, runs_on: "{memory_macos} GB", text: "The operating system, the private network and the background jobs."}
+  - name: The operating system
+    text: macOS, locked down. Everything above it relies on these.
+    items:
+      - {name: Disk encryption, runs_on: macOS, text: "The disk can't be read if the Mac is stolen while switched off."}
+      - {name: A separate platform account, runs_on: macOS, text: "The platform runs as its own user with no administrator rights."}
+      - {name: The playbook, runs_on: Ansible, text: "A script that sets the Mac up the same way every time, from the files on GitHub."}
+      - {name: The private network, runs_on: Tailscale, text: "Joins the Mac to your devices and to Oracle. It is how you see the dashboards from elsewhere."}
+      - {name: The root key, runs_on: "the Mac's security chip", text: "Signs every agent's pass. It can be used but never copied out."}
+  - name: The virtual machine
+    text: Containers are a Linux feature, and a Mac isn't Linux. So a small Linux computer runs inside the Mac, made by a free tool called Colima, and the containers run inside that.
+    items:
+      - {name: Colima, runs_on: macOS, text: "Has {memory_boxes} GB of memory, {cpus} processor cores and a {disk} GB disk of its own."}
+      - {name: What it can see, runs_on: shared folders, text: "Only these folders of the platform's: {mounts}. The keys that open Oracle are deliberately not among them."}
+
+jobs_intro: Not everything is in a container. These programs run directly on the Mac, started by macOS's own scheduler, called launchd. Times are the Mac's clock.
+jobs:
+  - heading: Always running
+    items:
+      - {job: colima, name: Virtual machine, when: Always, text: Keeps the Linux machine for the containers running.}
+      - {job: vllm, name: Local model, when: Always, text: "Serves the model with a program called vllm-metal, to this Mac only."}
+      - {job: platformd, name: Front desk, when: Always, text: "Takes the few requests an agent may make of the Mac: journal, note, kill switch."}
+      - {job: issuer, name: Pass issuer, when: Always, text: Signs each agent's short-lived pass.}
+      - {job: node-exporter, name: Mac measurements, when: Always, text: "Reports the Mac's disk, memory and load to monitoring."}
+      - {job: telemetry, name: Job and container measurements, when: Always, text: Records what each job and container uses.}
+      - {job: browser-rule, name: Report browser rule, when: Always, text: Lets Safari on the Mac reach the reporting app through the fixed address.}
+  - heading: Every few minutes or every hour
+    items:
+      - {job: heartbeat, name: Heartbeat, when: Every minute, text: Tells the watchman the Mac is alive.}
+      - {job: reporting-check, name: Reporting check, when: Every 5 minutes, text: Checks that the reporting database answers.}
+      - {job: digest-page, name: Digest page, when: Every 5 minutes, text: Puts a finished weekly digest on its page.}
+      - {job: analyst, name: Idea questions, when: Every 5 minutes, text: Carries a question from the roadmap page to the analyst agent and the answer back.}
+      - {job: journal-snapshot, name: Journal copy, when: Hourly, text: Makes a read-only copy of the journal for analysis.}
+      - {job: prices, name: Share prices, when: Looks hourly, text: Collects each day's closing prices when they are due.}
+      - {job: paper, name: Paper portfolios, when: Looks hourly, text: Runs the pretend trades when a market has closed.}
+      - {job: practice-orders, name: Practice orders, when: Looks hourly, text: Prepares the practice account's orders, while that is switched on.}
+  - heading: Overnight and early morning
+    items:
+      - {job: eval-ops, name: Test the ops agent, when: "01:30", text: Runs the agent's test cases.}
+      - {job: eval-readers, name: Test the reading agents, when: "02:00", text: Runs their test cases.}
+      - {job: attest, name: Security check, when: "02:30", text: Checks that the Mac's locks are still on.}
+      - {job: telemetry-day, name: Daily measurements, when: "03:05", text: Writes one summary of the day's usage into the journal.}
+      - {job: secrets, name: Fetch secrets, when: "03:15", text: Brings keys from the Oracle vault.}
+      - {job: backup, name: Backup, when: "03:30", text: "Copies the journal, proves the copy restores, and sends it to Oracle."}
+      - {job: reporting-export, name: Reporting copy, when: "04:15", text: Sends the night's copy to the reporting database.}
+      - {job: reporting-facts, name: Reporting facts, when: "04:30", text: Sends facts about the platform to the reports.}
+      - {job: chaos, name: Test the locks, when: "05:00", text: Starts the chaos agent for one run.}
+      - {job: patching, name: Flaw check, when: "05:30, then every 3 hours to 19:30", text: Looks for known flaws in the software in use.}
+      - {job: infrastructure, name: Infrastructure check, when: "06:20", text: "Looks over the Mac, GitHub, Tailscale and Oracle."}
+      - {job: investment-check, name: Practice account check, when: "06:30", text: Starts the execution agent for one run.}
+      - {job: image-pins, name: Container version check, when: "06:30", text: Checks which container versions are written down.}
+  - heading: Weekly, monthly or once
+    items:
+      - {job: crazy-dave, name: Crazy Dave, when: Saturdays, text: Starts the strategy hunter.}
+      - {job: architecture-scout, name: Architecture scout, when: The 1st of the month, text: Starts the scout.}
+      - {job: model-scout, name: Model scout, when: The 2nd of the month, text: Starts the model scout.}
+      - {job: create-root-key, name: Make the root key, when: Once, text: "Made the key in the security chip, on setup day."}
+
+containers_intro: A container is a sealed box for one program. It brings its own files and libraries, sees only what it is given, and can be thrown away and started again exactly as before. These are all of them, read from the files that start them.
+# One line for each container, by its name in the compose files.
+about:
+  envoy: The guard at the gateway. Every request from an agent arrives here.
+  opa: The rule keeper, which answers yes or no.
+  killswitch: Says whether the kill switch is on.
+  litellm: Passes questions to the local model or Claude, and counts the money.
+  ops: Watches the alerts and writes the daily digest.
+  news: Writes your weekly reading digest.
+  execution: Checks the practice account.
+  chaos: Tries to break the locks.
+  crazy-dave: Hunts for strategy ideas.
+  architecture-scout: Follows who matters in the field.
+  model-scout: Looks for better local models.
+  analyst: Answers one question from the roadmap page.
+  prometheus: Collects and keeps the measurements.
+  alertmanager: Sends the alerts.
+  loki: Keeps the logs.
+  alloy: Carries logs and measurements to where they are kept.
+  grafana: Draws the dashboards.
+  pages: Shows you the roadmap, home, learning and digest pages.
+
+stacks:
+  appliance: The gateway
+  agents: The agents
+  monitoring: Monitoring
+  pages: Your pages
+
+# The section on containers.
+ideas:
+  - heading: A container and a virtual machine
+    text: A virtual machine pretends to be a whole computer, with its own operating system, so it is heavy and slow to start. A container shares the operating system underneath and only walls off one program, so it is light and starts in seconds. The platform uses one virtual machine, and many containers inside it.
+  - heading: The image and the container
+    text: An image is the frozen recipe, a set of files with the program and everything it needs. A container is one running copy of it. Throwing the container away loses nothing that matters, because anything to be kept is written to a named folder or store outside it.
+  - heading: Which version runs
+    text: Each image is named by its version and by a fingerprint of its exact contents. A version label can be moved to different contents by whoever publishes it, and a fingerprint can't. A newer version arrives only as a change you can see on GitHub.
+  - heading: Starting them together
+    text: A compose file lists the containers that belong together, with their folders, networks and limits. There is one for the gateway, one for the agents, one for monitoring and one for your pages.
+  - heading: Networks are the walls
+    text: A container can talk only to what shares a network with it. The agents share theirs with the gateway's guard and nothing else, and that network has no way out. That is why an agent can't get round the gateway even if it wanted to.
+  - heading: What a box doesn't do
+    text: The wall is made by the operating system underneath, so a serious flaw there could let a program out. That is one reason the containers sit inside a virtual machine, which adds a second wall before the Mac, and why the nightly check looks for known flaws.
+
+locks_intro: Each container is given as little as it needs. These are the settings, and how many containers have each.
+locks:
+  read_only: {name: Files can't be changed, text: "The program's own files are read-only, so anyone who got in couldn't plant anything that lasts."}
+  no_new_privileges: {name: No gaining rights, text: A program inside can't raise itself to have more power than it started with.}
+  cap_drop: {name: Special powers removed, text: "Linux gives programs a set of extra powers, called capabilities. All of them are taken away."}
+  memory: {name: A memory limit, text: "A program that runs wild is stopped at its limit, and can't starve the others."}
+  processes: {name: A limit on copies of itself, text: A program can't fill the machine by endlessly starting more.}
+
+beyond:
+  - {name: The watchman, runs_on: A free virtual machine in Oracle, text: Expects the Mac's heartbeat and gives the broker one fixed address.}
+  - {name: Storage, runs_on: Oracle Object Storage, text: Locked storage for backups.}
+  - {name: Reporting database, runs_on: Oracle Autonomous Database, text: Holds the nightly copy and tests strategy ideas. The reporting app, built with APEX, runs inside it.}
+  - {name: Vault, runs_on: Oracle Vault, text: The master copy of keys and passwords.}
+  - {name: The description of Oracle, runs_on: OpenTofu, text: Files that say what should exist in Oracle. Nothing there changes until you approve a plan.}
+  - {name: The code and its checks, runs_on: GitHub, text: "Holds every change, and runs the tests before a change can merge."}
+  - {name: Claude, runs_on: Anthropic, text: "The strongest model, paid by use."}
+  - {name: Alerts, runs_on: Telegram, text: Urgent messages to your phone.}
+
+decisions:
+  - id: B31
+    question: How is one machine shared between models and containers?
+    chose: A fixed slice for each. The containers can't take the models' memory, or the other way round.
+    gave_up: Using every last gigabyte. Memory set aside for one side stays unused when that side is idle.
+    otherwise: A free-for-all would use more of the machine, and a large night-time calculation could stop the model answering.
+  - id: B42
+    question: How are containers locked down?
+    chose: Every image pinned by its fingerprint, with special powers removed, memory limits and read-only shared folders.
+    gave_up: Convenience. A new version has to be chosen, and some programs need extra work to run this way.
+    otherwise: The default settings are easier and give each program far more than it needs.
+  - id: B326
+    question: How should the learning area show the technical pieces?
+    chose: A view from the bottom up, where versions, limits and locks are read from the real settings.
+    gave_up: Some hand-written detail about each container, which would go out of date.
+    otherwise: A drawing made by hand would look nicer and would quietly stop being true.
+
+what_if:
+  - q: You delete the `ops` container by accident. What is lost?
+    a: Nothing that matters. It is started again from the same image and files. What the agent has learned is in the journal, which is outside the box.
+  - q: Why can't the local model run in a container like everything else?
+    a: On a Mac, containers live inside a virtual machine that can't use the graphics chip. In a container the model would be far too slow.
+  - q: One container goes wrong and asks for all the memory. What happens?
+    a: It hits its own limit and is stopped. The others carry on, and the kind of container that runs all the time is started again.
+  - q: Someone publishes a tampered image under the same version number. Do you get it?
+    a: No. The fingerprint wouldn't match what is written down, so it isn't the image that was asked for.
+  - q: An agent wants to talk to the dashboards directly. Can it?
+    a: No. They share no network. The only thing on the agents' network is the gateway's guard.
+
+reading:
+  - title: What is a container?
+    by: Docker
+    url: https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/
+    minutes: 5
+    why: Start here. A short plain account of containers and how they differ from virtual machines.
+  - title: Using containerisation
+    by: National Cyber Security Centre
+    url: https://www.ncsc.gov.uk/collection/using-containerisation
+    minutes: 20
+    why: What the UK's security centre advises. Read the parts on building images and running containers.
+  - title: Application Container Security Guide, SP 800-190
+    by: NIST
+    url: https://csrc.nist.gov/pubs/sp/800/190/final
+    minutes: 40
+    why: Optional and long. The list of risks near the start is the useful part.
+  - title: Colima
+    by: The Colima project
+    url: https://github.com/abiosoft/colima
+    minutes: 3
+    why: The tool that runs the Linux machine inside the Mac.
+
+words:
+  - {word: Container, means: A sealed box for one running program.}
+  - {word: Image, means: The frozen set of files a container is started from.}
+  - {word: Virtual machine, means: A pretend computer running inside a real one.}
+  - {word: Digest, means: "A fingerprint of an image's exact contents. Not the same as your weekly digest."}
+  - {word: Compose file, means: A list of containers that run together and how each is set up.}
+  - {word: Port, means: "A numbered door a program listens at. Here they open only to the Mac itself."}
