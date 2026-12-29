@@ -1495,6 +1495,12 @@ B327:
   state: built
   tests:
     - test_learning.py::test_every_domain_file_has_a_page
+B328:
+  state: built
+  tests:
+    - test_analyst.py::test_a_comment_is_checked_and_can_be_removed_and_undone
+    - test_analyst.py::test_a_comment_reaches_the_model_and_its_suggestions_reach_the_page
+    - test_analyst.py::test_the_harness_asks_the_question_the_agent_asks
 B310:
   state: deployed
   tests:

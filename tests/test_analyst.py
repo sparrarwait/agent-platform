@@ -22,7 +22,8 @@ from agent_platform.evals import analyse as evals
 from agent_platform.host import analyst as host
 from agent_platform.identity.registry import load
 from agent_platform.journal import Journal
-from agent_platform.pages import analyse
+from agent_platform.pages import analyse, feedback
+from agent_platform.pages import roadmap as roadmap_module
 from agent_platform.pages.asks import MOST_WAITING, Asks
 from agent_platform.pages.roadmap import Refused, Roadmap
 
@@ -31,6 +32,12 @@ ME = load().agents["analyst"]
 LIMITS = context.load()
 NOW = datetime(2026, 12, 26, 15, 0, tzinfo=UTC)
 SECRET = "Move my pension into tulips"
+
+
+@pytest.fixture(autouse=True)
+def judging(monkeypatch):
+    """The Analyse button is off (B274). Its path is still tested, with it on."""
+    monkeypatch.setattr(roadmap_module, "JUDGING", True)
 ITEMS = [
     {"id": "one", "kind": "new", "name": "One", "what": "The first"},
     {"id": "old", "kind": "new", "name": "Old", "done": "2026-12-24"},
@@ -346,3 +353,76 @@ def test_the_harness_can_test_it_on_the_whole_of_todays_roadmap():
     short, full = evals.load(ROOT / "config/analyse-eval.yaml"), evals.load(ROOT / "config/analyse-eval.yaml", ROOT / "roadmap/items.yaml")
     assert [c.id for c in short] == [c.id for c in full] and len(full[0].items) > 3 * len(short[0].items)
     assert full[0].items[:len(short[0].items)] == short[0].items
+
+
+# --- comments on the learning area (B328) --------------------------------------------------------
+
+LEARNING = {"pages": {"map": "The map"}, "ideas": [
+    {"id": "idea-0", "name": "Containers", "what": "A sealed box a program runs in."},
+    {"id": "idea-1", "name": "Trajectory", "what": "The steps an agent took."}]}
+COMMENT = "I want to see how the steps an agent took are judged"
+
+
+def commented(mac, *answers):
+    mac.roadmap.learning = LEARNING
+    mac.world.replies = list(answers)
+    mac.do("comment", page="map", words=COMMENT)
+    [(_, ask)] = mac.desk.waiting()
+    return ask
+
+
+def answered(mac, ask):
+    out = mac.tmp / "agents/analyst/answer" / jobs.ANSWER
+    jobs.Analyst(mac.world, LIMITS, ROOT / "prompts").run(ask, out)
+    return host.read_answer(out, ask, mac.journal)
+
+
+def test_a_comment_reaches_the_model_and_its_suggestions_reach_the_page(mac, monkeypatch):
+    ask = commented(mac, {"related": ["idea-1", "made-up"], "missed": ["Scoring a path"], "change": "Add a part on judging."})
+    assert ask["page"] == "The map" and ask["items"][0]["id"] == "idea-1"
+    monkeypatch.setattr(mac.world, "record", lambda kind, payload, **_: mac.journal.append(host.ACTOR, kind, payload),
+                        raising=False)
+    answer = answered(mac, ask)
+    assert answer["verdict"] == jobs.COMMENT and answer["said"] == ["idea-1", "Scoring a path"]
+    mac.desk.file(ask, answer, "model")
+    mac.desk.show(True)
+    shown = mac.roadmap.view()["analyse"]["answers"][ask["id"]]
+    assert shown["related"] == ["idea-1"] and shown["missed"] == ["Scoring a path"] and shown["why"] == "Add a part on judging."
+
+
+def test_the_model_being_no_use_says_so_and_the_comment_is_kept(mac):
+    ask = commented(mac, "nothing useful", "still nothing")
+    out = mac.tmp / "agents/analyst/answer" / jobs.ANSWER
+    jobs.Analyst(mac.world, LIMITS, ROOT / "prompts").run(ask, out)
+    assert json.loads(out.read_text())["verdict"] == jobs.NO_VERDICT
+    assert [c["words"] for c in mac.roadmap.view()["feedback"]["comments"].values()] == [COMMENT]
+
+
+def test_a_comment_is_checked_and_can_be_removed_and_undone(mac):
+    mac.roadmap.learning = LEARNING
+    for page, words in (("nowhere", "x"), ("map", "  "), ("map", "x" * (feedback.MOST_WORDS + 1))):
+        with pytest.raises(Refused):
+            mac.do("comment", page=page, words=words)
+    mac.desk.show(False)  # nothing to answer: the comment is still kept
+    mac.do("comment", page="map", words="Keep me")
+    [key] = mac.roadmap.view()["feedback"]["comments"]
+    assert not mac.desk.waiting()
+    mac.do("remove-comment", id=key)
+    mac.do("undo")
+    assert key in mac.roadmap.view()["feedback"]["comments"]
+
+
+def test_the_analyse_button_stays_off(mac, monkeypatch):
+    monkeypatch.setattr(roadmap_module, "JUDGING", False)
+    assert not mac.roadmap.view()["analyse"]["ready"] and mac.roadmap.view()["feedback"]["ready"]
+    mac.do("add", name="An idea", what="", kind="new", before=None, epic="")
+    with pytest.raises(Refused):
+        mac.do("analyse", id=next(i for i in mac.roadmap.view()["order"] if i.startswith("own-")))
+
+
+def test_the_harness_asks_the_question_the_agent_asks():
+    """The cases are only worth running if they hold the very instructions the agent sends."""
+    suite = yaml.safe_load((ROOT / "config/evals/learning-comments.yaml").read_text())
+    assert suite["system"] == (ROOT / "prompts/roadmap/feedback.md").read_text()
+    assert suite["max_tokens"] == feedback.MOST_TOKENS
+    assert all(c["prompt"].startswith("Page: ") and "\n\nThe comment:\n" in c["prompt"] for c in suite["cases"])
