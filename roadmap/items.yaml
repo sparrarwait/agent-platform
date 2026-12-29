@@ -244,7 +244,7 @@ items:
     epic: security
     kind: safe
     name: The watchman checks its locks and restarts itself
-    decisions: [B310, B311]
+    decisions: [B310, B311, B312]
     built: true
     what: The one machine in Oracle checks its own hardening nightly and restarts itself when an update needs it.
     needs: [patching]

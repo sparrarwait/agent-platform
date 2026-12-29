@@ -37,6 +37,11 @@ decisions:
     chose: It restarts itself at 23:30 UTC on a day when an update needs it. No market is open then. It also restarts once when it is built, so you see it come back.
     gave_up: Choosing the moment. A restart that went wrong at night would wait for morning, although the Mac would tell you.
     otherwise: The update is on the disk but the old, flawed code keeps running until someone notices.
+  - id: B312
+    question: How hard should it be locked down?
+    chose: Follow the parts of a published checklist, the CIS benchmark for Ubuntu, that fit a machine with one job. Programs it never uses are removed, including the one that lets people sign in remotely.
+    gave_up: A full score. Some rules would have broken the only way to look inside it, or removed the proxy that is its job.
+    otherwise: A standard image carries things for many uses, and each one is something to attack.
   - id: B9
     question: Who watches the watcher?
     chose: The Mac and the watchman watch each other.

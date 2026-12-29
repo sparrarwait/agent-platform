@@ -25,7 +25,7 @@ LISTEN 0 4096 0.0.0.0:41641 0.0.0.0:* users:(("tailscaled",pid=4,fd=4))
 def healthy(changes: dict[str, tuple[int, str]] | None = None):
     answers = {
         "systemctl is-active ssh.service": (3, "inactive\n"), "systemctl is-active ssh.socket": (3, "inactive\n"),
-        "systemctl is-enabled ssh.service": (1, "disabled\n"), "systemctl is-enabled ssh.socket": (1, "disabled\n"),
+        "dpkg-query -W -f=${Status} openssh-server": (1, "no packages found matching openssh-server\n"),
         "ufw status verbose": (0, UFW), "ss -H -tlnp": (0, SS),
         "apt-config dump": (0, 'APT::Periodic::Unattended-Upgrade "1";\nUnattended-Upgrade::Automatic-Reboot "true";\n'),
     } | (changes or {})
@@ -42,6 +42,7 @@ def test_a_watchman_as_built_passes():
 
 def test_each_kind_of_drift_is_named():
     assert failed({"systemctl is-active ssh.socket": (0, "active\n")}) == ["SSH is off"]
+    assert failed({"dpkg-query -W -f=${Status} openssh-server": (0, "install ok installed")}) == ["SSH is off"]
     open_port = UFW + "22/tcp                     ALLOW IN    Anywhere\n"
     assert failed({"ufw status verbose": (0, open_port)}) == ["Firewall lets in only the tailnet"]
     assert failed({"ufw status verbose": (0, "Status: inactive\n")}) == ["Firewall lets in only the tailnet"]

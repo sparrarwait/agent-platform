@@ -65,18 +65,18 @@ def firewall_shut(status: str) -> bool:
 def checks(ask: Run = run) -> dict[str, bool]:
     """Each check by name. Anything that can't be asked, or answers oddly, has failed."""
 
-    def off(unit: str) -> bool:
-        return (ask(["systemctl", "is-active", unit])[1].strip() != "active"
-                and ask(["systemctl", "is-enabled", unit])[1].strip() in ("disabled", "masked"))
-
     def yes(*cmd: str) -> str:
         code, out = ask(cmd)
         return out if code == 0 else ""
 
+    # The SSH server is removed altogether. dpkg-query exits 1 for a package it has never had.
+    code, package = ask(["dpkg-query", "-W", "-f=${Status}", "openssh-server"])
+    gone = code == 1 or (code == 0 and "install ok installed" not in package)
     apt = yes("apt-config", "dump").splitlines()
     listening = yes("ss", "-H", "-tlnp")
     return {
-        "SSH is off": off("ssh.service") and off("ssh.socket"),
+        "SSH is off": gone and all(ask(["systemctl", "is-active", unit])[1].strip() in ("inactive", "unknown")
+                                   for unit in ("ssh.service", "ssh.socket")),
         "Firewall lets in only the tailnet": firewall_shut(yes("ufw", "status", "verbose")),
         # Tailscale always listens, so an empty answer means that the question failed.
         "Nothing listens outside the tailnet": bool(listening) and not exposed(listening),

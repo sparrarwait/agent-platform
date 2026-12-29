@@ -66,6 +66,22 @@ write_files:
     permissions: "0644"
     content: |
       ${indent(6, sysctl_conf)}
+  - path: /etc/modprobe.d/platform.conf
+    permissions: "0644"
+    content: |
+      ${indent(6, modules_conf)}
+  - path: /etc/security/limits.d/60-platform.conf
+    permissions: "0644"
+    content: |
+      * hard core 0
+  - path: /etc/cron.allow
+    permissions: "0640"
+    content: |
+      root
+  - path: /etc/at.allow
+    permissions: "0640"
+    content: |
+      root
   - path: /usr/local/sbin/bind-to-tailnet.sh
     permissions: "0755"
     content: |
@@ -78,6 +94,13 @@ runcmd:
   - systemctl disable --now ssh.service ssh.socket
   # Oracle's image may run this port mapper, which nothing here uses.
   - systemctl disable --now rpcbind.service rpcbind.socket
+  # CIS (B312): remove what nothing here uses. SSH is already off, and Run Command doesn't need it.
+  # apport collects crash dumps.
+  - DEBIAN_FRONTEND=noninteractive apt-get purge -y openssh-server telnet inetutils-telnet ftp tnftp rsync apport
+  - chmod og-rwx /etc/crontab /etc/cron.hourly /etc/cron.daily /etc/cron.weekly /etc/cron.monthly /etc/cron.d
+  - rm -f /etc/cron.deny /etc/at.deny
+  # The firewall loads its own kernel settings, which would turn this one back off.
+  - sed -i 's|/log_martians=0|/log_martians=1|' /etc/ufw/sysctl.conf
   # Ubuntu's host firewall: deny all inbound except on the tailnet interface.
   - ufw default deny incoming
   - ufw default allow outgoing
@@ -115,6 +138,7 @@ runcmd:
     /usr/local/sbin/bind-to-tailnet.sh /opt/platform/watchman_check.py
     /etc/systemd/system/watchman-check.service /etc/systemd/system/watchman-check.timer
     /etc/apt/apt.conf.d/52platform-restart /etc/sysctl.d/60-platform.conf
+    /etc/modprobe.d/platform.conf /etc/security/limits.d/60-platform.conf /etc/cron.allow /etc/at.allow
     /etc/default/prometheus-node-exporter /etc/default/heartbeat
     > /etc/platform-baseline.sha256
 

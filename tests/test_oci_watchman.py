@@ -88,7 +88,8 @@ def render_cloud_init() -> dict:
         "check_unit": "watchman-check.service",
         "check_timer": "watchman-check.timer",
         "restart_conf": "restart-when-needed.conf",
-        "sysctl_conf": "listen-before-tailnet.conf",
+        "sysctl_conf": "kernel.conf",
+        "modules_conf": "unused-modules.conf",
     }
 
     def indent(match: re.Match) -> str:
