@@ -204,28 +204,33 @@ def containers() -> list[dict[str, Any]]:
 
 
 def domains() -> list[dict[str, Any]]:
-    """Each domain's page, made from its signed-off file (config/domains/). A preview: the gateway only."""
-    files = {p.stem: yaml.safe_load(p.read_text()) for p in sorted((ROOT / "config/domains").glob("*.yaml"))}
-    items = {i["id"]: i for i in yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())["items"]}
+    """Each domain's page, made from its signed-off file (config/domains/), in the roadmap's order."""
+    roadmap = yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())
+    items = {i["id"]: i for i in roadmap["items"]}
     covers = {p["id"]: p.get("covers", {}).get("containers", [])
               for p in yaml.safe_load((LEARN / "map.yaml").read_text())["parts"]}
     found = []
-    for key, d in files.items():
-        page = {"id": key, "name": d["name"], "purpose": d["purpose"], "shown": key == "gateway"}
-        if page["shown"]:
-            page |= {
-                "principles": d["principles"],
-                "parts": d["explains"],
-                "today": d["today"],
-                "containers": [c for part in d["owns"]["parts"] for c in covers.get(part, [])],
-                "owns": d["owns"]["parts"],
-                "roadmap": [{"name": i["name"], "what": i["what"], "state":
-                             "Built" if i.get("built") or "done" in i else "Partly built" if i.get("partly") else
-                             i.get("state", "Not started")} for i in (items[r] for r in d["owns"]["roadmap"])],
-                "depends": [{"name": files[x["domain"]]["name"], "for": x["for"]} for x in d["depends_on"]],
-            }
-        found.append(page)
-    return sorted(found, key=lambda p: not p["shown"])
+    for key in roadmap["domains"]:
+        d = yaml.safe_load((ROOT / f"config/domains/{key}.yaml").read_text())
+        owned = [*d["owns"]["parts"], *d["owns"]["agents"]]
+        found.append({
+            "id": key,
+            "name": d["name"],
+            "purpose": d["purpose"],
+            "everywhere": d["runs_through"],
+            "principles": d["principles"],
+            "parts": d["explains"],
+            "today": d["today"],
+            "history": d["history"],
+            # What the ideas and containers are matched on: the parts and agents this domain owns.
+            "owns": sorted({*owned, *(x["id"] for x in d["explains"])}),
+            "containers": sorted({*d["owns"]["agents"], *(c for p in d["owns"]["parts"] for c in covers.get(p, []))}),
+            "roadmap": [{"name": i["name"], "what": i.get("what", ""), "state":
+                         "Built" if i.get("built") or "done" in i else "Partly built" if i.get("partly") else
+                         i.get("state", "Not started")} for i in (items[r] for r in d["owns"]["roadmap"])],
+            "depends": [{"id": x["domain"], "for": x["for"]} for x in d["depends_on"]],
+        })
+    return found
 
 
 def load(folder: str, values: dict[str, str]) -> dict[str, Any]:

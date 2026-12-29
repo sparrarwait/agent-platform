@@ -1480,6 +1480,10 @@ B326:
   state: built
   tests:
     - test_learning.py::test_every_container_and_background_job_is_on_the_components_view
+B327:
+  state: built
+  tests:
+    - test_learning.py::test_every_domain_file_has_a_page
 B310:
   state: built
   tests:

@@ -246,3 +246,11 @@ def test_the_mac_gets_the_page_built_from_its_own_checkout():
     assert printed == build.page(build.content()) + "\n"
     file = put["ansible.builtin.copy"]
     assert (file["owner"], file["mode"]) == ("root", "0644")
+
+
+def test_every_domain_file_has_a_page() -> None:
+    pages = {d["id"]: d for d in build.content()["domains"]}
+    assert set(pages) == {p.stem for p in (ROOT / "config/domains").glob("*.yaml")}
+    for page in pages.values():
+        assert page["parts"] and page["principles"] and page["today"], page["id"]
+        assert {x["id"] for x in page["depends"]} <= set(pages), page["id"]
