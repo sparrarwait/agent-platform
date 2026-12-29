@@ -11,7 +11,7 @@ principles:
 owns:
   parts: []
   agents: [news, newsletter]
-  roadmap: [learning-concepts, learning-components, learning-views, digest-ratings]
+  roadmap: [learning-concepts, learning-components, learning-domains, learning-views, digest-ratings]
   decisions: [B167, B168, B169, B241, B325, B326]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     tracking:
@@ -19,6 +19,7 @@ owns:
       B181: How this learning area gets on to your Mac
       B182: The topic pages here
       B183: This list
+      B327: The learning pages for each domain
 
 # What is true about the domain, in plain words. A part is something the domain owns, or a piece of it
 # that has no entry of its own on the learning map.
@@ -27,6 +28,7 @@ explains:
     name: The learning area
     does:
       - Gives a map of the platform and a page for each part, always in the same order.
+      - Has a page for each domain, made from that domain's own file.
       - Has topic pages for ideas that cross several parts, a page for each switched-on agent, a list of every idea with its research, and a view of the components.
       - Is one file on your Mac that you open in Safari.
     does_not:
@@ -67,6 +69,7 @@ today:
   B241: You can rate the digest's stories, and the ratings shape later digests.
   B325: One list marks every idea as explained, touched on or not yet explained, with its research.
   B326: A components view shows what runs on the Mac and beyond it. It is the first of several views.
+  B327: Each domain has a learning page made from its own file.
 history: {}
 
 depends_on:
