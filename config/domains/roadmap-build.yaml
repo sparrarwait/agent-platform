@@ -14,7 +14,7 @@ owns:
   agents: [analyst, architecture-scout]
   roadmap: [
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
-      licence, servicenow]
+      licence, servicenow, install-approve]
   decisions: [
       B13, B14, B22, B62, B126, B154, B195, B210, B211, B212, B213, B214, B220, B221, B222, B232, B233,
-      B234, B240, B254, B255, B268, B269, B272, B285]
+      B234, B240, B254, B255, B268, B269, B272, B285, B290]
