@@ -12,7 +12,7 @@ owns:
   parts: []
   agents: [news, newsletter]
   roadmap: [learning-concepts, learning-components, learning-views, digest-ratings]
-  decisions: [B167, B168, B169, B241]
+  decisions: [B167, B168, B169, B241, B325, B326]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     tracking:
       B180: This learning area
