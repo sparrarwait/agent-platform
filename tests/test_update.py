@@ -434,7 +434,7 @@ def test_settings_are_filled_in_and_everything_else_is_kept():
     after, changed, missing = u.merge_settings(
         before, {"oci_vault_id": VAULT, "watchman_tailnet_ip": new, "report_host": HOST})
     assert changed == ["watchman_tailnet_ip", "report_host"]
-    assert missing == ["oci_user_ocid", "oci_tenancy_ocid"]
+    assert missing == ["oci_user_ocid", "oci_tenancy_ocid", "oci_compartment_id"]
     assert after.startswith(f"# mine\noci_vault_id: '{VAULT}'\n")
     assert yaml.safe_load(after) == {"oci_vault_id": VAULT, "watchman_tailnet_ip": new,
                                      "local_model_variant": "4bit", "report_host": HOST}

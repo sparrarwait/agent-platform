@@ -8,6 +8,7 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | Budget `free-tier-tripwire` ($1, actual and forecast alerts) | Any spend means something left Always Free |
 | VCN, private subnet, NAT and service gateways | Outbound only; no inbound rules, no public IPs, no internet gateway |
 | Default security list taken over | Removes OCI's default "SSH from anywhere" rule |
+| Policy `mac-looks-at-settings` | The Mac may look at settings, never contents, so the daily check can compare them with this folder (B296) |
 | Vault (DEFAULT, free) and an HSM master key | Single store of record for secrets (B5) |
 | Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |
 | Bucket `platform-backups` | Private, encrypted; a 30-day retention rule stops past copies being overwritten or deleted. The Mac adds a copy each night (B132, [restoring](../../docs/restore.md)) |

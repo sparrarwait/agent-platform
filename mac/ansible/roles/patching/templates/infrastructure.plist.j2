@@ -31,6 +31,14 @@
     <string>{{ platform_home }}/data/journal/journal.db</string>
     <string>--textfile-dir</string>
     <string>{{ textfile_dir }}</string>
+{% if oci_compartment_id is defined %}
+    <string>--oci</string>
+    <string>{{ homebrew_prefix }}/bin/oci</string>
+    <string>--oci-config</string>
+    <string>{{ oci_dir }}/config</string>
+    <string>--compartment</string>
+    <string>{{ oci_compartment_id }}</string>
+{% endif %}
   </array>
   <!-- Once a day, after the 05:30 flaw check and before the morning digest (07:00). -->
   <key>StartCalendarInterval</key>

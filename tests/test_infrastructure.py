@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -135,8 +136,72 @@ def test_a_weakened_rule_is_reported():
     assert set(infra.check_github(lambda url: ([], {}))) == {"gone"}
 
 
+def oracle(**changes):
+    answers = {
+        "network security-list": [{"display-name": "egress-only", "ingress-security-rules": []}],
+        "network internet-gateway": [],
+        "network subnet": [{"display-name": "private", "prohibit-public-ip-on-vnic": True}],
+        "os bucket": [{"name": "platform-backups"}],
+        "db autonomous-database": [{"display-name": "platform-reporting", "whitelisted-ips": ["a", "b"],
+                                    "is-mtls-connection-required": True, "is-free-tier": True}],
+        "compute instance": [{"display-name": "watchman", "lifecycle-state": "RUNNING"}],
+        "iam policy": [{"name": n, "statements": ["Allow group g to inspect x"]} for n in infra.POLICIES],
+    } | changes.pop("lists", {})
+    public = changes.pop("public", "NoPublicAccess")
+
+    def run(argv, **kw):
+        what = argv[3:]
+        if what[2] == "get":
+            return done(json.dumps({"data": {"public-access-type": public}}))
+        rows = answers[" ".join(what[:2])]
+        return done(json.dumps({"data": rows}) if rows else "")  # the CLI prints nothing for an empty list
+
+    return infra.Oracle("oci", "config", run)
+
+
+def test_oracle_as_the_code_has_it_is_clean():
+    assert infra.check_oracle(oracle(), "c") == {}
+
+
+def test_what_oracle_should_not_have_is_reported():
+    found = infra.check_oracle(oracle(public="ObjectRead", lists={
+        "network security-list": [{"display-name": "open", "ingress-security-rules": [{"protocol": "6"}]}],
+        "network internet-gateway": [{"display-name": "ig"}],
+        "network subnet": [{"display-name": "s", "prohibit-public-ip-on-vnic": False}],
+        "db autonomous-database": [{"display-name": "db", "whitelisted-ips": ["0.0.0.0/0"]}],
+        "compute instance": [{"display-name": "extra", "lifecycle-state": "RUNNING"},
+                             {"display-name": "old", "lifecycle-state": "TERMINATED"}],
+        "iam policy": [{"name": "handmade", "statements": ["Allow any-user to manage all-resources in tenancy"]}],
+    }), "c")
+    assert {"ingress-open", "gateway-ig", "subnet-s", "bucket-platform-backups", "open-db", "mtls-db", "paid-db",
+            "machine-extra", "policy-handmade", "broad", "nopolicy-mac-reads-its-secrets"} <= set(found)
+    assert "machine-old" not in found
+
+
+def test_oracle_that_refuses_or_shows_nothing_is_not_taken_as_clean():
+    for answer in (infra.Oracle("oci", "c", says("", 1)), infra.Oracle("oci", "c", says("")),
+                   infra.Oracle("oci", "c", says("not json")), None):
+        with pytest.raises(CheckError):
+            infra.check_oracle(answer, "c")
+
+
+def test_the_expected_permissions_are_the_ones_in_the_code():
+    text = "".join(p.read_text() for p in (ROOT / "infra/oci").glob("*.tf"))
+    names = re.findall(r'resource "oci_identity_policy" "\w+" \{[^}]*?\n\s*name\s*=\s*"([^"]+)"', text)
+    assert set(names) == infra.POLICIES
+
+
+def test_the_mac_may_only_look_at_oracle():
+    text = (ROOT / "infra/oci/audit.tf").read_text()
+    grants = re.findall(r'^      "(\w+) ([\w-]+)",', text, re.MULTILINE)
+    assert len(grants) == 7
+    # `read` on a database hands out its wallet, and on objects or secrets their contents.
+    assert {what for verb, what in grants if verb == "read"} == {"buckets"}
+    assert {verb for verb, _ in grants} == {"inspect", "read"}
+
+
 def test_a_part_that_fails_keeps_its_last_answer_and_its_old_time():
-    before = infra.summarise({"vm": {"restart": "r"}, "tailnet": ({}, {"1": ""}), "github": {}}, {}, NOW)
+    before = infra.summarise({"vm": {"restart": "r"}, "tailnet": ({}, {"1": ""}), "github": {}, "oracle": {}}, {}, NOW)
     later = infra.summarise({"vm": "no answer", "tailnet": "no answer", "github": {}}, before, NOW + timedelta(days=1))
     assert later["findings"]["vm"] == {"restart": "r"} and later["devices"] == {"1": ""}
     assert later["checked"]["vm"] == before["checked"]["vm"] != later["checked"]["github"]
@@ -147,7 +212,8 @@ def test_a_part_that_fails_keeps_its_last_answer_and_its_old_time():
 
 def test_a_run_is_journalled_and_written_for_prometheus(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(infra, "look", lambda args, seen, now: {
-        "vm": lambda: {}, "tailnet": lambda: ({}, {"1": ""}), "github": lambda: {"off": "switched off"}})
+        "vm": lambda: {}, "tailnet": lambda: ({}, {"1": ""}), "github": lambda: {"off": "switched off"},
+        "oracle": lambda: {}})
     args = ["--colima", "c", "--tailscale", "t", "--journal", str(tmp_path / "j.db"), "--textfile-dir", str(tmp_path)]
     assert infra.main(args) == 0
     with Journal(tmp_path / "j.db") as journal:
