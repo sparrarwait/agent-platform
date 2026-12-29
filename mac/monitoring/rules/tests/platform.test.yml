@@ -48,6 +48,29 @@ tests:
         alertname: WatchmanSilent
         exp_alerts: []
 
+  - name: a watchman maintenance window keeps the silence alert quiet until it ends (B306)
+    interval: 1m
+    input_series:
+      - series: 'platform_heartbeat_last_success_timestamp_seconds{job="mac", host="mac"}'
+        values: '0x40'
+      - series: 'up{job="watchman", instance="watchman:9100"}'
+        values: '0x40'
+      - series: 'platform_maintenance_start_timestamp_seconds{affects="watchman", number="0"}'
+        values: '0x40'
+      - series: 'platform_maintenance_end_timestamp_seconds{affects="watchman", number="0"}'
+        values: '1200x40'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: WatchmanSilent
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: WatchmanSilent
+        exp_alerts:
+          - exp_labels: {tier: urgent, decision: B102}
+            exp_annotations:
+              summary: Watchman silent for 10 minutes
+              description: "The Mac cannot reach the OCI watchman: no heartbeat accepted and no metrics scraped for 10 minutes. While it is down nothing watches the Mac. Check `tailscale status` and the OCI console."
+
   # --- B99/B101: targets, disk, memory ---------------------------------------------------
   - name: an appliance target down for 5 minutes is urgent; Loki is not covered
     interval: 1m

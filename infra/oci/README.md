@@ -9,6 +9,7 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | VCN, private subnet, NAT and service gateways | Outbound only; no inbound rules, no public IPs, no internet gateway |
 | Default security list taken over | Removes OCI's default "SSH from anywhere" rule |
 | Events rule and email topic `platform-alerts` | Oracle emails the owner when users, permissions, keys, buckets or the database change, or the database is about to stop (B305). Confirm the address from the email Oracle sends |
+| Policies `mac-reads-oracles-maintenance` and `mac-reads-oracles-notices` | The Mac may see planned maintenance, announcements and the audit log, to hold work and tell the digest (B306). Reads only |
 | Policy `mac-looks-at-settings` | The Mac may look at settings, never contents, so the daily check can compare them with this folder (B296) |
 | Vault (DEFAULT, free) and an HSM master key | Single store of record for secrets (B5) |
 | Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |
