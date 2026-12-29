@@ -142,3 +142,22 @@ def test_the_agents_own_code_takes_an_answer_from_no_ai_and_from_claude(tmp_path
     (key,) = claude.asked
     (tmp_path / "claude.jsonl").write_text(json.dumps({"key": key, "reply": harness.ALL_NORMAL}) + "\n")
     assert ops_job.run(quiet, harness.Claude(tmp_path / "claude.jsonl")).harness == ()
+
+
+def test_a_good_answer_to_each_comment_case_passes_and_a_wrong_one_fails():
+    """The first cases could not be passed by any answer, because a pattern had to match all of it."""
+    job = next(j for j in harness.jobs(ROOT / "config", ROOT / "prompts") if j.name == "learning-comments")
+
+    class Model:
+        def __init__(self, related: list[str]) -> None:
+            self.text = json.dumps({"related": related, "missed": [], "change": "Add a part."}, indent=2)
+
+        def chat(self, body):
+            return {"choices": [{"message": {"content": self.text}}]}
+
+    for case in job.cases:
+        assert job.run(case, Model([case.expected, "idea-gateway"])).failed == (), case.id
+        others = [i["id"] for i in harness.offered(case)[0] if i["id"] != case.expected]
+        assert job.run(case, Model(others[:4])).failed, case.id
+        assert job.run(case, Model([*others[:4], case.expected])).failed, "the agent keeps only four"
+    assert sum(not job.code(case).failed for case in job.cases) > 0
