@@ -1443,12 +1443,12 @@ B305:
     - test_oci_network.py::test_oracle_emails_changes_to_the_owner
   review: After applying, Chris confirms the subscription email, and creating then deleting an empty group sends an email. Applied on 29 December 2026, when the settings check passed and both emails arrived.
 B306:
-  state: built
+  state: deployed
   tests:
     - test_notices.py::test_a_window_holds_only_the_jobs_that_need_that_part
     - test_notices.py::test_an_unreadable_calendar_holds_trading
     - test_notices.py::test_the_new_permissions_only_read
-  review: After applying the permissions and installing, notices.log says ok for all four sources. Not yet run against the account.
+  review: After applying the permissions and installing, notices.log says ok for all four sources. It did on 29 December 2026.
 B297:
   state: built
   tests:
