@@ -18,6 +18,12 @@ SERVICES = frozenset({"metrics", "logs", "alerts", "journal", "journal-own", "no
 AREAS = ("reporting", "investment", "platform", "personal-data", "shopping")
 LEVELS = {0: "analyse", 1: "advise", 2: "act on approval", 3: "act within caps", 4: "break on purpose"}
 BROKER_HOSTS = {"demo.trading212.com", "live.trading212.com"}
+# Mail servers, reached on their sending port and no other (B346). Only an agent that acts on the
+# owner's approval may list one, so none can send by itself.
+MAIL_PORTS = {"smtp.gmail.com": 465}
+# The agents that have an approval step, so may be level 2: mailgate sends only what was approved on
+# the mail page (B347).
+APPROVAL_STEPS = frozenset({"mailgate"})
 TICKER = re.compile(r"^[A-Za-z0-9_.]{1,40}$")  # Trading 212's own names, such as VUSAl_EQ
 MAX_ORDERS_PER_DAY = 20  # the most the registry may ask for; a daily system needs far fewer
 
@@ -182,14 +188,16 @@ def parse(data: object) -> Registry:
     brokers = [a.name for a in agents.values() if a.broker]
     if len(brokers) > 1:
         raise RegistryError(f"only one agent may have broker access, found {brokers}")
-    # What a level says must be what the access allows (B175). Trading is the only way to act, and
-    # nothing yet can hold an action until Chris approves it, so no real agent can be level 2.
+    # What a level says must be what the access allows (B175). Trading is the only way to act alone, and
+    # level 2 is only for an agent whose every action waits for Chris's yes (B347).
     # Level 4 attacks our own locks, so it is given nothing it could misuse if one gives way (B185).
     for a in agents.values():
         if a.broker != (a.permission_level == 3):
             raise RegistryError(f"{a.name}: broker access and permission_level 3 go together")
-        if a.permission_level == 2:
-            raise RegistryError(f"{a.name}: permission_level 2 needs an approval step, which isn't built")
+        if a.permission_level == 2 and a.name not in APPROVAL_STEPS:
+            raise RegistryError(f"{a.name}: permission_level 2 needs an approval step, which it doesn't have")
+        if a.permission_level != 2 and set(MAIL_PORTS) & set(a.egress):
+            raise RegistryError(f"{a.name}: only an agent that acts on approval may reach a mail server (B346)")
         if a.permission_level == 4 and (a.egress or a.claude_budget_usd_month or a.services != ("journal-own",)):
             raise RegistryError(f"{a.name}: permission_level 4 may only write the journal, as itself (B185)")
 

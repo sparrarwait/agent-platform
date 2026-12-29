@@ -112,7 +112,7 @@ items:
     kind: improve
     name: Harness engineering
     state: Under way
-    decisions: [B272, B273, B274, B275, B276, B277, B278, B279]
+    decisions: [B272, B273, B274, B275, B276, B277, B278, B279, B280]
     partly: true
     what: Which areas need a harness (the checks and steps around a model), kept independent of any one model so that models are easy to swap.
     needs: [harness-ops]
@@ -146,6 +146,12 @@ items:
     decisions: [B290]
     state: Agreed, not built
     what: See what will install on your iPhone or iPad, approve it with Face ID and a password, and the Mac runs it. An unlocked device alone can do nothing.
+  - id: one-sign-in
+    kind: new
+    name: One sign-in for the platform
+    decisions: [B365]
+    state: Agreed, not built
+    what: One address and one sign-in, with Face ID and a password, for the pages the Mac serves, from the Mac, iPhone or iPad. Oracle keeps its own.
   - id: command-approve
     kind: new
     name: Changes you approve with Face ID
@@ -190,6 +196,13 @@ items:
     built: true
     what: Each of the nine domains has a page made from its own file, with its ideas, decisions and roadmap.
     needs: [learning-components]
+  - id: learning-comments
+    kind: new
+    name: Comment on the learning pages
+    decisions: [B328]
+    built: true
+    what: Leave a comment on a learning page and copy it into the project. The Mac's model adds suggestions once it passes its tests.
+    needs: [learning-domains]
   - id: learning-views
     kind: new
     name: The other four views
@@ -227,6 +240,19 @@ items:
     name: Handle Oracle's maintenance without being asked
     built: true
     what: The Mac reads Oracle's notices, keeps a maintenance calendar and holds work that needs what will be down.
+  - id: compliance-page
+    decisions: [B355]
+    kind: new
+    name: See how far each security standard is met
+    built: true
+    what: A page in the reporting app showing what each standard asks, what is met, what is missing and why.
+    needs: [patching]
+  - id: compliance-schedule
+    kind: safe
+    name: Repeat the compliance and health checks on a schedule
+    state: Review after the health check
+    what: Code re-scores the register and repeats the read-only tests at set times, and the local model sums up what changed.
+    needs: [compliance-page]
   - id: security-agent
     kind: safe
     name: Security practice agent
@@ -276,6 +302,11 @@ items:
     name: One daily summary of the platform's emails
     state: Idea
     what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first.
+  - id: azure-ideas
+    kind: new
+    name: Explore what the Azure account could do for the platform
+    state: Idea
+    what: The account is kept and watched (B370). Look at what Azure's free allowances offer, what each would need, and how it would be kept from costing money, before anything runs there.
   - id: licence
     kind: safe
     name: Open the code under the freest licence

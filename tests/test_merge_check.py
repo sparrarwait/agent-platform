@@ -189,7 +189,7 @@ def zap():
 
 
 def test_zap_is_sent_to_every_address_of_every_page(zap):
-    asked = {(r["method"], r["url"]) for r in zap.requests({8300: "roadmap=x", 8302: "digest=x"})}
+    asked = {(r["method"], r["url"]) for r in zap.requests({8300: "roadmap=x", 8302: "digest=x", 8303: "mail=x"})}
     every = {(method, f"http://localhost:{port}{path}") for port, routes in DOORS.values() for method, path in routes}
     assert every - asked == {("POST", f"http://localhost:{port}{path}") for port, path in zap.LEFT_OUT}
     assert all(r["responseCode"] == 200 for r in zap.requests({}))

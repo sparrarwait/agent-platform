@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "cryptography>=46",
     "duckdb>=2",
+    "pypdf>=6",
     "pyyaml>=6.0.5",
 ]
 
@@ -14,6 +15,7 @@ dependencies = [
 dev = [
     "ansible-core>=2.21.7",
     "duckdb>=2",
+    "pypdf>=6",
     "pytest>=8",
     "pyyaml>=6.0.5",
 ]

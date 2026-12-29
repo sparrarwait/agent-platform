@@ -1,9 +1,9 @@
-"""What the reporting app shows beside the journal (decisions B125, B127, B175, B176 and B216).
+"""What the reporting app shows beside the journal (decisions B125, B127, B175, B176, B216 and B355).
 
 Two halves, because they are known in different places:
 
-- `from_checkout`: the agent register, the model registry, the strategy cards and the change log, read
-  from the repository when the playbook runs, so they describe the commit the Mac is running.
+- `from_checkout`: the agent register, the model registry, the strategy cards, the change log and
+  the compliance register, read from the repository when the playbook runs, so they describe the commit the Mac is running.
 - `daily`: how busy each host was and when each scheduled job last worked, one row a day, asked of
   Prometheus on the Mac each night. Summaries only, never raw series.
 
@@ -115,6 +115,16 @@ def models(root: Path, reg: registry.Registry) -> dict[str, list[dict]]:
     }
 
 
+def compliance_page(root: Path) -> dict[str, list[dict]]:
+    """The compliance register as the Compliance page shows it (B355)."""
+    from agent_platform import compliance  # noqa: PLC0415 - it needs PyYAML too
+
+    try:
+        return compliance.page(root)
+    except ValueError as exc:
+        raise FactsError(str(exc)) from None
+
+
 def decision_states(root: Path) -> dict[str, tuple[str, str]]:
     """Each decision's status in the log and its state in enforcement.yaml."""
     import yaml  # noqa: PLC0415 - only the checkout is read with PyYAML
@@ -187,7 +197,7 @@ def from_checkout(root: Path) -> dict:
     reg = registry.load(root / "config" / "agents.yaml")
     return {
         "commit": log[0]["sha"], "commit_at": log[0]["at"], "agents": agents(reg), **models(root, reg),
-        "strategies": strategies(root), "changes": log,
+        "strategies": strategies(root), "changes": log, **compliance_page(root),
     }
 
 

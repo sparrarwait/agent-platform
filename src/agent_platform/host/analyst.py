@@ -31,13 +31,14 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from agent_platform.agents.analyst.jobs import ANALYSIS, ANSWER, ASK, NAME, NO_VERDICT
+from agent_platform.agents.analyst.jobs import ANALYSIS, ANSWER, ASK, COMMENT, NAME, NO_VERDICT
 from agent_platform.appliance import killswitch
 from agent_platform.evals.replay import LocalModel, ModelGone
 from agent_platform.host import runs
 from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Journal
+from agent_platform.pages import feedback
 from agent_platform.pages.analyse import VERDICTS
 from agent_platform.pages.roadmap import keep
 
@@ -60,7 +61,8 @@ def read_ask(path: Path) -> dict[str, Any] | None:
         if path.is_symlink() or path.stat().st_size > MOST_ASK:
             return None
         ask = json.loads(path.read_text())
-        good = (_has(ask, {"run": str, "id": str, "at": str, "idea": str, "items": list}) and RUN.fullmatch(ask["run"])
+        comment = {"kind": str, "page": str} if isinstance(ask, dict) and ask.get("kind") == "comment" else {}
+        good = (_has(ask, {"run": str, "id": str, "at": str, "idea": str, "items": list, **comment}) and RUN.fullmatch(ask["run"])
                 and path.stem == ask["run"] and ID.fullmatch(ask["id"]) and datetime.fromisoformat(ask["at"]).tzinfo
                 and ask["items"] and all(_has(i, ITEM) and ID.fullmatch(i["id"]) for i in ask["items"]))
     except (OSError, ValueError, RecursionError):
@@ -78,8 +80,11 @@ def read_answer(path: Path, ask: dict[str, Any], journal: Journal) -> dict[str, 
     except (OSError, ValueError, RecursionError):
         return None
     if (not _has(answer, {"run": str, "at": str, "verdict": str, "item": str, "why": str, "said": list, "replies": list, "prompts": dict})
-            or answer["run"] != ask["run"] or answer["verdict"] not in (*VERDICTS, NO_VERDICT)
-            or answer["item"] not in ("", *(i["id"] for i in ask["items"])) or len(answer["why"]) > 300):
+            or answer["run"] != ask["run"]
+            or answer["verdict"] not in ((COMMENT,) if ask.get("kind") else VERDICTS) + (NO_VERDICT,)
+            or answer["item"] not in ("", *(i["id"] for i in ask["items"]))
+            or len(answer["why"]) > (feedback.MOST_CHANGE if ask.get("kind") else 300)
+            or (ask.get("kind") and not all(isinstance(s, str) and len(s) <= feedback.MOST_NAME for s in answer["said"]))):
         return None
     sha = hashlib.sha256(raw).hexdigest()
     told = [e.payload for e in journal.events(kind=ANALYSIS) if e.actor == ACTOR]
@@ -123,6 +128,10 @@ class Desk:
                 called = next((i["name"] for i in ask["items"] if i["id"] == answer["item"]), "")
                 latest[ask["id"]] = {"at": answer["at"], "idea": ask["idea"], "verdict": answer["verdict"],
                                      "item": answer["item"], "called": called, "why": answer["why"]}
+                if ask.get("kind"):  # ids of ideas on the list, then names of ideas that are not (B328)
+                    ids = {i["id"] for i in ask["items"]}
+                    latest[ask["id"]]["related"] = [s for s in answer["said"] if s in ids]
+                    latest[ask["id"]]["missed"] = [s for s in answer["said"] if s not in ids]
             except (ValueError, KeyError, TypeError):  # half a line, from a Mac that lost power
                 continue
         text = json.dumps({"ready": ready, "answers": latest}, ensure_ascii=False)
