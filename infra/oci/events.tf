@@ -37,6 +37,7 @@ locals {
     ]
   ])
 
+  # Planned maintenance isn't here: the owner wants it handled without an email.
   watched_events = distinct(concat(local.identity_events, local.credential_events, [
     # A free database warns 48 hours before Oracle stops or deletes it.
     "com.oraclecloud.databaseservice.freeautonomousdatabasestopreminder",
@@ -46,11 +47,8 @@ locals {
     "com.oraclecloud.databaseservice.stopautonomousdatabase.end",
     "com.oraclecloud.databaseservice.deleteautonomousdatabase.end",
     "com.oraclecloud.databaseservice.updateautonomousdatabaseacl.end",
-    # Failed logins, a password or wallet about to expire, an outage.
-    "com.oraclecloud.databaseservice.autonomous.database.critical",
     "com.oraclecloud.objectstorage.createbucket",
     "com.oraclecloud.objectstorage.updatebucket",
-    "com.oraclecloud.computeapi.schedulemaintenance",
   ]))
 }
 
