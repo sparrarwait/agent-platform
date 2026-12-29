@@ -181,6 +181,7 @@ parts:
     what: An encrypted private network, Tailscale, that joins the Mac, your devices and Oracle. Nothing at home or in Oracle listens to the open internet.
     without: Something would have to be opened to the internet, and anyone could knock on it.
     decisions: [B4, B33, B34]
+    covers: {roles: [tailscale]}
 
 # How the parts are joined. `via` lists the corners of the line, in the map's own units.
 links:

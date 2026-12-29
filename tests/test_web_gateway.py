@@ -31,6 +31,8 @@ WRONG = "hn.algolia.com"  # also crazy-dave's: here its certificate is for anoth
 INWARD = "feeds.feedburner.com"  # also crazy-dave's: here its name points at a private address
 # The stand-in site needs an address that looks public. This block is set aside for examples.
 PUBLIC_SUBNET, PRIVATE_SUBNET = "203.0.113.0/24", "10.231.77.0/24"
+MIXED = "export.arxiv.org"  # also crazy-dave's: a dead public address first, then the private one
+NOBODY, PRIVATE_SITE = "203.0.113.200", "10.231.77.10"  # nothing there, and the private site
 
 SERVE = """
 import http.server, json, ssl
@@ -71,7 +73,7 @@ def authority(folder: Path) -> None:
     ski = x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key())
     ca = build("test ca", "test ca", ca_key, ca_key, x509.BasicConstraints(ca=True, path_length=None), ski)
     cert = build("site", "test ca", key, ca_key,
-                 x509.SubjectAlternativeName([x509.DNSName("*.elitetrader.com"), x509.DNSName(INWARD)]),
+                 x509.SubjectAlternativeName([x509.DNSName("*.elitetrader.com"), x509.DNSName(INWARD), x509.DNSName(MIXED)]),
                  x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(ski))
     pem = serialization.Encoding.PEM
     (folder / "ca.pem").write_bytes(ca.public_bytes(pem))
@@ -93,11 +95,12 @@ class WebGateway(Gateway):
         docker("network", "create", "--subnet", PUBLIC_SUBNET, f"{self.id}-site")
         docker("network", "create", "--subnet", PRIVATE_SUBNET, f"{self.id}-inside")
         docker("run", "-d", "--name", f"{self.id}-inward", "--network", f"{self.id}-inside",
-               "--network-alias", INWARD, "-v", f"{site}:/site:ro",
+               "--network-alias", INWARD, "--ip", PRIVATE_SITE, "-v", f"{site}:/site:ro",
                SERVICES["killswitch"]["image"], "python", "-c", SERVE)
         docker("run", "-d", "--name", f"{self.id}-site", "--network", f"{self.id}-site",
                "--network-alias", SITE, "--network-alias", WRONG, "-v", f"{site}:/site:ro",
                SERVICES["killswitch"]["image"], "python", "-c", SERVE)
+        self.envoy_args += ("--add-host", f"{MIXED}:{NOBODY}", "--add-host", f"{MIXED}:{PRIVATE_SITE}")
         super().start()
         docker("network", "connect", f"{self.id}-site", f"{self.id}-envoy")
         docker("network", "connect", f"{self.id}-inside", f"{self.id}-envoy")
@@ -207,7 +210,9 @@ def test_the_gateway_fetches_listed_pages_and_nothing_else(gateway):
 
     # A listed name that points inwards gets no connection, though its certificate would pass.
     status, _, mark = fetch(gateway, host=INWARD)
-    assert (status, mark) == (403, "refused")
+    assert (status, mark) == (503, "refused")  # no address is left to connect to
+    # Nor when the inside address is only the second answer, for when the first doesn't connect.
+    assert fetch(gateway, host=MIXED)[0] == 503
     assert "connection" not in docker("logs", f"{gateway.id}-inward")
     assert "connection" in docker("logs", f"{gateway.id}-site")
 

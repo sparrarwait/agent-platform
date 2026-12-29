@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 
-from agent_platform.agents import tunnel
+from agent_platform.agents import trail, tunnel
 from agent_platform.agents.appliance import Identity, web_request
 
 USER_AGENT = "agent-platform/1.0"  # says nothing about whose it is
@@ -38,7 +38,11 @@ class Site:
         parts = urllib.parse.urlsplit(url)
         if parts.scheme != "https" or parts.netloc not in self.hosts:
             raise SiteError(f"{parts.netloc or url[:60]} is not a site this agent may read")
-        self._sleep(PAUSE)
+        self._sleep(PAUSE)  # not part of how long the site took
+        with trail.step(f"read {parts.netloc}"):
+            return self._fetch(parts)
+
+    def _fetch(self, parts: urllib.parse.SplitResult) -> str:
         path = urllib.parse.urlunsplit(("", "", parts.path or "/", parts.query, ""))
         try:
             if self.fetched:  # the gateway says who is asking

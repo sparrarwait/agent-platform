@@ -139,6 +139,16 @@ sudo brew services start tailscale
 sudo tailscale up --advertise-tags=tag:mac
 ```
 
+The first run of the playbook moves this service from Homebrew's job to
+`dev.agent-platform.tailscaled`, which runs a root-owned copy of the program (B30). Don't use
+`brew services` for Tailscale after that. To go back by hand, at the Mac:
+
+```sh
+sudo launchctl bootout system/dev.agent-platform.tailscaled
+sudo rm /Library/LaunchDaemons/dev.agent-platform.tailscaled.plist
+sudo brew services start tailscale
+```
+
 `tailscale status` should list this Mac as a tagged device, plus your own devices.
 
 ## 9. OCI, part 1: everything except the watchman

@@ -655,6 +655,21 @@ def test_the_gateway_waits_for_its_trading_212_key_only_when_it_needs_one():
     assert folders["{{ appliance_dir }}/secrets/broker"] == "0700"
 
 
+def test_tailscales_service_runs_a_copy_only_root_can_change():
+    """It runs as root (B30), so never straight from Homebrew, and the old job is only removed once it works."""
+    role = ROOT / "mac" / "ansible" / "roles" / "tailscale"
+    plist = (role / "templates" / "tailscaled.plist.j2").read_text()
+    assert "<string>{{ deploy_root }}/bin/tailscaled</string>" in plist
+    assert "UserName" not in plist and "{{ homebrew_prefix }}" not in plist
+    tasks = yaml.safe_load((role / "tasks" / "main.yml").read_text())
+    [switch] = [t for t in tasks if "block" in t]
+    names = [t["name"] for t in switch["block"]]
+    assert names.index("Wait for the Mac to be back on the tailnet") < names.index(
+        "Remove Homebrew's job, so a restart can't start a second one")
+    assert "Start Homebrew's job again" in [t["name"] for t in switch["rescue"]]
+    assert "ansible.builtin.fail" in switch["rescue"][-1]
+
+
 def _vm_updates() -> str:
     return (ROLES / "colima" / "files" / "vm-updates.sh").read_text()
 
@@ -688,3 +703,11 @@ def test_a_failed_update_does_not_stop_the_install():
     updates = next(t for t in blocks if t["name"] == "Bring the machine up to date")
     assert [module_of(t) for t in updates["rescue"]] == ["ansible.builtin.debug"]
     assert any("unattended-upgrade" in str(t) for t in updates["block"])
+
+
+def test_the_install_waits_for_the_machines_own_update_run():
+    """Turning the timers on can start one, and apt-get fails rather than wait for the list's lock."""
+    steps = dict(tasks())
+    for name in ("Fetch its list of updates", "Install the security updates that are waiting (can take some minutes)"):
+        step = steps[f"colima: {name}"]
+        assert step["until"].endswith(".rc == 0") and step["retries"] * step["delay"] >= 600, name

@@ -183,6 +183,13 @@ items:
     built: true
     what: What each piece is and what it runs on, including a section on containers.
     needs: [learning-concepts]
+  - id: learning-domains
+    kind: new
+    name: A learning page for each domain
+    decisions: [B327]
+    built: true
+    what: Each of the nine domains has a page made from its own file, with its ideas, decisions and roadmap.
+    needs: [learning-components]
   - id: learning-views
     kind: new
     name: The other four views

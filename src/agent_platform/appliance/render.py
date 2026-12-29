@@ -592,7 +592,10 @@ def _public_tls(host: str) -> dict[str, Any]:
 
 
 # The names fetched pages are looked up under, kept apart from the tunnels' cache.
-WEB_DNS = {"name": "web_dns", "dns_lookup_family": "V4_ONLY", "max_hosts": 256}
+# Inside addresses are dropped from every answer, not only the first one, so a failed connection
+# can never fall back to one.
+WEB_DNS = {"name": "web_dns", "dns_lookup_family": "V4_ONLY", "max_hosts": 256,
+           "resolved_address_filter": {"ranges": [{"address_prefix": a, "prefix_len": n} for a, n in INSIDE_RANGES]}}
 
 
 def web_cluster() -> dict[str, Any]:

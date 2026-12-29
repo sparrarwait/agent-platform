@@ -17,6 +17,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from agent_platform import context
+from agent_platform.agents import trail
 from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block, ModelRefused, Models
 from agent_platform.agents.ops import evidence
@@ -158,7 +159,8 @@ class Ops:
         midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
         events, _ = self.appliance.events(f"ops.{job}", midnight, 1)
         if not events:
-            run()
+            with trail.recorded(self.appliance, "ops", job, patient=False):
+                run()
         self.done = {key, *(d for d in self.done if d.endswith(f"{local:%Y-%m-%d}"))}
 
     # --- triage ---------------------------------------------------------------------------------------
@@ -181,6 +183,11 @@ class Ops:
                 "reason": "looked at in the last hour" if lately else f"{TRIAGES_PER_DAY} already today"})
             return
 
+        with trail.recorded(self.appliance, "ops", "triage", patient=False):
+            self._triage(alert, earlier, now)
+
+    def _triage(self, alert: dict[str, Any], earlier: list[dict[str, Any]], now: datetime) -> None:
+        name, key = alert["labels"]["alertname"], occurrence(alert)
         looked = evidence.Looked(self.appliance)
         verdict, model, problems = self._judge(alert, earlier, now, looked)
         engage = bool(verdict and verdict.engage_kill_switch)
