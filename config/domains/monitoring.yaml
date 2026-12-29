@@ -90,6 +90,7 @@ today:
   B264: Code trims what the model reads for two alerts, and asks it again when it runs out of room.
   B265: Advice to delete the journal is replaced with a warning before you see it.
   B306: The Mac is to read Oracle's notices every hour and keep a maintenance calendar. Not built yet.
+  B340: Each agent run keeps its steps, how long each took and what went wrong.
 history: {}
 
 depends_on:
