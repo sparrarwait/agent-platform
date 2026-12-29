@@ -39,6 +39,7 @@ owns:
       B260: Why one of the attacks on our pages is tried twice
       B295: What the daily check of the infrastructure looks at, and where it reports
       B296: What the Mac may look at in Oracle, to compare it with the code
+      B297: That the containers' Linux machine installs its own security updates each day
       B305: Which changes in Oracle send an email
     unbuilt:
       B262: The system acts on its own, and changes need your authorisation
@@ -140,6 +141,7 @@ today:
   B262: The platform is to run approved scripts by itself, with you approving risky changes. The running of them is not built yet.
   B295: A daily check also looks at what the software stands on, from the network to GitHub's settings.
   B296: That check also compares Oracle with what its code says it should be.
+  B297: The containers' Linux machine installs its own security updates each day, and never restarts itself.
   B305: Oracle emails you itself about changes to users, permissions, keys and the database.
   B310: The watchman checks its own hardening every night and after each restart.
   B311: The watchman restarts itself at night when an update needs it.

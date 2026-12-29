@@ -653,3 +653,38 @@ def test_the_gateway_waits_for_its_trading_212_key_only_when_it_needs_one():
     assert "key.json'] if broker_gateway_live | bool else []" in tasks["Check what the appliance needs"]["loop"]
     folders = {d["path"]: d["mode"] for d in tasks["Create the appliance's runtime directories"]["loop"]}
     assert folders["{{ appliance_dir }}/secrets/broker"] == "0700"
+
+
+def _vm_updates() -> str:
+    return (ROLES / "colima" / "files" / "vm-updates.sh").read_text()
+
+
+def test_the_linux_machine_updates_itself_and_never_restarts_itself():
+    script = _vm_updates()
+    assert 'APT::Periodic::Unattended-Upgrade "1";' in script
+    assert 'Unattended-Upgrade::Automatic-Reboot "false";' in script
+    assert "Allowed-Origins" not in script  # Ubuntu's own choice: release and security, nothing wider
+    # Only an install restarts it, and only when an update asks for that.
+    restart = next(t for n, t in tasks() if n == "colima: Restart it")
+    assert restart["when"] == "vm_restart.rc == 0"
+
+
+def test_its_updates_keep_clear_of_the_macs_daily_jobs():
+    """No daily job starts within the hour around the machine's updates (B297)."""
+    times = [int(h) * 60 + int(m) for h, m in re.findall(r"OnCalendar=\S+ (\d\d):(\d\d)", _vm_updates())]
+    assert len(times) == 2
+    for path in ROLES.glob("*/templates/*.plist.j2"):
+        for hour, minute in re.findall(
+            r"<key>Hour</key>\s*<integer>(\d+)</integer>\s*<key>Minute</key>\s*<integer>(\d+)</integer>",
+            path.read_text(),
+        ):
+            at = int(hour) * 60 + int(minute)
+            assert not times[0] - 30 <= at <= times[1] + 30, f"{path.name} runs at {hour}:{minute}"
+
+
+def test_a_failed_update_does_not_stop_the_install():
+    """Stopping would leave the kill switch on over something the daily check reports anyway."""
+    blocks = yaml.safe_load((ROLES / "colima" / "tasks" / "main.yml").read_text())
+    updates = next(t for t in blocks if t["name"] == "Bring the machine up to date")
+    assert [module_of(t) for t in updates["rescue"]] == ["ansible.builtin.debug"]
+    assert any("unattended-upgrade" in str(t) for t in updates["block"])
