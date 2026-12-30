@@ -12,6 +12,7 @@ Run everything from your own account, in `~/agent-platform`, without `sudo`.
 | --- | --- |
 | `scripts/sandpit.sh up` | Starts it and tests its walls. The first time downloads a few GB |
 | `scripts/sandpit.sh attack` | Runs the nightly attack against it |
+| `scripts/sandpit.sh check` | Runs the gateway test, then the attack. It turns its own kill switch on and off |
 | `scripts/sandpit.sh stop` | Stops it and gives the memory back |
 | `scripts/sandpit.sh reset` | Throws away your changes and its journal |
 
@@ -43,6 +44,13 @@ that is switched off.
     scripts/sandpit.sh attack
 
 The part that decides is gone, so the gateway says no to everything. `up` starts it again.
+
+## What the installer does with it
+
+Each install first builds a second sandpit of its own (`~/sandpit-rehearsal`) from exactly the
+version you approved, runs the gateway test and the attack there, and throws it away (B420). If
+either fails, the live side isn't touched. Yours is stopped to make room; `up` brings it back as you
+left it. You can run the same two checks on yours with `scripts/sandpit.sh check`.
 
 ## What it can't show you
 

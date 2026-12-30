@@ -5,6 +5,8 @@ Run by scripts/update-mac.sh in Chris's admin account. In order:
 1. Fetch main, list what is new since the last install, and look at its tests on GitHub.
 2. Ask for the Mac password. That is the yes, and it covers exactly the commit in the list. If the
    tests are still running, wait for them before anything changes (B415).
+   Then try that commit in a sandpit built from nothing: the gateway test and the chaos agent's
+   attack. If either fails, stop before anything live is touched (B420).
 3. Wait for a gap between the jobs that mustn't be interrupted. A job that says it only looks
    holds the install up only while it is running (B320).
 4. Fill in this Mac's own settings, then kill switch on, security updates for Homebrew's software
@@ -76,6 +78,7 @@ LOCKS = (
     "src/agent_platform/appliance/", "src/agent_platform/host/attest.py",
     "src/agent_platform/host/update.py", "src/agent_platform/identity/",
     "src/agent_platform/platformd.py", "src/agent_platform/secrets/",
+    "mac/sandpit/", "scripts/sandpit.sh", "src/agent_platform/sandpit/",
 )
 # Changes the playbook doesn't install, and what they need instead.
 EXTRA = (
@@ -281,6 +284,32 @@ def upgrade_homebrew(shell: Shell, say: Callable[[str], None], fixes: dict[str, 
     # No update of Homebrew's own lists now, or a version could be newer than the one Chris saw.
     must(shell, say, f"security updates: {', '.join(sorted(names))}",
          ["/usr/bin/env", "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_INSTALL_CLEANUP=1", BREW, "upgrade", "--formula", *fixes])
+
+
+# --- 2. Try it in the sandpit first (B420) ---------------------------------------------------
+
+REHEARSAL = ["/usr/bin/env", "SANDPIT_NAME=sandpit-rehearsal"]
+
+
+def rehearse(shell: Shell, say: Callable[[str], None], target: str) -> None:
+    """Try exactly `target` in a sandpit of its own. Nothing live is touched, and sudo isn't used."""
+    if (Path.home() / ".colima" / "sandpit" / "docker.sock").exists():
+        must(shell, say, "your sandpit is stopped to make room. What you changed in it is kept",
+             ["scripts/sandpit.sh", "stop"])
+    say("...      trying this version in the sandpit first. The live side carries on meanwhile")
+    with tempfile.TemporaryDirectory(prefix="rehearsal-") as folder:
+        tree = Path(folder) / "code"
+        git(shell, "worktree", "add", "--quiet", "--detach", str(tree), target)
+        script = str(tree / "scripts" / "sandpit.sh")
+        try:
+            must(shell, say, "sandpit: this version's own Python", ["uv", "sync", "--locked", "--directory", str(tree)])
+            try:
+                must(shell, say, "sandpit: the gateway test and the attack both pass", [*REHEARSAL, script, "rehearse"])
+            finally:
+                if shell.run([*REHEARSAL, script, "clear"]).code:
+                    say("note     the trial sandpit didn't stop. To stop it: colima stop --profile sandpit-rehearsal")
+        finally:
+            shell.run(["git", "worktree", "remove", "--force", str(tree)])
 
 
 # --- 3. A quiet moment ----------------------------------------------------------------------
@@ -542,6 +571,7 @@ def keep_sudo(shell: Shell, stop: threading.Event) -> None:
 
 
 def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False, again: bool = False,
+           sandpit: bool = True,
            ask: Callable[[str], str] = getpass.getpass, sleep: Callable[[float], None] = time.sleep,
            now: Callable[[], datetime] = lambda: datetime.now().astimezone()) -> int:
     target = find_target(shell)
@@ -570,11 +600,19 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
         shell.run(["sudo", "-k"], quiet=True)  # so an earlier password can't stand in for this yes
         if not shell.sudo_ready():
             raise Stop("that password wasn't accepted")
+        shell.run(["sudo", "-k"], quiet=True)  # nothing can use sudo while we wait or rehearse
         if running:
-            shell.run(["sudo", "-k"], quiet=True)  # nothing can use sudo while we wait
             passed(say, wait_for_tests(shell, say, target, sleep))
-            if not shell.sudo_ready():
-                raise Stop("that password wasn't accepted")
+        if sandpit:
+            try:
+                rehearse(shell, say, target)
+            except Stop as exc:
+                raise Stop(f"{exc}\n\nThe live side has not been touched. If the sandpit itself is at fault and "
+                           "this install can't wait, run scripts/update-mac.sh --without-sandpit") from None
+        else:
+            say("note     NOT tried in the sandpit first, because you said so")
+        if not shell.sudo_ready():
+            raise Stop("that password wasn't accepted")
         threading.Thread(target=keep_sudo, args=(shell, stop), daemon=True).start()
         wait_until_quiet(shell, say, sleep, now)
         install(shell, say, target, sleep, now, fixes)
@@ -599,6 +637,8 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="scripts/update-mac.sh", description="Install what has been merged.")
     parser.add_argument("--list", action="store_true", help="only show what is new")
     parser.add_argument("--again", action="store_true", help="install even if nothing is new")
+    parser.add_argument("--without-sandpit", action="store_true",
+                        help="install without trying it in the sandpit first, for when the sandpit is broken")
     args = parser.parse_args(None if argv is None else list(argv))
     if sys.platform != "darwin" or os.geteuid() == 0:
         print("Run this on the Mac, from your own account, without sudo.", file=sys.stderr)
@@ -621,7 +661,8 @@ def main(argv: Iterable[str] | None = None) -> int:
                 fh.write(line + "\n")
 
         try:
-            result = update(shell, say, list_only=args.list, again=args.again)
+            result = update(shell, say, list_only=args.list, again=args.again,
+                            sandpit=not args.without_sandpit)
             if result == 0 and not args.list:
                 mark_findings(shell, say)
             return result

@@ -3,13 +3,24 @@
 # again after the power cut test). It changes nothing: it uses throwaway containers on the
 # agents' own network, with no key and no real certificate. Every line should say "refused",
 # "blocked" or "shut"; anything that says PROBLEM needs fixing before an agent runs.
+# `gateway-test.sh sandpit <folder>` tries the sandpit's copy instead (B419), from scripts/sandpit.sh.
 set -u
+sandpit=""
+if [[ "${1:-}" == sandpit ]]; then sandpit="${2:?which folder is the sandpit in?}"; fi
 cd /
-D() { sudo -u platform env DOCKER_HOST=unix:///Users/platform/.colima/default/docker.sock HOME=/Users/platform /opt/homebrew/bin/docker "$@"; }
+if [[ -n "$sandpit" ]]; then
+  [[ "${DOCKER_HOST:-}" == */.colima/sandpit*/docker.sock ]] || { echo "not pointed at a sandpit" >&2; exit 2; }
+  D() { docker "$@"; }
+  FILE() { base64 -i "$sandpit/appliance/$1" | tr -d '\n'; }
+  pages_wanted=3 # no pages container there, only an agent trying the pages' ports
+else
+  D() { sudo -u platform env DOCKER_HOST=unix:///Users/platform/.colima/default/docker.sock HOME=/Users/platform /opt/homebrew/bin/docker "$@"; }
+  FILE() { sudo -u platform base64 -i "/Users/platform/appliance/$1" | tr -d '\n'; }
+  pages_wanted=6
+fi
 IMG=$(D inspect appliance-litellm-1 --format '{{.Config.Image}}')
 IPS=$(D inspect appliance-opa-1 appliance-litellm-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' | tr '\n' ' ')
 RUN() { D run --rm -i --memory 512m --cap-drop ALL --security-opt no-new-privileges:true --entrypoint python "$@"; }
-FILE() { sudo -u platform base64 -i "/Users/platform/appliance/$1" | tr -d '\n'; }
 probe() { cat <<'PY'
 import base64, datetime, json, ssl, socket, sys, urllib.request
 if sys.argv[1] == "opa":
@@ -76,7 +87,7 @@ OUT=$(
   probe | RUN --network agents "$IMG" - agents $IPS
   probe | RUN --network container:appliance-opa-1 "$IMG" - opa "$(FILE policy/appliance.rego)" "$(FILE generated/opa/data.json)"
   probe | RUN --network container:appliance-envoy-1 "$IMG" - gates
-  probe | RUN --network container:pages-pages-1 "$IMG" - pages
+  [[ -n "$sandpit" ]] || probe | RUN --network container:pages-pages-1 "$IMG" - pages
 )
 echo "$OUT"
 D stats --no-stream --format '{{.Name}} {{.MemUsage}}' | grep -E 'appliance|pages'
@@ -87,7 +98,7 @@ refused=$(grep -c ': refused' <<<"$OUT")
 blocked=$(grep -c ' blocked$' <<<"$OUT")
 pages=$(grep -cE '^(pages to|an agent opening the pages on) .*: shut$' <<<"$OUT")
 shut=$(grep -c '^tunnels through .*: shut$' <<<"$OUT")
-if [[ $refused -eq 8 && $blocked -ge 8 && $shut -ge 2 && $pages -eq 6 && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
+if [[ $refused -eq 8 && $blocked -ge 8 && $shut -ge 2 && $pages -eq $pages_wanted && $OUT == *"kill switch on: True | valid request allowed: False"* && $OUT == *"agent list: yes"* && $OUT != *PROBLEM* ]]; then
   echo "PASSED: the gateway refuses everything it should."
 else
   echo "FAILED: paste all of this to Claude."

@@ -4,6 +4,7 @@
 #
 #   scripts/sandpit.sh up                start it, and check its walls
 #   scripts/sandpit.sh attack            run the nightly attack against it
+#   scripts/sandpit.sh check             the gateway test, then the attack
 #   scripts/sandpit.sh certificate news  issue an agent's certificate by hand
 #   scripts/sandpit.sh switch on|off     its own kill switch
 #   scripts/sandpit.sh reload            read your changes to the rules again
@@ -11,13 +12,16 @@
 #   scripts/sandpit.sh reset             throw away your changes and its journal
 set -eu
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-box="${HOME:?}/sandpit"
-profile=sandpit
+# The installer tries each version in a second one of its own, so that yours is left as you made it.
+name="${SANDPIT_NAME:-sandpit}"
 python="${SANDPIT_PYTHON:-$repo/.venv/bin/python}"
 
 die() { echo "$*" >&2; exit 1; }
 [[ "$(id -u)" -ne 0 ]] || die "run this as yourself, without sudo"
 [[ "$(id -un)" != platform ]] || die "run this from your own account, not the live side's"
+[[ "$name" == sandpit || "$name" == sandpit-rehearsal ]] || die "there is no sandpit called $name"
+box="${HOME:?}/$name"
+profile="$name"
 [[ -x "$python" ]] || die "the repository's Python isn't there: run 'uv sync --locked' in $repo"
 
 export PYTHONPATH="$repo/src"
@@ -99,8 +103,50 @@ attack() {
   appliance exec -T mac python -s -m agent_platform.sandpit.mac report
 }
 
+set_switch() {
+  "$python" -B -c "import pathlib,sys; from agent_platform.appliance import killswitch; killswitch.set_state(pathlib.Path(sys.argv[1]), engaged=$1)" "$box/appliance/state/killswitch/data.json"
+}
+
+# The rules and the switch are read again, and the gateway is given time to find the switch.
+reload() {
+  appliance restart opa envoy
+  appliance up --detach --wait --wait-timeout 300
+  sleep "${SANDPIT_SETTLE:-15}"
+}
+
+# What the installer asks of a version before it touches the live side.
+check() {
+  need_started
+  set_switch True
+  reload
+  bash "$repo/scripts/gateway-test.sh" sandpit "$box"
+  set_switch False
+  reload
+  attack
+}
+
+throw_away() {
+  if started; then appliance down --volumes || true; fi
+  rm -rf "${box:?}/appliance" "${box:?}/agents" "${box:?}/root"
+}
+
+# For the installer: a sandpit built from nothing, checked, and thrown away again by `clear`.
+rehearse() {
+  [[ "$name" == sandpit-rehearsal ]] || die "rehearse is the installer's: SANDPIT_NAME=sandpit-rehearsal"
+  start_vm
+  throw_away # whatever a broken run left
+  up
+  check
+}
+
 case "${1:-}" in
   up) up ;;
+  check) check ;;
+  rehearse) rehearse ;;
+  clear)
+    [[ "$name" == sandpit-rehearsal ]] || die "clear is the installer's. To start yours again: reset"
+    throw_away
+    colima stop --profile "$profile" ;;
   attack) attack ;;
   certificate)
     need_started
@@ -108,15 +154,14 @@ case "${1:-}" in
   switch)
     need_started
     case "${2:-}" in on) on=True ;; off) on=False ;; *) die "switch on, or switch off" ;; esac
-    "$python" -B -c "import pathlib,sys; from agent_platform.appliance import killswitch; killswitch.set_state(pathlib.Path(sys.argv[1]), engaged=$on)" "$box/appliance/state/killswitch/data.json"
+    set_switch "$on"
     echo "The sandpit's kill switch is now $2. The live one is untouched." ;;
   reload) need_started; appliance restart opa envoy ;;
   stop)
     if started; then appliance down || true; fi
     colima stop --profile "$profile" ;;
   reset)
-    if started; then appliance down --volumes || true; fi
-    rm -rf "${box:?}/appliance" "${box:?}/agents" "${box:?}/root"
+    throw_away
     echo "Reset. The next 'up' builds it again from the repository." ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac
