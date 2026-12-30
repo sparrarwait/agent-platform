@@ -1,7 +1,6 @@
 id: crazy-dave
 name: Crazy Dave
 title: Crazy Dave, the strategy hunter
-what: Reads what traders, bloggers and researchers have posted, and lists unusual ideas that could be turned into a test. It only makes a list.
 about: [websites, local-model, journal]
 short:
   - heading: Think of it as

@@ -5,6 +5,7 @@ A name in braces is a live value, looked up in the setting it comes from, so tha
 
 from __future__ import annotations
 
+import inspect
 import re
 from collections import Counter
 from collections.abc import Mapping
@@ -12,6 +13,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from agent_platform.appliance import render
 
 PART = re.compile(r"(?:does|not|fails|code)-(.+)")
 FEW = 5  # decisions in a group, which have no part of their own to sit with
@@ -21,7 +24,9 @@ UNBUILT = "Not built yet."
 def live_values(root: Path) -> dict[str, str]:
     models = yaml.safe_load((root / "config/models.yaml").read_text())["models"]
     [local] = [m["name"] for m in models if m["runs"] == "mac" and m["status"] == "in use"]
-    return {"{local_model}": local}
+    minutes = yaml.safe_load((root / "config/agents.yaml").read_text())["certificate_lifetime_minutes"]
+    cap = inspect.signature(render.litellm_config).parameters["monthly_cap_usd"].default
+    return {"{local_model}": local, "{minutes}": str(minutes), "{cap}": f"{cap:g}"}
 
 
 def read(root: Path, name: str) -> dict[str, Any]:
@@ -29,6 +34,13 @@ def read(root: Path, name: str) -> dict[str, Any]:
     for gap, value in live_values(root).items():
         text = text.replace(gap, value)
     return yaml.safe_load(text)
+
+
+def described(root: Path) -> dict[str, dict[str, str]]:
+    """What each part and agent is for, in the words its domain's file gives it: the one place they are written."""
+    files = sorted((root / "config/domains").glob("*.yaml"))
+    entries = [e for f in files for e in read(root, f.stem)["explains"]]
+    return {e["id"]: {k: e[k] for k in ("what", "without") if k in e} for e in entries}
 
 
 def lines(held: Mapping[str, Any]) -> dict[str, str]:

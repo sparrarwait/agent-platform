@@ -35,6 +35,8 @@ owns:
 explains:
   - id: trading212
     name: The link to Trading 212
+    what: The broker. Only one agent may reach it, and today only the practice account, to check that it matches our own record.
+    without: The investment side would stay on paper.
     does:
       - Lets one agent reach your practice account, and only that one.
     does_not:
@@ -52,6 +54,7 @@ explains:
     code: [config/sweep-questions.yaml, config/agents.yaml]
   - id: execution
     name: execution, which checks the books
+    what: The only agent that may contact Trading 212. Today it looks at the practice account each morning, compares it with our own record, and leaves.
     does:
       - Runs once a day and checks that the practice account matches the platform's own record.
       - Halts if they differ.
@@ -61,6 +64,7 @@ explains:
     code: [src/agent_platform/investment/daily.py, src/agent_platform/investment/reconcile.py, src/agent_platform/investment/run.py]
   - id: crazy-dave
     name: crazy-dave, which hunts for unusual strategies
+    what: Reads what traders, bloggers and researchers have posted, and lists unusual ideas that could be turned into a test. It only makes a list.
     does:
       - On Saturdays, reads four places and has the Mac's model pick out trading ideas.
       - Lists the ideas in Grafana for you.

@@ -1,7 +1,6 @@
 id: analyst
 name: analyst
 title: analyst, the one that reads your comments on the learning area
-what: Reads a comment you leave on a learning page and suggests which ideas bear on it, what may be missing and how the page might change (B328). It was built to judge your roadmap ideas behind the Analyse button. That button has been off since 28 December 2026 (B274), because the small model judged ideas no better than plain code.
 about: [local-model, gateway, journal]
 short:
   - heading: Think of it as

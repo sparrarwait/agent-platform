@@ -4,8 +4,14 @@ One file per domain, to become the one place each fact about that domain is writ
 
 Each file holds the domain's purpose and principles, and says which parts, agents, roadmap items and
 decisions call it home. A thing has one home, and a test fails until anything new has one: add it to
-the right list under `owns:`. For now these are references: what a part does, and why
-a decision was made, stay where they are until the pages are made from these files.
+the right list under `owns:`.
+
+What a part or an agent is for is written here and nowhere else: `what` and, for a part, `without`, on its
+entry under `explains:`. The learning area's map, its agent pages and the README's table are made from
+those lines. Why a decision was made stays in `DECISIONS.md`.
+
+A domain's own `principles:` each rest on a decision that sits under one of the platform's thirteen in
+`config/principles.yaml`, and a test holds them to that.
 
 The roadmap is grouped from these files: an item sits under the domain that lists it in `owns: roadmap:`
 (B287). `roadmap/items.yaml` gives only the order the domains start in.
@@ -18,8 +24,8 @@ A decision that no learning page explains goes under `owns: left_out:` in place 
 its plain name, under one of the reasons in `learn/plumbing.yaml`. The learning area's "Left out" list is
 made from these lines.
 
-A file may also explain its domain: `explains:` (what each part does, doesn't, what happens when it fails and
-where its code is), `today:` and `history:` (each decision in one line) and `depends_on:`. A test holds a file
+A file may also explain its domain: `explains:` (what each part is for, what it does, doesn't, what happens
+when it fails and where its code is), `today:` and `history:` (each decision in one line) and `depends_on:`. A test holds a file
 that has `explains:` to covering all of it. All nine do. `other_code:` lists code that no part names.
 
 ## Keeping it true (B375)

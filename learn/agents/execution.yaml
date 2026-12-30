@@ -1,7 +1,6 @@
 id: execution
 name: execution
 title: execution, the one that goes to the broker
-what: The only agent that may contact Trading 212. Today it looks at the practice account each morning, compares it with our own record, and leaves.
 about: [trading212, watchman, gateway, journal, jobs]
 short:
   - heading: Think of it as

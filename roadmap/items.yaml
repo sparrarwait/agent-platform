@@ -73,7 +73,7 @@ items:
     name: Write each fact once, in its domain's file
     state: Under way
     partly: true
-    what: A file for each of the nine domains. Pages and lists will be made from them.
+    what: A file for each of the nine domains. The map, the agent pages and the README are made from them. The agent register's own descriptions are still to follow.
   - id: principles-gate
     decisions: [B416, B417, B418]
     kind: improve

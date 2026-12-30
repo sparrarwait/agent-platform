@@ -1,7 +1,6 @@
 id: news
 name: news
 title: news, the weekly reader
-what: Reads a few chosen sites every week and tells you what deserves your one to two hours, with a line on each choice.
 about: [websites, local-model, claude, journal]
 short:
   - heading: Think of it as

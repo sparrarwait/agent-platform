@@ -175,6 +175,14 @@ def test_the_readme_says_the_same_as_the_learning_area():
     assert all(p["what"] in readme for p in PARTS if p["id"] != "you")
 
 
+def test_what_a_part_or_an_agent_is_for_is_written_only_in_its_domains_file():
+    """The map and the agent pages give where a thing sits and how it works. What it is for comes from config/domains/."""
+    raw = yaml.safe_load((ROOT / "learn/map.yaml").read_text())["parts"]
+    assert not any({"what", "without"} & set(p) for p in raw)
+    assert not any("what" in yaml.safe_load(f.read_text()) for f in (ROOT / "learn/agents").glob("*.yaml"))
+    assert all(p["what"] and p["without"] for p in PARTS) and all(a["what"] for a in DATA["agents"].values())
+
+
 def test_only_live_decisions_are_explained():
     used = {d for p in PARTS for d in p["decisions"]} | explained()
     assert used <= set(DATA["states"]), f"superseded or missing: {sorted(used - set(DATA['states']))}"

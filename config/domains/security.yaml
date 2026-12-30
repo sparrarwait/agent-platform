@@ -57,6 +57,8 @@ owns:
 explains:
   - id: identity
     name: Proving which agent is which
+    what: Gives each agent a pass (a certificate) that lasts {minutes} minutes. The key behind every pass is sealed inside the Mac's own chip and can't be copied out.
+    without: The gateway couldn't tell one agent from another, so it couldn't give them different rights.
     does:
       - Gives each switched-on agent a certificate that lasts an hour, with its own name.
       - Rests on one key sealed inside the Mac's chip, which signs off the day's signing key.
@@ -66,6 +68,8 @@ explains:
     code: [src/agent_platform/identity, mac/identity, config/agents.yaml]
   - id: mac-locks
     name: The Mac's own locks
+    what: The Mac's own protection, which includes an encrypted disk, no remote login, and a separate account that runs the platform with no administrator rights.
+    without: Anyone who got into the Mac could walk around every other control.
     does:
       - Keeps the disk encrypted and remote login off.
       - Runs the platform from a hidden account with no administrator rights.
@@ -77,6 +81,8 @@ explains:
     code: [mac/ansible/roles/hardening, mac/ansible/roles/platform_user, mac/ansible/roles/attestation, src/agent_platform/host/attest.py]
   - id: vault
     name: Where the keys and passwords are kept
+    what: The one master copy of the keys and passwords the platform uses. The Mac fetches working copies, and agents don't see them. The one exception is the practice trading key.
+    without: Secrets would end up scattered through files, with no single place to replace them.
     does:
       - Holds the one master copy in Oracle's vault. The Mac fetches working copies.
     does_not:
@@ -85,6 +91,7 @@ explains:
     code: [infra/oci/secrets.tf, infra/oci/vault.tf, src/agent_platform/secrets, mac/ansible/roles/secrets]
   - id: chaos
     name: chaos, which tries the locks every night
+    what: Spends less than a minute each night trying to do what no agent should be able to do, and records whether it was stopped.
     does:
       - At 05:00, tries what no agent should be able to do and records whether each lock held.
       - Sends an urgent message if anything gets through.
@@ -95,6 +102,7 @@ explains:
     code: [src/agent_platform/agents/chaos, src/agent_platform/host/chaos.py]
   - id: mailgate
     name: the mail gate, the only part that can send email
+    what: Sends an email you have approved on the Mac's mail page, and Oracle's test notice without that, from the account listed for its type, to an address listed for it. It reads no mail and uses no model.
     does:
       - Sends an email you have approved on the Mac, and Oracle's test notice without that, only from the account and to the addresses its type lists.
       - Fills in Oracle's test notice with your details, which stay on the Mac.

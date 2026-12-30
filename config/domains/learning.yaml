@@ -40,6 +40,7 @@ explains:
     code: [learn, src/agent_platform/learning]
   - id: news
     name: news, which writes your weekly digest
+    what: Reads a few chosen sites every week and tells you what deserves your one to two hours, with a line on each choice.
     does:
       - On Sundays, lists one to two hours of reading, what is worth knowing, world events and two share prices.
       - Has the Mac's model write it. Claude is asked once a week which items to choose.

@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 import datetime as dt
 
+import yaml
+
 from agent_platform import principles as p
 
 HELD, LOG, RECORD, LINES = p.principles(), p.risks(), p.record(), p.summaries()
@@ -66,6 +68,15 @@ def test_a_risk_names_what_it_bends_and_is_looked_at_again():
     assert not found(log=changed(LOG, state="closed", closed=f"{TODAY}: no longer true", review=late))
     assert "open or closed" in found(log=changed(LOG, state="parked"))
     assert "numbered R1" in found(log=LOG[1:]), "a closed risk stays in the file"
+
+
+def test_a_domains_own_principles_rest_on_the_thirteen():
+    """So that there is one list of principles, and a domain's are that list applied to it."""
+    homed = {d for x in HELD["principles"] for d in x["decisions"]}
+    files = sorted((p.ROOT / "config/domains").glob("*.yaml"))
+    loose = [(f.stem, x["decision"]) for f in files for x in yaml.safe_load(f.read_text())["principles"]
+             if x["decision"] not in homed]
+    assert not loose, f"put each under a principle in config/principles.yaml, or drop it from its domain: {loose}"
 
 
 def test_what_bends_a_principle_shows_under_it():

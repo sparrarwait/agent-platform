@@ -1,7 +1,6 @@
 id: ops
 name: ops
 title: ops, the caretaker
-what: Watches the platform's measurements and logs, tells you what probably happened when an alarm goes off, and can stop the other agents.
 about: [monitoring, gateway, journal, claude, telegram]
 short:
   - heading: Think of it as

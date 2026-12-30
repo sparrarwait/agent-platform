@@ -16,3 +16,4 @@ Add new lines at the end.
 
 | Date | Change | Domain | Pull request |
 |---|---|---|---|
+| 2026-12-30 | What each part and agent is for is written once, in its domain's file. The learning map, the agent pages and the README's table read it from there, and each domain's own principles are tied to the thirteen | Roadmap and build | 305 |

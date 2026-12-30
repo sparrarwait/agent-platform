@@ -1,7 +1,6 @@
 id: mailgate
 name: mailgate
 title: mail gate, the only part that can send an email
-what: Sends an email you have approved on the Mac's mail page, and Oracle's test notice without that, from the account listed for its type, to an address listed for it. It reads no mail and uses no model.
 about: [gateway, identity, journal]
 short:
   - heading: Think of it as

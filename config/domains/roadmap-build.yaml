@@ -54,6 +54,8 @@ owns:
 explains:
   - id: you
     name: You
+    what: You approve what changes, read what the platform produces, and hold the only way to turn the agents back on.
+    without: Nothing that spends money or changes the live systems goes ahead without a person.
     does:
       - Approve what changes on the live systems, by typing the Mac's password or saying yes.
       - Hold the only way to turn the kill switch off.
@@ -64,6 +66,8 @@ explains:
     code: [mac/pages, mac/ansible/roles/pages, src/agent_platform/pages]
   - id: repo
     name: GitHub and the installer
+    what: Everything on this map is built from files on GitHub. A change is proposed, tested and merged there, then installed on the Mac by a playbook, which is a script that sets the machine up the same way every time.
+    without: No one could say for certain how the platform was set up, or rebuild it.
     does:
       - Holds how the platform is set up. A change is proposed, checked and merged there.
       - Refuses a change to a domain's code until someone confirms that the domain's file is still true.
@@ -74,6 +78,7 @@ explains:
     code: [scripts/update-mac.sh, mac/ansible/site.yml, .github/workflows]
   - id: analyst
     name: analyst, which reads your comments on the learning pages
+    what: Reads a comment you leave on a learning page and suggests which ideas bear on it, what may be missing and how the page might change (B328). It was built to judge your roadmap ideas behind the Analyse button. That button has been off since 28 December 2026 (B274), because the small model judged ideas no better than plain code.
     does:
       - Suggests what a comment on a learning page may be missing and how the page might change.
       - Leaves the Analyse button off, because the Mac's model judged roadmap ideas poorly.
@@ -83,6 +88,7 @@ explains:
     code: [src/agent_platform/agents/analyst, src/agent_platform/pages/analyse.py, src/agent_platform/pages/feedback.py]
   - id: architecture-scout
     name: architecture-scout, which watches the field
+    what: Works out once a month who matters in this field and what they have published, and suggests at most three changes to the platform.
     does:
       - Once a month, looks at who matters and what they published, and suggests at most three changes.
     does_not:
