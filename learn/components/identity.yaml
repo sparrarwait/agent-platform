@@ -48,7 +48,15 @@ what_if:
     a: A way to cancel them early, and a check of that list on every request. Short lives do away with that whole system, because waiting an hour has the same effect.
   - q: Why does it matter that the root key is in the chip and not in a file?
     a: A file can be copied without anyone knowing, and then used from anywhere. A thief would need this particular Mac, unlocked, to use a key in the chip.
+  - q: An attacker gets inside a running agent's box. Does binding the pass to the agent's key stop them acting as that agent?
+    a: No. The key is there with them, in memory. Binding to a key stops a copied pass being used elsewhere, not a program that has been taken over. What limits that is the agent's short list of rights, the closed network and the kill switch.
 deeper:
+  - heading: What binds an identity, and how tightly
+    text: A pass that anyone may present is only as safe as where it is kept. A bound identity ties the pass to something the holder must prove it has, so a copied pass is useless. There are three strengths. Tied to a key held in memory, so a thief needs the key as well as the pass. Tied to a key sealed in a chip, so the key can't be copied off the machine at all. Tied also to a measurement of the program, so a changed program is refused its pass.
+  - heading: Where this platform stands
+    text: The root key is the second kind, sealed in the Mac's chip. An agent's own key is the first kind. It is made inside the agent's box, held only in memory and gone when the box stops, but it is ordinary software, so an attacker inside that box could use it or copy it. Nothing checks a measurement of the agent's program before giving it a pass. The short life of the pass and the closed network are what limit the harm.
+  - heading: Tokens can be bound too
+    text: The same idea is used for the tokens that web services hand out. An ordinary token works for whoever holds it, like cash. A bound one names the certificate that must be presented with it, like a cheque made out to one person.
   - heading: A chain of trust
     text: The gateway doesn't know each agent. It trusts the day's working key, which is trusted because the root key vouched for it. The padlock in a web browser works the same way, with a company's root key at the top in place of your Mac's chip.
   - heading: Where this standard comes from
@@ -66,7 +74,13 @@ reading:
     url: https://www.ncsc.gov.uk/collection/zero-trust/introduction
     minutes: 6
     why: The wider idea, which is that being inside the network shouldn't earn any trust.
+  - title: "RFC 8705: certificate-bound access tokens"
+    by: Internet Engineering Task Force
+    url: https://www.rfc-editor.org/rfc/rfc8705
+    minutes: 10
+    why: Optional and technical. Read only the introduction and section 3, which show how a token is tied to a certificate.
 words:
+  - {word: Bound identity, means: "An identity that only works with proof of something else, such as a private key or a particular chip."}
   - {word: Private key, means: "A secret number that proves you are you. It is never shared."}
   - {word: Public key, means: "The matching half that anyone may have. It checks a signature but can't make one."}
   - {word: Signature, means: "Proof that the holder of a private key approved exactly this content."}

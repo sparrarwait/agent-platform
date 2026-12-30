@@ -49,7 +49,7 @@ what_if:
   - q: The model writes a very convincing case for giving an agent access to another website. What happens?
     a: Nothing. A model can't change the register. It takes a reviewed change, a safety card and an install that you approve.
   - q: You want an agent that books restaurants. What is the first question to ask?
-    a: What is the worst it could do if it did exactly what an attacker wanted? If the answer involves money or acting in your name, reduce its rights first. Level 2, acting once you approve, isn't available until an approval step has been built.
+    a: What is the worst it could do if it did exactly what an attacker wanted? If the answer involves money or acting in your name, reduce its rights first. Level 2, acting once you approve, needs a signed-in yes on the exact thing to be done. Today only the mail gate works that way.
   - q: Why not have one clever agent that does everything?
     a: It would need every right at once, so one mistake could reach everything. Several small agents each fail in a small way, and you can switch one off without losing the rest.
   - q: An agent has been off for a month. What does it remember when you turn it back on?

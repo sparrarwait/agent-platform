@@ -28,6 +28,7 @@ layers:
     items:
       - {name: Colima, runs_on: macOS, text: "Has {memory_boxes} GB of memory, {cpus} processor cores and a {disk} GB disk of its own."}
       - {name: What it can see, runs_on: shared folders, text: "Only these folders of the platform's: {mounts}. The keys that open Oracle are deliberately not among them."}
+      - {name: The sandpit, runs_on: "a second virtual machine", text: "A sealed copy of the gateway and agents, with no way out. The installer tries each version there first, and you can start it to try things in."}
 
 jobs_intro: Not everything is in a container. These programs run directly on the Mac, started by macOS's own scheduler, called launchd. Times are the Mac's clock.
 jobs:

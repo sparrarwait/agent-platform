@@ -33,6 +33,7 @@ groups:
       - {name: "Private network (VPN)", means: "An encrypted network that only your devices are on.", pages: [network]}
       - {name: "Ports and this-Mac-only addresses", means: "The numbered doors programs listen at.", pages: [network, components]}
       - {name: "Proxy", means: "Something that makes a request on another's behalf.", pages: [gateway]}
+      - {name: "In-line enforcement (inline appliance)", means: "A control that traffic has to pass through, so it can refuse before anything happens.", pages: [gateway]}
       - {name: "Allow-list of websites", means: "Only named places can be reached.", pages: [websites, gateway]}
       - {name: "Certificates and mutual TLS", means: "Both sides proving who they are over a sealed connection.", pages: [identity, gateway]}
       - {name: "Fixed address for the broker", means: "One address the broker can be told to trust.", pages: [watchman, trading212]}
@@ -46,6 +47,7 @@ groups:
       - {name: "Policy as code", means: "Rules written so a program applies them the same way every time.", pages: [gateway]}
       - {name: "Kill switch", means: "One button that stops the agents.", pages: [gateway, services]}
       - {name: "Identity for programs", means: "A short-lived pass with the program's name on it.", pages: [identity]}
+      - {name: "Bound identity", means: "A pass that only works with proof of a key or a chip, so a copy is useless.", pages: [identity]}
       - {name: "Security chip and root of trust", means: "A key that can be used but never copied.", pages: [identity]}
       - {name: "Keeping secrets", means: "One master copy of each key, and as few working copies as possible.", pages: [vault]}
       - {name: "Tamper-evident record", means: "A journal where changing the past shows.", pages: [journal]}

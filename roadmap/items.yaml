@@ -221,6 +221,12 @@ items:
     built: true
     what: Leave a comment on a learning page and copy it into the project. The Mac's model adds suggestions; it passed its tests on 30 December 2026.
     needs: [learning-domains]
+  - id: learning-explainers
+    kind: new
+    name: Your explainers, marked
+    state: Agreed, not built
+    what: You write an explanation from memory. The Mac's model marks it one idea at a time, code adds up the score and points you to what to read, and you can ask Claude to check it.
+    needs: [one-app]
   - id: learning-views
     kind: new
     name: The other four views

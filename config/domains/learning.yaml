@@ -11,7 +11,7 @@ principles:
 owns:
   parts: []
   agents: [news, newsletter]
-  roadmap: [learning-concepts, learning-components, learning-domains, learning-comments, learning-views, digest-ratings]
+  roadmap: [learning-concepts, learning-components, learning-domains, learning-comments, learning-explainers, learning-views, digest-ratings]
   decisions: [B167, B168, B169, B241, B325, B326, B328]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     tracking:
@@ -30,11 +30,12 @@ explains:
       - Gives a map of the platform and a page for each part, always in the same order.
       - Has a page for each domain, made from that domain's own file.
       - Has topic pages for ideas that cross several parts, a page for each switched-on agent, a list of every idea with its research, and a view of the components.
-      - Is one file on your Mac that you open in Safari.
+      - Is one file on your Mac that you open in Safari, and the Mac's web service shows the same page.
       - Has a link on each page that takes your comment to the roadmap app.
     does_not:
       - Show live data or go online. Health is in Grafana.
       - Answer your questions yet. That is planned.
+      - Mark anything you write yet. That is on the roadmap.
       - Show business, classic, technical or AI architecture views yet. They are planned.
     if_it_fails: A change that adds a part, a container or a decision without explaining or listing it can't be merged.
     code: [learn, src/agent_platform/learning]
