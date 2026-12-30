@@ -8,15 +8,15 @@
 # Every command is recorded in OCI Audit. Needs: oci CLI, jq.
 set -euo pipefail
 
-if [ $# -ne 1 ]; then echo "usage: $0 '<command>'" >&2; exit 2; fi
+if [[ $# -ne 1 ]]; then echo "usage: $0 '<command>'" >&2; exit 2; fi
 tenancy="${TF_VAR_tenancy_ocid:-${OCI_TENANCY:-}}"
-if [ -z "$tenancy" ]; then echo "set TF_VAR_tenancy_ocid" >&2; exit 2; fi
+if [[ -z "$tenancy" ]]; then echo "set TF_VAR_tenancy_ocid" >&2; exit 2; fi
 
 comp=$(oci iam compartment list --compartment-id "$tenancy" --all \
   --query "data[?name=='agent-platform' && \"lifecycle-state\"=='ACTIVE'].id | [0]" --raw-output)
 instance=$(oci compute instance list --compartment-id "$comp" --display-name watchman \
   --lifecycle-state RUNNING --query 'data[0].id' --raw-output)
-if [ -z "$instance" ] || [ "$instance" = "null" ]; then echo "watchman is not running" >&2; exit 1; fi
+if [[ -z "$instance" ]] || [[ "$instance" = "null" ]]; then echo "watchman is not running" >&2; exit 1; fi
 
 content=$(jq -n --arg text "$1" \
   '{source: {sourceType: "TEXT", text: $text}, output: {outputType: "TEXT"}}')
@@ -33,7 +33,7 @@ for _ in $(seq 1 60); do
     SUCCEEDED|FAILED|TIMED_OUT|CANCELED)
       echo "$result" | jq -r '.data.content.text // ""'
       echo "--- $state (exit $(echo "$result" | jq -r '.data.content."exit-code" // "?"'))" >&2
-      [ "$state" = "SUCCEEDED" ]; exit $?
+      [[ "$state" = "SUCCEEDED" ]]; exit $?
       ;;
   esac
   sleep 5

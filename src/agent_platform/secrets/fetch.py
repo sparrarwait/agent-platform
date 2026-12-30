@@ -324,7 +324,7 @@ def run(settings: Settings, reg: registry_mod.Registry, runner: Runner = run_com
 
 def fingerprint(public_pem: str) -> str:
     """OCI's API key fingerprint: MD5 of the DER public key, as colon-separated hex."""
-    m = re.fullmatch(r"\s*-----BEGIN PUBLIC KEY-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END PUBLIC KEY-----\s*", public_pem)
+    m = re.fullmatch(r"\s*+-----BEGIN PUBLIC KEY-----([A-Za-z0-9+/=\s]++)-----END PUBLIC KEY-----\s*+", public_pem)
     if not m:
         raise SecretError("expected a PEM public key")
     der = base64.b64decode("".join(m.group(1).split()), validate=True)

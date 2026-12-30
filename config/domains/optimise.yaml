@@ -19,6 +19,7 @@ owns:
       B85: How much memory the analysis tool may use
     unbuilt:
       B123: A plan of which agent runs when, so that they don't collide
+      B400: A report of free Oracle capacity and work that could use it
       B406: Counting towards put-off decisions, and telling you when to look again
 
 # What is true about the domain, in plain words. It has no parts of its own, because it runs through everything.
@@ -45,6 +46,7 @@ today:
   B123: A report is to show where a new job would fit in the day. Not built yet.
   B134: Each free database is to average at least 80% busy with useful work.
   B230: Being under a target shows free time and is not an alarm.
+  B400: A report is to show free Oracle capacity, the Arm machine first, and suggest useful work. Not built yet.
   B406: Code is to count towards put-off decisions and tell you when to look again. Not built yet.
 history: {}
 

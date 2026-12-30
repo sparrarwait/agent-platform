@@ -47,19 +47,19 @@ errors_in() {
 pass_if_ready() {  # Oracle's answer: every statement worked and the last row says ready
   local errors last
   errors=$(errors_in "$1")
-  if [ -n "$errors" ]; then printf 'FAIL  %s\n' "$errors" >&2; exit 1; fi
+  if [[ -n "$errors" ]]; then printf 'FAIL  %s\n' "$errors" >&2; exit 1; fi
   last=$(jq -c '[.items[] | .resultSet.items // empty] | last | .[0]' <<<"$1")
-  if [ "$(jq -r '.status? // empty' <<<"$last")" = "ready" ]; then echo "PASS  $command: $last"
+  if [[ "$(jq -r '.status? // empty' <<<"$last")" = "ready" ]]; then echo "PASS  $command: $last"
   else echo "FAIL  $command: ${last:-no answer}" >&2; exit 1; fi
 }
 
-if [ "$command" = check ]; then
+if [[ "$command" = check ]]; then
   vault=$(tofu -chdir="$root/infra/oci" output -raw vault_id)
   # A secret made a moment ago can't be read yet, so try for up to a minute.
   for try in 1 2 3 4 5 6 7; do
     secret=$(oci secrets secret-bundle get-secret-bundle-by-name --secret-name reporting-db-reader --vault-id "$vault" \
       --stage CURRENT --query 'data."secret-bundle-content".content' --raw-output 2>/dev/null) && break
-    if [ "$try" = 7 ]; then
+    if [[ "$try" = 7 ]]; then
       echo "FAIL  check: can't read reporting-db-reader from Vault. Is the Oracle sign-in still valid?" >&2
       exit 1
     fi
@@ -74,7 +74,7 @@ else
 fi
 [[ "$host" =~ ^[A-Za-z0-9.-]+\.oraclecloudapps\.com$ ]] || { echo "unexpected database address" >&2; exit 1; }
 
-if [ "$command" = check ]; then
+if [[ "$command" = check ]]; then
   answer=$(ask REPORTING_READER reader 'SELECT * FROM reporting.load_status')
   pass_if_ready "$answer"
   answer=$(ask REPORTING_READER reader "SELECT 'ready' AS status, u.* FROM reporting.database_use u")
@@ -98,13 +98,13 @@ fi
 printf 'ADMIN password (oci-reporting-admin in Bitwarden): ' >&2
 IFS= read -rs password || true
 printf '\n' >&2
-[ -n "$password" ] || { echo "No password entered. Nothing was sent." >&2; exit 1; }
+[[ -n "$password" ]] || { echo "No password entered. Nothing was sent." >&2; exit 1; }
 
-if [ "$command" = app ]; then
+if [[ "$command" = app ]]; then
   printf 'Password for the report (save it in Bitwarden as oci-reporting-app; Return keeps the present one): ' >&2
   IFS= read -rs app_password || true
   printf '\n' >&2
-  if [ -n "$app_password" ] && [[ ! "$app_password" =~ ^[[:print:]]{12,100}$ ]]; then
+  if [[ -n "$app_password" ]] && [[ ! "$app_password" =~ ^[[:print:]]{12,100}$ ]]; then
     echo "The report's password needs 12 to 100 ordinary characters. Nothing was sent." >&2; exit 1
   fi
   # The app is APEX 26.1 source, so an older APEX must be left alone.
@@ -124,12 +124,12 @@ case "$command" in
     sql=${sql//__PRICES_URI__/$feed/prices/}
     sql=${sql//__FACTS_URI__/$feed/facts/}
     # Together, so ADMIN's password is typed once.
-    if [ "$command" = prices ]; then
+    if [[ "$command" = prices ]]; then
       sweeps=$(<"$root/infra/oci/reporting/sweeps.sql")
       sweep_views=$(<"$root/infra/oci/reporting/sweep-views.sql")
       sweeps=${sweeps//__SWEEP_VIEWS__/"$sweep_views"}
       sql+=$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'${sweeps//__QUESTIONS_URI__/$feed/questions/}
-    elif [ "$command" = app ]; then
+    elif [[ "$command" = app ]]; then
       workspace=$(<"$root/infra/oci/reporting/workspace.sql")
       quote="'"
       app_password=${app_password//$quote/$quote$quote}
@@ -148,7 +148,7 @@ answer=$(ask ADMIN admin "$sql")
 unset password sql app_password workspace
 pass_if_ready "$answer"
 
-if [ "$command" = reader ]; then
+if [[ "$command" = reader ]]; then
   saved=$(printf '%s\n%s\n' "$host" "$reader_password" | "$root/scripts/new-secret.sh" reporting-db-reader 2>&1) || {
     printf '%s\nFAIL  the login exists but its password is not in Vault. Run this again.\n' "$saved" >&2
     exit 1

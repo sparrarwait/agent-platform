@@ -31,15 +31,15 @@ creds="$HOME/.aws/credentials"
 backend_cfg="$HOME/.config/agent-platform/oci-backend.hcl"
 region="uk-london-1"
 credential_only=false
-[ "${1:-}" = "--credential-only" ] && credential_only=true
+[[ "${1:-}" = "--credential-only" ]] && credential_only=true
 
 umask 077
 
-if [ "$(id -un)" = "platform" ]; then
+if [[ "$(id -un)" = "platform" ]]; then
   echo "run this from your admin account, not the platform account (B96)" >&2
   exit 1
 fi
-if ! $credential_only && [ ! -f "$oci_dir/terraform.tfstate" ]; then
+if ! $credential_only && [[ ! -f "$oci_dir/terraform.tfstate" ]]; then
   echo "no local state in $oci_dir; has it already moved?" >&2
   exit 1
 fi
@@ -53,10 +53,10 @@ whoami_ocid() {
   # API key profiles name the user; session profiles carry it in the token's subject.
   local user token_file
   user=$(config_value user)
-  if [ -n "$user" ]; then echo "$user"; return; fi
+  if [[ -n "$user" ]]; then echo "$user"; return; fi
   token_file=$(config_value security_token_file)
   token_file="${token_file/#\~/$HOME}"
-  [ -n "$token_file" ] && [ -f "$token_file" ] || return 1
+  [[ -n "$token_file" ]] && [[ -f "$token_file" ]] || return 1
   python3 -I -c 'import base64, json, sys
 part = open(sys.argv[1]).read().strip().split(".")[1]
 print(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))["sub"])' "$token_file"
@@ -95,12 +95,12 @@ key_status() {
 }
 status=$(key_status)
 for _ in $(seq 1 40); do
-  [ "$status" = "200" ] && break
+  [[ "$status" = "200" ]] && break
   echo "Waiting for Oracle to accept the new key (HTTP $status)..."
   sleep 15
   status=$(key_status)
 done
-if [ "$status" != "200" ]; then
+if [[ "$status" != "200" ]]; then
   echo "Oracle still refuses the key after 10 minutes. Nothing was moved; run this again later." >&2
   exit 1
 fi
@@ -127,13 +127,13 @@ rm -f "$oci_dir/backend_override.tf"
 oci os object head --namespace "$namespace" --bucket-name platform-tfstate \
   --name oci/terraform.tfstate >/dev/null
 count=$("$tofu" -chdir="$oci_dir" state list | wc -l | tr -d ' ')
-if [ "$count" -lt 10 ]; then
+if [[ "$count" -lt 10 ]]; then
   echo "remote state lists only $count resources; leaving local copies in place" >&2
   exit 1
 fi
 remove=(shred -u); command -v shred >/dev/null || remove=(rm -f)   # macOS has no shred; FileVault covers the disk
 for f in "$oci_dir/terraform.tfstate" "$oci_dir"/terraform.tfstate.*backup; do
-  [ -e "$f" ] && "${remove[@]}" "$f"
+  [[ -e "$f" ]] && "${remove[@]}" "$f"
 done
 echo "State is in the bucket ($count resources). From now on run:"
 echo "  $tofu -chdir=infra/oci init -backend-config=$backend_cfg"
