@@ -275,6 +275,19 @@
     "AaKqAbCbdRLvphnYZKe3": "python:S8786 src/agent_platform/host/patching.py:277",
     "AaKqAbCbdRLvphnYZKe4": "python:S8786 src/agent_platform/host/patching.py:333"
    }
+  },
+  {
+   "verdict": "accept",
+   "reason": "The standard private and reserved address blocks that the gateway refuses to connect to. They are the rule itself, not the address of any server.",
+   "findings": {
+    "AaLHPOUcUoNt9AoDGcJy": "python:S1313 src/agent_platform/appliance/render.py:53",
+    "AaLHPOUcUoNt9AoDGcJz": "python:S1313 src/agent_platform/appliance/render.py:53",
+    "AaLHPOUcUoNt9AoDGcJ0": "python:S1313 src/agent_platform/appliance/render.py:53",
+    "AaLHPOUcUoNt9AoDGcJ1": "python:S1313 src/agent_platform/appliance/render.py:54",
+    "AaLHPOUcUoNt9AoDGcJ2": "python:S1313 src/agent_platform/appliance/render.py:54",
+    "AaLHPOUcUoNt9AoDGcJ3": "python:S1313 src/agent_platform/appliance/render.py:54",
+    "AaLHPOUcUoNt9AoDGcJ4": "python:S1313 src/agent_platform/appliance/render.py:54"
+   }
   }
  ]
 }

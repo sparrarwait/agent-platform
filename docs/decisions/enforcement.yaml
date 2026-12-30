@@ -1210,7 +1210,7 @@ B350:
     - test_web_gateway.py::test_the_gateway_fetches_listed_pages_and_nothing_else
     - test_web_gateway.py::test_one_agent_can_ask_for_only_so_many_pages
     - test_appliance.py::test_a_fetched_page_can_only_go_to_the_site_it_names
-  review: Marked deployed once `crazy-dave` has had a weekly run through the gateway on the Mac and the gateway test passes.
+  review: Installed on 30 December 2026, when the gateway test passed and scripts/web-check.sh read all ten of the sources `crazy-dave` asks for. Marked deployed once it has had a weekly run through the gateway on the Mac.
 B245:
   state: deployed
   tests:
