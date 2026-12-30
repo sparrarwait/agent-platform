@@ -78,19 +78,10 @@ def test_a_file_that_explains_its_domain_explains_all_of_it():
 
 
 def test_what_a_file_calls_unbuilt_or_switched_off_agrees_with_the_records():
-    record = read("docs/decisions/enforcement.yaml")
-    live = {a["name"]: a["live"] for a in read("config/agents.yaml")["agents"]}
-    wrong = []
     for f in FILES:
         one = domain_files.read(ROOT, f.stem)
         assert not re.search(r"\{\w+\}", str(list(one["explains"]))), f"{f.name}: a value nobody fills in"
-        wrong += [f"{f.name}: {b} says it isn't built, and the record says {record[b]['state']}"
-                  for b, says in one["today"].items()
-                  if says.endswith("Not built yet.") and record[b]["state"] != "planned"]
-        for entry in one["explains"]:
-            if entry["id"] in live and ("switched off" in " ".join(entry["does"])) == live[entry["id"]]:
-                wrong.append(f"{f.name}: {entry['id']} is {'on' if live[entry['id']] else 'off'} in config/agents.yaml")
-    assert not wrong, "\n".join(wrong)
+        assert not domain_files.corrections(ROOT, one), f"{f.name} disagrees with enforcement.yaml or agents.yaml"
 
 
 def test_the_local_models_name_comes_from_the_registry():
