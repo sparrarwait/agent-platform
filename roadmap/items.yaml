@@ -317,6 +317,12 @@ items:
     name: Explore what the Azure account could do for the platform
     state: Idea
     what: The account is kept and watched (B370). Its free services stop after 30 days unless it is upgraded, which would let the card be charged. Before upgrading or running anything there, find a real use for it and say how it would be kept from costing money.
+  - id: scout-suggestions
+    decisions: [B385]
+    kind: improve
+    name: Every scout's suggestions in one place
+    state: Agreed, built with the one app
+    what: Each domain shows what its scouts suggest, and a press adds one to the roadmap as an idea to explore.
   - id: licence
     kind: safe
     name: Open the code under the freest licence

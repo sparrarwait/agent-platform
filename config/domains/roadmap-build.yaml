@@ -14,7 +14,7 @@ owns:
   agents: [analyst, architecture-scout]
   roadmap: [
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
-      licence, servicenow, install-approve]
+      licence, servicenow, install-approve, scout-suggestions]
   decisions: [
       B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
@@ -30,6 +30,7 @@ owns:
       B268: How the Analyse button reaches its verdict, while the button is off
     unbuilt:
       B126: How to tell whether an improvement improved anything
+      B385: Where every scout's suggestions will show, and how one reaches the roadmap
       B233: What the roadmap app may ask Claude, and why it never starts a build
       B234: How your answers in the roadmap app teach us about the Mac's model
       B290: Approving an install from your phone, with Face ID and a password
@@ -129,6 +130,7 @@ today:
   B338: Homebrew's security updates are to stay at the keyboard at first. Not built yet.
   B339: A retry from your phone that passes is to turn the agents back on if they were on before. Not built yet.
   B320: An install waits for a timed job only when starting over it could matter.
+  B385: Scout suggestions are to show by domain in one app, with a press to add one to your roadmap. Not built yet.
 history:
   B255: The roadmap was ordered by five epics. The nine domains replaced them (B287).
   B360: ServiceNow is told only what one approved file says, and you import it by hand.
