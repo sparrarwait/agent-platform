@@ -1,0 +1,63 @@
+# What the sandpit changes in mac/appliance/compose.yaml (B419). Everything else is the live file.
+#
+# No port is opened on the Mac, no network leads out, nothing restarts by itself, and one extra
+# container plays the Mac: the issuer, the front desk and a stand-in for the models.
+
+services:
+  envoy:
+    ports: !reset []
+    extra_hosts: !reset []
+    restart: "no"
+    depends_on:
+      mac: {condition: service_healthy}
+
+  opa:
+    restart: "no"
+
+  killswitch:
+    restart: "no"
+
+  litellm:
+    extra_hosts: !reset []
+    restart: "no"
+    environment:
+      # Its own copy of the price list. It would otherwise try to fetch one.
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+
+  mac:
+    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    command: ["python", "-s", "-m", "agent_platform.sandpit.mac", "serve"]
+    user: "${PLATFORM_UID:?set by scripts/sandpit.sh}"
+    environment:
+      PYTHONPATH: /agent/lib:/agent/site
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ../agents/runtime:/agent:ro
+      - ../agents/runtime/config:/sandpit/config:ro
+      - ../agents:/sandpit/agents
+      - ../root:/sandpit/root:ro
+      - ./trust:/sandpit/trust
+      - ./state:/sandpit/state
+      - journal:/var/tmp
+    networks:
+      control:
+        # The name the live settings use for the Mac.
+        aliases: [host.docker.internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,socket; assert os.path.exists('/sandpit/trust/current/appliance.pem'); socket.create_connection(('127.0.0.1', 8100), 2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    restart: "no"
+
+networks:
+  egress:
+    # The live gateway's way out. Here it leads nowhere.
+    internal: true
+
+volumes:
+  journal:

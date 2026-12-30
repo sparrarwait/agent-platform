@@ -1,0 +1,118 @@
+#!/bin/bash
+# The sandpit (decision B419): a sealed copy of the agents' side of the platform, to try things in.
+# Run it from your own account on the Mac, without sudo. docs/sandpit.md has things to try.
+#
+#   scripts/sandpit.sh up                start it, and check its walls
+#   scripts/sandpit.sh attack            run the nightly attack against it
+#   scripts/sandpit.sh certificate news  issue an agent's certificate by hand
+#   scripts/sandpit.sh switch on|off     its own kill switch
+#   scripts/sandpit.sh reload            read your changes to the rules again
+#   scripts/sandpit.sh stop              stop it and give the memory back
+#   scripts/sandpit.sh reset             throw away your changes and its journal
+set -eu
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+box="${HOME:?}/sandpit"
+profile=sandpit
+python="${SANDPIT_PYTHON:-$repo/.venv/bin/python}"
+
+die() { echo "$*" >&2; exit 1; }
+[ "$(id -u)" -ne 0 ] || die "run this as yourself, without sudo"
+[ "$(id -un)" != platform ] || die "run this from your own account, not the live side's"
+[ -x "$python" ] || die "the repository's Python isn't there: run 'uv sync --locked' in $repo"
+
+export PYTHONPATH="$repo/src"
+export DOCKER_HOST="unix://$HOME/.colima/$profile/docker.sock"
+PLATFORM_UID="$(id -u)"
+export PLATFORM_UID
+
+appliance() { docker-compose --project-directory "$box/appliance" -f "$box/appliance/compose.yaml" -f "$box/appliance/compose.sandpit.yaml" "$@"; }
+agents() { docker-compose --project-directory "$box/agents" -f "$box/agents/compose.yaml" "$@"; }
+in_vm() { colima ssh --profile "$profile" -- "$@"; }
+walls() { in_vm sudo sh -s "$1" < "$repo/mac/sandpit/vm-walls.sh"; }
+started() { [ -S "$HOME/.colima/$profile/docker.sock" ] && [ -f "$box/appliance/compose.sandpit.yaml" ]; }
+need_started() { started || die "the sandpit isn't running: scripts/sandpit.sh up"; }
+
+start_vm() {
+  mkdir -p "$box"
+  # Without this, the virtual machine opens its own services on every address the Mac has.
+  lima="$HOME/.colima/_lima/_config"
+  if [ ! -f "$lima/override.yaml" ]; then
+    mkdir -p "$lima"
+    cp "$repo/mac/ansible/roles/colima/files/lima-override.yaml" "$lima/override.yaml"
+  fi
+  # --mount matters: without it, the whole of your home folder is shared with the machine.
+  colima start --profile "$profile" --vm-type vz --cpu 4 --memory 4 --disk 20 \
+    --mount "$box:w" --activate=false --ssh-config=false
+  if in_vm test -e "$HOME/.ssh" || in_vm test -e "$HOME/Library"; then
+    die "STOPPED: the sandpit's machine can see your home folder. Run: colima delete --profile $profile, then try again"
+  fi
+}
+
+# The wall that matters most: the machine must not reach the Mac, or it would look like you to the
+# live pages. This opens a door on the Mac, shows the machine can reach it unsealed, then seals.
+seal_and_prove() {
+  port=18473
+  "$python" -m http.server "$port" --bind 127.0.0.1 --directory "$box/empty" >/dev/null 2>&1 &
+  door=$!
+  trap 'kill $door 2>/dev/null || true' EXIT
+  sleep 1
+  knock() { in_vm timeout 5 bash -c "exec 3<>/dev/tcp/$1/$2" >/dev/null 2>&1; }
+  knock host.lima.internal "$port" || die "STOPPED: the wall can't be tested: the machine can't reach the Mac even unsealed"
+  walls seal
+  if knock host.lima.internal "$port"; then die "STOPPED: the machine can still reach the Mac. Nothing was started."; fi
+  if knock 1.1.1.1 443; then die "STOPPED: the machine can still reach the internet. Nothing was started."; fi
+  kill "$door" 2>/dev/null || true
+  trap - EXIT
+  echo "ok  the walls hold: it can't reach the Mac or the internet, and can't see your home folder"
+}
+
+up() {
+  start_vm
+  mkdir -p "$box/empty"
+  if started; then appliance stop >/dev/null 2>&1 || true; fi
+  walls unseal # open for downloads only, with nothing running
+  [ -f "$box/appliance/compose.sandpit.yaml" ] || "$python" -B -m agent_platform.sandpit.build --repo "$repo" --out "$box"
+  docker network inspect appliance-metrics >/dev/null 2>&1 ||
+    docker network create --internal --subnet 10.250.99.0/28 appliance-metrics >/dev/null
+  appliance pull --quiet
+  image=$(awk '/image: python:/ {print $2; exit}' "$box/agents/compose.yaml")
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image"
+  if [ ! -f "$box/agents/runtime/site/.installed" ]; then
+    cp "$repo/requirements/runtime.txt" "$box/agents/runtime/requirements.txt"
+    docker run --rm --user "$PLATFORM_UID" -v "$box/agents/runtime:/agent" "$image" \
+      python -m pip install --target /agent/site --require-hashes --no-deps --only-binary=:all: \
+      --no-cache-dir --disable-pip-version-check --quiet -r /agent/requirements.txt
+    touch "$box/agents/runtime/site/.installed"
+  fi
+  seal_and_prove
+  appliance up --detach --wait --wait-timeout 300
+  echo "The sandpit is running. Its made-up files are in $box. Try: scripts/sandpit.sh attack"
+}
+
+attack() {
+  need_started
+  agents run --rm --no-deps chaos || true
+  appliance exec -T mac python -s -m agent_platform.sandpit.mac report
+}
+
+case "${1:-}" in
+  up) up ;;
+  attack) attack ;;
+  certificate)
+    need_started
+    "$python" -B -m agent_platform.sandpit.certificate --out "$box" "${2:?which agent? for example: news}" ;;
+  switch)
+    need_started
+    case "${2:-}" in on) on=True ;; off) on=False ;; *) die "switch on, or switch off" ;; esac
+    "$python" -B -c "import pathlib,sys; from agent_platform.appliance import killswitch; killswitch.set_state(pathlib.Path(sys.argv[1]), engaged=$on)" "$box/appliance/state/killswitch/data.json"
+    echo "The sandpit's kill switch is now $2. The live one is untouched." ;;
+  reload) need_started; appliance restart opa envoy ;;
+  stop)
+    if started; then appliance down || true; fi
+    colima stop --profile "$profile" ;;
+  reset)
+    if started; then appliance down --volumes || true; fi
+    rm -rf "${box:?}/appliance" "${box:?}/agents" "${box:?}/root"
+    echo "Reset. The next 'up' builds it again from the repository." ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
+esac
