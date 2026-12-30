@@ -1614,3 +1614,15 @@ B376:
     - test_platform_questions.py::test_each_size_shows_its_own_amount_and_only_the_line_must_be_the_right_one
     - test_platform_questions.py::test_the_retest_runs_two_models_and_skips_one_already_scored
   review: Chris runs it on the Mac once, Claude marks the answers without knowing the model or size, and the two review the scores before any more context is built.
+
+B380:
+  state: planned
+  review: Not built yet. When it is, add tests that every area, agent and report has a place in the app, that the app has no route to the kill switch, and that an old status file reads as Unknown.
+
+B381:
+  state: planned
+  review: Not built yet. When it is, add tests that outside words are escaped, no other script can run, sending an email asks for the password again, and the app cannot approve an install.
+
+B382:
+  state: planned
+  review: Not built yet. When it is, add tests that each report is drawn from the Mac's own figures and shows the date of its data.

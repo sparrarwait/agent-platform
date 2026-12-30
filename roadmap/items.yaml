@@ -152,6 +152,13 @@ items:
     decisions: [B365]
     state: Agreed, not built
     what: One address and one sign-in, with Face ID and a password, for the pages the Mac serves, from the Mac, iPhone or iPad. Oracle keeps its own.
+  - id: one-app
+    kind: new
+    name: One app for the platform
+    decisions: [B380, B381, B382]
+    state: Agreed, not built
+    what: Every page in one app for iPad and iPhone, with a first screen of what matters today. After the harness work.
+    needs: [one-sign-in, harness]
   - id: command-approve
     kind: new
     name: Changes you approve with Face ID

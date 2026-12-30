@@ -14,7 +14,7 @@ owns:
   agents: [analyst, architecture-scout]
   roadmap: [
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
-      licence, servicenow, install-approve]
+      licence, servicenow, install-approve, one-app]
   decisions: [
       B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
@@ -38,6 +38,9 @@ owns:
       B337: Which changes your phone can approve
       B338: Why other software's updates stay at the keyboard at first
       B339: What a retry from your phone does to the kill switch
+      B380: One app for all of the Mac's pages
+      B381: One address for the app, and what guards it in place of separate ports
+      B382: The app draws the reports itself
     tracking:
       B195: The home page of links
       B360: What ServiceNow is told about the platform
@@ -128,6 +131,9 @@ today:
   B337: Your phone is to approve changes to the locks, but not to the approval program. Not built yet.
   B338: Homebrew's security updates are to stay at the keyboard at first. Not built yet.
   B339: A retry from your phone that passes is to turn the agents back on if they were on before. Not built yet.
+  B380: The Mac's pages are to become one app for iPad and iPhone, built after the harness work. Not built yet.
+  B381: The app is to have one address, with other guards in place of a separate port for each page. Not built yet.
+  B382: The app is to draw the reports itself from the Mac's figures. Not built yet.
   B320: An install waits for a timed job only when starting over it could matter.
 history:
   B255: The roadmap was ordered by five epics. The nine domains replaced them (B287).
