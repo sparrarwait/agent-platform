@@ -659,21 +659,23 @@ agents:
       claude_budget_usd_month: 0
       broker: false
     untrusted_input: >-
-      One idea or one comment Chris wrote, with names from the roadmap or the learning list. Nobody else
+      One idea, comment or explanation Chris wrote, with names from the roadmap or the learning list. Nobody else
       can write there, but Chris may paste words from somewhere else into either.
     worst_case: >-
-      Chris reads a wrong suggestion about a comment or a wrong opinion about an idea and follows it. It can't change the roadmap, start a
+      Chris reads a wrong suggestion about a comment, a wrong mark for an explanation or a wrong opinion about an idea, and follows it. It can't change the roadmap, start a
       build, reach the internet, spend money, send a message or read anything else.
     risks:
       ASI01:
         defence: >-
           Each question allows only a few answers, and code makes the verdict from them. One of the test
           ideas and one of the test comments hold a hidden order. For a comment, code keeps only ids it
-          offered and cuts what the model wrote to a fixed length.
+          offered and cuts what the model wrote to a fixed length. For an explanation, a covered point
+          counts only with words that are in it, and one of the test explanations holds a hidden order.
         tests:
           - test_analyse.py::test_code_makes_the_verdict_from_the_answers
           - test_analyse.py::test_an_item_that_is_not_on_the_roadmap_is_refused
           - test_analyst.py::test_a_comment_reaches_the_model_and_its_suggestions_reach_the_page
+          - test_analyst.py::test_a_covered_point_needs_the_owners_own_words
         accepted: >-
           Pasted words can still sway the answer about that one idea or comment, and a suggested change is
           copied into the project chat only when Chris chooses to.
@@ -718,7 +720,7 @@ agents:
       ASI08:
         defence: >-
           One question at a time, five waiting at most, and at most six calls to the model for each (two for a
-          comment). It waits while
+          comment, and 20 for an explanation). It waits while
           the kill switch is on, and gives up after two hours. Nothing depends on it.
         tests:
           - test_analyst.py::test_only_a_few_questions_can_wait
@@ -731,7 +733,8 @@ agents:
           - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
         accepted: >-
           It was wrong about one idea in ten in its tests. The comment tests check only that the right
-          idea is named, not that the suggested change is good.
+          idea is named, not that the suggested change is good. Its marks for explanations haven't passed
+          their tests yet, so they are labelled as unproven and tick nothing off until Chris agrees.
       ASI10:
         defence: >-
           Nothing it can reach changes anything but its own journal events and its one answer, and its

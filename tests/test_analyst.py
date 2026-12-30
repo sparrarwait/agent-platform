@@ -22,7 +22,7 @@ from agent_platform.evals import analyse as evals
 from agent_platform.host import analyst as host
 from agent_platform.identity.registry import load
 from agent_platform.journal import Journal
-from agent_platform.pages import analyse, feedback
+from agent_platform.pages import analyse, explainers, feedback
 from agent_platform.pages import roadmap as roadmap_module
 from agent_platform.pages.asks import MOST_WAITING, Asks
 from agent_platform.pages.roadmap import Refused, Roadmap
@@ -207,7 +207,7 @@ def test_the_reasoning_fits_the_window_beside_the_longest_question():
     room = analyse.body("s", "u")["max_tokens"]
     assert LIMITS.agents["analyst"].input_tokens["local"] + room <= LIMITS.windows["local"]
     assert LIMITS.agents["analyst"].thinking_tokens == analyse.THINKING_TOKENS
-    assert LIMITS.agents["analyst"].max_turns == 2 * len(analyse.QUESTIONS)
+    assert LIMITS.agents["analyst"].max_turns == max(2 * len(analyse.QUESTIONS), explainers.TRIES * explainers.MOST_POINTS)
 
 
 def test_a_question_goes_to_the_model_word_for_word_as_tested(mac):
@@ -426,3 +426,93 @@ def test_the_harness_asks_the_question_the_agent_asks():
     assert suite["system"] == (ROOT / "prompts/roadmap/feedback.md").read_text()
     assert suite["max_tokens"] == feedback.MOST_TOKENS
     assert all(c["prompt"].startswith("Page: ") and "\n\nThe comment:\n" in c["prompt"] for c in suite["cases"])
+
+
+# --- explanations written from memory ------------------------------------------------------------
+
+EXPLAINERS = {"pages": {"identity": "Identity"}, "ideas": [], "explainers": [{
+    "id": "passes", "name": "Passes", "ask": "Explain passes.", "points": [
+        {"id": "short", "idea": "x", "name": "Short", "says": "They run out quickly.", "page": "identity", "at": "Here"},
+        {"id": "named", "idea": "x", "name": "Named", "says": "They carry a name.", "page": "identity", "at": "There"}]}]}
+WORDS = "A pass only lasts an hour, so a stolen one is soon no use."
+
+
+def explained(mac, *answers):
+    mac.roadmap.learning = EXPLAINERS
+    mac.world.replies = list(answers)
+    mac.do("explain", topic="passes", words=WORDS)
+    assert mac.work() == (0, "1 answered")
+    return mac.roadmap.view()["explain"][0]
+
+
+def says(mark, quote=""):
+    return {"quote": quote, "mark": mark}
+
+
+def test_an_explanation_is_marked_point_by_point_and_the_journal_gets_none_of_it(mac):
+    mac.roadmap.learning = EXPLAINERS
+    [before] = mac.roadmap.view()["explain"]
+    assert before["points"] == [] and before["total"] == 2, "the points stay hidden until a first try"
+    topic = explained(mac, says("covered", "only lasts an HOUR so a stolen one"), says("missed"))
+    [mine] = topic["tries"]
+    assert mine["marks"]["short"] == {"mark": "covered", "quote": "only lasts an HOUR so a stolen one", "yours": False}
+    assert mine["marks"]["named"]["mark"] == "missed" and mine["covered"] == 1 and len(topic["points"]) == 2
+    asked = [b["messages"][1]["content"] for b in mac.world.bodies]
+    assert len(asked) == 2 and "They run out quickly." in asked[0] and "They carry a name." not in asked[0]
+    assert WORDS not in json.dumps([e.payload for e in mac.journal.events()])
+
+
+def test_a_covered_point_needs_the_owners_own_words(mac):
+    topic = explained(mac, says("covered", "passes are renewed every morning"), says("covered", "A pass"))
+    assert [m["mark"] for m in topic["tries"][0]["marks"].values()] == ["unsure", "unsure"]
+
+
+def test_a_point_the_model_makes_a_mess_of_is_unsure_and_the_rest_go_on(mac):
+    topic = explained(mac, "nonsense", says("perhaps"), says("missed"))
+    assert [m["mark"] for m in topic["tries"][0]["marks"].values()] == ["unsure", "missed"]
+
+
+def test_an_unproven_mark_ticks_nothing_until_the_owner_agrees(mac, monkeypatch):
+    topic = explained(mac, says("covered", "only lasts an hour"), says("missed"))
+    key = topic["tries"][0]["id"]
+    assert topic["ticked"] == {} and not topic["done"]
+    held = mac.roadmap.data
+    told = mac.roadmap.view()["analyse"]["answers"]
+    assert list(explainers.view(EXPLAINERS["explainers"], held["tries"], {}, told, proven=True)[0]["ticked"]) == ["short"]
+    mac.do("mark", id=key, point="short", mark="covered")
+    mac.do("mark", id=key, point="named", mark="covered")
+    assert mac.roadmap.view()["explain"][0]["done"]
+    mac.do("claude-first", topic="passes", need=True)
+    assert not mac.roadmap.view()["explain"][0]["done"]
+    mac.do("claude-agreed", id=key)
+    assert mac.roadmap.view()["explain"][0]["done"]
+    mac.do("mark", id=key, point="named", mark="missed")
+    assert not mac.roadmap.view()["explain"][0]["done"]
+    mac.do("undo")
+    assert mac.roadmap.view()["explain"][0]["done"]
+
+
+def test_an_explanation_is_kept_with_nobody_to_mark_it_and_bad_orders_are_refused(mac):
+    mac.roadmap.learning = EXPLAINERS
+    mac.desk.show(False)
+    mac.do("explain", topic="passes", words=WORDS)
+    assert not mac.desk.waiting()
+    [mine] = mac.roadmap.view()["explain"][0]["tries"]
+    for order in ({"topic": "nothing", "words": "x"}, {"topic": "passes", "words": " "},
+                  {"topic": "passes", "words": "x" * (explainers.MOST_WORDS + 1)}):
+        with pytest.raises(Refused):
+            mac.do("explain", **order)
+    for change, rest in (("mark", {"point": "short", "mark": "unsure"}), ("mark", {"point": "nothing", "mark": "covered"})):
+        with pytest.raises(Refused):
+            mac.do(change, id=mine["id"], **rest)
+    with pytest.raises(Refused):
+        mac.do("claude-first", topic="passes", need="yes")
+    mac.do("remove-try", id=mine["id"])
+    assert mac.roadmap.view()["explain"][0]["tries"] == []
+
+
+def test_marks_that_are_not_one_for_each_point_are_refused():
+    one = {"id": "short", "mark": "covered", "quote": "x"}
+    assert explainers.good([one], {"short"})
+    for bad in ([], [one, one], [{**one, "id": "other"}], [{**one, "mark": "yes"}], [{**one, "quote": "x" * 301}], "short", [1]):
+        assert not explainers.good(bad, {"short"})

@@ -38,14 +38,15 @@ from agent_platform.host import runs
 from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Journal
-from agent_platform.pages import feedback
+from agent_platform.pages import explainers, feedback
 from agent_platform.pages.analyse import VERDICTS
 from agent_platform.pages.roadmap import keep
 
 ACTOR = f"spiffe://platform/agent/{NAME}"
-TIMEOUT = 900  # three questions, each with room to reason, and each may be asked twice
+TIMEOUT = 900  # three questions with room to reason or ten short ones, and each may be asked twice
 PATIENCE = timedelta(hours=2)
 MOST_ASK, MOST_ANSWER = 200_000, 400_000  # bytes
+KINDS = (COMMENT, explainers.KIND)  # what is asked besides the Analyse button
 RUN, ID = re.compile(r"[a-z]{12}"), re.compile(r"[a-z][a-z0-9-]{0,40}")
 ITEM = {"id": str, "name": str, "what": str, "built": bool, "parked": bool}
 FAILED = "FAILED  the analyst gave no answer"
@@ -61,13 +62,23 @@ def read_ask(path: Path) -> dict[str, Any] | None:
         if path.is_symlink() or path.stat().st_size > MOST_ASK:
             return None
         ask = json.loads(path.read_text())
-        comment = {"kind": str, "page": str} if isinstance(ask, dict) and ask.get("kind") == "comment" else {}
+        comment = {"kind": str, "page": str} if isinstance(ask, dict) and ask.get("kind") in KINDS else {}
         good = (_has(ask, {"run": str, "id": str, "at": str, "idea": str, "items": list, **comment}) and RUN.fullmatch(ask["run"])
                 and path.stem == ask["run"] and ID.fullmatch(ask["id"]) and datetime.fromisoformat(ask["at"]).tzinfo
                 and ask["items"] and all(_has(i, ITEM) and ID.fullmatch(i["id"]) for i in ask["items"]))
     except (OSError, ValueError, RecursionError):
         return None
     return ask if good else None
+
+
+def _said(answer: dict[str, Any], ask: dict[str, Any]) -> bool:
+    """Whether what came with the verdict is in the form this kind of question gets."""
+    if ask.get("kind") == COMMENT:
+        return all(isinstance(s, str) and len(s) <= feedback.MOST_NAME for s in answer["said"])
+    if ask.get("kind") == explainers.KIND:
+        return explainers.good(answer["said"], {i["id"] for i in ask["items"]}) or (
+            answer["verdict"] == NO_VERDICT and not answer["said"])
+    return True
 
 
 def read_answer(path: Path, ask: dict[str, Any], journal: Journal) -> dict[str, Any] | None:
@@ -81,10 +92,10 @@ def read_answer(path: Path, ask: dict[str, Any], journal: Journal) -> dict[str, 
         return None
     if (not _has(answer, {"run": str, "at": str, "verdict": str, "item": str, "why": str, "said": list, "replies": list, "prompts": dict})
             or answer["run"] != ask["run"]
-            or answer["verdict"] not in ((COMMENT,) if ask.get("kind") else VERDICTS) + (NO_VERDICT,)
+            or answer["verdict"] not in ((ask["kind"],) if ask.get("kind") else VERDICTS) + (NO_VERDICT,)
             or answer["item"] not in ("", *(i["id"] for i in ask["items"]))
             or len(answer["why"]) > (feedback.MOST_CHANGE if ask.get("kind") else 300)
-            or (ask.get("kind") and not all(isinstance(s, str) and len(s) <= feedback.MOST_NAME for s in answer["said"]))):
+            or not _said(answer, ask)):
         return None
     sha = hashlib.sha256(raw).hexdigest()
     told = [e.payload for e in journal.events(kind=ANALYSIS) if e.actor == ACTOR]
@@ -128,7 +139,10 @@ class Desk:
                 called = next((i["name"] for i in ask["items"] if i["id"] == answer["item"]), "")
                 latest[ask["id"]] = {"at": answer["at"], "idea": ask["idea"], "verdict": answer["verdict"],
                                      "item": answer["item"], "called": called, "why": answer["why"]}
-                if ask.get("kind"):  # ids of ideas on the list, then names of ideas that are not (B328)
+                if ask.get("kind") == explainers.KIND:
+                    latest[ask["id"]]["marks"] = answer["said"]
+                    del latest[ask["id"]]["idea"]  # the page has the words already, and they are long
+                elif ask.get("kind"):  # ids of ideas on the list, then names of ideas that are not (B328)
                     ids = {i["id"] for i in ask["items"]}
                     latest[ask["id"]]["related"] = [s for s in answer["said"] if s in ids]
                     latest[ask["id"]]["missed"] = [s for s in answer["said"] if s not in ids]

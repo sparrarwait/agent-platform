@@ -20,7 +20,7 @@ from agent_platform import context
 from agent_platform.agents import trail
 from agent_platform.agents.appliance import Appliance, record_patiently
 from agent_platform.agents.model import Models
-from agent_platform.pages import analyse, feedback
+from agent_platform.pages import analyse, explainers, feedback
 from agent_platform.pages.roadmap import keep
 
 NAME = "analyst"
@@ -47,7 +47,7 @@ class Analyst:
         prompts = analyse.load_prompts(self.prompts / "roadmap")
         names = {system: name for name, system in prompts.items()}
         models = Models(NAME, self.appliance, self.limits, 0, self.prompts, record_as="local_call")
-        said: list[str] = []
+        said: list[Any] = []
         replies: list[dict[str, Any]] = []
 
         def chat(body: dict[str, Any]) -> dict[str, Any]:
@@ -59,6 +59,8 @@ class Analyst:
 
         if ask.get("kind") == COMMENT:
             got, said, prompts = self._feedback(ask, models, replies)
+        elif ask.get("kind") == explainers.KIND:
+            got, said, prompts = self._explainer(ask, models, replies)
         else:
             try:
                 got = analyse.settle(analyse.analyse(chat, prompts, ask["idea"], ask["items"], said), ask["items"])
@@ -93,6 +95,18 @@ class Analyst:
             return (analyse.Analysis(NO_VERDICT, "", "The model gave no answer that could be used."), [],
                     {feedback.QUESTION: system})
         return analyse.Analysis(COMMENT, "", change), [*related, *missed], {feedback.QUESTION: system}
+
+    def _explainer(self, ask: dict[str, Any], models: Models,
+                   replies: list[dict[str, Any]]) -> tuple[analyse.Analysis, list[dict[str, str]], dict[str, str]]:
+        """Which points an explanation written from memory covers, one question for each."""
+        name = explainers.QUESTION
+        system = (self.prompts / "roadmap" / f"{name}.md").read_text()
+        try:
+            marks = explainers.mark(lambda body: models.send(name, body), system, ask["page"], ask["idea"], ask["items"],
+                                    lambda text: replies.append({"question": name, "text": text[-MOST_REPLY:]}))
+        except context.ContextBudgetError:
+            return analyse.Analysis(NO_VERDICT, "", "The explanation is too long for the Mac's model to read."), [], {name: system}
+        return analyse.Analysis(explainers.KIND, "", ""), marks, {name: system}
 
 
 def _words(answer: dict[str, Any]) -> str:

@@ -241,7 +241,13 @@ def comment_on(data: dict[str, Any]) -> dict[str, Any]:
     pages |= {f"domain-{d['id']}": f"{d['name']} (domain)" for d in data["domains"]}
     ideas = [{"id": f"idea-{n}", "name": i["name"], "what": i["means"]}
              for n, i in enumerate(i for g in data["concepts"]["groups"] for i in g["ideas"])]
-    return {"pages": {"map": "The learning area as a whole", **pages}, "ideas": ideas}
+    return {"pages": {"map": "The learning area as a whole", **pages}, "ideas": ideas,
+            "explainers": [{key: e[key] for key in ("id", "name", "ask", "points")} for e in explainer_files(facts(registry_mod.load()))]}
+
+
+def explainer_files(values: dict[str, str]) -> list[dict[str, Any]]:
+    """The topics to explain from memory (learn/explainers/), with the points a good answer includes."""
+    return list(load("explainers", values).values())
 
 
 def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
@@ -306,6 +312,9 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "agents": agent_pages(values),
         "domains": fill(domains(), values),
         "views": load("views", values),
+        # The topics only. Their points stay out of this page, or it would give the answers away.
+        "explainers": [{"id": e["id"], "name": e["name"], "pages": sorted({p["page"] for p in e["points"]})}
+                       for e in explainer_files(values)],
         "containers": containers(),
         "vm_memory": int(values["memory_boxes"]) * 1024,
         "concepts": fill(yaml.safe_load((LEARN / "concepts.yaml").read_text()), values),

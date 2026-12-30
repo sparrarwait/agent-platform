@@ -224,9 +224,10 @@ items:
   - id: learning-explainers
     kind: new
     name: Your explainers, marked
-    state: Agreed, not built
-    what: You write an explanation from memory. The Mac's model marks it one idea at a time, code adds up the score and points you to what to read, and you can ask Claude to check it.
-    needs: [one-app]
+    state: Under way
+    partly: true
+    what: You write an explanation from memory. The Mac's model marks it one point at a time, code adds up the score and points you to what to read, and you can ask Claude to check it. The other domains follow one at a time.
+    needs: [learning-comments]
   - id: learning-views
     kind: new
     name: The other four views

@@ -150,7 +150,8 @@ agents:
     permission_level: 1
     description: >-
       Reads a comment Chris leaves on a learning page and suggests which ideas bear on it, what may be
-      missing and how the page might change (B328). It changes nothing. The Analyse button is off (B274).
+      missing and how the page might change (B328). It marks what Chris explains from memory, one
+      point at a time. It changes nothing. The Analyse button is off (B274).
     egress: []
     claude_budget_usd_month: 0
     broker: false

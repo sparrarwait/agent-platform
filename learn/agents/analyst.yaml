@@ -1,6 +1,6 @@
 id: analyst
 name: analyst
-title: analyst, the one that reads your comments on the learning area
+title: analyst, the one that reads what you write about the learning area
 about: [local-model, gateway, journal]
 short:
   - heading: Think of it as
@@ -10,9 +10,9 @@ short:
   - heading: The idea to take away
     text: A small model does better choosing from a short list than searching a long one. Code picks the closest ideas first, and keeps only answers from that list.
 card: "2026-12-30"  # the threat card this was written from; read it again when the two dates differ
-reads: Your comment and the names of the ideas on the learning list. Nobody else's words, unless you paste them into a comment.
-worst: It gives you a wrong suggestion and you act on it. It can't change a page, start a build, spend money, message you or reach the internet.
-steps_heading: What happens when you leave a comment
+reads: Your comment and the names of the ideas on the learning list, or your explanation and the points a good one includes. Nobody else's words, unless you paste them into a comment.
+worst: It gives you a wrong suggestion and you act on it, or says you covered a point when you did not. It can't change a page, start a build, spend money, message you or reach the internet.
+steps_heading: What happens when you leave a comment, or explain something from memory
 steps:
   - name: The page leaves a note
     decision: B269
@@ -25,7 +25,7 @@ steps:
     text: Code picks the ideas nearest your words. The agent asks through the gateway, so the kill switch stops it like any other.
   - name: Code checks the answer
     decision: B328
-    text: Only ideas that were offered are kept. It is shown only if its fingerprint is in the journal, and you decide whether to use it.
+    text: Only ideas that were offered are kept. For an explanation, a point counts as covered only if the words the model quotes really are yours. It is shown only if its fingerprint is in the journal, and you decide whether to use it.
 decisions:
   - id: B269
     question: How should a web page ask the model something?
@@ -37,5 +37,7 @@ what_if:
     a: Nothing, unless you act on it. No page changes until you copy your comment into the project chat and a build is agreed.
   - q: You leave a comment and no suggestion appears. What should you look at first?
     a: The kill switch. While it is on, the question waits. After two hours the page says that nobody answered, and your comment is still kept.
+  - q: It says you covered a point. Why doesn't that tick it off by itself yet?
+    a: Its marking hasn't passed its own tests on the Mac. Being told you know something when you don't is the worst mistake it could make, so for now a point is ticked off only when you agree.
   - q: It passed all its comment tests. Does that mean its suggestions are good?
     a: Only partly. The tests check that it names the right idea. Whether the suggested change is worth making is for you to judge.

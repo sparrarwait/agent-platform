@@ -51,6 +51,14 @@
 <button class="btn">Keep it</button>
 </form>
 <div id="thoughts"></div></section>
+<section id="explain" data-learning="http://localhost:8301/learning"><h2>Explain it from memory</h2>
+<form id="explaining">
+<p><label for="topic">Which topic?</label><select id="topic"></select></p>
+<p id="topic-ask"></p>
+<p><label for="explanation">Your explanation, without looking anything up</label><textarea id="explanation" rows="12" maxlength="4000" required></textarea></p>
+<button class="btn main">Mark it</button>
+</form>
+<div id="tries"></div></section>
 <section id="learning"><h2>Learning comments</h2>
 <form id="say">
 <p><label for="comment-page">Which page?</label><select id="comment-page"></select></p>

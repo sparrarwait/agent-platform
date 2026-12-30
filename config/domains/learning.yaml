@@ -32,13 +32,16 @@ explains:
       - Has topic pages for ideas that cross several parts, a page for each switched-on agent, a list of every idea with its research, and a view of the components.
       - Is one file on your Mac that you open in Safari, and the Mac's web service shows the same page.
       - Has a link on each page that takes your comment to the roadmap app.
+      - Gives topics to explain from memory, with the points a good answer includes and the page that teaches each one. Bound identity and inline appliances are the first two.
+      - Has the Mac's model mark an explanation in the roadmap app, one point at a time. Code checks the words it quotes, adds up the score and says what to read. You can overrule any mark, and copy it all for Claude to check.
     does_not:
       - Show live data or go online. Health is in Grafana.
       - Answer your questions yet. That is planned.
-      - Mark anything you write yet. That is on the roadmap.
+      - Tick a point off on the model's word alone, until its marking has passed its tests on the Mac. Until then only your own marks count.
+      - Have topics to explain for the other domains yet.
       - Show business, classic, technical or AI architecture views yet. They are planned.
     if_it_fails: A change that adds a part, a container or a decision without explaining or listing it can't be merged.
-    code: [learn, src/agent_platform/learning]
+    code: [learn, src/agent_platform/learning, src/agent_platform/pages/explainers.py]
   - id: news
     name: news, which writes your weekly digest
     what: Reads a few chosen sites every week and tells you what deserves your one to two hours, with a line on each choice.
