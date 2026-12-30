@@ -100,6 +100,7 @@ other_code:
   - src/agent_platform/servicenow.py
   - src/agent_platform/domain_files.py
   - scripts/context_check.py
+  - src/agent_platform/principles.py
 
 today:
   B375: A change to a domain's code asks whether its file is still true.
