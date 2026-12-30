@@ -91,6 +91,12 @@ for b in platform-tfstate platform-backups; do
     fi
     if [[ "${n:-0}" -ge 1 ]]; then pass "bucket $b can't be overwritten or deleted for 30 days"
     else fail "bucket $b has no 30-day retention rule"; fi
+    n=""
+    if list=$(rows oci os object-lifecycle-policy get --bucket-name "$b"); then
+      n=$(total 'if .action == "DELETE" and ."is-enabled" == true and ."time-unit" == "DAYS" and (."time-amount" | tonumber) == 90 then 1 else 0 end' <<<"$list")
+    fi
+    if [[ "${n:-0}" -ge 1 ]]; then pass "bucket $b is emptied of copies over 90 days old"
+    else fail "bucket $b has no 90-day delete rule"; fi
   fi
 done
 

@@ -124,7 +124,7 @@ today:
   B125: The nightly copy also carries usage and job results. Oracle's limits and spend are still to come.
   B132: The journal is backed up at 03:30 and the copy is checked by restoring it.
   B412: The price history is backed up once a week.
-  B413: Backups are to be deleted once they are 90 days old. Not applied yet.
+  B413: Backups are deleted once they are 90 days old.
   B133: All of Oracle's and Tailscale's setup records are kept in one place.
   B141: Only the platform's own network can reach the database.
   B144: Reading the database never uses the administrator's account.

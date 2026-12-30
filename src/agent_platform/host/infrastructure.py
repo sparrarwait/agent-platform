@@ -8,6 +8,9 @@ at four things it doesn't reach:
 - github: the protection of the main branch, compared with what the code says it should be.
 - oracle: the platform's compartment, compared with what infra/oci says (B296). The Mac's identity may
   only look at settings there.
+- oracle-alarms: the things that would tell you something is wrong (the spend alarm and Oracle's change
+  emails) and the network security groups (B414). Apart from `oracle`, so that a refusal here, as before
+  the permissions are applied, leaves that part's answer standing.
 
 - azure: once you have given the Mac its sign-in (scripts/azure-watch.sh), that the Azure account is
   still empty and can't be charged (B370).
@@ -46,13 +49,17 @@ from agent_platform.journal import Journal
 ACTOR = "spiffe://platform/system/infrastructure"
 KIND = "infrastructure.check"
 FILE = "infrastructure.prom"
-PARTS = ("vm", "tailnet", "github", "oracle")
+PARTS = ("vm", "tailnet", "github", "oracle", "oracle-alarms")
 OPTIONAL = ("azure",)  # looked at only once it has been set up
 
 LIST_DAYS = 7  # how old the VM's list of updates may be
 KEY_DAYS = 14  # warning before a device's key runs out
 NEW_DAYS = 3  # how long a device counts as new
 TAGS = {"tag:mac", "tag:watchman"}  # infra/tailscale/policy.hujson
+# What infra/oci sets on the buckets and for the alarms. Tests keep these in step with those files.
+KEEP_DAYS, DELETE_DAYS, FEED_DAYS = 30, 90, 7
+BUCKETS = ("platform-tfstate", "platform-backups", "platform-reporting-feed")
+BUDGET, EVENTS_RULE = "free-tier-tripwire", "platform-alerts"
 RULESETS = "https://api.github.com/repos/sparrarwait/agent-platform/rulesets"
 RULE_TYPES = {"deletion", "non_fast_forward", "pull_request", "required_status_checks", "code_scanning"}
 
@@ -179,6 +186,69 @@ class Oracle:
             raise CheckError("Oracle's answer couldn't be read") from None
 
 
+def items(answer: Any) -> list[dict[str, Any]]:
+    """The rows of an answer that wraps them in `items`. Nothing printed means nothing there."""
+    return answer["items"] if answer else []
+
+
+def deletes_after(oracle: Oracle, bucket: dict[str, Any], days: int) -> bool:
+    # A bucket with no lifecycle rule says so, and asking for the rule would be an error.
+    if not bucket.get("object-lifecycle-policy-etag"):
+        return False
+    rules = items(oracle.ask("os", "object-lifecycle-policy", "get", "--bucket-name", bucket["name"]))
+    return any(r["action"] == "DELETE" and r["is-enabled"] and r["time-unit"] == "DAYS"
+               and int(r["time-amount"]) == days for r in rules)
+
+
+def check_buckets(oracle: Oracle, names: list[str]) -> dict[str, str]:
+    out = {f"nobucket-{name}": f"the bucket {name} has gone" for name in BUCKETS if name not in names}
+    for name in names:
+        bucket = oracle.ask("os", "bucket", "get", "--bucket-name", name)
+        if bucket["public-access-type"] != "NoPublicAccess":
+            out[f"bucket-{plain(name)}"] = f"the bucket {plain(name)} is open to the public"
+        if name == "platform-tfstate" and bucket.get("versioning") != "Enabled":
+            out["versioning"] = f"the bucket {name} no longer keeps every version"
+        if name == "platform-backups":
+            rules = items(oracle.ask("os", "retention-rule", "list", "--bucket-name", name, "--all"))
+            # A rule with no duration keeps things for good.
+            if not any(not (d := r.get("duration")) or (d["time-unit"] == "DAYS" and int(d["time-amount"]) >= KEEP_DAYS)
+                       or d["time-unit"] == "YEARS" for r in rules):
+                out["retention"] = f"backups can be deleted or overwritten within {KEEP_DAYS} days"
+            if not deletes_after(oracle, bucket | {"name": name}, DELETE_DAYS):
+                out["expiry-backups"] = f"backups are no longer deleted after {DELETE_DAYS} days"
+        if name == "platform-reporting-feed" and not deletes_after(oracle, bucket | {"name": name}, FEED_DAYS):
+            out["expiry-feed"] = f"the feed is no longer emptied after {FEED_DAYS} days"
+    return out
+
+
+def check_alarms(oracle: Oracle | None, compartment: str, tenancy: str) -> dict[str, str]:
+    """Whether Oracle would still tell you (B414). The spend alarm and the events rule sit in the tenancy's root."""
+    if oracle is None or not tenancy:
+        raise CheckError("not set up yet: the next install looks up which account to ask about")
+
+    def listed(where: str, *what: str) -> list[dict[str, Any]]:
+        return oracle.ask(*what, "list", "--compartment-id", where, "--all")
+
+    out = {}
+    # The code makes none, so any group is a finding. Reading a group's rules would need the right to change it.
+    for item in listed(compartment, "network", "nsg"):
+        name = plain(item["display-name"])
+        out[f"nsg-{name}"] = f"a network security group, {name}, has appeared"
+    budget = next((b for b in listed(tenancy, "budgets", "budget", "budget")
+                   if b["display-name"] == BUDGET and b["lifecycle-state"] == "ACTIVE"), None)
+    if budget is None:
+        out["budget"] = "the spend alarm has gone or is switched off"
+    elif budget["alert-rule-count"] < 2:
+        out["budget-alerts"] = "the spend alarm no longer warns of both actual and forecast spend"
+    if not any(r["display-name"] == EVENTS_RULE and r["is-enabled"] and r["lifecycle-state"] == "ACTIVE"
+               for r in listed(tenancy, "events", "rule")):
+        out["events"] = "Oracle no longer emails you about changes: its rule has gone or is switched off"
+    if not any(s["protocol"] == "EMAIL" and s["lifecycle-state"] == "ACTIVE"
+               for s in listed(compartment, "ons", "subscription")):
+        out["email"] = "no confirmed email address receives Oracle's alerts"
+    return out
+
+
 def check_oracle(oracle: Oracle | None, compartment: str) -> dict[str, str]:
     if oracle is None:
         raise CheckError("not set up yet: the next install looks up which compartment to ask about")
@@ -205,9 +275,7 @@ def check_oracle(oracle: Oracle | None, compartment: str) -> dict[str, str]:
     for item in listed("network", "subnet"):
         if not item["prohibit-public-ip-on-vnic"]:
             out[f"subnet-{plain(item['display-name'])}"] = f"{plain(item['display-name'])} now allows public addresses"
-    for item in buckets:
-        if oracle.ask("os", "bucket", "get", "--bucket-name", item["name"])["public-access-type"] != "NoPublicAccess":
-            out[f"bucket-{plain(item['name'])}"] = f"the bucket {plain(item['name'])} is open to the public"
+    out |= check_buckets(oracle, [item["name"] for item in buckets])
     for item in databases:
         name = plain(item["display-name"])
         allowed = item.get("whitelisted-ips") or []
@@ -220,10 +288,12 @@ def check_oracle(oracle: Oracle | None, compartment: str) -> dict[str, str]:
         if not item.get("is-free-tier"):
             out[f"paid-{name}"] = f"the database {name} is no longer free"
     # Counted, not named: a sign-in that may only look at instances isn't told their names.
-    machines = sum(item.get("lifecycle-state") not in ("TERMINATING", "TERMINATED")
-                   for item in listed("compute", "instance"))
-    if machines != 1:
-        out["machines"] = f"the code has one machine, the watchman, and Oracle lists {machines}"
+    machines = [item.get("lifecycle-state") for item in listed("compute", "instance")]
+    machines = [state for state in machines if state not in ("TERMINATING", "TERMINATED")]
+    if len(machines) != 1:
+        out["machines"] = f"the code has one machine, the watchman, and Oracle lists {len(machines)}"
+    elif machines != ["RUNNING"]:
+        out["stopped"] = "the watchman isn't running"
     names = {p["name"] for p in policies}
     for extra in sorted(names - POLICIES):
         out[f"policy-{plain(extra)}"] = f"a permission the code doesn't have, {plain(extra)}, is there"
@@ -277,12 +347,15 @@ def lines(entry: dict[str, Any]) -> list[str]:
 
 
 def look(args: argparse.Namespace, seen: dict[str, str], now: datetime) -> dict[str, Callable[[], Any]]:
+    def oracle() -> Oracle | None:
+        return Oracle(args.oci, args.oci_config) if args.compartment else None
+
     out: dict[str, Callable[[], Any]] = {
         "vm": lambda: check_vm(args.colima, now),
         "tailnet": lambda: check_tailnet(args.tailscale, seen, now),
         "github": check_github,
-        "oracle": lambda: check_oracle(
-            Oracle(args.oci, args.oci_config) if args.compartment else None, args.compartment),
+        "oracle": lambda: check_oracle(oracle(), args.compartment),
+        "oracle-alarms": lambda: check_alarms(oracle(), args.compartment, args.tenancy),
     }
     if args.azure and args.azure.is_file():
         out["azure"] = lambda: azure_watch.check(args.azure)
@@ -298,6 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--oci", default="")
     parser.add_argument("--oci-config", default="")
     parser.add_argument("--compartment", default="", help="the platform's compartment, once the installer knows it")
+    parser.add_argument("--tenancy", default="", help="the account's root, where the spend alarm and events rule are")
     parser.add_argument("--azure", type=Path, help="the look-only Azure sign-in, if there is one")
     args = parser.parse_args(argv)
     now = datetime.now(UTC)
