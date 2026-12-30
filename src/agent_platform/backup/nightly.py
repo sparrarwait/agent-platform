@@ -10,7 +10,8 @@
    30 days (B37), can. If the check fails nothing is uploaded.
 3. Upload under a new name, read it back and compare it byte for byte.
 4. Upload the few files that exist only on the Mac: its settings, and the roadmap (B232).
-5. Leave the time for Prometheus. Only a run that got this far counts as a backup.
+5. Once a week, upload the price history as one archive, and read it back (B412).
+6. Leave the time for Prometheus. Only a run that got this far counts as a backup.
 
 `restore` fetches the newest copy, or a named one, to a directory and verifies it. It works
 from any machine with an OCI sign-in, because the day it matters the Mac may be gone.
@@ -33,10 +34,11 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from agent_platform.host import runs, textfile
@@ -45,6 +47,9 @@ from agent_platform.journal import Journal, JournalError, snapshot
 BUCKET = "platform-backups"
 JOURNAL_PREFIX = "journal/"
 SETTINGS_PREFIX = "settings/"
+PRICES_PREFIX = "prices/"
+# A day short of a week, so that a run a few minutes early still counts as the seventh night.
+PRICES_EVERY = timedelta(days=6, hours=12)
 # journal/2026/12/22/20261222T033000Z-seq42.db.gz: names sort by time.
 JOURNAL_NAME = re.compile(r"^journal/\d{4}/\d{2}/\d{2}/\d{8}T\d{6}Z-seq\d+\.db\.gz$")
 
@@ -95,7 +100,11 @@ class Bucket:
 
     def journal_copies(self) -> list[str]:
         """Names of the journal copies, oldest first."""
-        out = self._oci("list", "--prefix", JOURNAL_PREFIX, "--all", "--output", "json")
+        return [n for n in self.names(JOURNAL_PREFIX) if JOURNAL_NAME.match(n)]
+
+    def names(self, prefix: str) -> list[str]:
+        """Every object whose name starts with `prefix`, sorted, which is oldest first."""
+        out = self._oci("list", "--prefix", prefix, "--all", "--output", "json")
         try:
             answer = json.loads(out)
             # With nothing to list the CLI leaves "data" out and prints only "prefixes". Any
@@ -105,7 +114,7 @@ class Bucket:
             names = [o["name"] for o in objects]
         except (ValueError, KeyError, TypeError):
             raise BackupError("unexpected answer when listing the bucket") from None
-        return sorted(n for n in names if JOURNAL_NAME.match(n))
+        return sorted(names)
 
     def put(self, name: str, file: Path) -> None:
         # One request, and refused if the name exists: overwriting is not permitted anyway.
@@ -160,6 +169,33 @@ def continues(current: Path, previous: Restored) -> bool:
     return row is not None and row[0] == previous.hash
 
 
+def backup_prices(folder: Path, bucket: Bucket, scratch: Path, now: datetime) -> str | None:
+    """A weekly copy of the whole price folder, earlier versions of changed histories included.
+
+    Returns the new copy's name, or None when there is nothing to copy or last week's still counts.
+    """
+    if not folder.is_dir():
+        return None
+    copies = bucket.names(PRICES_PREFIX)
+    if copies:
+        try:
+            last = datetime.strptime(copies[-1].removeprefix(PRICES_PREFIX), "%Y%m%dT%H%M%SZ.tar").replace(tzinfo=UTC)
+        except ValueError:
+            raise BackupError(f"unexpected name among the price copies: {copies[-1]}") from None
+        if now - last < PRICES_EVERY:
+            return None
+    archive, readback = scratch / "prices.tar", scratch / "prices-readback.tar"
+    # The histories are already compressed. Half-written files are left out.
+    with tarfile.open(archive, "x") as tar:
+        tar.add(folder, arcname=folder.name, filter=lambda item: None if item.name.endswith(".tmp") else item)
+    name = f"{PRICES_PREFIX}{now:%Y%m%dT%H%M%SZ}.tar"
+    bucket.put(name, archive)
+    bucket.get(name, readback)
+    if sha256(readback) != sha256(archive):
+        raise BackupError(f"{name} reads back differently from what was sent")
+    return name
+
+
 def run(journal: Path, settings: Sequence[Path], bucket: Bucket, scratch: Path, now: datetime) -> str:
     """One night's backup. Returns the new copy's name, or raises without claiming success."""
     if not journal.is_file():
@@ -211,6 +247,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--if-there", type=Path, action="append", default=[],
                        help="the same, for a file that something else makes later")
     p_run.add_argument("--textfile-dir", type=Path, required=True)
+    p_run.add_argument("--prices", type=Path, help="the folder of price histories, copied weekly once it exists")
     p_restore = sub.add_parser("restore", help="fetch a copy and verify it")
     p_restore.add_argument("--out", type=Path, required=True, help="the file to restore to; must not exist")
     p_restore.add_argument("--name", help="a copy's full name (default: the newest)")
@@ -226,9 +263,11 @@ def main(argv: list[str] | None = None) -> int:
                 record(args.textfile_dir, "attempt", now)
                 settings = [*args.settings, *(path for path in args.if_there if path.is_file())]
                 name = run(args.journal, settings, bucket, Path(tmp), now)
+                prices = backup_prices(args.prices, bucket, Path(tmp), now) if args.prices else None
                 record(args.textfile_dir, "success", now)
                 print(f"{at} PASS  backed up and read back {name}, and {len(settings)} settings file(s)"
-                      + "".join(f"; {path.name} isn't there yet" for path in args.if_there if path not in settings))
+                      + "".join(f"; {path.name} isn't there yet" for path in args.if_there if path not in settings)
+                      + (f"; the week's price history as {prices}" if prices else ""))
             else:
                 name = args.name or next(reversed(bucket.journal_copies()), None)
                 if name is None:

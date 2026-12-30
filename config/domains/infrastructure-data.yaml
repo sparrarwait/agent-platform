@@ -12,7 +12,7 @@ owns:
   parts: [journal, jobs, backups, reporting, network]
   agents: []
   roadmap: [azure-ideas]
-  decisions: [B1, B2, B3, B10, B18, B19, B25, B32, B33, B35, B37, B38, B39, B57, B96, B112, B124, B132]
+  decisions: [B1, B2, B3, B10, B18, B19, B25, B32, B33, B35, B37, B38, B39, B57, B96, B112, B124, B132, B412, B413]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B29: Which parts of the install tool may be used
@@ -22,6 +22,8 @@ owns:
     detail:
       B109: Which of Oracle's analysis tools are used, and which aren't
       B405: No machine learning or graph database for now
+      B412: The weekly copy of the price history
+      B413: How long backups are kept before Oracle deletes them
       B111: What file format the nightly copy travels in
       B125: What else goes with the nightly copy
       B144: Which login the reports are read with
@@ -51,6 +53,7 @@ explains:
     name: Backups
     does:
       - Copies the journal to locked storage in London every night, and tests the copy restores.
+      - Copies the price history there once a week.
     does_not:
       - Let anyone delete a backup for 30 days, administrators included.
     if_it_fails: One broken disk or a theft would lose what was written since the last good copy.
@@ -120,6 +123,8 @@ today:
   B124: One read-only app is your reporting screen.
   B125: The nightly copy also carries usage and job results. Oracle's limits and spend are still to come.
   B132: The journal is backed up at 03:30 and the copy is checked by restoring it.
+  B412: The price history is backed up once a week.
+  B413: Backups are to be deleted once they are 90 days old. Not applied yet.
   B133: All of Oracle's and Tailscale's setup records are kept in one place.
   B141: Only the platform's own network can reach the database.
   B144: Reading the database never uses the administrator's account.

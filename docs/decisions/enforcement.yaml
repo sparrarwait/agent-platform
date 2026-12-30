@@ -1611,6 +1611,14 @@ B411:
   tests:
     - test_mac_ansible.py::test_the_old_journal_copy_is_unloaded_and_removed
     - test_container_memory.py::test_the_always_on_containers_leave_room_for_one_run_containers
+B412:
+  state: built
+  tests:
+    - test_backup.py::test_the_price_history_is_copied_once_a_week
+    - test_mac_ansible.py::test_backup_runs_nightly_and_after_a_restart_from_root_owned_code
+B413:
+  state: planned
+  review: Written but not applied. After Chris approves the plan and applies it, check the rule is on the bucket in Oracle.
 B376:
   state: built
   tests:

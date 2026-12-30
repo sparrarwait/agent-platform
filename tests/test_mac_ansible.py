@@ -547,6 +547,7 @@ def test_backup_runs_nightly_and_after_a_restart_from_root_owned_code():
     args = plist["ProgramArguments"]
     home = f"/Users/{VARS['platform_user']}"
     assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
+    assert args[args.index("--prices") + 1] == f"{home}/data/marketdata/tiingo"  # where the price job writes (B412)
     settings = [args[i + 1] for i, a in enumerate(args) if a == "--settings"]
     assert settings == [f"{home}/backup-settings/localhost.yml", f"{home}/backup-settings/local.auto.tfvars.json"]
     # The containers' VM can't see the settings.
