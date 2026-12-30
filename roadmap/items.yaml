@@ -286,7 +286,7 @@ items:
   - id: put-off-counts
     kind: improve
     name: Say when a put-off decision is worth another look
-    decisions: [B405, B406, B407]
+    decisions: [B405, B406, B407, B410]
     partly: true
     state: Choices agreed, the counting isn't built
     what: Code counts what each put-off decision is waiting for, and tells you when there is enough.

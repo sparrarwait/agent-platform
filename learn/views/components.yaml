@@ -48,7 +48,6 @@ jobs:
       - {job: digest-page, name: Digest page, when: Every 5 minutes, text: Puts a finished weekly digest on its page.}
       - {job: analyst, name: Idea questions, when: Every 5 minutes, text: Carries a question from the roadmap page to the analyst agent and the answer back.}
       - {job: mailgate, name: Approved email, when: Every 5 minutes, text: Takes an email you approved to the mail gate.}
-      - {job: journal-snapshot, name: Journal copy, when: Hourly, text: Makes a read-only copy of the journal for analysis.}
       - {job: prices, name: Share prices, when: Looks hourly, text: Collects each day's closing prices when they are due.}
       - {job: paper, name: Paper portfolios, when: Looks hourly, text: Runs the pretend trades when a market has closed.}
       - {job: practice-orders, name: Practice orders, when: Looks hourly, text: Prepares the practice account's orders, while that is switched on.}

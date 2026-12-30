@@ -74,7 +74,6 @@ explains:
 
 # Code that no part above names, so that a change to it still asks whether this file holds (B375).
 other_code:
-  - src/agent_platform/analytics
   - src/agent_platform/maintenance.py
   - infra/oci/audit.tf
   - infra/oci/backend.tf

@@ -16,7 +16,7 @@ its one-hour certificate, today's intermediate, the pinned root and the registry
 lets the journal say which agent wrote an event.
 
 The journal is written here, on the Mac, because SQLite's write-ahead log can't be shared
-across the VM's boundary (B85). Notes go out through Alertmanager, which already holds the
+across the VM's boundary. Notes go out through Alertmanager, which already holds the
 Mac's Telegram bot (B99), so the bot's token keeps its one reader.
 
     python -m agent_platform.platformd --trust-dir ... --root-pub ... --registry ... \\

@@ -39,9 +39,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from agent_platform.analytics.snapshot import snapshot
 from agent_platform.host import runs, textfile
-from agent_platform.journal import Journal, JournalError
+from agent_platform.journal import Journal, JournalError, snapshot
 
 BUCKET = "platform-backups"
 JOURNAL_PREFIX = "journal/"
