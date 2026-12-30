@@ -12,13 +12,14 @@ principles:
 owns:
   parts: []
   agents: []
-  roadmap: [quiet-hours, slowest-jobs, container-memory, serverless]
+  roadmap: [quiet-hours, put-off-counts, slowest-jobs, container-memory, serverless]
   decisions: [B31, B106, B107, B108, B120, B134, B230]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
       B85: How much memory the analysis tool may use
     unbuilt:
       B123: A plan of which agent runs when, so that they don't collide
+      B406: Counting towards put-off decisions, and telling you when to look again
 
 # What is true about the domain, in plain words. It has no parts of its own, because it runs through everything.
 explains:
@@ -44,6 +45,7 @@ today:
   B123: A report is to show where a new job would fit in the day. Not built yet.
   B134: Each free database is to average at least 80% busy with useful work.
   B230: Being under a target shows free time and is not an alarm.
+  B406: Code is to count towards put-off decisions and tell you when to look again. Not built yet.
 history: {}
 
 depends_on:

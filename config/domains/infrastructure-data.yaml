@@ -21,6 +21,7 @@ owns:
       B141: Which address the reporting database sees us arrive from
     detail:
       B109: Which of Oracle's analysis tools are used, and which aren't
+      B405: No machine learning or graph database for now
       B111: What file format the nightly copy travels in
       B125: What else goes with the nightly copy
       B144: Which login the reports are read with
@@ -114,6 +115,7 @@ today:
   B60: Oracle's setup records are kept in a storage bucket.
   B96: You apply Oracle changes from the Mac with a sign-in that expires within the hour.
   B109: Heavy analysis is to run in the database on its copy. Not built yet.
+  B405: There is no machine learning or graph database for now.
   B111: The nightly copy travels as files through a private bucket.
   B112: At 04:15 the whole journal is added to the reporting feed.
   B124: One read-only app is your reporting screen.

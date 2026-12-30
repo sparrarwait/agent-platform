@@ -1607,6 +1607,15 @@ B375:
     - test_context_check.py::test_every_piece_of_code_belongs_to_a_domain
     - test_domain_files.py::test_what_a_file_calls_unbuilt_or_switched_off_agrees_with_the_records
   review: The check can tell that somebody confirmed a file, not that they read it. Read one confirmed file a month against its code.
+B405:
+  state: deployed
+  review: A person checks that no machine learning model or property graph is made in the reporting database and that no graph database is installed, until a later decision allows one.
+B406:
+  state: planned
+  review: Not built yet. Add a test that each count reads its figure and that only a number reached is reported.
+B407:
+  state: deployed
+  review: A person checks that no pull request adds training or a tuned model without the examples and held-back cases B407 asks for.
 B376:
   state: built
   tests:
