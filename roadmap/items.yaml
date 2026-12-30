@@ -231,8 +231,7 @@ items:
     decisions: [B419, B420]
     kind: new
     name: A sandpit to try things in
-    partly: true
-    state: Under way
+    built: true
     what: A sealed second copy of the gateway and agents on the Mac, to try things in. The installer tries each version there first.
   - id: security-sweep
     kind: safe
