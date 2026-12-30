@@ -253,6 +253,13 @@
    "findings": {
     "AaKqAbEXdRLvphnYZKge": "shell:S8541 mac/bootstrap.sh:44"
    }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "The address is the watchman's, from the platform's own job settings. No model or outside input chooses it, and redirects are not followed.",
+   "findings": {
+    "AaKqAbCRdRLvphnYZKeu": "pythonsecurity:S8703 src/agent_platform/host/heartbeat.py:146"
+   }
   }
  ]
 }
