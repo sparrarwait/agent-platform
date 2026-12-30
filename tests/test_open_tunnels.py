@@ -114,13 +114,17 @@ class Gateway:
         self.wait_until_open()
 
     def wait_until_open(self) -> None:
+        waiting = [("news", SITE), ("execution", BROKER)]  # each route comes back in its own time
         for _ in range(60):
             try:
-                self.open("news", SITE).close()
+                while waiting:
+                    self.open(*waiting[0]).close()
+                    waiting.pop(0)
                 return
             except (OSError, ApplianceError):
                 time.sleep(0.5)
-        pytest.fail("no tunnel opens with the switch off: " + docker("logs", "--tail", "20", f"{self.id}-envoy"))
+        pytest.fail(f"no tunnel to {waiting[0][1]} opens with the switch off: "
+                    + docker("logs", "--tail", "20", f"{self.id}-envoy"))
 
     def open(self, agent: str, host: str):
         raw = socket.create_connection(("127.0.0.1", self.port), 10)
