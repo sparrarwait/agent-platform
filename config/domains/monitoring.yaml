@@ -49,6 +49,7 @@ explains:
     does:
       - Expects to hear from the Mac every minute, and messages you after five quiet ones.
       - Gives the platform one fixed address for the broker.
+      - Tests new strategy questions on its spare cores, with no network.
     does_not:
       - Receive anything about what the Mac is doing beyond that it is well.
     if_it_fails: The Mac notices and alerts, so each of the two watches the other.
