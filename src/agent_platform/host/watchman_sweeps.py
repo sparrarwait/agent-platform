@@ -101,7 +101,7 @@ def rows(parquet: Path) -> tuple[Iterator, int]:
         UNION ALL
         SELECT dense_rank() OVER (ORDER BY p.ticker), d.n, p.open, p.low, p.close, p.volume, p.adj_close
           FROM p JOIN days d ON d.day = p.day WHERE p.ticker != '{MARKET}'
-        ORDER BY 1, 2""")  # noqa: S608 - no value in it comes from outside
+        ORDER BY 1, 2""")
 
     def each() -> Iterator:
         while batch := found.fetchmany(5000):

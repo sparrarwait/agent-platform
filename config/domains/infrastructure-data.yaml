@@ -84,6 +84,7 @@ other_code:
   - infra/oci/versions.tf
   - infra/oci/reporting
   - infra/oci/feed.tf
+  - infra/oci/sweeps.tf
   - infra/oci/README.md
   - infra/oci/.terraform.lock.hcl
   - mac/ansible/roles/colima
