@@ -6,7 +6,8 @@ import plistlib
 import signal
 from pathlib import Path
 
-from agent_platform.evals import one_part, private, questions
+from agent_platform import domain_files
+from agent_platform.evals import one_part, private
 from agent_platform.evals import platform_questions as pq
 from agent_platform.host import model_trial as mt
 
@@ -103,17 +104,17 @@ def test_the_retest_runs_two_models_and_skips_one_already_scored(monkeypatch, tm
 
 def test_every_line_of_what_a_thing_does_not_do_says_not_itself():
     """A model that copies one line must not turn a "does not" into a "does"."""
-    part = questions.file_parts(ROOT, "local-model")["not-harness"]
+    part = domain_files.lines(domain_files.read(ROOT, "local-model"))["not-harness"]
     assert "It does not:" not in part
     assert part.count("It does not ") >= 2
 
 
 def test_a_group_keeps_what_a_part_does_and_does_not_do_together():
-    known = questions.file_parts(ROOT, "local-model")
-    sets = pq.groups(known)
+    known = domain_files.lines(domain_files.read(ROOT, "local-model"))
+    sets = domain_files.groups(known)
     assert sorted(k for s in sets for k in s) == sorted(known), "every line is in one group"
     assert ["does-harness", "not-harness", "fails-harness", "code-harness"] in sets
-    assert max(len(s) for s in sets if s[0].startswith("decision-")) == pq.FEW
+    assert max(len(s) for s in sets if s[0].startswith("decision-")) == domain_files.FEW
 
 
 class Reader:
