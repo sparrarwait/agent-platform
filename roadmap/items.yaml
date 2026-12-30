@@ -281,7 +281,8 @@ items:
     kind: improve
     name: Fill the quiet hours
     state: Planned
-    what: A report that finds free time on the Mac and in Oracle, and suggests useful work for it.
+    decisions: [B400]
+    what: A report that finds free time on the Mac and every free allowance in Oracle, the Arm machine first, and suggests useful work for it.
     needs: [slowest-jobs]
   - id: serverless
     kind: improve

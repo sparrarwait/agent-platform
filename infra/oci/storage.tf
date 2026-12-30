@@ -2,7 +2,7 @@
 # - tfstate: versioned OpenTofu state for every root module
 # - backups: nightly copies of the journal and of the Mac's own settings files, which
 #   can't be overwritten or deleted for 30 days (retention rule)
-# Always Free covers 20 GB in total.
+# Always Free covers 10 GB of Standard storage on a Pay As You Go account.
 
 data "oci_objectstorage_namespace" "this" {
   compartment_id = var.tenancy_ocid
