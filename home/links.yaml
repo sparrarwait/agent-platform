@@ -20,8 +20,8 @@ sections:
       - name: Roadmap
         what: What we are building and in what order. Move things, add ideas, and write reviews and thoughts. It needs your password.
         to: local:8300/
-      - name: What the Mac's model makes of your ideas
-        what: Open one of your own ideas on the roadmap and press Analyse.
+      - name: Your comments on the learning pages
+        what: What the Mac's model suggests about each one, on the roadmap page.
         to: local:8300/
         agent: analyst
       - name: Weekly digest

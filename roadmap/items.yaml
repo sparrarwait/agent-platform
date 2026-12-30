@@ -201,7 +201,7 @@ items:
     name: Comment on the learning pages
     decisions: [B328]
     built: true
-    what: Leave a comment on a learning page and copy it into the project. The Mac's model adds suggestions once it passes its tests.
+    what: Leave a comment on a learning page and copy it into the project. The Mac's model adds suggestions; it passed its tests on 30 December 2026.
     needs: [learning-domains]
   - id: learning-views
     kind: new
