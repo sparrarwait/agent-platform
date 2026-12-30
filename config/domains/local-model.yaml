@@ -15,10 +15,10 @@ owns:
   agents: [model-scout]
   roadmap: [
       model-trials, harness-ops, model-gemma, harness, harness-tests, local-first, command-read,
-      command-approve, local-front-door, build-tasks, email-summary]
+      command-approve, local-front-door, build-tasks, email-summary, compression-lab]
   decisions: [
       B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,
-      B216, B217, B218, B219]
+      B216, B217, B218, B219, B280]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B52: Where the software that runs the local model is downloaded from
@@ -34,7 +34,6 @@ owns:
       B277: What every job states about when it starts, stops and asks you
       B278: The same question test, asking about one part of the file at a time
       B279: The broken rule and finding checks, asked in small pieces
-      B280: The model retest on questions about the domain files, and what it takes to change model
       B376: The test of how much of a domain's file to show the model at once
       B377: How a question about a domain reaches the Mac's model
       B407: When training or tuning a model of our own would be considered
