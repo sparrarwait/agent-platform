@@ -226,7 +226,8 @@ items:
     name: Your explainers, marked
     state: Under way
     partly: true
-    what: You write an explanation from memory. The Mac's model marks it one point at a time, code adds up the score and points you to what to read, and you can ask Claude to check it. The other domains follow one at a time.
+    what: You write an explanation from memory. The Mac's model marks it one point at a time, Claude checks it, and code scores it and points you to what to read. The Mac's model learns from Claude's marks until it can mark alone. The other domains follow one at a time.
+    decisions: [B421]
     needs: [learning-comments]
   - id: learning-views
     kind: new

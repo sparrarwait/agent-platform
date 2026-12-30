@@ -1341,7 +1341,7 @@ B268:
 B269:
   state: built
   tests:
-    - test_analyst.py::test_it_reaches_no_site_and_no_claude_and_writes_only_its_own_journal
+    - test_analyst.py::test_it_reaches_no_site_and_writes_only_its_own_journal
     - test_analyst.py::test_neither_container_can_see_the_others_folders
     - test_analyst.py::test_a_question_goes_to_the_model_word_for_word_as_tested
     - test_analyst.py::test_the_journal_never_holds_the_words_of_an_idea
@@ -1510,6 +1510,13 @@ B328:
     - test_analyst.py::test_a_comment_is_checked_and_can_be_removed_and_undone
     - test_analyst.py::test_a_comment_reaches_the_model_and_its_suggestions_reach_the_page
     - test_analyst.py::test_the_harness_asks_the_question_the_agent_asks
+B421:
+  state: built
+  tests:
+    - test_analyst.py::test_claude_marks_after_the_macs_model_and_its_mark_stands
+    - test_analyst.py::test_a_mistake_goes_with_the_next_question_and_isnt_then_counted_for_the_same_words
+    - test_analyst.py::test_the_macs_model_marks_alone_only_past_the_bar
+    - test_analyst.py::test_once_it_is_good_enough_claude_checks_only_a_sample
 B310:
   state: deployed
   tests:

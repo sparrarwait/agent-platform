@@ -44,7 +44,7 @@ async function change(what, after) {
     if (got.roadmap) V = got.roadmap;
     if (ok && after) after();
     draw();
-    say(ok ? got.said : got.error, ok && !['undo', 'analyse', 'explain'].includes(what.do));
+    say(ok ? got.said : got.error, ok && !['undo', 'analyse', 'explain', 'check'].includes(what.do));
     lookAgain();
     return ok;
   } catch {
@@ -233,30 +233,39 @@ const MARKS = {covered: 'Covered', missed: 'Missed', unsure: 'Not sure'};
 const topicOf = key => V.explain.find(t => t.tries.some(x => x.id === key));
 const reading = p => `${$('explain').dataset.learning}#${encodeURIComponent(p.page)}`;
 
+const WHO = {you: 'by you', claude: 'by Claude', local: 'by the Mac’s model'};
+
 function claudeText(key) {
   const t = topicOf(key), x = t.tries.find(y => y.id === key);
-  return [`Please check my explanation of "${t.name}". I wrote it from memory.`,
-    'Say whether each point below is really covered, whether anything I wrote is wrong, and whether the reasoning holds. Then say what to read next.',
+  return [`Please talk me through my explanation of "${t.name}". I wrote it from memory.`,
+    'Say whether anything I wrote is wrong, whether the reasoning holds, and what to read next.',
     '', 'My explanation:', x.words, '', 'The points, and how each is marked so far:',
-    ...t.points.map(p => `- ${p.says} (${x.marks[p.id].mark ? MARKS[x.marks[p.id].mark].toLowerCase() + (x.marks[p.id].yours ? ', marked by me' : ', marked by the Mac’s model') : 'not marked'})`)].join('\n');
+    ...t.points.map(p => `- ${p.says} (${x.marks[p.id].mark ? `${MARKS[x.marks[p.id].mark].toLowerCase()}, marked ${x.marks[p.id].by === 'you' ? 'by me' : WHO[x.marks[p.id].by]}` : 'not marked'})`)].join('\n');
 }
 
-function pointHtml(t, x, p) {
+function pointHtml(x, p) {
   const m = x.marks[p.id], other = m.mark === 'covered' ? [['missed', 'I missed this']] : m.mark === 'missed' ? [['covered', 'I did cover this']] : [['covered', 'I covered this'], ['missed', 'I missed this']];
-  // Until its tests pass, the model's "covered" ticks nothing off, so agreeing with it has to be possible.
-  if (m.mark === 'covered' && !m.yours && !V.proven) other.unshift(['covered', 'I agree']);
-  return `<li class="note"><p><b>${E(p.name)}</b> <span class="verdict${m.mark === 'missed' ? ' v-change' : m.mark === 'covered' ? ' v-happy' : ''}">${MARKS[m.mark] || 'Not marked'}</span>${m.yours ? ' <span class="soft">by you</span>' : ''}</p>
-    <p>${E(p.says)}</p>${m.quote ? `<p class="soft">You wrote: “${E(m.quote)}”</p>` : ''}${m.mark === 'covered' ? '' : `<p class="soft">Read <a href="${E(reading(p))}">${E(V.feedback.pages[p.page] || p.page)}</a>, the part called “${E(p.at)}”.</p>`}
+  if (m.mark === 'covered' && !m.counts) other.unshift(['covered', 'I agree']);
+  return `<li class="note"><p><b>${E(p.name)}</b> <span class="verdict${m.mark === 'missed' ? ' v-change' : m.mark === 'covered' ? ' v-happy' : ''}">${MARKS[m.mark] || 'Not marked'}</span>${m.mark ? ` <span class="soft">${WHO[m.by]}</span>` : ''}</p>
+    <p>${E(p.says)}</p>${m.quote ? `<p class="soft">You wrote: “${E(m.quote)}”</p>` : ''}${m.why ? `<p>${E(m.why)}</p>` : ''}${m.by !== 'local' && m.local && (m.local === 'covered') !== (m.mark === 'covered') ? `<p class="soft">The Mac’s model said “${MARKS[m.local].toLowerCase()}”, so it learns from this one.</p>` : ''}${m.mark === 'covered' ? '' : `<p class="soft">Read <a href="${E(reading(p))}">${E(V.feedback.pages[p.page] || p.page)}</a>, the part called “${E(p.at)}”.</p>`}
     <div class="row">${other.map(([mark, words]) => `<button class="link" type="button" data-mark="${mark}" data-try="${E(x.id)}" data-point="${E(p.id)}">${words}</button>`).join('')}</div></li>`;
 }
 
 function tryHtml(t, x, first) {
-  const waiting = V.analyse.waiting[x.id], a = V.analyse.answers[x.id], model = Object.values(x.marks).some(m => m.mark && !m.yours);
-  const state = waiting ? '<p class="soft">The Mac’s model is marking this, one point at a time. It usually takes a few minutes.</p>'
-    : a?.verdict === 'none' ? `<p class="soft">${E(a.why)} You can mark it yourself below.</p>` : '';
-  return `<details class="note" ${first ? 'open' : ''}><summary>${day(x.at)}: ${waiting ? 'being marked' : `${x.covered} of ${t.total} points covered`}</summary>${state}<p class="words">${E(x.words)}</p>
-    ${waiting ? '' : `${model && !V.proven ? '<p class="soft">The model’s marks aren’t proven yet. A point is ticked off only when you agree.</p>' : ''}<ul class="points">${t.points.map(p => pointHtml(t, x, p)).join('')}</ul>`}
-    <div class="row"><button class="btn" type="button" data-claude="${E(x.id)}">Validate with Claude</button>${x.claude ? `<span class="soft">Claude agreed, ${day(x.claude)}</span>` : `<button class="link" type="button" data-agreed="${E(x.id)}">Claude agreed</button>`}<button class="link" type="button" data-untry="${E(x.id)}">Remove</button></div></details>`;
+  const waiting = V.analyse.waiting[x.id], a = V.analyse.answers[x.id];
+  return `<details class="note" ${first ? 'open' : ''}><summary>${day(x.at)}: ${waiting ? 'being marked' : `${x.covered} of ${t.total} points covered`}</summary>
+    ${waiting ? '<p class="soft">This is being marked, one point at a time. It usually takes a few minutes.</p>' : a?.why ? `<p class="words">${E(a.why)}</p>` : ''}<h3>What you wrote</h3><p class="words">${E(x.words)}</p>
+    ${waiting ? '' : `<ul class="points">${t.points.map(p => pointHtml(x, p)).join('')}</ul>`}
+    <div class="row">${!waiting && !x.checked ? `<button class="btn" type="button" data-check="${E(x.id)}">Check with Claude</button>` : ''}<button class="link" type="button" data-claude="${E(x.id)}">Copy to talk it through with Claude</button><button class="link" type="button" data-untry="${E(x.id)}">Remove</button></div></details>`;
+}
+
+// How the Mac's model is doing against the marks that stood (B421).
+function standing() {
+  const s = V.standing;
+  if (!s.points) return 'Claude checks every explanation for now, and the Mac’s model learns from its marks.';
+  const did = `The Mac’s model was right on ${s.right} of the last ${s.points} points, and ticked ${s.false_ticks} that ${s.false_ticks === 1 ? 'wasn’t' : 'weren’t'} there.`;
+  return s.alone ? `${did} It now marks by itself, and Claude checks one explanation in five.`
+    : `${did} It marks by itself once it is right on ${s.bar} of ${s.needs}, with at most ${s.most_false} ticked wrongly. Until then Claude checks every one.`;
 }
 
 let topicFrom = new URLSearchParams(location.hash.slice(1)).get('explain'), topicDrawn = '';
@@ -269,18 +278,17 @@ function drawExplain() {
   if (V.explain.some(t => t.id === chosen)) $('topic').value = chosen;
   const t = V.explain.find(x => x.id === $('topic').value), ticked = Object.keys(t.ticked).length;
   $('topic-ask').textContent = t.ask;
-  const now = JSON.stringify([t, V.analyse.waiting, V.analyse.answers]);
+  const now = JSON.stringify([t, V.standing, V.analyse.waiting, V.analyse.answers]);
   if (now !== topicDrawn) { // left alone when nothing changed, so an older try stays open
     topicDrawn = now;
-    $('tries').innerHTML = `<p><b>${t.done ? 'Finished' : `${ticked} of ${t.total} points ticked off`}</b>${t.need_claude && !t.done && ticked === t.total ? '. Claude still has to check it.' : ''}</p>
-      <p class="row"><button class="link" type="button" data-need="${t.need_claude ? 0 : 1}" data-topic="${E(t.id)}">${t.need_claude ? 'Finish without Claude’s check' : 'Need Claude’s check to finish'}</button></p>
+    $('tries').innerHTML = `<p><b>${t.done ? 'Finished: every point is ticked off' : `${ticked} of ${t.total} points ticked off`}</b></p><p class="soft">${standing()}</p>
       ${t.tries.map((x, i) => tryHtml(t, x, !i)).join('') || '<p class="soft">Nothing yet. You see the points a good answer includes after your first try.</p>'}`;
   }
   if (topicFrom && $('explain').offsetParent) { $('explain').scrollIntoView(); topicFrom = null; }
 }
 
 async function toClaude(key) {
-  try { await navigator.clipboard.writeText(claudeText(key)); say('Copied. Paste it into the project chat, and come back if Claude agrees.', false); }
+  try { await navigator.clipboard.writeText(claudeText(key)); say('Copied. Paste it into the project chat.', false); }
   catch { say('Safari wouldn’t copy it.', false); }
 }
 
@@ -385,8 +393,7 @@ document.addEventListener('click', e => {
   if (d.remove) return change({do: 'remove-note', id: d.remove}, clean);
   if (d.mark) return change({do: 'mark', id: d.try, point: d.point, mark: d.mark});
   if (d.claude) return toClaude(d.claude);
-  if (d.agreed) return change({do: 'claude-agreed', id: d.agreed});
-  if (d.need) return change({do: 'claude-first', topic: d.topic, need: d.need === '1'});
+  if (d.check) return change({do: 'check', id: d.check});
   if (d.untry) return change({do: 'remove-try', id: d.untry});
   if (d.copyComment) return copyComment(d.copyComment);
   if (d.uncomment) return change({do: 'remove-comment', id: d.uncomment});

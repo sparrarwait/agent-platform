@@ -62,9 +62,13 @@ def read_ask(path: Path) -> dict[str, Any] | None:
         if path.is_symlink() or path.stat().st_size > MOST_ASK:
             return None
         ask = json.loads(path.read_text())
-        comment = {"kind": str, "page": str} if isinstance(ask, dict) and ask.get("kind") in KINDS else {}
-        good = (_has(ask, {"run": str, "id": str, "at": str, "idea": str, "items": list, **comment}) and RUN.fullmatch(ask["run"])
+        kind = ask.get("kind") if isinstance(ask, dict) else None
+        more = {"kind": str, "page": str} if kind in KINDS else {}
+        if kind == explainers.KIND:
+            more |= {"claude": bool, "learned": list}
+        good = (_has(ask, {"run": str, "id": str, "at": str, "idea": str, "items": list, **more}) and RUN.fullmatch(ask["run"])
                 and path.stem == ask["run"] and ID.fullmatch(ask["id"]) and datetime.fromisoformat(ask["at"]).tzinfo
+                and (kind != explainers.KIND or explainers.good_learned(ask["learned"]))
                 and ask["items"] and all(_has(i, ITEM) and ID.fullmatch(i["id"]) for i in ask["items"]))
     except (OSError, ValueError, RecursionError):
         return None
@@ -140,7 +144,7 @@ class Desk:
                 latest[ask["id"]] = {"at": answer["at"], "idea": ask["idea"], "verdict": answer["verdict"],
                                      "item": answer["item"], "called": called, "why": answer["why"]}
                 if ask.get("kind") == explainers.KIND:
-                    latest[ask["id"]]["marks"] = answer["said"]
+                    latest[ask["id"]] |= {"marks": answer["said"], "model": held["model"]}
                     del latest[ask["id"]]["idea"]  # the page has the words already, and they are long
                 elif ask.get("kind"):  # ids of ideas on the list, then names of ideas that are not (B328)
                     ids = {i["id"] for i in ask["items"]}

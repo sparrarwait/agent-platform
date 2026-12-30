@@ -11,7 +11,7 @@ short:
     text: A small model does better choosing from a short list than searching a long one. Code picks the closest ideas first, and keeps only answers from that list.
 card: "2026-12-30"  # the threat card this was written from; read it again when the two dates differ
 reads: Your comment and the names of the ideas on the learning list, or your explanation and the points a good one includes. Nobody else's words, unless you paste them into a comment.
-worst: It gives you a wrong suggestion and you act on it, or says you covered a point when you did not. It can't change a page, start a build, spend money, message you or reach the internet.
+worst: It gives you a wrong suggestion and you act on it, or says you covered a point when you did not. It can't change a page, start a build, spend more than $1 a month on Claude, message you or reach the internet.
 steps_heading: What happens when you leave a comment, or explain something from memory
 steps:
   - name: The page leaves a note
@@ -32,12 +32,19 @@ decisions:
     chose: Through a small agent of its own, with the page as shut in as before.
     gave_up: Speed. Starting the agent takes some seconds each time.
     otherwise: The page would need a pass and a way out. A page is where trouble is likeliest to get in, so it should be able to do the least.
+  - id: B421
+    question: Who should mark what you explain from memory?
+    chose: Both models, for now. The Mac's model marks first, Claude marks without seeing that, and Claude's mark stands unless you overrule it.
+    gave_up: Up to $1 a month, and keeping your explanations on the Mac. Each one goes to Claude while it is checking.
+    otherwise: The Mac's model could tell you that you know something when you don't. With Claude alone, nothing would ever move to the Mac.
 what_if:
   - q: It suggests something that is wrong. What happens?
     a: Nothing, unless you act on it. No page changes until you copy your comment into the project chat and a build is agreed.
   - q: You leave a comment and no suggestion appears. What should you look at first?
     a: The kill switch. While it is on, the question waits. After two hours the page says that nobody answered, and your comment is still kept.
-  - q: It says you covered a point. Why doesn't that tick it off by itself yet?
-    a: Its marking hasn't passed its own tests on the Mac. Being told you know something when you don't is the worst mistake it could make, so for now a point is ticked off only when you agree.
+  - q: Why does the Mac's model mark an explanation that Claude is going to mark anyway?
+    a: That is how it is tested. It answers before it knows Claude's marks, so each explanation shows how good it is. Its mistakes go with its next question on the same point, and once it is right on 95 of the last 100 points it marks by itself.
+  - q: The Mac's model agrees with Claude on everything. Does that prove its marks are right?
+    a: No. It proves that it marks like Claude. If Claude makes the same mistake every time, the Mac's model learns it. Your own mark beats both, and it is the only outside check, so overrule a mark when you think it is wrong.
   - q: It passed all its comment tests. Does that mean its suggestions are good?
     a: Only partly. The tests check that it names the right idea. Whether the suggested change is worth making is for you to judge.

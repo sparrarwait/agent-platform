@@ -656,14 +656,14 @@ agents:
     access:
       egress: []
       services: [journal-own]
-      claude_budget_usd_month: 0
+      claude_budget_usd_month: 1
       broker: false
     untrusted_input: >-
       One idea, comment or explanation Chris wrote, with names from the roadmap or the learning list. Nobody else
       can write there, but Chris may paste words from somewhere else into either.
     worst_case: >-
-      Chris reads a wrong suggestion about a comment, a wrong mark for an explanation or a wrong opinion about an idea, and follows it. It can't change the roadmap, start a
-      build, reach the internet, spend money, send a message or read anything else.
+      Chris reads a wrong suggestion about a comment, a wrong mark for an explanation or a wrong opinion about an idea, and follows it. It can waste up to its $1 of
+      Claude. It can't change the roadmap, start a build, reach the internet, send a message or read anything else.
     risks:
       ASI01:
         defence: >-
@@ -680,9 +680,9 @@ agents:
           Pasted words can still sway the answer about that one idea or comment, and a suggested change is
           copied into the project chat only when Chris chooses to.
       ASI02:
-        defence: The model has no tools, and the agent can reach no site and no Claude.
+        defence: The models have no tools, and the agent can reach no site. Only an explanation goes to Claude, in one question, within $1 a month that code checks before the call.
         tests:
-          - test_analyst.py::test_it_reaches_no_site_and_no_claude_and_writes_only_its_own_journal
+          - test_analyst.py::test_it_reaches_no_site_and_writes_only_its_own_journal
       ASI03:
         defence: >-
           Its own one-hour certificate, only while it runs, and no secret. It can read back only its own
@@ -707,7 +707,7 @@ agents:
           - test_analyst.py::test_a_question_the_page_did_not_make_is_thrown_away
           - test_analyst.py::test_an_answer_in_the_wrong_form_is_not_shown
       ASI06:
-        defence: Every run starts from nothing but the one question. It reads no earlier answer.
+        defence: Every run starts from nothing but the one question. An explanation's question carries a few of Chris's own earlier words with the right mark, chosen by code, and an earlier explanation can sway only the Mac's model, never Claude.
         tests:
           - test_analyst.py::test_a_question_goes_to_the_model_word_for_word_as_tested
       ASI07:
@@ -720,7 +720,7 @@ agents:
       ASI08:
         defence: >-
           One question at a time, five waiting at most, and at most six calls to the model for each (two for a
-          comment, and 20 for an explanation). It waits while
+          comment, and 20 for an explanation, with one to Claude). It waits while
           the kill switch is on, and gives up after two hours. Nothing depends on it.
         tests:
           - test_analyst.py::test_only_a_few_questions_can_wait
@@ -733,8 +733,9 @@ agents:
           - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
         accepted: >-
           It was wrong about one idea in ten in its tests. The comment tests check only that the right
-          idea is named, not that the suggested change is good. Its marks for explanations haven't passed
-          their tests yet, so they are labelled as unproven and tick nothing off until Chris agrees.
+          idea is named, not that the suggested change is good. Its marks for explanations tick nothing
+          off until it is right on 95 of the last 100 points that Claude marked too. Claude can be wrong as well,
+          and Chris can overrule either.
       ASI10:
         defence: >-
           Nothing it can reach changes anything but its own journal events and its one answer, and its

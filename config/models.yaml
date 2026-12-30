@@ -278,8 +278,8 @@ tests:
     use: using
     what: Says whether an explanation written from memory makes one particular point, with wrong ones, name-dropping and an order hidden among them.
     origin: Eight explanations made up for this project on 30 December 2026.
-    gap: Nobody else has checked the right marks, and real explanations will be longer and less tidy.
-    decision: B328
+    gap: Nobody else has checked the right marks, and real explanations will be longer and less tidy. Those are measured as they are written, against Claude's marks and the owner's.
+    decision: B421
     source: null
 
   - id: analyse-ideas
@@ -386,6 +386,11 @@ jobs:
     job: Say whether an explanation written from memory covers one point, and in which words
     by: local
     judgement: null
+    test: explainer-marks
+  - agent: analyst
+    job: Check an explanation written from memory, until the Mac's model marks well enough alone
+    by: claude
+    judgement: Whether each point is really made and the reasoning holds. Its marks are what the Mac's model is measured against.
     test: explainer-marks
   - agent: model-scout
     job: Read what makers say about new models, and suggest at most two for a trial

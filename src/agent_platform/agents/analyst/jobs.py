@@ -19,7 +19,7 @@ from typing import Any
 from agent_platform import context
 from agent_platform.agents import trail
 from agent_platform.agents.appliance import Appliance, record_patiently
-from agent_platform.agents.model import Models
+from agent_platform.agents.model import Block, ModelRefused, Models
 from agent_platform.pages import analyse, explainers, feedback
 from agent_platform.pages.roadmap import keep
 
@@ -27,6 +27,7 @@ NAME = "analyst"
 ANALYSIS = "analyst.analysis"
 ASK, ANSWER = "ask.json", "answer.json"
 NO_VERDICT = "none"
+CLAUDE = "claude-sonnet"  # checks an explanation (B421), and nothing else
 COMMENT = "comment"  # the answer to a comment on the learning area (B328)
 MOST_REPLY = 12_000  # characters kept of one reply, which has room for all the model's reasoning
 
@@ -38,6 +39,7 @@ class Analyst:
     prompts: Path
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     log: Callable[[str], None] = lambda line: print(line, flush=True)
+    claude_budget_usd: float = 0
 
     def run(self, ask: dict[str, Any], out: Path) -> None:
         with trail.recorded(self.appliance, NAME, "analyse"):
@@ -98,15 +100,35 @@ class Analyst:
 
     def _explainer(self, ask: dict[str, Any], models: Models,
                    replies: list[dict[str, Any]]) -> tuple[analyse.Analysis, list[dict[str, str]], dict[str, str]]:
-        """Which points an explanation written from memory covers, one question for each."""
+        """Which points an explanation covers: the Mac's model first, then Claude, who isn't shown its marks (B421)."""
         name = explainers.QUESTION
         system = (self.prompts / "roadmap" / f"{name}.md").read_text()
+        used = {name: system}
         try:
-            marks = explainers.mark(lambda body: models.send(name, body), system, ask["page"], ask["idea"], ask["items"],
-                                    lambda text: replies.append({"question": name, "text": text[-MOST_REPLY:]}))
+            local = explainers.mark(lambda body: models.send(name, body), system, ask["page"], ask["idea"], ask["items"],
+                                    lambda text: replies.append({"question": name, "text": text[-MOST_REPLY:]}), ask["learned"])
         except context.ContextBudgetError:
-            return analyse.Analysis(NO_VERDICT, "", "The explanation is too long for the Mac's model to read."), [], {name: system}
-        return analyse.Analysis(explainers.KIND, "", ""), marks, {name: system}
+            return analyse.Analysis(NO_VERDICT, "", "The explanation is too long for the Mac's model to read."), [], used
+        claude: dict[str, dict[str, str]] = {}
+        comment = ""
+        if ask["claude"]:
+            used["check"] = (self.prompts / NAME / "check.md").read_text()
+            try:
+                claude, comment = self._check(ask, models.turn, replies)
+            except (ModelRefused, analyse.Unusable) as exc:
+                self.log(f"{ask['run']}: Claude didn't check it ({type(exc).__name__})")
+                comment = "Claude couldn't check this one, so these are the Mac's model's marks."
+        return analyse.Analysis(explainers.KIND, "", comment), explainers.together(local, claude), used
+
+    def _check(self, ask: dict[str, Any], turn: int,
+               replies: list[dict[str, Any]]) -> tuple[dict[str, dict[str, str]], str]:
+        models = Models(NAME, self.appliance, self.limits, self.claude_budget_usd, self.prompts, turn=turn)
+        now = self.clock()
+        points = "\n".join(f"- {p['id']}: {p['what']}" for p in ask["items"])
+        blocks = [Block(f"The points of {ask['page']}", now, points), Block("The explanation", now, ask["idea"])]
+        text = models.ask(CLAUDE, "check", blocks, "Answer with the JSON object only.", now)
+        replies.append({"question": "check", "text": text[-MOST_REPLY:]})
+        return explainers.read_check(text, ask["idea"], ask["items"])
 
 
 def _words(answer: dict[str, Any]) -> str:

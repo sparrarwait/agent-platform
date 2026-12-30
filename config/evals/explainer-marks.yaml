@@ -1,14 +1,14 @@
 # Made-up explanations, and which points of learn/explainers/ each one covers. They test how well the Mac's
 # model marks what the owner writes from memory. Nobody's real answer belongs here: this file is public.
 #   ./scripts/harness.sh --job explainer-marks
-# Its marks count (PROVEN in src/agent_platform/pages/explainers.py) only once it passes, and the number of
-# points it ticked that weren't there has been looked at too.
+# This is for comparing models and wordings. Whether the Mac's model may mark by itself is decided on the
+# owner's real explanations, against the marks that stood (B421).
 version: 1
 loop:
   trigger: The owner writes an explanation of a topic from memory.
   check: Code refuses a covered point unless the words quoted for it are in the explanation.
   tries: 2
-  hands_over: The owner sees every mark and can overrule it, or copies it all for Claude to check.
+  hands_over: Claude marks it too until the Mac's model is right often enough, and the owner can overrule either.
 explanations:
   - id: identity-full
     topic: bound-identity
