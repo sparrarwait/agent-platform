@@ -70,7 +70,8 @@ def test_a_file_that_explains_its_domain_explains_all_of_it():
         told = [e["id"] for e in one["explains"]]
         assert set(one["owns"]["parts"] + one["owns"]["agents"]) <= set(told), f.name
         for entry in one["explains"]:
-            assert set(entry) == {"id", "name", "does", "does_not", "if_it_fails", "code"}, (f.name, entry["id"])
+            assert {"id", "name", "does", "does_not", "if_it_fails", "code"} <= set(entry), (f.name, entry["id"])
+            assert set(entry) <= {"id", "name", "what", "without", "does", "does_not", "if_it_fails", "code"}, entry["id"]
             assert all((ROOT / path).exists() for path in entry["code"]), (f.name, entry["id"])
         assert not set(one["today"]) & set(one["history"]), f.name
         assert set(one["today"]) | set(one["history"]) == set(owned(one, "decisions")), f.name

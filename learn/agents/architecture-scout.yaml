@@ -1,7 +1,6 @@
 id: architecture-scout
 name: architecture-scout
 title: architecture-scout, the one that watches the field
-what: Works out once a month who matters in this field and what they have published, and suggests at most three changes to the platform.
 about: [websites, local-model, claude, journal]
 short:
   - heading: Think of it as

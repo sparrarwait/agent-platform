@@ -1,7 +1,6 @@
 id: model-scout
 name: model-scout
 title: model-scout, the one that looks for a better model
-what: Looks once a month for newer small models that fit on the Mac, and for new tests, and suggests at most two models to try.
 about: [websites, local-model, journal]
 short:
   - heading: Think of it as

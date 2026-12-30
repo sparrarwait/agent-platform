@@ -35,6 +35,8 @@ owns:
 explains:
   - id: journal
     name: The journal
+    what: The permanent record of what every agent did. Entries can be added but never changed, and each one is locked to the one before it, so tampering shows.
+    without: You couldn't prove what happened or why, and the agents would have no memory between runs.
     does:
       - Keeps a record of what every agent did, each entry locked to the one before.
     does_not:
@@ -43,6 +45,8 @@ explains:
     code: [src/agent_platform/journal.py]
   - id: jobs
     name: The timed jobs
+    what: Plain programs that run at set times, with no AI in them. They make backups, copy data to Oracle, fetch secrets and share prices, check the Mac's own security, and look for known flaws in the software we use.
+    without: Backups and checks would depend on someone remembering them.
     does:
       - Back up, copy data to Oracle, fetch secrets and prices, and check the Mac, all at set times.
     does_not:
@@ -51,6 +55,8 @@ explains:
     code: [mac/ansible/roles/backup, mac/ansible/roles/reporting, mac/ansible/roles/analytics, src/agent_platform/host]
   - id: backups
     name: Backups
+    what: Locked storage in Oracle's London data centre. Backups there can't be deleted for 30 days, even by an administrator.
+    without: One failed disk or one theft would lose the record.
     does:
       - Copies the journal to locked storage in London every night, and tests the copy restores.
       - Copies the price history there once a week.
@@ -60,6 +66,8 @@ explains:
     code: [src/agent_platform/backup, mac/ansible/roles/backup, infra/oci/storage.tf]
   - id: reporting
     name: The reporting database
+    what: A nightly copy of the journal in Oracle's database. It feeds the reports you read, and tests strategy ideas on past prices.
+    without: Heavy analysis would compete with the agents for the Mac.
     does:
       - Takes a one-way copy of the journal each night, feeds your reports and tests strategies on past prices.
     does_not:
@@ -68,6 +76,8 @@ explains:
     code: [src/agent_platform/reporting, infra/oci/reporting.tf, apex]
   - id: network
     name: The private network
+    what: An encrypted private network, Tailscale, that joins the Mac, your devices and Oracle. Nothing at home or in Oracle listens to the open internet.
+    without: Something would have to be opened to the internet, and anyone could knock on it.
     does:
       - Joins the Mac, your devices and Oracle with encrypted links.
     does_not:

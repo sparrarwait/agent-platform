@@ -27,6 +27,8 @@ owns:
 explains:
   - id: monitoring
     name: Measurements, logs and alerts
+    what: Measures everything on the Mac, keeps the logs, draws the Grafana dashboards and raises the alarm when a number looks wrong.
+    without: Things would break quietly, and you would find out when something was missing.
     does:
       - Measures the Mac, the gateway and the model, keeps the logs and draws the Grafana dashboards.
       - Sends urgent alerts at once and keeps the rest for a daily digest.
@@ -38,6 +40,8 @@ explains:
     code: [mac/monitoring, mac/ansible/roles/monitoring]
   - id: telegram
     name: Messages to your phone
+    what: How something urgent reaches your phone. Anything that can wait stays in Grafana.
+    without: You would only learn about a problem when you next looked.
     does:
       - Brings you the urgent things.
     does_not:
@@ -46,6 +50,8 @@ explains:
     code: [mac/monitoring/alertmanager.yml]
   - id: watchman
     name: The watchman in Oracle
+    what: A small computer in Oracle that expects to hear from the Mac every minute and messages you if it goes quiet. It also gives the platform one fixed address for the broker.
+    without: If the Mac died, the thing that should tell you would have died with it.
     does:
       - Expects to hear from the Mac every minute, and messages you after five quiet ones.
       - Gives the platform one fixed address for the broker.
@@ -55,6 +61,7 @@ explains:
     code: [infra/oci/watchman, infra/oci/watchman.tf, src/agent_platform/heartbeat.py]
   - id: ops
     name: ops, which reads the alerts and the logs
+    what: Watches the platform's measurements and logs, tells you what probably happened when an alarm goes off, and can stop the other agents.
     does:
       - Writes a daily health digest and a short likely cause for an urgent alert.
       - Can turn the kill switch on, and does so if Claude spend runs away.

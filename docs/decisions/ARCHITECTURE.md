@@ -2,7 +2,7 @@
 
 Made from `config/principles.yaml`, `config/risks.yaml` and the domain files by `python -m agent_platform.principles --write`. Do not edit it by hand.
 
-These 60 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
+These 64 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
 
 ## Safety
 
@@ -106,6 +106,7 @@ What every agent did is kept in a journal that only grows and shows tampering, w
 |---|---|
 | B39 | The journal can only be added to, and shows if history was changed. |
 | B132 | The journal is backed up at 03:30 and the copy is checked by restoring it. |
+| B129 | Every order is written down before it is sent. |
 
 ## Change
 
@@ -144,6 +145,8 @@ Decisions an architect would defend are recorded with what was rejected. Details
 | B416 | The principles are thirteen, written once in one file, and the README's list is made from it. |
 | B417 | Only an architecture decision gets a row in the record, under one principle. Smaller choices go in the change log. |
 | B418 | A new decision must name its principle, and one that bends a principle goes in the risk log with a date to look again. |
+| B183 | Every live decision is explained, or listed with why it is left out. |
+| B254 | Every change must name its roadmap item, or say why it has none. |
 
 ## Work
 
@@ -171,6 +174,7 @@ Every limit is enforced in code. Spare capacity is not a problem to be solved.
 | B50 | Claude spend is capped at $5 a month across all agents. |
 | B120 | Every limit is enforced in code and tested, and every resource is measured. |
 | B230 | Being under a target shows free time and is not an alarm. |
+| B115 | Agents are to hand each other short typed records, never whole documents. Not built yet. |
 
 ## Size
 

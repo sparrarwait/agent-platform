@@ -44,6 +44,8 @@ owns:
 explains:
   - id: local-model
     name: The model on the Mac
+    what: A smaller AI model running on the Mac itself. It costs nothing per question and nothing leaves the house, so it does most of the reading and writing.
+    without: Every question would go to Claude, and the ${cap} a month would run out quickly.
     does:
       - Answers any agent that is switched on, through the gateway. Nothing leaves the house and it costs nothing.
       - Today it is {local_model}. It answers straight off, except for the ops agent, which lets it reason first.
@@ -58,6 +60,8 @@ explains:
     code: [mac/ansible/roles/local_models, config/models.yaml, config/model-eval.yaml]
   - id: agents
     name: How the agents use a model
+    what: Small programs that each do one job, using a model when judgement is needed. Each runs in its own sealed box (a container) with no way out except the gateway.
+    without: There would be nothing to do the work. Everything else here exists to help the agents or to limit them.
     does:
       - Sends every model call through one piece of code, which builds the prompt in a fixed order from dated facts.
       - Counts the words first, and refuses a call that is over the agent's limit. Nothing is cut to fit.
@@ -82,6 +86,7 @@ explains:
     code: [src/agent_platform/evals, scripts/harness.sh, scripts/ops-eval.sh, scripts/model-trial.sh]
   - id: model-scout
     name: model-scout, which looks for a better model
+    what: Looks once a month for newer small models that fit on the Mac, and for new tests, and suggests at most two models to try.
     does:
       - Once a month, reads what is new and suggests at most two models and three tests to try.
     does_not:

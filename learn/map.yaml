@@ -1,8 +1,10 @@
 # The learning area's map (decision B180): every part of the platform, and the journeys through it.
 #
-# Written for someone who runs the platform and doesn't write code. Say what a part is for before
-# saying what it is. {cap}, {minutes} and the other names in curly brackets are filled in from the
-# real settings when the page is built, so a number here can't go out of date.
+# Written for someone who runs the platform and doesn't write code. This file says where a part sits and
+# what it links to. What it is for, and what would be lost without it, are written once, as `what` and
+# `without` on the part's entry under `explains:` in its domain's file in config/domains/ (B285).
+# {cap}, {minutes} and the other names in curly brackets are filled in from the real settings when the
+# page is built, so a number can't go out of date.
 #
 # `covers` names the containers (compose services) and playbook roles a part explains. A test fails
 # if one is missing, so nothing new can be installed without a place on the map.
@@ -14,8 +16,6 @@ parts:
     name: You
     zone: you
     at: [45, 14]
-    what: You approve what changes, read what the platform produces, and hold the only way to turn the agents back on.
-    without: Nothing that spends money or changes the live systems goes ahead without a person.
     decisions: [B154, B104]
     covers: {containers: [pages], roles: [pages]}
 
@@ -24,8 +24,6 @@ parts:
     zone: mac
     at: [45, 112]
     open: http://localhost:3000
-    what: Measures everything on the Mac, keeps the logs, draws the Grafana dashboards and raises the alarm when a number looks wrong.
-    without: Things would break quietly, and you would find out when something was missing.
     decisions: [B8, B99, B100]
     covers: {containers: [prometheus, alertmanager, loki, alloy, grafana], roles: [monitoring]}
 
@@ -33,8 +31,6 @@ parts:
     name: Agents
     zone: mac
     at: [265, 112]
-    what: Small programs that each do one job, using a model when judgement is needed. Each runs in its own sealed box (a container) with no way out except the gateway.
-    without: There would be nothing to do the work. Everything else here exists to help the agents or to limit them.
     decisions: [B42, B47, B114]
     covers: {containers: [ops, news, crazy-dave, architecture-scout, model-scout, analyst, execution, mailgate, chaos], roles: [agents, colima]}
 
@@ -42,8 +38,6 @@ parts:
     name: Gateway
     zone: mac
     at: [485, 112]
-    what: The only door out for the agents. It checks who is asking and whether that is allowed, then passes the request on or refuses it.
-    without: Each agent would have to police itself, and one bad answer from a model could reach the internet, your money or your secrets.
     decisions: [B7, B49, B151]
     covers: {containers: [envoy, opa, killswitch, litellm], roles: [appliance]}
 
@@ -51,24 +45,18 @@ parts:
     name: Journal
     zone: mac
     at: [45, 222]
-    what: The permanent record of what every agent did. Entries can be added but never changed, and each one is locked to the one before it, so tampering shows.
-    without: You couldn't prove what happened or why, and the agents would have no memory between runs.
     decisions: [B39, B132]
 
   - id: identity
     name: Identity
     zone: mac
     at: [265, 222]
-    what: Gives each agent a pass (a certificate) that lasts {minutes} minutes. The key behind every pass is sealed inside the Mac's own chip and can't be copied out.
-    without: The gateway couldn't tell one agent from another, so it couldn't give them different rights.
     decisions: [B6, B46, B83]
 
   - id: local-model
     name: Local model
     zone: mac
     at: [485, 222]
-    what: A smaller AI model running on the Mac itself. It costs nothing per question and nothing leaves the house, so it does most of the reading and writing.
-    without: Every question would go to Claude, and the ${cap} a month would run out quickly.
     decisions: [B11, B53, B54]
     covers: {roles: [local_models]}
 
@@ -76,8 +64,6 @@ parts:
     name: Scheduled jobs
     zone: mac
     at: [45, 332]
-    what: Plain programs that run at set times, with no AI in them. They make backups, copy data to Oracle, fetch secrets and share prices, check the Mac's own security, and look for known flaws in the software we use.
-    without: Backups and checks would depend on someone remembering them.
     decisions: [B30, B80, B112, B132, B231]
     covers: {roles: [backup, reporting, analytics, secrets, attestation, patching]}
 
@@ -85,8 +71,6 @@ parts:
     name: Front desk
     zone: mac
     at: [265, 332]
-    what: The few things an agent may ask the Mac itself to do, which are to write in the journal, send you a note, or turn the kill switch on. In the code it is called platformd.
-    without: Agents would need direct access to the Mac's files, which is far more than they need.
     decisions: [B48, B150, B166]
     covers: {roles: [platformd]}
 
@@ -94,8 +78,6 @@ parts:
     name: The Mac's locks
     zone: mac
     at: [485, 332]
-    what: The Mac's own protection, which includes an encrypted disk, no remote login, and a separate account that runs the platform with no administrator rights.
-    without: Anyone who got into the Mac could walk around every other control.
     decisions: [B27, B28, B56]
     covers: {roles: [hardening, platform_user]}
 
@@ -103,64 +85,48 @@ parts:
     name: Websites
     zone: outside
     at: [765, 112]
-    what: The few sites an agent may read. Each agent has its own short list, and anything off the list is refused.
-    without: The news agent would have nothing to read.
     decisions: [B47, B168]
 
   - id: claude
     name: Claude
     zone: outside
     at: [765, 197]
-    what: The strongest model, kept for the decisions that matter. It is paid for by use, with a ${cap} monthly limit.
-    without: The harder judgements would fall to the local model, which made mistakes in its tests.
     decisions: [B50, B107, B169]
 
   - id: trading212
     name: Trading 212
     zone: outside
     at: [765, 282]
-    what: The broker. Only one agent may reach it, and today only the practice account, to check that it matches our own record.
-    without: The investment side would stay on paper.
     decisions: [B95, B160, B163]
 
   - id: telegram
     name: Telegram
     zone: outside
     at: [765, 367]
-    what: How something urgent reaches your phone. Anything that can wait stays in Grafana.
-    without: You would only learn about a problem when you next looked.
     decisions: [B17, B99]
 
   - id: backups
     name: Storage
     zone: oracle
     at: [45, 540]
-    what: Locked storage in Oracle's London data centre. Backups there can't be deleted for 30 days, even by an administrator.
-    without: One failed disk or one theft would lose the record.
     decisions: [B37, B112, B132]
 
   - id: reporting
     name: Reporting database
     zone: oracle
     at: [265, 540]
-    what: A nightly copy of the journal in Oracle's database. It feeds the reports you read, and tests strategy ideas on past prices.
-    without: Heavy analysis would compete with the agents for the Mac.
     decisions: [B35, B124, B135]
 
   - id: watchman
     name: Watchman
     zone: oracle
     at: [485, 540]
-    what: A small computer in Oracle that expects to hear from the Mac every minute and messages you if it goes quiet. It also gives the platform one fixed address for the broker.
-    without: If the Mac died, the thing that should tell you would have died with it.
     decisions: [B9, B38, B45]
 
   - id: vault
     name: Vault
     zone: oracle
     at: [765, 540]
-    what: The one master copy of the keys and passwords the platform uses. The Mac fetches working copies, and agents don't see them. The one exception is the practice trading key.
-    without: Secrets would end up scattered through files, with no single place to replace them.
     decisions: [B5, B61, B80]
 
   - id: repo
@@ -168,8 +134,6 @@ parts:
     zone: base
     at: [45, 668]
     wide: true
-    what: Everything on this map is built from files on GitHub. A change is proposed, tested and merged there, then installed on the Mac by a playbook, which is a script that sets the machine up the same way every time.
-    without: No one could say for certain how the platform was set up, or rebuild it.
     decisions: [B2, B3, B22, B62]
     covers: {roles: [learning, home]}
 
@@ -178,8 +142,6 @@ parts:
     zone: base
     at: [505, 668]
     wide: true
-    what: An encrypted private network, Tailscale, that joins the Mac, your devices and Oracle. Nothing at home or in Oracle listens to the open internet.
-    without: Something would have to be opened to the internet, and anyone could knock on it.
     decisions: [B4, B33, B34]
     covers: {roles: [tailscale]}
 

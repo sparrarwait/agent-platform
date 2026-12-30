@@ -248,9 +248,24 @@ def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
     return {p.stem: fill(yaml.safe_load(p.read_text()), values) for p in sorted((LEARN / folder).glob("*.yaml"))}
 
 
+def the_map(values: dict[str, str]) -> dict[str, Any]:
+    """The map, with what each part is for and what is lost without it taken from its domain's file (B285)."""
+    held = yaml.safe_load((LEARN / "map.yaml").read_text())
+    words = domain_files.described(ROOT)
+    for part in held["parts"]:
+        part |= {"what": words[part["id"]]["what"], "without": words[part["id"]]["without"]}
+    return fill(held, values)
+
+
+def agent_pages(values: dict[str, str]) -> dict[str, Any]:
+    """Each agent's page, with its one line on what the agent is for taken from its domain's file."""
+    words = domain_files.described(ROOT)
+    return fill({key: {**page, "what": words[key]["what"]} for key, page in load("agents", values).items()}, values)
+
+
 def readme_block() -> str:
     """The map's one-sentence answers, for the README. `you` is about the person, so it is left out."""
-    parts = fill(yaml.safe_load((LEARN / "map.yaml").read_text()), facts(registry_mod.load()))["parts"]
+    parts = the_map(facts(registry_mod.load()))["parts"]
     lines = [MARKERS[0], ""]
     for zone, title in ZONES.items():
         lines += [f"**{title}**", "", "| Part | What it does | Without it |", "|---|---|---|"]
@@ -285,11 +300,11 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
     registry = registry or registry_mod.load()
     values = facts(registry)
     return {
-        "map": fill(yaml.safe_load((LEARN / "map.yaml").read_text()), values),
+        "map": the_map(values),
         "pages": load("components", values),
         "topics": topics(values),
-        "agents": load("agents", values),
-        "domains": domains(),
+        "agents": agent_pages(values),
+        "domains": fill(domains(), values),
         "views": load("views", values),
         "containers": containers(),
         "vm_memory": int(values["memory_boxes"]) * 1024,
