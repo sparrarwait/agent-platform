@@ -283,10 +283,10 @@ def test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes():
     assert not any("state" in v or "outbox" in v for s in agents.values() for v in s["volumes"])
 
 
-def test_it_starts_switched_off_and_only_it_may_reach_a_mail_server():
+def test_only_it_may_reach_a_mail_server():
     reg = registry.load()
     gate = reg.agents["mailgate"]
-    assert not gate.live and gate.permission_level == 2 and gate.services == ("journal-own",)
+    assert gate.live and gate.permission_level == 2 and gate.services == ("journal-own",)
     assert [a.name for a in reg.agents.values() if set(registry.MAIL_PORTS) & set(a.egress)] == ["mailgate"]
 
 

@@ -1,0 +1,47 @@
+id: mailgate
+name: mailgate
+title: mail gate, the only part that can send an email
+what: Sends an email you have approved on the Mac's mail page, from the account listed for its type, to an address listed for it. It reads no mail and uses no model.
+about: [gateway, identity, journal]
+short:
+  - heading: Think of it as
+    text: A post room that will only take a signed letter, addressed to someone already on its list.
+  - heading: What goes wrong without it
+    text: Any part that wanted to send would need your mailbox sign-in, and there would be as many places to check as there were senders.
+  - heading: The idea to take away
+    text: Keep the power to send in one small part with no judgement of its own, and keep the judgement with you.
+card: "2026-12-30"  # the threat card this was written from; read it again when the two dates differ
+reads: The draft you approved, and for Oracle's notice the folder with your details and the blank form. No mail.
+worst: An email leaves in your name that you did not mean to send. If the program itself were taken over, it could read and send from your Gmail and send from your Hotmail.
+steps_heading: What happens when you press Send
+steps:
+  - name: The page records your yes
+    decision: B347
+    text: The yes names the exact draft by its fingerprint. The page holds no sign-in and can send nothing.
+  - name: A job on the Mac starts the gate
+    decision: B345
+    text: It does nothing while the kill switch is on.
+  - name: The gate checks again
+    decision: B345
+    text: The type, the account, the address, the fingerprint, ten a day at most, and that this draft has not been tried before.
+  - name: It sends through the gateway
+    decision: B346
+    text: Only the sending service of Microsoft or Gmail can be reached. A failed email is not tried again.
+decisions:
+  - id: B345
+    question: What may send an email?
+    chose: One part with no model, limited to a reviewed list of types, accounts and addresses.
+    gave_up: Sending anything off the list without a reviewed change first.
+    otherwise: Whatever an agent had just read could steer what it sent.
+  - id: B347
+    question: Who says an email goes?
+    chose: You, for each one, on a signed-in page that shows every word.
+    gave_up: Email that goes by itself while you are away.
+    otherwise: Words nobody had read would reach outsiders in your name, and can't be called back.
+what_if:
+  - q: A web page an agent read asks for an email to be sent. What happens?
+    a: Nothing. No agent can write a draft or a yes, and the gate has no model to persuade.
+  - q: You press Send and the connection drops half way. Is it sent again?
+    a: No. It may already have gone, so it is left for you to check.
+  - q: The kill switch is on when you press Send. What happens?
+    a: The email waits. It goes when the switch is off, if the draft is unchanged.
