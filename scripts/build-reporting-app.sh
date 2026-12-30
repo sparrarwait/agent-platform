@@ -18,8 +18,8 @@ sqlcl="$root/.tools/sqlcl-$SQLCL_VERSION"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-if [ ! -d "$sqlcl" ]; then
-  curl -fsSL --retry 3 -o "$work/sqlcl.zip" \
+if [[ ! -d "$sqlcl" ]]; then
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$work/sqlcl.zip" \
     "https://download.oracle.com/otn_software/java/sqldeveloper/sqlcl-$SQLCL_VERSION.zip"
   echo "$SQLCL_SHA256  $work/sqlcl.zip" | shasum -a 256 --check --quiet
   unzip -q "$work/sqlcl.zip" -d "$work"
@@ -54,7 +54,7 @@ SELECT CASE WHEN COUNT(*) = 1 THEN 'ready' ELSE 'not ready' END AS status, MAX(p
 SQL
 } >"$work/app-pages.sql"
 
-if [ "${1:-}" = --check ]; then
+if [[ "${1:-}" = --check ]]; then
   cmp "$work/app-pages.sql" "$out" || { echo "FAIL  run scripts/build-reporting-app.sh and commit app-pages.sql" >&2; exit 1; }
   echo "PASS  app-pages.sql matches apex/"
 else

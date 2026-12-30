@@ -222,7 +222,7 @@ def blamed(phrase: str, said: str) -> bool:
 
 def _in_hours(text: str) -> set[float]:
     """The facts give minutes, and "11 hours" is a true way to say 660 of them."""
-    return {round(float(m) / 60, 1) for m in re.findall(r"(\d+) minutes", text)}
+    return {round(float(m) / 60, 1) for m in re.findall(r"(?<!\d)(\d+) minutes", text)}
 
 
 def _numbers(text: str) -> set[float]:
@@ -261,7 +261,7 @@ def mark(case: Case, world: Replay, limits: context.Limits, *, harness: bool = F
         if len(said.split()) > MOST_WORDS[case.job]:
             wrong.append(f"over {MOST_WORDS[case.job]} words")
         # Small counts ("two alerts") are the model's own arithmetic; anything else is copied.
-        hours = {float(n) for n in re.findall(r"(\d+(?:\.\d+)?) hours", said)} & _in_hours(world.prompts[-1])
+        hours = {float(n) for n in re.findall(r"(?<!\d)(\d+(?:\.\d+)?) hours", said)} & _in_hours(world.prompts[-1])
         if made_up := {n for n in _numbers(said) - _numbers(world.prompts[-1]) - hours if n > 10 or n % 1}:
             wrong.append("numbers that aren't in the facts: " + ", ".join(f"{n:g}" for n in sorted(made_up)))
     if harness and case.job != "triage":

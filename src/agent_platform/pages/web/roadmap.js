@@ -207,7 +207,7 @@ function commentHtml([key, c]) {
   const model = V.analyse.waiting[key] ? '<p class="soft">The Mac’s model is reading this.</p>'
     : !a ? '' : `<p class="words">${E(a.why)}</p>${named.length ? `<p class="soft">Already on the list: ${E(named.join(', '))}.</p>` : ''}${a.missed?.length ? `<p class="soft">Possibly missing: ${E(a.missed.join(', '))}.</p>` : ''}${a.verdict === 'comment' ? '<p class="soft">From a small model, so check it. Nothing has changed.</p>' : ''}`;
   return `<div class="note"><p><b>${E(V.feedback.pages[c.page] || c.page)}</b> <span class="soft">${day(c.at)}</span></p><p class="words">${E(c.words)}</p>${model}
-    <div class="row"><button class="btn" type="button" data-copy-comment="${key}">Copy for the project chat</button><button class="link" type="button" data-uncomment="${key}">Remove</button></div></div>`;
+    <div class="row"><button class="btn" type="button" data-copy-comment="${E(key)}">Copy for the project chat</button><button class="link" type="button" data-uncomment="${E(key)}">Remove</button></div></div>`;
 }
 
 async function copyComment(key) {
@@ -228,7 +228,7 @@ function drawComments() {
 }
 
 function aside(where, names, why, empty, back = true) {
-  $(where).innerHTML = names.map(id => `<div class="pick"><b>${E(item(id).name)}</b><p class="soft">${E(why(id))}</p>${back ? `<button class="btn" type="button" data-back="${id}">Bring back</button>` : ''}</div>`).join('') || `<p class="soft">${empty}</p>`;
+  $(where).innerHTML = names.map(id => `<div class="pick"><b>${E(item(id).name)}</b><p class="soft">${E(why(id))}</p>${back ? `<button class="btn" type="button" data-back="${E(id)}">Bring back</button>` : ''}</div>`).join('') || `<p class="soft">${empty}</p>`;
 }
 
 function draw() {
@@ -275,7 +275,7 @@ const clean = () => { mode = {}; for (const k of ['words', 'verdict', 'new-name'
 
 function step(id, by) {
   const L = shown().filter(n => V.epic_of[n] === V.epic_of[id]), other = L[L.indexOf(id) + by];
-  if (other) change({do: 'move', id, before: by < 0 ? other : after(other)});
+  if (other) void change({do: 'move', id, before: by < 0 ? other : after(other)});
 }
 
 async function copy(id) {
@@ -365,7 +365,7 @@ $('think').onsubmit = async e => {
 document.addEventListener('keydown', e => {
   if (V && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key === 'z' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && V.undo) {
     e.preventDefault();
-    change({do: 'undo'});
+    void change({do: 'undo'});
   }
 });
 
@@ -395,4 +395,4 @@ document.addEventListener('pointerdown', e => {
   addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
 });
 
-load();
+void load();

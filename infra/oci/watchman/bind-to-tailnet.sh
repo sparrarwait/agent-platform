@@ -3,10 +3,10 @@
 set -euo pipefail
 for _ in $(seq 1 60); do
   ip=$(tailscale ip -4 2>/dev/null || true)
-  [ -n "$ip" ] && break
+  [[ -n "$ip" ]] && break
   sleep 5
 done
-if [ -z "${ip:-}" ]; then echo "tailscale never came up" >&2; exit 1; fi
+if [[ -z "${ip:-}" ]]; then echo "tailscale never came up" >&2; exit 1; fi
 sed "s/TAILNET_IP/${ip}/g" /etc/squid/squid.conf.tmpl > /etc/squid/squid.conf
 squid -k parse
 systemctl restart squid

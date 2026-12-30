@@ -40,6 +40,29 @@ scripts:
   undo: Partly.
   admin: true
   never_by_model: true
+- id: sonar-list
+  command: scripts/sonar-reviews.sh --list
+  file: scripts/sonar-reviews.sh
+  group: Mac, run by hand
+  does: Shows which approved SonarQube findings would be marked. Fetches from GitHub.
+  risk: none
+  undo: nothing to undo
+- id: sonar-mark
+  command: scripts/sonar-reviews.sh
+  file: scripts/sonar-reviews.sh
+  group: Mac, run by hand
+  does: Marks the approved findings in SonarQube, with a key kept in the Keychain.
+  risk: high
+  undo: Yes. A finding can be reopened in SonarQube.
+  never_by_model: true
+- id: sonar-reviews-py
+  command: scripts/sonar_reviews.py
+  file: scripts/sonar_reviews.py
+  group: Mac, run by hand
+  does: The part of sonar-reviews.sh that talks to SonarQube.
+  risk: high
+  undo: Yes. A finding can be reopened in SonarQube.
+  never_by_model: true
 - id: new-secret
   command: scripts/new-secret.sh <name>
   file: scripts/new-secret.sh
