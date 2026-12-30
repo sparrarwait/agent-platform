@@ -114,6 +114,14 @@ def test_the_words_never_set_off_ops_own_log_search():
         assert not re.search(searched, words), words
 
 
+def test_many_quick_steps_add_up_without_drifting():
+    kept = trail.Trail("ops", "digest")
+    for _ in range(13):
+        kept.add("read measurements", 0.06)
+        kept.add("read measurements", 0.0)
+    assert kept.payload("done")["steps"] == [{"did": "read measurements", "seconds": 0.8, "times": 26}]
+
+
 def test_the_longest_trail_fits_in_the_journal():
     kept = trail.Trail("architecture-scout", "run")
     for n in range(1000):
