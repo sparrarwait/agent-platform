@@ -74,6 +74,12 @@ items:
     state: Under way
     partly: true
     what: A file for each of the nine domains. Pages and lists will be made from them.
+  - id: principles-gate
+    decisions: [B416, B417, B418]
+    kind: improve
+    name: One list of principles, and a gate that holds decisions to it
+    done: "2026-12-30"
+    what: Thirteen principles in one file, the architecture decisions listed under them, a risk log, and a check on every new decision.
   - id: roadmap-epics
     decisions: [B255]
     kind: improve

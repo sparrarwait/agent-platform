@@ -1,0 +1,80 @@
+# The platform's principles, written once (decision B416). The README's list and
+# docs/decisions/ARCHITECTURE.md are made from this file by `python -m agent_platform.principles --write`.
+#
+# `decisions` under a principle are the architecture decisions that have their home there (B417).
+# A decision has one home. Every decision numbered after B415 must have one, and a test refuses one
+# that has none. Earlier decisions with no home are build notes of their time: still true, still in
+# DECISIONS.md, and not part of the gate.
+#
+# Changing a principle's words is itself an architecture decision, which only the owner agrees.
+# A decision that knowingly bends a principle is listed in config/risks.yaml with its reason (B418).
+version: 1
+
+groups: [Safety, Evidence, Change, Work, Size]
+
+principles:
+  - id: P1
+    group: Safety
+    name: No agent is trusted to limit itself
+    says: Everything an agent asks for passes one gate, which decides by who is asking and what for.
+    decisions: [B7, B47, B49, B150, B345, B350]
+  - id: P2
+    group: Safety
+    name: When in doubt, no
+    says: A missing answer, a failed check or a broken part refuses the action.
+    decisions: [B130, B151]
+  - id: P3
+    group: Safety
+    name: Every agent has its own short-lived identity and the least access its job needs
+    says: An agent's pass lasts an hour, names only that agent, and a new agent starts switched off.
+    decisions: [B6, B27, B46, B61, B155, B165]
+  - id: P4
+    group: Safety
+    name: A stop that always works
+    says: Any agent or check can pull it, and only the owner can release it.
+    decisions: [B104, B221, B242, B263]
+  - id: P5
+    group: Safety
+    name: Nothing listens to the internet
+    says: Neither the Mac nor the cloud accepts a connection from outside the private network.
+    decisions: [B4, B40, B56, B365]
+  - id: P6
+    group: Safety
+    name: Secrets have one master copy
+    says: Working copies exist only where a job needs them, and agents never see them.
+    decisions: [B5, B80]
+  - id: P7
+    group: Evidence
+    name: Watched from outside, and tested by attack
+    says: No machine reports its own death, and a control counts only once something has tried to break it.
+    decisions: [B1, B9, B99, B156, B185]
+  - id: P8
+    group: Evidence
+    name: The record cannot be quietly changed
+    says: What every agent did is kept in a journal that only grows and shows tampering, with a copy held elsewhere.
+    decisions: [B39, B132]
+  - id: P9
+    group: Change
+    name: Everything is code, reviewed and tested, and safe to publish
+    says: The live system changes only with the owner's yes, and anything new is tried in the sandpit first.
+    decisions: [B14, B154, B220, B231, B233, B246, B262]
+  - id: P10
+    group: Change
+    name: Each fact is written once
+    says: Decisions an architect would defend are recorded with what was rejected. Details live beside the code.
+    decisions: [B62, B180, B285, B416, B417, B418]
+  - id: P11
+    group: Work
+    name: The cheapest capable worker does the job
+    says: Plain code first, then the local model, then Claude. A job moves only on a test that shows all three side by side.
+    decisions: [B11, B103, B107, B114, B171, B215, B274]
+  - id: P12
+    group: Work
+    name: Measure first, and optimise only what a measurement shows
+    says: Every limit is enforced in code. Spare capacity is not a problem to be solved.
+    decisions: [B8, B50, B120, B230]
+  - id: P13
+    group: Size
+    name: Small enough to explain
+    says: The owner can explain every part. A part that is built twice, or cannot be explained in a page, is merged or removed.
+    decisions: [B380, B381, B405]

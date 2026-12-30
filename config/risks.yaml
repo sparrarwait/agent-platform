@@ -1,0 +1,88 @@
+# The risk log (decision B418): what the platform knowingly accepts, and why.
+#
+# A decision that bends a principle is listed here with its reason, what limits the damage, and a date
+# to look at it again. A risk that bends no principle may be listed too. The weekly review reads this
+# file. At a review a risk is closed, kept with a new date, or the principle is changed.
+#
+#   bends      the principles in config/principles.yaml that it bends. May be empty
+#   decisions  the decisions that created or accepted it
+#   because    why it is accepted
+#   limits     what keeps the damage small
+#   review     the next date to look at it. A test fails once that date is more than 14 days past
+#   state      open, or closed with the date and why in `closed`
+#
+# The repository is public, so this says no more than the decisions it names already say.
+version: 1
+
+risks:
+  - id: R1
+    name: One address for every page of the app
+    bends: [P1]
+    decisions: [B381]
+    because: Moving between pages on a phone has to be seamless, and a port for each kind of page is not.
+    limits: >-
+      Words from other sites are shown as plain text, no script runs but the app's own, sending an email asks for
+      the password again, and the app can never approve an install. Not built yet.
+    review: "2027-01-25"
+    state: open
+  - id: R2
+    name: Installs approved from a phone, by a program with admin rights that waits on the Mac
+    bends: [P9]
+    decisions: [B290, B335, B336, B337]
+    because: An install can be approved away from the keyboard. The phone can also approve a change to the locks.
+    limits: >-
+      A fresh Face ID check and a separate password for each approval, one exact version, ten minutes, once.
+      A change to the approval program itself needs the keyboard. Not built yet. To be built last, tried in the
+      sandpit first, and looked at each week once it exists to ask whether the door can be closed.
+    review: "2027-01-11"
+    state: open
+  - id: R3
+    name: One type of email leaves without a press of Send
+    bends: [P9]
+    decisions: [B349]
+    because: A fixed notice to one recipient, at most once in 30 days.
+    limits: >-
+      Only a type whose words are fixed by a form may be marked so, and only this one is. To go back to a press
+      of Send once the one app has a sign-off page.
+    review: "2027-01-11"
+    state: open
+  - id: R4
+    name: A description of the platform is held in a ServiceNow instance the owner does not control
+    bends: [P9]
+    decisions: [B18, B360]
+    because: Learning ServiceNow needs a real instance.
+    limits: Only one approved file goes, imported by hand. Nothing connects in, and no numbers or personal details are in it.
+    review: "2027-01-25"
+    state: open
+  - id: R5
+    name: The live Mac is the only place a change is first run for real
+    bends: [P9]
+    decisions: [B220, B221]
+    because: There is no sandpit yet. Tests on GitHub use stand-ins, and the tests that need containers are skipped there.
+    limits: Every install turns the kill switch on first, runs the gateway, security and attack checks, and leaves the switch on after a failure.
+    review: "2027-01-11"
+    state: open
+  - id: R6
+    name: A mail sign-in kept on the Mac could also read the mailbox
+    bends: [P6]
+    decisions: [B346]
+    because: One of the two mail providers offers no sign-in that can only send, and the other's sign-in cannot be written back to the vault.
+    limits: It is in a folder only the mail gate's container sees, the gate has no code that reads mail, and its only way out is the gateway.
+    review: "2027-01-25"
+    state: open
+  - id: R7
+    name: Some limits have never been tried for real
+    bends: [P7]
+    decisions: [B50, B239]
+    because: A test can show a setting is present without showing that it stops anything. One spending limit turned out never to have worked.
+    limits: The spend alerts and the provider's own limit sit behind the gateway's. A drill of each limit, and of replacing a key, is planned.
+    review: "2027-01-18"
+    state: open
+  - id: R8
+    name: Oracle may take back a free machine that sits idle
+    bends: []
+    decisions: [B19, B108]
+    because: The exemption for this kind of account is reported and not documented, and the watchman is larger than its work needs.
+    limits: The Mac alerts within ten minutes if the watchman goes quiet, and it can be rebuilt from code. Making it smaller is to be decided.
+    review: "2027-01-11"
+    state: open
