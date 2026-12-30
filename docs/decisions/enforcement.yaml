@@ -1625,3 +1625,15 @@ B400:
 B385:
   state: planned
   review: Not built yet. When it is, test that each suggestion shows under its domain, that Explore adds one idea to the roadmap and Not now hides it, and that the page showing strangers' words cannot give the roadmap any other order.
+
+B380:
+  state: planned
+  review: Not built yet. When it is, add tests that every area, agent and report has a place in the app, that the app has no route to the kill switch, and that an old status file reads as Unknown.
+
+B381:
+  state: planned
+  review: Not built yet. When it is, add tests that outside words are escaped, no other script can run, sending an email asks for the password again, and the app cannot approve an install.
+
+B382:
+  state: planned
+  review: Not built yet. When it is, add tests that each report is drawn from the Mac's own figures and shows the date of its data.
