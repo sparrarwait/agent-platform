@@ -1614,3 +1614,6 @@ B376:
     - test_platform_questions.py::test_each_size_shows_its_own_amount_and_only_the_line_must_be_the_right_one
     - test_platform_questions.py::test_the_retest_runs_two_models_and_skips_one_already_scored
   review: Chris runs it on the Mac once, Claude marks the answers without knowing the model or size, and the two review the scores before any more context is built.
+B385:
+  state: planned
+  review: Not built yet. When it is, test that each suggestion shows under its domain, that Explore adds one idea to the roadmap and Not now hides it, and that the page showing strangers' words cannot give the roadmap any other order.
