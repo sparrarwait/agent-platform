@@ -29,8 +29,9 @@ sections:
         to: local:8302/
         agent: news
       - name: Email to approve
-        what: Send or reject each email the platform has drafted. Sending starts switched off. It needs your password.
+        what: Send or reject each email the platform has drafted. Nothing goes until you press Send. It needs your password.
         to: local:8303/
+        agent: mailgate
       - name: Weekly digest, words only
         what: The same digest in Grafana, for when the page isn't working.
         to: grafana:weekly-digest

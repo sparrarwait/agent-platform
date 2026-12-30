@@ -52,7 +52,8 @@ def test_the_live_agents_as_they_stand():
     assert now == {"ops": catalogue.MEETS, "crazy-dave": catalogue.MEETS, "news": catalogue.MEETS,
                    "model-scout": catalogue.MEETS, "analyst": catalogue.MEETS,
                    "architecture-scout": catalogue.NOT_YET,  # nothing tests its suggestions yet
-                   "chaos": catalogue.NO_MODEL, "execution": catalogue.NO_MODEL}
+                   "chaos": catalogue.NO_MODEL, "execution": catalogue.NO_MODEL,
+                   "mailgate": catalogue.NO_MODEL}
 
 
 def test_the_registry_names_the_models_that_are_really_running():

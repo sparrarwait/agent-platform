@@ -93,7 +93,7 @@ agents:
     claude_budget_usd_month: 0
     broker: false
     services: [journal-own]
-    live: false
+    live: true
 
   - name: chaos
     area: platform

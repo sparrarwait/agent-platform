@@ -742,7 +742,7 @@ agents:
     before_live: []
 
   mailgate:
-    reviewed: 2026-12-29
+    reviewed: 2026-12-30
     access:
       egress: [smtp.gmail.com, login.microsoftonline.com, graph.microsoft.com]
       services: [journal-own]
@@ -752,7 +752,7 @@ agents:
       The words of an approved draft, which may have come from a model or a web page, and what
       Google's and Microsoft's servers answer.
     worst_case: >-
-      An email leaves in Chris's name that he did not mean to send. If the program itself were taken
+      An email leaves in Chris's name that they did not mean to send. If the program itself were taken
       over, it could use the Gmail app password to send anything from that mailbox or read it, and the
       Microsoft sign-in to send anything from Chris's Hotmail. It can't read the Hotmail. It also reads the folder
       with Chris's details for the Oracle notice, which the approval page's container can read too (B348).
@@ -780,7 +780,9 @@ agents:
           - test_mailgate.py::test_outlook_asks_only_to_send_and_keeps_the_newer_sign_in
           - test_mailgate.py::test_the_notice_carries_the_filled_form_and_keeps_your_details_out_of_everything_else
           - test_identity.py::test_certificate_expires_after_one_hour
-        accepted: A Gmail app password can read the platform's own mailbox, so keep nothing private there.
+        accepted: >-
+          The Gmail account is Chris's own, so a stolen app password opens all of that mail and can send from it.
+          Chris chose it on 29 December 2026 because Google allowed no second account.
       ASI04:
         defence: >-
           A pinned image, hash-checked packages, and code and rules from reviewed pull requests, mounted
@@ -824,10 +826,7 @@ agents:
           It runs only when you have approved something, its `live` switch turns it off alone, and the
           kill switch cuts its connections.
         tests:
-          - test_mailgate.py::test_it_starts_switched_off_and_only_it_may_reach_a_mail_server
+          - test_mailgate.py::test_only_it_may_reach_a_mail_server
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
-    before_live:
-      - A rehearsal of the Oracle notice to Chris's own address arrives with the real form filled in (B348).
-      - Chris has set up the accounts on the Mac and sent a test to himself from each.
-      - The Gmail connection is tried once through the running gateway, on port 465.
+    before_live: []
 
