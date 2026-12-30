@@ -46,7 +46,7 @@ Town or village: Exampleton
 County: Exampleshire
 Postcode: AA1 1AA
 The watchman's private address: 10.0.0.1
-The watchman's Tailscale address: 100.64.0.1
+The watchman's Tailscale address: 10.0.0.2
 Surname:
 Home internet (public) address:
 """
@@ -86,7 +86,7 @@ def test_only_the_application_id_is_typed_and_a_second_run_asks_nothing(mac):
     kept = notice.read_details(mac / "platform/data/notice")
     assert (kept["first_name"], kept["last_name"], kept["home_ip"], kept["email"], kept["backup_phone"]) == (
         "Pat", "Example", "1.1.1.1", "pat@example.org", "")
-    assert (kept["office_phone"], kept["city"], kept["tailnet_ip"]) == ("01000 000000", "Exampleton", "100.64.0.1")
+    assert (kept["office_phone"], kept["city"], kept["tailnet_ip"]) == ("01000 000000", "Exampleton", "10.0.0.2")
     keys = mac / "platform/agents/mailgate/keys"
     assert json.loads((keys / "owner.json").read_text()) == {"address": "me@example.org"}
     assert (keys / "outlook.json").read_text() == "pat@example.org\nthe-application-id\n"
