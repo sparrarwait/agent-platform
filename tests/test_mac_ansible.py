@@ -135,7 +135,7 @@ def test_nothing_is_piped_from_the_internet_in_tasks():
 
 def test_memory_budget_fits():
     """B31: macOS + models + the Colima VM must fit in unified memory."""
-    used = VARS["macos_reserve_gb"] + VARS["model_budget_gb"] + VARS["colima_memory_gb"]
+    used = VARS["macos_reserve_gb"] + VARS["model_budget_gb"] + VARS["colima_memory_gb"] + VARS["sandpit_memory_gb"]
     assert used <= VARS["total_memory_gb"], f"budget uses {used} GB of {VARS['total_memory_gb']} GB"
     assert VARS["model_budget_gb"] >= 12, "leave room for at least a 4-bit 14B model"
 

@@ -105,6 +105,7 @@ sections:
       - {name: Incident plan, what: "What to do when something looks wrong, step by step.", to: "repo:docs/incident-plan.md", urgent: true}
       - {name: Restoring from backup, what: How to get the records back., to: "repo:docs/restore.md"}
       - {name: Playbook, what: "The order everything goes live in, how each step is tested, and what went wrong.", to: "repo:docs/day-one-playbook.md"}
+      - {name: The sandpit, what: "A sealed copy of the agents' side to try things in, and first things to try.", to: "repo:docs/sandpit.md"}
       - {name: Mac setup, what: "Setting up the Mac from new, step by step.", to: "repo:docs/mac-setup.md"}
       - {name: Threat model, what: "What could go wrong, what stops it, and what risk is left.", to: "repo:docs/threat-model.md"}
       - {name: Standards report, what: How the platform measures up to the NIST and NCSC guidance., to: "repo:docs/compliance/REPORT.md"}

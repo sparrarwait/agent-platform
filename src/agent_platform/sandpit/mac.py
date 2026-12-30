@@ -39,7 +39,7 @@ ROOT = Path("/sandpit/root")
 REGISTRY = Path("/sandpit/config/agents.json")
 SWITCH = Path("/sandpit/state/killswitch/data.json")
 # A volume inside the virtual machine, so it is never shared with the Mac (B85).
-JOURNAL = Path("/var/tmp/journal.db")  # noqa: S108 - the volume's mount point, in a container of its own
+JOURNAL = Path("/var/tmp/journal.db")
 
 
 def reply(path: str) -> dict | None:
@@ -59,7 +59,7 @@ def reply(path: str) -> dict | None:
 
 
 class Model(BaseHTTPRequestHandler):
-    def do_POST(self) -> None:  # noqa: N802 - the name http.server calls
+    def do_POST(self) -> None:
         self.rfile.read(int(self.headers.get("Content-Length") or 0))
         answer = reply(self.path.split("?")[0])
         data = json.dumps(answer or {"error": "the stand-in has no answer for that"}).encode()
@@ -107,8 +107,8 @@ def _note(title: str, text: str, agent: str, now: datetime) -> None:
 def serve() -> int:
     desk = platformd.Service(TRUST, ROOT / "root.pub", REGISTRY, JOURNAL, SWITCH, note=_note)
     for server in (
-        ThreadingHTTPServer(("0.0.0.0", platformd.PORT), platformd.make_handler(desk)),  # noqa: S104
-        ThreadingHTTPServer(("0.0.0.0", render.LOCAL_MODEL_PORT), Model),  # noqa: S104 - sealed networks only
+        ThreadingHTTPServer(("0.0.0.0", platformd.PORT), platformd.make_handler(desk)),
+        ThreadingHTTPServer(("0.0.0.0", render.LOCAL_MODEL_PORT), Model),
     ):
         threading.Thread(target=server.serve_forever, daemon=True).start()
     return issuerd.serve(issuer(TRUST, AGENTS, ROOT, REGISTRY), log=lambda line: print(line, flush=True))

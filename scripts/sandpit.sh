@@ -91,7 +91,9 @@ up() {
 
 attack() {
   need_started
-  agents run --rm --no-deps chaos || true
+  # Without the condition, a run that never happened would be followed by the last one's results.
+  agents run --rm --no-deps chaos ||
+    die "the attack didn't run, so there is nothing new to report. Is the sandpit's kill switch on?"
   appliance exec -T mac python -s -m agent_platform.sandpit.mac report
 }
 
@@ -114,5 +116,5 @@ case "${1:-}" in
     if started; then appliance down --volumes || true; fi
     rm -rf "${box:?}/appliance" "${box:?}/agents" "${box:?}/root"
     echo "Reset. The next 'up' builds it again from the repository." ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '2,12p' "$0"; exit 2 ;;
 esac

@@ -88,6 +88,11 @@ decisions:
     chose: The installer, if every check passed and they were running before.
     gave_up: You turning them back on yourself each time.
     otherwise: It would be one more step to forget. If something else stopped them during the install, they stay stopped until you decide.
+  - id: B419
+    question: Where can you try something without risking the live side?
+    chose: A sandpit, a sealed second copy of the gateway and agents on the same Mac, started when you want it.
+    gave_up: Some of the model's spare memory, and a perfect wall, since it is all one machine.
+    otherwise: The first real run of every change, and every experiment of yours, would be on the live system.
   - id: B415
     question: What if the tests are still running when you install?
     chose: You give your password and leave it. It waits, then installs, or stops if a test fails.
