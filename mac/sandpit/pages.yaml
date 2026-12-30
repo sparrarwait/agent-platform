@@ -1,0 +1,6 @@
+# What the sandpit changes in mac/pages/compose.yaml (B419). Everything else is the live file.
+# It opens no port either: the check asks for the pages from inside the virtual machine.
+
+services:
+  pages:
+    restart: "no"

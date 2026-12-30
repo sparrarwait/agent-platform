@@ -29,7 +29,7 @@ def override() -> dict:
 @pytest.fixture(scope="module")
 def box(tmp_path_factory) -> Path:
     out = tmp_path_factory.mktemp("sandpit")
-    build.build(ROOT, out)
+    assert build.main(["--repo", str(ROOT), "--out", str(out)]) == 0
     return out
 
 
@@ -106,3 +106,27 @@ def test_the_home_folder_check_passes_only_on_a_clear_answer(tmp_path, answer, p
     check = SCRIPT.split("# The machine has to answer", 1)[1].split("\n}", 1)[0].split("\n", 1)[1]
     code = f'set -eu\ndie() {{ exit 3; }}\nin_vm() {{ {answer}; }}\nprofile=x\n{check}\n'
     assert (subprocess.run(["bash", "-c", code], env={"HOME": str(tmp_path)}, check=False).returncode == 0) is passes
+
+
+def test_the_pages_are_in_it_with_nothing_of_yours(box):
+    pages = box / "pages"
+    live = yaml.safe_load((ROOT / "mac" / "pages" / "compose.yaml").read_text())
+    changed = yaml.safe_load((pages / "compose.sandpit.yaml").read_text())
+    assert yaml.safe_load((pages / "compose.yaml").read_text()) == live, "the live file, not a copy that can drift"
+    for name, service in live["services"].items():
+        assert "ports" not in service and changed["services"][name]["restart"] == "no"
+    for volume in live["services"]["pages"]["volumes"]:  # everything it mounts is there, inside the folder
+        source = (pages / volume.split(":")[0]).resolve()
+        assert source.exists() and source.is_relative_to(box.resolve()), volume
+    assert not list((box / "notice").iterdir()) and not list((pages / "state").iterdir())
+    for name in ("home.html", "learning.html"):
+        assert (pages / "runtime" / "site" / name).read_text().lstrip().lower().startswith("<!doctype html")
+
+
+def test_the_check_asks_every_front_door():
+    from agent_platform.pages import DOORS
+
+    ports = sorted(port for port, _ in DOORS.values())
+    assert f"range({ports[0]}, {ports[-1] + 1})" in SCRIPT
+    check = SCRIPT.split("\ncheck() {", 1)[1].split("\n}", 1)[0]
+    assert check.index("gateway-test.sh") < check.index("doors") < check.index("attack")

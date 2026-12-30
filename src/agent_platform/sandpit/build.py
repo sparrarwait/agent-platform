@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import secrets
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,6 +23,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from agent_platform.appliance import killswitch, render
 from agent_platform.identity import registry as registry_mod
+from agent_platform.pages import grouping, signin
 
 # No watchman here. An address from the range reserved for examples, which goes nowhere.
 NO_WATCHMAN = "192.0.2.1"
@@ -47,6 +51,34 @@ def _root_key(folder: Path) -> None:
         pem, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     (folder / "root.pub").write_bytes(key.public_key().public_bytes(
         pem, serialization.PublicFormat.SubjectPublicKeyInfo))
+
+
+def _page(repo: Path, module: str, *args: str) -> str:
+    """One page or file, made by the same command the playbook runs."""
+    return subprocess.run([sys.executable, "-B", "-m", module, *args], check=True, capture_output=True,
+                          text=True, env={**os.environ, "PYTHONPATH": str(repo / "src")}).stdout
+
+
+def build_pages(repo: Path, out: Path) -> None:
+    """The Mac's own pages (B240), laid out as the playbook lays them out, with nothing of yours in them."""
+    pages, runtime = out / "pages", out / "pages" / "runtime"
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
+    package = runtime / "lib" / "agent_platform"
+    shutil.copytree(repo / "src" / "agent_platform" / "pages", package / "pages", ignore=ignore, dirs_exist_ok=True)
+    shutil.copy(repo / "src" / "agent_platform" / "__init__.py", package)
+    (runtime / "site").mkdir(exist_ok=True)
+    items, headings = grouping.grouped(repo)
+    (runtime / "items.json").write_text(json.dumps(items, ensure_ascii=False))
+    (runtime / "epics.json").write_text(json.dumps(headings, ensure_ascii=False))
+    (runtime / "learning.json").write_text(_page(repo, "agent_platform.learning.build", "--comments"))
+    (runtime / "site" / "learning.html").write_text(_page(repo, "agent_platform.learning.build", "--out", "-"))
+    (runtime / "site" / "home.html").write_text(_page(repo, "agent_platform.home.build", "--hosted", "--report-host", "", "--out", "-"))
+    for folder in ("state", "sign-in", "digest", "analyses", "outbox/drafts"):
+        (pages / folder).mkdir(parents=True, exist_ok=True)
+    (out / "notice").mkdir(exist_ok=True)  # where the live side keeps your details. Empty here
+    (pages / "sign-in" / "password.json").write_text(signin.make(secrets.token_urlsafe(24)))  # nobody is told it
+    shutil.copy(repo / "mac" / "pages" / "compose.yaml", pages / "compose.yaml")
+    shutil.copy(repo / "mac" / "sandpit" / "pages.yaml", pages / "compose.sandpit.yaml")
 
 
 def build(repo: Path, out: Path) -> None:
@@ -90,8 +122,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.sandpit.build", description=__doc__.splitlines()[0])
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--only-pages", action="store_true", help="add the pages to a sandpit made before it had them")
     args = parser.parse_args(argv)
-    build(args.repo, args.out)
+    if not args.only_pages:
+        build(args.repo, args.out)
+    build_pages(args.repo, args.out)
     return 0
 
 

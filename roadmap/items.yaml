@@ -168,8 +168,8 @@ items:
     name: One app for the platform
     decisions: [B380, B381, B382]
     state: Agreed, not built
-    what: Every page in one app for iPad and iPhone, with a first screen of what matters today. After the harness work.
-    needs: [one-sign-in, harness]
+    what: Every page in one app for iPad and iPhone, with a first screen of what matters today.
+    needs: [one-sign-in]
   - id: command-approve
     kind: new
     name: Changes you approve with Face ID
