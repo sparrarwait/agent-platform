@@ -326,19 +326,6 @@ B84:
   tests:
     - test_mac_ansible.py::test_kill_switch_starts_engaged_and_is_never_overwritten
     - test_mac_ansible.py::test_appliance_only_starts_when_nothing_is_missing
-B85:
-  state: built
-  tests:
-    - test_analytics.py::test_duckdb_fits_beside_the_always_on_containers
-    - test_analytics.py::test_duckdb_leaves_cpu_for_the_rest_of_the_mac
-    - test_analytics.py::test_the_journal_is_attached_read_only
-    - test_analytics.py::test_spill_directory_is_on_the_data_volume_and_not_backed_up
-    - test_analytics.py::test_no_extension_is_downloaded_and_settings_are_locked_last
-    - test_analytics.py::test_duckdb_reads_the_hourly_copy_not_the_live_journal
-    - test_analytics.py::test_only_one_duckdb_job_holds_the_lock
-    - test_analytics.py::test_snapshot_is_a_consistent_rollback_journal_copy
-    - test_mac_ansible.py::test_journal_copy_for_duckdb_runs_hourly_as_platform_user_from_root_owned_code
-  review: The first analytics agent's code runs every DuckDB connection inside one_at_a_time() and applies settings_sql(), and its image installs the listed extensions from a pinned DuckDB release with checked hashes.
 B90:
   state: planned
   review: The investment agents aren't built yet. When they are, add a test that a symbol outside the screen's shortlist is dropped and logged.
@@ -1607,6 +1594,23 @@ B375:
     - test_context_check.py::test_every_piece_of_code_belongs_to_a_domain
     - test_domain_files.py::test_what_a_file_calls_unbuilt_or_switched_off_agrees_with_the_records
   review: The check can tell that somebody confirmed a file, not that they read it. Read one confirmed file a month against its code.
+B405:
+  state: deployed
+  review: A person checks that no machine learning model or property graph is made in the reporting database and that no graph database is installed, until a later decision allows one.
+B406:
+  state: planned
+  review: Not built yet. Add a test that each count reads its figure and that only a number reached is reported.
+B407:
+  state: deployed
+  review: A person checks that no pull request adds training or a tuned model without the examples and held-back cases B407 asks for.
+B410:
+  state: planned
+  review: Not built yet. Built with B406's counts; add a test that the kept data's size and the number of outside sources are read, and that only a number reached is reported.
+B411:
+  state: built
+  tests:
+    - test_mac_ansible.py::test_the_old_journal_copy_is_unloaded_and_removed
+    - test_container_memory.py::test_the_always_on_containers_leave_room_for_one_run_containers
 B376:
   state: built
   tests:
@@ -1618,3 +1622,18 @@ B376:
 B400:
   state: planned
   review: The quiet hours report isn't built yet. Until then, a pull request that puts work on the watchman is checked for new internet access and lowest priority.
+B385:
+  state: planned
+  review: Not built yet. When it is, test that each suggestion shows under its domain, that Explore adds one idea to the roadmap and Not now hides it, and that the page showing strangers' words cannot give the roadmap any other order.
+
+B380:
+  state: planned
+  review: Not built yet. When it is, add tests that every area, agent and report has a place in the app, that the app has no route to the kill switch, and that an old status file reads as Unknown.
+
+B381:
+  state: planned
+  review: Not built yet. When it is, add tests that outside words are escaped, no other script can run, sending an email asks for the password again, and the app cannot approve an install.
+
+B382:
+  state: planned
+  review: Not built yet. When it is, add tests that each report is drawn from the Mac's own figures and shows the date of its data.

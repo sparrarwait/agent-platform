@@ -143,3 +143,23 @@ def test_verify_command(tmp_path, capsys):
     _tamper(path, "UPDATE events SET kind = 'x.y' WHERE seq = 1;")
     assert mod.main(["verify", str(path)]) == 1
     assert mod.main(["verify", str(tmp_path / "missing.db")]) == 1
+
+
+def test_snapshot_is_a_consistent_rollback_journal_copy(tmp_path):
+    import sqlite3
+
+    from agent_platform.journal import Journal, snapshot
+
+    live = tmp_path / "journal" / "journal.db"
+    live.parent.mkdir()
+    with Journal(live) as journal:
+        journal.append("spiffe://platform/system/test", "test.one", {"n": 1})
+        journal.append("spiffe://platform/system/test", "test.two", {"n": 2})
+        out = tmp_path / "journal-snapshot" / "journal.db"
+        assert snapshot(live, out) == 2  # while the writer is still open
+    copy = sqlite3.connect(out)
+    assert copy.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
+    assert copy.execute("SELECT count(*) FROM events").fetchone()[0] == 2
+    copy.close()
+    assert oct(out.stat().st_mode & 0o777) == "0o600"
+    assert not any(p.name.startswith(".tmp-") for p in out.parent.iterdir())

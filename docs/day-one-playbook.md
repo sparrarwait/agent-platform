@@ -135,7 +135,7 @@ build.
 | 5 Security check | 5.1 Threat model and incident plan | B6, B59, B155 to B157 | deployed |
 | | 5.2 Compliance report shows what is really deployed | B62, B97 | deployed |
 | 6 Investment framework | 6a M0 skeleton: venues, reconciliation, journal | A1 to A10, B39, B128 to B131, B160 to B163 | built |
-| | 6b M1 market data and the backtest venue | B85, B94, B110, I7 | partly built |
+| | 6b M1 market data and the backtest venue | B94, B110, B411, I7 | partly built |
 | | 6c M2 screen, sizing, gate, paper trading | B90 to B93, B98, B106, B190 to B194, S1 to S15, X4 | partly built |
 | | 6d M3 agents choose from the shortlist, forward-only | B90, B91, S8 | planned |
 | 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
@@ -272,10 +272,10 @@ a halt, and `reconcile.clean_streak()` counts the exit test's clean reconciliati
 
 - **Deploy:** free end-of-day data (B94) with point-in-time snapshots and revision
   detection (I7); market calendars that fail closed; DuckDB and Parquet on the Mac
-  (B85, B110). The Parquet copy to OCI (3.3) now has data.
+  (B110, B411). The Parquet copy to OCI (3.3) now has data.
 - **Account link:** the data provider, if it needs a key.
 - **Test:** five years replayed end to end through the backtest venue; a revised price is
-  detected; DuckDB stays inside its limits.
+  detected.
 
 ### 6c. M2 screen, sizing, pre-trade gate, paper trading
 

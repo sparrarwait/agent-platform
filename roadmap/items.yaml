@@ -152,6 +152,13 @@ items:
     decisions: [B365]
     state: Agreed, not built
     what: One address and one sign-in, with Face ID and a password, for the pages the Mac serves, from the Mac, iPhone or iPad. Oracle keeps its own.
+  - id: one-app
+    kind: new
+    name: One app for the platform
+    decisions: [B380, B381, B382]
+    state: Agreed, not built
+    what: Every page in one app for iPad and iPhone, with a first screen of what matters today. After the harness work.
+    needs: [one-sign-in, harness]
   - id: command-approve
     kind: new
     name: Changes you approve with Face ID
@@ -274,7 +281,9 @@ items:
   - id: container-memory
     kind: improve
     name: Right-size the containers' memory
-    state: Idea
+    decisions: [B411]
+    partly: true
+    state: DuckDB's share freed, limits not set
     what: Set each limit from what is really used, and start the news agent only when it has work.
     needs: [telemetry]
   - id: quiet-hours
@@ -284,6 +293,13 @@ items:
     decisions: [B400]
     what: A report that finds free time on the Mac and every free allowance in Oracle, the Arm machine first, and suggests useful work for it.
     needs: [slowest-jobs]
+  - id: put-off-counts
+    kind: improve
+    name: Say when a put-off decision is worth another look
+    decisions: [B405, B406, B407, B410]
+    partly: true
+    state: Choices agreed, the counting isn't built
+    what: Code counts what each put-off decision is waiting for, and tells you when there is enough.
   - id: serverless
     kind: improve
     name: Look at a serverless approach
@@ -308,6 +324,12 @@ items:
     name: Explore what the Azure account could do for the platform
     state: Idea
     what: The account is kept and watched (B370). Its free services stop after 30 days unless it is upgraded, which would let the card be charged. Before upgrading or running anything there, find a real use for it and say how it would be kept from costing money.
+  - id: scout-suggestions
+    decisions: [B385]
+    kind: improve
+    name: Every scout's suggestions in one place
+    state: Agreed, built with the one app
+    what: Each domain shows what its scouts suggest, and a press adds one to the roadmap as an idea to explore.
   - id: licence
     kind: safe
     name: Open the code under the freest licence
