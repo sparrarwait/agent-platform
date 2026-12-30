@@ -1618,3 +1618,12 @@ B376:
 B400:
   state: planned
   review: The quiet hours report isn't built yet. Until then, a pull request that puts work on the watchman is checked for new internet access and lowest priority.
+
+B401:
+  state: built
+  tests:
+    - test_watchman_sweeps.py::test_every_piece_is_tested_once_and_not_again_after_sending
+    - test_watchman_sweeps.py::test_the_price_file_gives_the_same_answers_as_the_reference
+    - test_oci_watchman.py::test_the_sweeps_test_with_no_network_and_leave_room_for_the_guard
+    - test_sweeps.py::test_the_database_waits_for_the_watchman_and_takes_only_what_was_asked
+  review: After the rebuild, a round's results appear from the watchman and its processor graph shows the work.

@@ -855,6 +855,13 @@ scripts:
   does: Prints totals for how good a shortlist made by code is.
   risk: none
   undo: nothing to undo
+- id: watchman-sweeps
+  command: python3 /opt/sweeps/watchman_sweeps.py
+  file: src/agent_platform/host/watchman_sweeps.py
+  group: Watchman, on a timer
+  does: Fetches prices and questions, tests strategies on the spare cores, and sends the results to Oracle storage.
+  risk: low
+  undo: nothing to undo beyond the next run
 - id: watchman-check
   command: python3 /opt/platform/watchman_check.py
   file: src/agent_platform/host/watchman_check.py

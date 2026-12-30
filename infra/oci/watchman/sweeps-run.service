@@ -1,0 +1,27 @@
+[Unit]
+Description=Test strategies on the spare cores (decision B401)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sweeps/venv/bin/python -I /opt/sweeps/watchman_sweeps.py run --folder /var/lib/sweeps --minutes 55
+TimeoutStartSec=2h
+# It reads strangers' price data and nothing else, so it needs no network at all.
+PrivateNetwork=yes
+# Half a core and 2 GB stay free for the dead man's switch and the proxies (B108).
+CPUQuota=150%
+CPUWeight=10
+MemoryMax=8G
+User=sweeps
+StateDirectory=sweeps
+StateDirectoryMode=0750
+Nice=19
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=

@@ -54,7 +54,7 @@ def test_the_sample_covers_every_setting_and_awkward_case(sample):
 
 def test_every_sweep_job_gives_way_to_other_work():
     jobs = SQL.split("DBMS_SCHEDULER.CREATE_JOB(")[1:]
-    assert len(jobs) == 2 and all("job_class       => 'LOW'" in j.split(");")[0] for j in jobs)
+    assert len(jobs) == 3 and all("job_class       => 'LOW'" in j.split(");")[0] for j in jobs)
 
 
 # --- the rules -------------------------------------------------------------------------
@@ -194,3 +194,14 @@ def test_questions_are_sent_only_when_they_change(tmp_path):
     assert re.search(pattern, next(iter(FakeBucket.held)))
     source.write_text(json.dumps([GOOD | {"vary": {"stop": [12, 14]}}]))
     assert questions.send(source, sent, FakeBucket(), now) is not None
+
+
+def test_the_database_waits_for_the_watchman_and_takes_only_what_was_asked():
+    """B401. The watchman's results are checked like anything from outside."""
+    work = SQL.split("PROCEDURE work(p_minutes NUMBER DEFAULT 55) IS", 1)[1]
+    assert "p.added_at < SYSTIMESTAMP - INTERVAL '1' DAY" in work and "reporting.watchman_loads" in work
+    take = SQL.split("PROCEDURE take_results(p_file VARCHAR2, p_body CLOB) IS", 1)[1].split("END;\n\n", 1)[0]
+    assert "l_named != p_file" in take and "JOIN reporting.sweep_question_variants" in take
+    assert "IF l_missing = 0 THEN" in take
+    assert "__RESULTS_URI__" in SQL
+    assert "sweeps//__RESULTS_URI__/" in (ROOT / "scripts" / "reporting-db.sh").read_text()

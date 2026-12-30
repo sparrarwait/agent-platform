@@ -61,7 +61,8 @@ POLICIES = frozenset({
     "mac-adds-and-reads-backups", "mac-adds-to-the-feed", "mac-looks-at-settings", "mac-reads-its-secrets",
     "mac-reads-oracles-maintenance",
     "object-storage-expires-the-feed", "object-storage-uses-master-key", "reporting-database-reads-the-feed",
-    "watchman-reads-its-secrets",
+    "watchman-reads-its-secrets", "watchman-runs-sweeps", "object-storage-expires-sweep-results",
+    "reporting-database-reads-sweep-results",
 })
 
 # Reads only. `apt-get -s` says what an upgrade would do and does none of it, and needs no sudo.
