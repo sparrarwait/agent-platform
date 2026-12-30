@@ -15,7 +15,7 @@ owns:
   agents: [chaos, mailgate]
   roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk, watchman-care,
             compliance-page, compliance-schedule,
-            one-sign-in]
+            one-sign-in, sandpit]
   decisions: [
       B4, B5, B6, B12, B20, B21, B23, B27, B28, B30, B34, B40, B42, B46, B56, B58, B61, B80, B83, B84,
       B97, B155, B156, B157, B165, B166, B175, B185, B186, B187, B188, B231, B258, B310, B311,
