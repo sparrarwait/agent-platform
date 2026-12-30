@@ -64,7 +64,7 @@ domains:
     - {id: le05, question: "Does the weekly digest arrive on my phone?", parts: [not-news], expect: "No. Nothing goes to your phone or email."}
     - {id: le06, question: "What do I get if writing the digest keeps failing?", parts: [fails-news], expect: "A list of the newest articles, saying Claude wasn't used."}
     - {id: le07, question: "Does the newsletter agent email anything at the moment?", parts: [does-newsletter, not-newsletter], expect: "No. It is switched off."}
-    - {id: le08, question: "Can my opinion of a story change what I'm sent later?", parts: [decision-B241], expect: "Yes. Ratings shape later digests."}
+    - {id: le08, question: "Can my opinion of a story change what I'm sent later?", parts: [decision-B241], expect: "Not yet. Ratings are saved, and using them is not built."}
     - {id: le09, question: "Can a new part be added without a page explaining it?", parts: [fails-learning-area, decision-B183, principle-B183], expect: "No. The change can't be merged."}
     - {id: le10, question: "How many times have I opened the learning pages?", parts: [], expect: ""}
     - {id: le11, question: "Which book should I read about security?", parts: [], expect: ""}

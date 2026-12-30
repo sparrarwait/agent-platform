@@ -65,6 +65,7 @@ jobs:
       - {job: reporting-facts, name: Reporting facts, when: "04:30", text: Sends facts about the platform to the reports.}
       - {job: chaos, name: Test the locks, when: "05:00", text: Starts the chaos agent for one run.}
       - {job: patching, name: Flaw check, when: "05:30, then every 3 hours to 19:30", text: Looks for known flaws in the software in use.}
+      - {job: loops, name: Loop check, when: "06:00", text: Checks that what is measured is being acted on.}
       - {job: infrastructure, name: Infrastructure check, when: "06:20", text: "Looks over the Mac, GitHub, Tailscale and Oracle."}
       - {job: investment-check, name: Practice account check, when: "06:30", text: Starts the execution agent for one run.}
       - {job: image-pins, name: Container version check, when: "06:30", text: Checks which container versions are written down.}

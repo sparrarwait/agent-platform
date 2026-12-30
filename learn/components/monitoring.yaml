@@ -43,6 +43,11 @@ decisions:
     chose: Run it on the Mac, using open standards.
     gave_up: Memory and effort. There are five programs to look after.
     otherwise: A hosted service would be less work, but details of the platform would leave the house and the free plans have limits.
+  - id: B422
+    question: Is anyone acting on what is measured?
+    chose: Each measure says what closes its loop, and a check with no AI looks every day for ones nobody is acting on.
+    gave_up: Adding a measure without saying who will act on it.
+    otherwise: Ratings get saved and never read, and a score under its pass mark stays there quietly.
   - id: B250
     question: How do we know what each job really costs?
     chose: Every timed job writes one line when it ends, with its time, its memory and how it ended.

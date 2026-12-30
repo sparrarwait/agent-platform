@@ -11,10 +11,10 @@ principles:
 owns:
   parts: [monitoring, telegram, watchman]
   agents: [ops]
-  roadmap: [telemetry, oracle-notices]
+  roadmap: [telemetry, oracle-notices, loop-checks]
   decisions: [
       B8, B9, B15, B17, B41, B45, B99, B100, B103, B104, B142, B143, B152, B153, B205, B250, B253, B263,
-      B264, B265, B340]
+      B264, B265, B340, B422]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
       B101: Which measurements monitoring collects from the gateway and the model
@@ -33,6 +33,7 @@ explains:
       - Measures the Mac, the gateway and the model, keeps the logs and draws the Grafana dashboards.
       - Sends urgent alerts at once and keeps the rest for a daily digest.
       - Counts what each job costs in time and memory, and the tokens the platform uses.
+      - Checks each day that what is measured is being acted on, and puts what isn't in the digest.
     does_not:
       - Fix anything.
       - Keep measurements or logs for more than 30 days.
@@ -75,6 +76,7 @@ explains:
 other_code:
   - infra/oci/events.tf
   - infra/oci/notices.tf
+  - src/agent_platform/host/loops.py
 
 today:
   B8: Measurements and logs are kept on the Mac and shown in Grafana.
@@ -103,9 +105,20 @@ today:
   B265: Advice to delete the journal is replaced with a warning before you see it.
   B306: The Mac reads Oracle's notices every hour and keeps a maintenance calendar, so work is held when Oracle will be down.
   B340: Each agent run keeps its steps, how long each took and what went wrong.
+  B422: Each measure says what closes its loop, and a daily check says when nobody is acting on it.
 history: {}
 
 depends_on:
   - {domain: local-model, for: "ops uses the Mac's model for causes and the digest."}
   - {domain: gateway, for: "ops reads measurements and engages the kill switch through it."}
   - {domain: infrastructure-data, for: "The Mac, the Oracle machine and the reporting database that are measured."}
+
+# What this domain measures, and what closes the loop on each (B422). `closed`: a miss raises an alert or
+# blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
+# The loop check (host/loops.py) reads these every day.
+measures:
+  - {id: mac-watched, what: The Mac answering and being measured, of: [monitoring, telegram, watchman], loop: closed, bar: Heard from every five minutes and no measurement stops, alerts: [WatchmanSilent, WatchmanSettingChanged, WatchmanCheckMissing, TelemetryMissing, ScrapeTargetDown]}
+  - {id: mac-room, what: "The Mac's disk and memory, and the kill switch", of: [monitoring], loop: closed, bar: "Room to spare, and you know when everything is stopped", alerts: [DiskNearlyFull, DiskFilling, MemoryPressure, KillSwitchEngaged, KillSwitchEngagedByOps]}
+  - {id: job-cost, what: "Time, processor and memory each job takes", of: [monitoring], loop: open, bar: No bar set yet, next: slowest-jobs, arrives: "present_over_time(platform_telemetry_day_last_success_timestamp_seconds[2d])"}
+  - {id: ops-verdicts, what: Whether ops judged an urgent alert correctly, of: [ops], loop: open, bar: No way to mark a verdict yet, next: useful-marks}
+  - {id: loops-checked, what: This check of the loops themselves, of: [monitoring], loop: closed, bar: Run every day, alerts: [LoopCheckMissed], arrives: "present_over_time(platform_loop_check_last_success_timestamp_seconds[3d])"}

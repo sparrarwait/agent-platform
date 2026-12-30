@@ -12,7 +12,7 @@ principles:
 owns:
   parts: [you, repo]
   agents: [analyst, architecture-scout]
-  roadmap: [
+  roadmap: [useful-marks, change-measures,
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
       licence, servicenow, install-approve, scout-suggestions, one-app, principles-gate]
   decisions: [
@@ -161,3 +161,14 @@ depends_on:
   - {domain: local-model, for: "The scout and the analyst use the Mac's model."}
   - {domain: gateway, for: "The scout reads its sites and asks Claude through it."}
   - {domain: infrastructure-data, for: "The Mac that changes are installed on."}
+
+# What this domain measures, and what closes the loop on each (B422). `closed`: a miss raises an alert or
+# blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
+# The loop check (host/loops.py) reads these every day.
+measures:
+  - {id: merge-checks, what: "Tests and checks on every change", of: [repo], loop: closed, bar: Nothing merges until they pass, gate: .github/workflows/ci.yml}
+  - {id: speed-ups, what: Whether a change meant to speed something up did, of: [repo], loop: open, bar: No before and after figure yet, next: change-measures}
+  - {id: comment-suggestions, what: Whether a suggestion on your comment was useful, of: [analyst], loop: open, bar: No way to say yet, next: useful-marks}
+  - {id: scout-finds, what: Whether a scout's suggestion was worth having, of: [architecture-scout], loop: open, bar: No way to say yet, next: scout-suggestions}
+unmeasured:  # parts with nothing to measure, and why
+  you: The platform doesn't measure you.

@@ -11,7 +11,7 @@ principles:
 owns:
   parts: []
   agents: [news, newsletter]
-  roadmap: [learning-concepts, learning-components, learning-domains, learning-comments, learning-explainers, learning-views, digest-ratings]
+  roadmap: [learning-concepts, learning-components, learning-domains, learning-comments, learning-explainers, learning-views, digest-ratings, digest-scores]
   decisions: [B167, B168, B169, B241, B325, B326, B328, B421]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     tracking:
@@ -49,8 +49,9 @@ explains:
     does:
       - On Sundays, lists one to two hours of reading, what is worth knowing, world events and two share prices.
       - Has the Mac's model write it. Claude is asked once a week which items to choose.
-      - Uses your ratings of stories to order later ones.
+      - Saves your ratings of stories.
     does_not:
+      - Use your ratings to order stories yet. That is on the roadmap.
       - Reach any site but its four, or send anything to your phone or email.
       - Gather facts about companies for investing. That needs an agent of its own.
     if_it_fails: After three failed tries it lists the newest articles and says Claude wasn't used.
@@ -77,7 +78,7 @@ today:
   B181: Each install builds it and puts it on your Mac.
   B182: Topic pages follow ideas that cross parts, and each live agent has a short page.
   B183: Every live decision is explained, or listed with why it is left out.
-  B241: You can rate the digest's stories, and the ratings shape later digests.
+  B241: You can rate the digest's stories. The ratings are saved, and using them is not built yet.
   B325: One list marks every idea as explained, touched on or not yet explained, with its research.
   B326: A components view shows what runs on the Mac and beyond it. It is the first of several views.
   B327: Each domain has a learning page made from its own file.
@@ -90,3 +91,12 @@ depends_on:
   - {domain: gateway, for: "The digest reads its sites and asks Claude through it."}
   - {domain: roadmap-build, for: "Ratings are given in a page served beside the roadmap app."}
   - {domain: infrastructure-data, for: "The share prices and the install that builds the pages."}
+
+# What this domain measures, and what closes the loop on each (B422). `closed`: a miss raises an alert or
+# blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
+# The loop check (host/loops.py) reads these every day.
+measures:
+  - {id: explainers, what: What you can explain from memory, of: [learning-area], loop: half, bar: Every point covered, next: learning-explainers}
+  - {id: digest-ratings, what: What you think of the digest's stories, of: [news], loop: open, bar: Ratings are saved and nothing reads them yet, next: digest-scores}
+unmeasured:  # parts with nothing to measure, and why
+  newsletter: Not built yet.

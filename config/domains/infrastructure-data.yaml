@@ -147,3 +147,11 @@ history: {}
 depends_on:
   - {domain: security, for: "Secrets, the Mac's locks and the rule that nothing listens to the internet."}
   - {domain: monitoring, for: "Being told when a job, a backup or a machine stops."}
+
+# What this domain measures, and what closes the loop on each (B422). `closed`: a miss raises an alert or
+# blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
+# The loop check (host/loops.py) reads these every day.
+measures:
+  - {id: backups, what: The journal's nightly copy, of: [journal, backups], loop: closed, bar: Copied and restored every night, alerts: [BackupMissed]}
+  - {id: settings, what: Oracle and the network matching the code, of: [network], loop: closed, bar: No difference, alerts: [InfrastructureNeedsALook, InfrastructureNotChecked, SomethingInAzure, OracleSaysSomething, OracleNoticesUnread]}
+  - {id: reporting, what: The reporting copy and the price jobs, of: [reporting, jobs], loop: closed, bar: "Loaded daily, and prices fetched", alerts: [ReportingPushMissed, ReportingLoadMissed, PricesNotFetched, PricesNeverFetched, ReportingDatabaseUnread, ReportingDatabaseWorkWaiting, SweepsUnread]}
