@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -72,11 +72,16 @@ def candidates(backend: Backend, prompt: str, question: str, known: Mapping[str,
 
 def answer(backend: Backend, pick: str, one: str, question: str, known: Mapping[str, str]) -> tuple[str, str]:
     """The part that answers and what it says, or nothing for both."""
+    return first(backend, one, question, [(part, known[part]) for part in candidates(backend, pick, question, known)])
+
+
+def first(backend: Backend, one: str, question: str, pieces: Iterable[tuple[str, str]]) -> tuple[str, str]:
+    """Each piece is asked about by itself, and the first that answers is the answer."""
     def read(a: Mapping[str, Any]) -> str:
         return " ".join(str(a["answer"]).split()) if a["answers"] is True else ""
 
-    for part in candidates(backend, pick, question, known):
-        if said := _ask(backend, one, f"The part:\n{known[part]}\n\nThe question:\n{question}", read):
+    for part, text in pieces:
+        if said := _ask(backend, one, f"The part:\n{text}\n\nThe question:\n{question}", read):
             return part, said[:600]
     return "", ""
 

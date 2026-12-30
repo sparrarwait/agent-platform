@@ -80,9 +80,13 @@ class Marks:
                     raise ops.CaseError(f"{MARKS}: a mark needs passed, true or false")
                 self.given[mark["key"]] = mark
 
+    @staticmethod
+    def key(rubric: str, case: Case, answer: str) -> str:
+        return hashlib.sha256(json.dumps([rubric, case.message, case.expected, answer]).encode()).hexdigest()[:16]
+
     def judge(self, rubric: str, case: Case, answer: str) -> tuple[str, ...]:
         """What is wrong with a written answer, by the mark it was given."""
-        key = hashlib.sha256(json.dumps([rubric, case.message, case.expected, answer]).encode()).hexdigest()[:16]
+        key = self.key(rubric, case, answer)
         if key not in self.given:
             self.pending[key] = {"key": key, "rubric": rubric, "message": case.message, "points": case.expected, "answer": answer}
             wrong = [NOT_MARKED]

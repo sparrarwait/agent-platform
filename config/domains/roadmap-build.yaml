@@ -23,6 +23,7 @@ owns:
       B254: How the roadmap is kept in step with what is built
       B255: How the roadmap is grouped into epics
       B287: Grouping the roadmap by domain
+      B375: How the domain files are kept true when the code changes
       B272: A trial of three steps on your own rough epics, keeping a record of each
       B285: The nine domains the platform's facts are being gathered into
       B320: Why an install no longer waits for a check that only looks
@@ -58,6 +59,7 @@ explains:
     name: GitHub and the installer
     does:
       - Holds how the platform is set up. A change is proposed, checked and merged there.
+      - Refuses a change to a domain's code until someone confirms that the domain's file is still true.
       - Installs merged changes on the Mac with one command, with the kill switch on while it works.
     does_not:
       - Install anything by itself.
@@ -82,7 +84,18 @@ explains:
     if_it_fails: There are no suggestions that month.
     code: [src/agent_platform/agents/architecture_scout, config/architecture-scout.yaml]
 
+# Code that no part above names, so that a change to it still asks whether this file holds (B375).
+other_code:
+  - infra/github
+  - src/agent_platform/home
+  - mac/ansible/roles/home
+  - home
+  - src/agent_platform/servicenow.py
+  - src/agent_platform/domain_files.py
+  - scripts/context_check.py
+
 today:
+  B375: A change to a domain's code asks whether its file is still true.
   B13: Checks run on GitHub's own machines only.
   B14: The repository is public.
   B22: GitHub's settings are written as code, and you apply them.

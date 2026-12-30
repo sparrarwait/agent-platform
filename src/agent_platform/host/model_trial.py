@@ -16,8 +16,8 @@ For the model in use it only runs the three general tests on it where it is, so 
 Instead of one id, a round runs several in turn, with the usual model back between them:
     first   every test on the model in use, then on each candidate, set up as the model in use is
     second  the ops days with thinking on, for each of those, then the model in use with less memory set aside
-    retest  questions about the nine domain files, on the model in use and two others (B280). It keeps every
-            reply, so running it again carries on, and a model already scored isn't run twice
+    retest  questions about the nine domain files, shown in three sizes, on the model in use and one other
+            (B280, B376). It keeps every reply, so running it again carries on, and a model already scored isn't run twice
 A run with other settings is scored under the model's name with the setting after it.
 Nothing here changes which model the agents use: that is a reviewed change to the playbook's settings.
 It needs root to stop and start the usual model's launchd job. The candidate and the tests run as the
@@ -74,8 +74,9 @@ SPARE_GB = 20
 # launchd job that runs one has this as its working directory.
 CODE = Path(__file__).resolve().parents[2]
 ROUNDS = ("first", "second")
-# The retest of 29 December 2026 (B280): the model in use and two Gemmas, on questions about the domain files.
-RETEST, RETEST_MODELS = "retest", ("gemma-4-e4b", "gemma-4-12b")  # the slower last, so a stop loses least
+# The retest of 30 December 2026 (B376): the model in use and the one Gemma that passed the day before (B280).
+RETEST, RETEST_MODELS = "retest", ("gemma-4-12b",)
+RETEST_FOLDER = "retest-sizes"  # the first retest's answers stay in `retest`
 NIGHTLY = ("eval-ops", "eval-readers")  # tests of the usual model: a retest runs through them, and they miss a night
 RETEST_QUIET = timedelta(hours=8)  # the slowest model may take longer than the usual hold on the alert
 TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
@@ -494,7 +495,7 @@ def main(argv: list[str] | None = None) -> int:
             raise TrialError("the usual model isn't answering, so this isn't the time")
         others = [v for v in variants if v.weights != usual or v.share]  # these take the usual model's place
         slots = schedule(PLIST.parent, args.config / "news.yaml") if others else []
-        out = Path(plist["WorkingDirectory"]) / RETEST if args.model == RETEST else None
+        out = Path(plist["WorkingDirectory"]) / RETEST_FOLDER if args.model == RETEST else None
         if out:
             slots, mac.quiet = [s for s in slots if s.name not in NIGHTLY], RETEST_QUIET
         if due := clash(slots, datetime.now(UTC)):
@@ -537,7 +538,7 @@ def main(argv: list[str] | None = None) -> int:
         say("\n".join(told))
         if out:
             say("\nThen run this and attach the file it makes, so Claude can mark the written answers:\n"
-                f"    sudo -u {plist['UserName']} sh -c 'cd \"{out}\" && grep -r \"\" */to-mark.jsonl' > ~/Downloads/retest-to-mark.txt")
+                f"    sudo -u {plist['UserName']} sh -c 'cd \"{out}\" && grep -r \"\" */to-mark.jsonl */sat.jsonl' > ~/Downloads/retest-sizes.txt")
         return int(not good)
     except KeyboardInterrupt:
         say("\n".join([*told, "Stopped."]))

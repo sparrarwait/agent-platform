@@ -34,6 +34,10 @@ jobs:
         run: python scripts/roadmap_check.py
         env:
           GH_TOKEN: ${{ github.token }} # read-only, to read the description as it is now
+      - name: Check the domain files still hold
+        run: python scripts/context_check.py
+        env:
+          GH_TOKEN: ${{ github.token }} # read-only, as above
       - name: Compliance summary
         if: always()
         run: PYTHONPATH=src python -m agent_platform.compliance --summary >> "$GITHUB_STEP_SUMMARY"

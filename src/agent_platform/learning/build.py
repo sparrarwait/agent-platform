@@ -24,7 +24,7 @@ from typing import Any
 
 import yaml
 
-from agent_platform import context
+from agent_platform import context, domain_files
 from agent_platform.agents.chaos.attempts import ATTEMPTS
 from agent_platform.appliance import render
 from agent_platform.compliance import DECISIONS, ENFORCEMENT, ROOT
@@ -211,7 +211,7 @@ def domains() -> list[dict[str, Any]]:
               for p in yaml.safe_load((LEARN / "map.yaml").read_text())["parts"]}
     found = []
     for key in roadmap["domains"]:
-        d = yaml.safe_load((ROOT / f"config/domains/{key}.yaml").read_text())
+        d = domain_files.read(ROOT, key)
         owned = [*d["owns"]["parts"], *d["owns"]["agents"]]
         found.append({
             "id": key,
