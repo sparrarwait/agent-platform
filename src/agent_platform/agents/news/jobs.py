@@ -263,7 +263,7 @@ class News:
         while True:
             text = item.text
             if len(text) > size:
-                text = re.sub(r"\s+\S*$", "", text[:size])
+                text = re.sub(r"(?<!\s)\s+\S*$", "", text[:size])
                 text += f"\n[{len(item.text) - len(text)} more characters left out]"
             block = Block(f"{item.title}, from {item.source}", item.published, text)
             try:

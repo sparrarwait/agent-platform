@@ -28,7 +28,7 @@ listing=$(oci os object list --bucket-name "$bucket" --prefix drill/retention-te
 name=$(jq -er '(now - 28 * 86400 | strftime("%Y%m%d")) as $oldest
     | [(if keys == ["prefixes"] then empty else .data[].name end) | select(capture("^drill/retention-test-(?<day>[0-9]{8})(T[0-9]{6}Z)?\\.txt$").day > $oldest)]
     | max // ""' <<<"$listing") || { echo "FAIL  unexpected answer when listing $bucket" >&2; exit 2; }
-if [ -z "$name" ]; then
+if [[ -z "$name" ]]; then
   name="drill/retention-test-$(date -u +%Y%m%d).txt"
   echo "Test file for scripts/oci-retention-test.sh. It holds nothing." >"$work/test.txt"
   oci os object put --bucket-name "$bucket" --name "$name" --file "$work/test.txt" --no-overwrite >/dev/null \

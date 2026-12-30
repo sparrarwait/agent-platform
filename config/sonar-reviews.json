@@ -1,0 +1,265 @@
+{
+ "project": "sparrarwait_agent-platform",
+ "reviews": [
+  {
+   "verdict": "falsepositive",
+   "reason": "Meant to clear the whole table: it is a copy that is replaced in full, in the same transaction, straight afterwards.",
+   "findings": {
+    "AaKqAbENdRLvphnYZKgN": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:165",
+    "AaKqAbENdRLvphnYZKgO": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:175",
+    "AaKqAbENdRLvphnYZKgP": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:184",
+    "AaKqAbENdRLvphnYZKgQ": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:192",
+    "AaKqAbENdRLvphnYZKgR": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:199",
+    "AaLCkV-t5h76RDojlXAu": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:207",
+    "AaLCkV-t5h76RDojlXAv": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:217",
+    "AaKqAbENdRLvphnYZKgS": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:225",
+    "AaKqAbENdRLvphnYZKgT": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:233",
+    "AaKqAbENdRLvphnYZKgU": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/app.sql:293",
+    "AaKqAbEPdRLvphnYZKgX": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/prices.sql:59"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "The path comes from the platform's own job definitions, playbook or the person at the keyboard. No model or outside input chooses it.",
+   "findings": {
+    "AaLBJ3UgueBT7CGR6kJ4": "pythonsecurity:S8707 src/agent_platform/agents/reading.py:40",
+    "AaKqAbDedRLvphnYZKft": "pythonsecurity:S8707 src/agent_platform/analytics/snapshot.py:50",
+    "AaKqAbC6dRLvphnYZKfS": "pythonsecurity:S8707 src/agent_platform/appliance/killswitch.py:31",
+    "AaKqAbC6dRLvphnYZKfT": "pythonsecurity:S8707 src/agent_platform/appliance/killswitch.py:37",
+    "AaKqAbD4dRLvphnYZKf9": "pythonsecurity:S8707 src/agent_platform/backup/nightly.py:142",
+    "AaKqAbDSdRLvphnYZKfl": "pythonsecurity:S8707 src/agent_platform/evals/ops.py:164",
+    "AaKqAbDUdRLvphnYZKfm": "pythonsecurity:S8707 src/agent_platform/evals/readers.py:74",
+    "AaKqAbD8dRLvphnYZKf_": "pythonsecurity:S8707 src/agent_platform/home/build.py:153",
+    "AaKqAbCTdRLvphnYZKex": "pythonsecurity:S8707 src/agent_platform/host/attest.py:311",
+    "AaKqAbCTdRLvphnYZKez": "pythonsecurity:S8707 src/agent_platform/host/attest.py:316",
+    "AaKqAbCTdRLvphnYZKey": "pythonsecurity:S8707 src/agent_platform/host/attest.py:317",
+    "AaKqAbCTdRLvphnYZKew": "pythonsecurity:S8707 src/agent_platform/host/attest.py:340",
+    "AaKqAbCLdRLvphnYZKer": "pythonsecurity:S8707 src/agent_platform/host/digest_page.py:67",
+    "AaKqAbCKdRLvphnYZKeq": "pythonsecurity:S8707 src/agent_platform/host/digest_page.py:72",
+    "AaKqAbCRdRLvphnYZKev": "pythonsecurity:S8707 src/agent_platform/host/heartbeat.py:165",
+    "AaKqAbCMdRLvphnYZKes": "pythonsecurity:S8707 src/agent_platform/host/images.py:30",
+    "AaKqAbCbdRLvphnYZKe5": "pythonsecurity:S8707 src/agent_platform/host/patching.py:567",
+    "AaKu-7lJIQGme875Dvx9": "pythonsecurity:S8707 src/agent_platform/host/patching.py:696",
+    "AaKu-7lJIQGme875Dvx8": "pythonsecurity:S8707 src/agent_platform/host/patching.py:702",
+    "AaKqAbCJdRLvphnYZKep": "pythonsecurity:S8707 src/agent_platform/host/telemetry_day.py:144",
+    "AaKqAbCVdRLvphnYZKe1": "pythonsecurity:S8707 src/agent_platform/host/textfile.py:65",
+    "AaKqAbDzdRLvphnYZKf7": "pythonsecurity:S8707 src/agent_platform/identity/issuerd.py:54",
+    "AaKqAbDvdRLvphnYZKf5": "pythonsecurity:S8707 src/agent_platform/identity/registry.py:101",
+    "AaKqAbDvdRLvphnYZKf4": "pythonsecurity:S8707 src/agent_platform/identity/registry.py:104",
+    "AaKqAbDEdRLvphnYZKfZ": "pythonsecurity:S8707 src/agent_platform/investment/daily.py:141",
+    "AaKqAbDEdRLvphnYZKfa": "pythonsecurity:S8707 src/agent_platform/investment/daily.py:149",
+    "AaKqAbDEdRLvphnYZKfY": "pythonsecurity:S8707 src/agent_platform/investment/daily.py:169",
+    "AaKqAbDBdRLvphnYZKfW": "pythonsecurity:S8707 src/agent_platform/investment/paper.py:341",
+    "AaKqAbC-dRLvphnYZKfV": "pythonsecurity:S8707 src/agent_platform/investment/trading212.py:178",
+    "AaKqAbD1dRLvphnYZKf8": "pythonsecurity:S8707 src/agent_platform/learning/build.py:330",
+    "AaKqAbDZdRLvphnYZKfq": "pythonsecurity:S8707 src/agent_platform/models/catalogue.py:60",
+    "AaKqAbDJdRLvphnYZKfd": "pythonsecurity:S8707 src/agent_platform/reporting/facts.py:251",
+    "AaKqAbDNdRLvphnYZKfh": "pythonsecurity:S8707 src/agent_platform/reporting/prices.py:184",
+    "AaKqAbDNdRLvphnYZKfg": "pythonsecurity:S8707 src/agent_platform/reporting/prices.py:185",
+    "AaKqAbDNdRLvphnYZKff": "pythonsecurity:S8707 src/agent_platform/reporting/prices.py:206",
+    "AaKqAbDLdRLvphnYZKfe": "pythonsecurity:S8707 src/agent_platform/reporting/questions.py:66",
+    "AaKqAbDcdRLvphnYZKfs": "pythonsecurity:S8707 src/agent_platform/secrets/fetch.py:120",
+    "AaKqAbD7dRLvphnYZKf-": "pythonsecurity:S8707 src/agent_platform/tax_check.py:82"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "The command is a list, so no shell reads it, and its parts come from the platform's own code and config.",
+   "findings": {
+    "AaKuK4-c-MTZd__FjZvP": "pythonsecurity:S8705 src/agent_platform/host/model_trial.py:299",
+    "AaKqAbEBdRLvphnYZKgB": "pythonsecurity:S8705 src/agent_platform/merge_check.py:87",
+    "AaKqAbDJdRLvphnYZKfc": "pythonsecurity:S8705 src/agent_platform/reporting/facts.py:184"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Readable so the containers' own users inside the VM can read it. The platform home above it is 0700, which keeps other Mac accounts out.",
+   "findings": {
+    "AaKqAbEbdRLvphnYZKgl": "ansible:S2612 mac/ansible/roles/monitoring/tasks/main.yml:11",
+    "AaKqAbEbdRLvphnYZKgm": "ansible:S2612 mac/ansible/roles/monitoring/tasks/main.yml:38",
+    "AaKqAbEbdRLvphnYZKgn": "ansible:S2612 mac/ansible/roles/monitoring/tasks/main.yml:51",
+    "AaKqAbEbdRLvphnYZKgo": "ansible:S2612 mac/ansible/roles/monitoring/tasks/main.yml:62",
+    "AaKqAbEbdRLvphnYZKgp": "ansible:S2612 mac/ansible/roles/monitoring/tasks/main.yml:75",
+    "AaKqAbEbdRLvphnYZKgq": "ansible:S2612 mac/ansible/roles/monitoring/tasks/main.yml:85"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Plain HTTP only on this machine or a private container network that nothing outside can reach.",
+   "findings": {
+    "AaKqAbEtdRLvphnYZKhF": "python:S5332 mac/appliance/killswitch/serve.py:46",
+    "AaKqAbC5dRLvphnYZKfQ": "python:S5332 src/agent_platform/appliance/render.py:756",
+    "AaKqAbDtdRLvphnYZKf3": "python:S5332 src/agent_platform/heartbeat.py:292",
+    "AaKqAbDrdRLvphnYZKf1": "python:S5332 src/agent_platform/pages/server.py:323",
+    "AaKqAbD_dRLvphnYZKgA": "python:S5332 src/agent_platform/platformd.py:328",
+    "AaKqAbDPdRLvphnYZKfi": "python:S5332 src/agent_platform/reporting/browser_rule.py:42"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Ordinary read or run permission on code, public settings, pages or system service files, none of which holds a secret. Only the owner can write.",
+   "findings": {
+    "AaKqAbEmdRLvphnYZKg4": "ansible:S2612 mac/ansible/roles/agents/tasks/main.yml:12",
+    "AaKqAbEmdRLvphnYZKg6": "ansible:S2612 mac/ansible/roles/agents/tasks/main.yml:122",
+    "AaKqAbEmdRLvphnYZKg7": "ansible:S2612 mac/ansible/roles/agents/tasks/main.yml:229",
+    "AaKqAbEmdRLvphnYZKg8": "ansible:S2612 mac/ansible/roles/agents/tasks/main.yml:247",
+    "AaKqAbEmdRLvphnYZKg5": "ansible:S2612 mac/ansible/roles/agents/tasks/main.yml:97",
+    "AaKqAbErdRLvphnYZKhA": "ansible:S2612 mac/ansible/roles/appliance/tasks/main.yml:12",
+    "AaKqAbErdRLvphnYZKhE": "ansible:S2612 mac/ansible/roles/appliance/tasks/main.yml:252",
+    "AaKqAbErdRLvphnYZKhB": "ansible:S2612 mac/ansible/roles/appliance/tasks/main.yml:39",
+    "AaKqAbErdRLvphnYZKhC": "ansible:S2612 mac/ansible/roles/appliance/tasks/main.yml:51",
+    "AaKqAbErdRLvphnYZKhD": "ansible:S2612 mac/ansible/roles/appliance/tasks/main.yml:61",
+    "AaKqAbEZdRLvphnYZKgi": "ansible:S2612 mac/ansible/roles/attestation/tasks/main.yml:41",
+    "AaKqAbEZdRLvphnYZKgj": "ansible:S2612 mac/ansible/roles/attestation/tasks/main.yml:62",
+    "AaKqAbEZdRLvphnYZKgk": "ansible:S2612 mac/ansible/roles/attestation/tasks/main.yml:90",
+    "AaKqAbEidRLvphnYZKgx": "ansible:S2612 mac/ansible/roles/common/tasks/launch_daemon.yml:15",
+    "AaKqAbEidRLvphnYZKgy": "ansible:S2612 mac/ansible/roles/common/tasks/launch_daemon.yml:27",
+    "AaKqAbEgdRLvphnYZKgv": "ansible:S2612 mac/ansible/roles/hardening/tasks/main.yml:165",
+    "AaKqAbEodRLvphnYZKg_": "ansible:S2612 mac/ansible/roles/home/tasks/main.yml:27",
+    "AaKqAbEhdRLvphnYZKgw": "ansible:S2612 mac/ansible/roles/learning/tasks/main.yml:20",
+    "AaKqAbEndRLvphnYZKg9": "ansible:S2612 mac/ansible/roles/local_models/tasks/main.yml:25",
+    "AaKqAbEndRLvphnYZKg-": "ansible:S2612 mac/ansible/roles/local_models/tasks/main.yml:52",
+    "AaKqAbEedRLvphnYZKgs": "ansible:S2612 mac/ansible/roles/pages/tasks/main.yml:35",
+    "AaKqAbEedRLvphnYZKgt": "ansible:S2612 mac/ansible/roles/pages/tasks/main.yml:49",
+    "AaKqAbEedRLvphnYZKgu": "ansible:S2612 mac/ansible/roles/pages/tasks/main.yml:82",
+    "AaKqAbEYdRLvphnYZKgf": "ansible:S2612 mac/ansible/roles/patching/tasks/main.yml:10",
+    "AaKqAbEYdRLvphnYZKgg": "ansible:S2612 mac/ansible/roles/patching/tasks/main.yml:21",
+    "AaKqAbEYdRLvphnYZKgh": "ansible:S2612 mac/ansible/roles/patching/tasks/main.yml:30",
+    "AaKqAbEkdRLvphnYZKgz": "ansible:S2612 mac/ansible/roles/reporting/tasks/main.yml:27",
+    "AaKqAbEkdRLvphnYZKg0": "ansible:S2612 mac/ansible/roles/reporting/tasks/main.yml:37",
+    "AaKqAbEkdRLvphnYZKg1": "ansible:S2612 mac/ansible/roles/reporting/tasks/main.yml:47",
+    "AaKqAbEkdRLvphnYZKg2": "ansible:S2612 mac/ansible/roles/reporting/tasks/main.yml:57",
+    "AaKqAbEkdRLvphnYZKg3": "ansible:S2612 mac/ansible/roles/reporting/tasks/main.yml:97",
+    "AaKqAbEcdRLvphnYZKgr": "ansible:S2612 mac/ansible/roles/secrets/tasks/main.yml:67"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Fixed private network addresses, or a public address the attack test tries on purpose to prove the gateway refuses it.",
+   "findings": {
+    "AaKqAbCydRLvphnYZKfL": "python:S1313 src/agent_platform/agents/chaos/attempts.py:284",
+    "AaKqAbCydRLvphnYZKfM": "python:S1313 src/agent_platform/agents/chaos/attempts.py:327",
+    "AaKqAbCydRLvphnYZKfK": "python:S1313 src/agent_platform/agents/chaos/attempts.py:42",
+    "AaKqAbC5dRLvphnYZKfN": "python:S1313 src/agent_platform/appliance/render.py:111",
+    "AaKqAbC5dRLvphnYZKfO": "python:S1313 src/agent_platform/appliance/render.py:114",
+    "AaKqAbC5dRLvphnYZKfP": "python:S1313 src/agent_platform/appliance/render.py:115"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "Every piece of text put into the page goes through the escaping function E().",
+   "findings": {
+    "AaKqAbDidRLvphnYZKfy": "jssecurity:S5696 src/agent_platform/pages/web/roadmap.js:231"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Readable on purpose by another account or the VM, and the file holds nothing secret. Only the owner can write.",
+   "findings": {
+    "AaKqAbC6dRLvphnYZKfR": "python:S2612 src/agent_platform/appliance/killswitch.py:29",
+    "AaKqAbCVdRLvphnYZKe0": "python:S2612 src/agent_platform/host/textfile.py:68",
+    "AaKqAbDxdRLvphnYZKf6": "python:S2612 src/agent_platform/identity/agentcerts.py:98",
+    "AaKqAbDEdRLvphnYZKfX": "python:S2612 src/agent_platform/investment/daily.py:167"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Valid Oracle: the job name first by position, then one named option.",
+   "findings": {
+    "AaKqAbENdRLvphnYZKgV": "plsql:PositionalAndNamedArgumentMixCheck infra/oci/reporting/app.sql:325",
+    "AaKqAbEJdRLvphnYZKgD": "plsql:PositionalAndNamedArgumentMixCheck infra/oci/reporting/sweeps.sql:9"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "The statement is built only from the names of our own views, read from the database's list, never from input.",
+   "findings": {
+    "AaKqAbENdRLvphnYZKgW": "plsql:S1523 infra/oci/reporting/app.sql:563"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "A counted FOR loop over every element is the clearest form here.",
+   "findings": {
+    "AaKqAbEJdRLvphnYZKgE": "plsql:ForLoopUsageCheck infra/oci/reporting/sweeps.sql:152",
+    "AaKqAbEJdRLvphnYZKgF": "plsql:ForLoopUsageCheck infra/oci/reporting/sweeps.sql:253",
+    "AaKqAbEJdRLvphnYZKgH": "plsql:ForLoopUsageCheck infra/oci/reporting/sweeps.sql:658",
+    "AaKqAbEJdRLvphnYZKgL": "plsql:ForLoopUsageCheck infra/oci/reporting/sweeps.sql:719"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "Meant to touch every row: all questions are switched off, then the ones on today's list are switched back on, under a table lock.",
+   "findings": {
+    "AaKqAbEJdRLvphnYZKgG": "plsql:DeleteOrUpdateWithoutWhereCheck infra/oci/reporting/sweeps.sql:571"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Committing inside the loop is deliberate: each finished piece is saved so a stopped run carries on from it.",
+   "findings": {
+    "AaKqAbEJdRLvphnYZKgI": "plsql:S3830 infra/oci/reporting/sweeps.sql:708",
+    "AaKqAbEJdRLvphnYZKgJ": "plsql:S3830 infra/oci/reporting/sweeps.sql:712",
+    "AaKqAbEJdRLvphnYZKgM": "plsql:S3830 infra/oci/reporting/sweeps.sql:735"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "The result is the variants of one question, a small fixed list.",
+   "findings": {
+    "AaKqAbEJdRLvphnYZKgK": "plsql:AvoidFetchBulkCollectIntoWithoutLimitCheck infra/oci/reporting/sweeps.sql:715"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "These lines only print the database's answer. The request itself is HTTPS, through the gateway's proxy.",
+   "findings": {
+    "AaKqAbBndRLvphnYZKeA": "shell:S5332 scripts/reporting-db.sh:37",
+    "AaKqAbBndRLvphnYZKeB": "shell:S5332 scripts/reporting-db.sh:40"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "Not a stored password: it is made at random each run. The fixed start only meets Oracle's password rules.",
+   "findings": {
+    "AaKqAbBndRLvphnYZKeN": "secrets:S2068 scripts/reporting-db.sh:144"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "The database file path comes from the platform's own job settings, not from a model or outside input.",
+   "findings": {
+    "AaKqAbDGdRLvphnYZKfb": "pythonsecurity:S8706 src/agent_platform/investment/simulated.py:143",
+    "AaKqAbEDdRLvphnYZKgC": "pythonsecurity:S8706 src/agent_platform/journal.py:89"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "This only adds a scheme to read a proxy address. The broker is called over HTTPS.",
+   "findings": {
+    "AaKqAbC9dRLvphnYZKfU": "python:S5332 src/agent_platform/investment/trading212.py:85"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "Certificates are checked: the connection uses ssl.create_default_context().",
+   "findings": {
+    "AaKqAbDtdRLvphnYZKf2": "python:S4830 src/agent_platform/heartbeat.py:199"
+   }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Versions and hashes are locked, and the only thing built from source is this project itself.",
+   "findings": {
+    "AaKqAbEXdRLvphnYZKge": "shell:S8541 mac/bootstrap.sh:44"
+   }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "The address is the watchman's, from the platform's own job settings. No model or outside input chooses it, and redirects are not followed.",
+   "findings": {
+    "AaKqAbCRdRLvphnYZKeu": "pythonsecurity:S8703 src/agent_platform/host/heartbeat.py:146"
+   }
+  }
+ ]
+}

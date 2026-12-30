@@ -119,4 +119,4 @@ document.addEventListener('click', async e => {
   finally { busy = false; }
 });
 
-load();
+void load();

@@ -22,7 +22,7 @@ usage: scripts/new-secret.sh <name>
 TXT
   exit 2
 }
-[ $# -eq 1 ] || usage
+[[ $# -eq 1 ]] || usage
 name="$1"
 
 ask() {  # prompt, extended regex for the whole value, what it should look like; sets $answer
@@ -78,7 +78,7 @@ existing=$(oci vault secret list --compartment-id "$comp" --vault-id "$vault" --
   --lifecycle-state ACTIVE --query 'data[0].id' --raw-output)
 
 # The CLI reads the request from standard input, so the value never shows in the process list.
-if [ -n "$existing" ] && [ "$existing" != "null" ]; then
+if [[ -n "$existing" ]] && [[ "$existing" != "null" ]]; then
   printf '{"secretId":"%s","secretContentContent":"%s"}' "$existing" "$content" \
     | oci vault secret update-base64 --from-json file:///dev/stdin --force >/dev/null
   echo "Replaced $name. Revoke the old value where it came from."
@@ -86,7 +86,7 @@ else
   endpoint=$(oci kms management vault get --vault-id "$vault" --query 'data."management-endpoint"' --raw-output)
   key=$(oci kms management key list --compartment-id "$comp" --endpoint "$endpoint" \
     --query "data[?\"display-name\"=='platform-master' && \"lifecycle-state\"=='ENABLED'].id | [0]" --raw-output)
-  if [ -z "$key" ] || [ "$key" = "null" ]; then
+  if [[ -z "$key" ]] || [[ "$key" = "null" ]]; then
     echo "can't find the master key platform-master" >&2
     exit 1
   fi

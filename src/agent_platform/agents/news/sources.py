@@ -150,17 +150,17 @@ def papers(get: Callable[[str], str], linked: dict[str, datetime], minutes: int)
 # --- world events -----------------------------------------------------------------------------------
 
 
-_LINK = re.compile(r"\[(https?://[^\s\]]+)\s*([^\]]*)\]")
+_LINK = re.compile(r"\[(https?://[^\s\]]++)\s*+([^\]]*)\]")
 
 
 def _unwiki(text: str) -> str:
     text = re.sub(r"<!--.*?-->|<ref[^>]*/>|<ref.*?</ref>", "", text, flags=re.DOTALL)
-    text = re.sub(r"\{\{(?:cvt|convert)\|([^|}]+)\|([^|}]+)[^}]*\}\}", r"\1 \2", text, flags=re.IGNORECASE)
+    text = re.sub(r"\{\{(?:cvt|convert)\|([^|}]++)\|([^|}]++)[^}]*+\}\}", r"\1 \2", text, flags=re.IGNORECASE)
     text = re.sub(r"\{\{slink\|(?:[^|}]*\|)*([^|}]*)\}\}", r"\1", text, flags=re.IGNORECASE)
     text = re.sub(r"\{\{[^{}]*\}\}", "", text)
     text = re.sub(r"\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]", r"\1", text)
     text = re.sub(r"'{2,}|<[^>]+>|[\[\]]", "", text)
-    return re.sub(r"\s+([.,;])", r"\1", one_line(html.unescape(text)))
+    return re.sub(r"(?<!\s)\s+([.,;])", r"\1", one_line(html.unescape(text)))
 
 
 def world(page: str, day: date) -> list[Event]:
@@ -169,7 +169,7 @@ def world(page: str, day: date) -> list[Event]:
     for raw in page.split("\n"):
         if head := re.match(r"^'''(.+)'''\s*$", raw):
             section, above = _unwiki(head[1]), {}
-        elif bullet := re.match(r"^(\*+)\s*(.+)$", raw):
+        elif bullet := re.match(r"^(\*++)\s*+(.+)$", raw):
             depth, line = len(bullet[1]), bullet[2]
             above = {d: t for d, t in above.items() if d < depth}
             links = tuple((url, _unwiki(outlet).strip("() ")[:40]) for url, outlet in _LINK.findall(line))
