@@ -90,6 +90,11 @@ def render_cloud_init() -> dict:
         "restart_conf": "restart-when-needed.conf",
         "sysctl_conf": "kernel.conf",
         "modules_conf": "unused-modules.conf",
+        "sweeps_requirements": "sweeps.txt",
+        "sweeps_run_unit": "sweeps-run.service",
+        "sweeps_run_timer": "sweeps-run.timer",
+        "sweeps_sync_unit": "sweeps-sync.service",
+        "sweeps_sync_timer": "sweeps-sync.timer",
     }
 
     def indent(match: re.Match) -> str:
@@ -122,8 +127,9 @@ def test_watchman_installs_python_packages_from_hashes_only():
     assert pips, "expected the OCI CLI install"
     for cmd in pips:
         assert "--require-hashes" in cmd and "--no-deps" in cmd and "--only-binary=:all:" in cmd, cmd
-        assert "-r /opt/oci-cli-requirements.txt" in cmd, cmd
-    pins = [l for l in (WATCHMAN / "oci-cli.txt").read_text().splitlines() if l and not l.startswith("#")]
+        assert "-r /opt/oci-cli-requirements.txt" in cmd or "-r /opt/sweeps/requirements.txt" in cmd, cmd
+    pins = [l for f in ("oci-cli.txt", "sweeps.txt") for l in (WATCHMAN / f).read_text().splitlines()
+            if l and not l.startswith("#")]
     assert any(l.startswith("oci-cli==") for l in pins)
     for line in pins:
         assert re.fullmatch(r"[a-z0-9._-]+==[^ ]+ --hash=sha256:[0-9a-f]{64}", line), line
@@ -138,6 +144,17 @@ def test_cloud_init_fits_oci_user_data_limit():
     rendered = "#cloud-config\n" + yaml.safe_dump(render_cloud_init())
     assert "user_data = base64gzip(templatefile(" in tf_text()
     assert len(base64.b64encode(gzip.compress(rendered.encode()))) < 32_000, "OCI user_data is limited to 32 KB"
+
+
+def test_the_sweeps_test_with_no_network_and_leave_room_for_the_guard():
+    run = (WATCHMAN / "sweeps-run.service").read_text()
+    for line in ("PrivateNetwork=yes", "User=sweeps", "CPUQuota=150%", "MemoryMax=8G", "Nice=19"):
+        assert line in run, line
+    tf = (WATCHMAN.parent / "sweeps.tf").read_text()
+    watchman = tf.split('resource "oci_identity_policy" "watchman_sweeps"')[1].split("\nresource ")[0]
+    # The feed bucket also holds the journal copies: the watchman may read two folders of it only.
+    reads = [l for l in watchman.splitlines() if " read objects " in l and "feed.name" in l]
+    assert len(reads) == 1 and "target.object.name = 'prices/*', target.object.name = 'questions/*'" in reads[0]
 
 
 def test_auth_key_fetch_retries_before_tailscale_up():

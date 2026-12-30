@@ -5,7 +5,8 @@
 -- Workers hold the package while they run, so they stop first. An unfinished piece starts again.
 BEGIN
   FOR j IN (SELECT job_name FROM dba_scheduler_jobs
-             WHERE owner = 'REPORTING' AND (job_name LIKE 'SWEEP%' OR job_name = 'LOAD_QUESTIONS_HOURLY')) LOOP
+             WHERE owner = 'REPORTING'
+               AND (job_name LIKE 'SWEEP%' OR job_name IN ('LOAD_QUESTIONS_HOURLY', 'LOAD_WATCHMAN_HOURLY'))) LOOP
     DBMS_SCHEDULER.DROP_JOB('REPORTING.' || j.job_name, force => TRUE);
   END LOOP;
 END;
@@ -69,10 +70,29 @@ CREATE TABLE IF NOT EXISTS reporting.question_loads (
   loaded_at   TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL
 );
 
+-- The watchman runs new tests first (B401). A worker here takes a piece only after it has waited a
+-- day with nothing arriving from the watchman.
+BEGIN
+  EXECUTE IMMEDIATE 'ALTER TABLE reporting.sweep_pieces ADD (added_at TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP)';
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLCODE != -1430 THEN RAISE; END IF; -- the column is already there
+END;
+/
+
+CREATE TABLE IF NOT EXISTS reporting.watchman_loads (
+  object_name VARCHAR2(200) NOT NULL,
+  checksum    VARCHAR2(200) NOT NULL,
+  loaded_at   TIMESTAMP WITH TIME ZONE DEFAULT SYSTIMESTAMP NOT NULL,
+  PRIMARY KEY (object_name, checksum)
+);
+
 CREATE OR REPLACE PACKAGE reporting.sweeps AUTHID DEFINER AS
   PROCEDURE check_rules;                     -- fails unless the rules match backtest.py (B135)
   PROCEDURE take_questions(p_list CLOB);     -- config/sweep-questions.yaml, as JSON (B138)
   PROCEDURE load_questions;                  -- the newest list from the bucket
+  PROCEDURE take_results(p_file VARCHAR2, p_body CLOB); -- one finished piece from the watchman (B401)
+  PROCEDURE load_watchman;                   -- the watchman's new results from their bucket
   PROCEDURE work(p_minutes NUMBER DEFAULT 55);
 END;
 /
@@ -671,6 +691,91 @@ CREATE OR REPLACE PACKAGE BODY reporting.sweeps AS
   EXCEPTION WHEN DUP_VAL_ON_INDEX THEN NULL; -- another worker just did it
   END;
 
+  -- Every question has one piece for each history of the newest prices.
+  PROCEDURE add_pieces(p_file VARCHAR2) IS
+  BEGIN
+    LOCK TABLE reporting.sweep_questions IN EXCLUSIVE MODE;
+    INSERT INTO reporting.sweep_pieces (prices_file, question_id, history)
+      SELECT p_file, q.question_id, h.n
+        FROM reporting.sweep_questions q CROSS JOIN (SELECT LEVEL - 1 AS n FROM dual CONNECT BY LEVEL <= c_shuffles + 1) h
+       WHERE q.active = 'Y'
+         AND NOT EXISTS (SELECT 1 FROM reporting.sweep_pieces p
+                          WHERE p.prices_file = p_file AND p.question_id = q.question_id AND p.history = h.n);
+    COMMIT;
+  END;
+
+  -- What the watchman sends is checked like anything from outside: only the newest prices, only
+  -- variants the question asks for, and a piece counts once all of them have a result.
+  PROCEDURE take_results(p_file VARCHAR2, p_body CLOB) IS
+    l_question VARCHAR2(60); l_history NUMBER; l_named VARCHAR2(200); l_missing NUMBER;
+  BEGIN
+    SELECT JSON_VALUE(p_body, '$.prices' ERROR ON ERROR),
+           JSON_VALUE(p_body, '$.question' ERROR ON ERROR),
+           JSON_VALUE(p_body, '$.history' RETURNING NUMBER ERROR ON ERROR)
+      INTO l_named, l_question, l_history FROM dual;
+    IF l_named != p_file OR l_history IS NULL OR l_history NOT BETWEEN 0 AND c_shuffles
+       OR l_history != TRUNC(l_history) THEN
+      RAISE_APPLICATION_ERROR(-20014, 'results for other prices or no real history');
+    END IF;
+    INSERT INTO reporting.sweep_results (prices_file, history, variant_id, score, annual_return, max_drawdown, trades)
+      SELECT p_file, l_history, qv.variant_id, r.score, r.annual_return, r.max_drawdown, r.trades
+        FROM JSON_TABLE(p_body, '$.results[*]' ERROR ON ERROR COLUMNS (
+               gate_days NUMBER PATH '$[0]', regime NUMBER PATH '$[1]', lookback NUMBER PATH '$[2]',
+               skip NUMBER PATH '$[3]', momentum_weight NUMBER PATH '$[4]', max_correlation NUMBER PATH '$[5]',
+               stop NUMBER PATH '$[6]', trailing NUMBER PATH '$[7]', risk NUMBER PATH '$[8]',
+               review_days NUMBER PATH '$[9]', score BINARY_DOUBLE PATH '$[10]',
+               annual_return BINARY_DOUBLE PATH '$[11]', max_drawdown BINARY_DOUBLE PATH '$[12]',
+               trades NUMBER PATH '$[13]')) r
+        JOIN reporting.sweep_variants v
+          ON v.gate_days = r.gate_days AND v.regime = r.regime AND v.lookback = r.lookback AND v.skip = r.skip
+         AND v.momentum_weight = r.momentum_weight AND v.max_correlation = r.max_correlation AND v.stop = r.stop
+         AND v.trailing = r.trailing AND v.risk = r.risk AND v.review_days = r.review_days
+        JOIN reporting.sweep_question_variants qv ON qv.variant_id = v.variant_id AND qv.question_id = l_question
+       WHERE NOT EXISTS (SELECT 1 FROM reporting.sweep_results o
+                          WHERE o.prices_file = p_file AND o.history = l_history AND o.variant_id = v.variant_id);
+    IF l_history = 0 THEN
+      INSERT INTO reporting.sweep_results (prices_file, history, variant_id, score, annual_return, max_drawdown, trades)
+        SELECT p_file, 0, 0, m.score, m.annual_return, m.max_drawdown, m.trades
+          FROM JSON_TABLE(p_body, '$.market' ERROR ON ERROR COLUMNS (
+                 score BINARY_DOUBLE PATH '$[0]', annual_return BINARY_DOUBLE PATH '$[1]',
+                 max_drawdown BINARY_DOUBLE PATH '$[2]', trades NUMBER PATH '$[3]')) m
+         WHERE m.score IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM reporting.sweep_results o
+                            WHERE o.prices_file = p_file AND o.history = 0 AND o.variant_id = 0);
+    END IF;
+    SELECT COUNT(*) INTO l_missing FROM reporting.sweep_question_variants qv
+     WHERE qv.question_id = l_question
+       AND NOT EXISTS (SELECT 1 FROM reporting.sweep_results r
+                        WHERE r.prices_file = p_file AND r.history = l_history AND r.variant_id = qv.variant_id);
+    IF l_missing = 0 THEN
+      UPDATE reporting.sweep_pieces SET finished_at = SYSTIMESTAMP
+       WHERE prices_file = p_file AND question_id = l_question AND history = l_history AND finished_at IS NULL;
+    END IF;
+  END;
+
+  PROCEDURE load_watchman IS
+    c_uri CONSTANT VARCHAR2(500) := '__RESULTS_URI__';
+    l_file VARCHAR2(200); l_stem VARCHAR2(200);
+  BEGIN
+    l_file := newest_prices;
+    IF l_file IS NULL THEN RETURN; END IF;
+    l_stem := REPLACE(l_file, '.parquet') || '/';
+    add_pieces(l_file);
+    FOR o IN (SELECT object_name, checksum FROM TABLE(DBMS_CLOUD.LIST_OBJECTS('OCI$RESOURCE_PRINCIPAL', c_uri || l_stem))) LOOP
+      DECLARE
+        l_count NUMBER;
+      BEGIN
+        SELECT COUNT(*) INTO l_count FROM reporting.watchman_loads
+         WHERE object_name = l_stem || o.object_name AND checksum = o.checksum;
+        IF l_count = 0 THEN
+          take_results(l_file, TO_CLOB(DBMS_CLOUD.GET_OBJECT('OCI$RESOURCE_PRINCIPAL', c_uri || l_stem || o.object_name)));
+          INSERT INTO reporting.watchman_loads (object_name, checksum) VALUES (l_stem || o.object_name, o.checksum);
+          COMMIT;
+        END IF;
+      END;
+    END LOOP;
+  END;
+
   PROCEDURE work(p_minutes NUMBER DEFAULT 55) IS
     l_stop CONSTANT DATE := SYSDATE + p_minutes / 1440;
     l_file VARCHAR2(200); l_read VARCHAR2(200); l_made PLS_INTEGER := -1;
@@ -679,6 +784,8 @@ CREATE OR REPLACE PACKAGE BODY reporting.sweeps AS
       SELECT p.question_id, p.history
         FROM reporting.sweep_pieces p JOIN reporting.sweep_questions q ON q.question_id = p.question_id
        WHERE p.prices_file = l_file AND p.finished_at IS NULL AND q.active = 'Y'
+         AND p.added_at < SYSTIMESTAMP - INTERVAL '1' DAY
+         AND NOT EXISTS (SELECT 1 FROM reporting.watchman_loads w WHERE w.loaded_at > SYSTIMESTAMP - INTERVAL '1' DAY)
        ORDER BY q.priority, p.history
          FOR UPDATE OF p.finished_at SKIP LOCKED;
     CURSOR c_variants IS
@@ -698,14 +805,7 @@ CREATE OR REPLACE PACKAGE BODY reporting.sweeps AS
         l_read := l_file; read_prices; l_made := -1;
         IF newest_prices != l_file THEN l_read := NULL; CONTINUE; END IF; -- they changed while being read
       END IF;
-      LOCK TABLE reporting.sweep_questions IN EXCLUSIVE MODE;
-      INSERT INTO reporting.sweep_pieces (prices_file, question_id, history)
-        SELECT l_file, q.question_id, h.n
-          FROM reporting.sweep_questions q CROSS JOIN (SELECT LEVEL - 1 AS n FROM dual CONNECT BY LEVEL <= c_shuffles + 1) h
-         WHERE q.active = 'Y'
-           AND NOT EXISTS (SELECT 1 FROM reporting.sweep_pieces p
-                            WHERE p.prices_file = l_file AND p.question_id = q.question_id AND p.history = h.n);
-      COMMIT;
+      add_pieces(l_file);
 
       OPEN c_next;
       FETCH c_next INTO l_question, l_history;
@@ -761,6 +861,13 @@ BEGIN
     job_type        => 'PLSQL_BLOCK',
     job_action      => 'BEGIN reporting.sweeps.load_questions; END;',
     repeat_interval => 'FREQ=HOURLY;BYMINUTE=55',
+    job_class       => 'LOW',
+    enabled         => TRUE);
+  DBMS_SCHEDULER.CREATE_JOB(
+    job_name        => 'REPORTING.LOAD_WATCHMAN_HOURLY',
+    job_type        => 'PLSQL_BLOCK',
+    job_action      => 'BEGIN reporting.sweeps.load_watchman; END;',
+    repeat_interval => 'FREQ=HOURLY;BYMINUTE=40',
     job_class       => 'LOW',
     enabled         => TRUE);
   FOR i IN 1 .. l_workers LOOP

@@ -63,6 +63,8 @@ def test_buckets_are_private_encrypted_and_keep_history():
         assert "kms_key_id" in body
         if '"platform-reporting-feed"' in body:
             continue  # every file there is a whole copy, and the backups bucket keeps history (B112)
+        if '"platform-sweeps"' in body:
+            continue  # code that is in the repository, and results that can be worked out again (B401)
         versioned = re.search(r'versioning\s*=\s*"Enabled"', body)
         retained = "retention_rules" in body
         assert versioned or retained, "each bucket must keep past copies (versioning or retention)"
@@ -196,7 +198,10 @@ def test_the_reporting_feed_only_flows_one_way():
     (service,) = [b for b in policies if '"object-storage-expires-the-feed"' in b]
     assert "where target.bucket.name = 'platform-reporting-feed'" in service
     assert all(p.count("Allow ") == 1 for p in (mac, db, service))
-    assert [p for p in policies if "dynamic_group.reporting" in p] == [db]
+    (results,) = [b for b in policies if '"reporting-database-reads-sweep-results"' in b]
+    assert "to read objects in" in results and results.count("Allow ") == 1  # the watchman's results (B401)
+    assert "where target.bucket.name = '${oci_objectstorage_bucket.sweeps.name}'" in results
+    assert [p for p in policies if "dynamic_group.reporting" in p] == sorted([db, results], key=policies.index)
 
 
 def test_the_reporting_database_lets_in_only_our_own_network():

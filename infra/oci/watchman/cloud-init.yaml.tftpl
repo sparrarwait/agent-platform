@@ -58,6 +58,26 @@ write_files:
     permissions: "0644"
     content: |
       ${indent(6, check_timer)}
+  - path: /opt/sweeps/requirements.txt
+    permissions: "0644"
+    content: |
+      ${indent(6, sweeps_requirements)}
+  - path: /etc/systemd/system/sweeps-run.service
+    permissions: "0644"
+    content: |
+      ${indent(6, sweeps_run_unit)}
+  - path: /etc/systemd/system/sweeps-run.timer
+    permissions: "0644"
+    content: |
+      ${indent(6, sweeps_run_timer)}
+  - path: /etc/systemd/system/sweeps-sync.service
+    permissions: "0644"
+    content: |
+      ${indent(6, sweeps_sync_unit)}
+  - path: /etc/systemd/system/sweeps-sync.timer
+    permissions: "0644"
+    content: |
+      ${indent(6, sweeps_sync_timer)}
   - path: /etc/apt/apt.conf.d/52platform-restart
     permissions: "0644"
     content: |
@@ -125,6 +145,20 @@ runcmd:
   - install -d -m 0700 /etc/heartbeat
   - systemctl daemon-reload
   - /usr/local/sbin/bind-to-tailnet.sh
+  # The strategy sweeps (B401), as a user with no login and no other access.
+  - useradd --system --no-create-home --shell /usr/sbin/nologin sweeps
+  - python3 -m venv /opt/sweeps/venv
+  - "/opt/sweeps/venv/bin/pip install --quiet --require-hashes --no-deps --only-binary=:all: -r /opt/sweeps/requirements.txt"
+  # The test code is too big to sit in this file, so it is fetched once and kept only if it is
+  # exactly what OpenTofu saw when the watchman was built.
+  - >-
+    for name in watchman_sweeps.py backtest.py; do for try in $(seq 1 20); do
+    /opt/oci-cli/bin/oci os object get --auth instance_principal -bn platform-sweeps --name code/$name
+    --file /opt/sweeps/$name && break; sleep 30; done; done
+  - >-
+    printf '%s  %s\n' ${sweeps_py_sha} /opt/sweeps/watchman_sweeps.py ${backtest_py_sha} /opt/sweeps/backtest.py
+    | sha256sum -c --status && systemctl enable sweeps-run.timer sweeps-sync.timer
+    || { rm -f /opt/sweeps/watchman_sweeps.py /opt/sweeps/backtest.py; echo "sweeps code refused"; }
   # Enabled, not started: it first runs after the restart below, when the list it reads exists.
   - systemctl enable watchman-check.timer
   # What the nightly check compares the files with (B310).
@@ -134,6 +168,9 @@ runcmd:
     /etc/systemd/system/heartbeat-secrets.service /usr/local/sbin/fetch-telegram-secret.sh
     /usr/local/sbin/bind-to-tailnet.sh /opt/platform/watchman_check.py
     /etc/systemd/system/watchman-check.service /etc/systemd/system/watchman-check.timer
+    /opt/sweeps/watchman_sweeps.py /opt/sweeps/backtest.py /opt/sweeps/requirements.txt
+    /etc/systemd/system/sweeps-run.service /etc/systemd/system/sweeps-run.timer
+    /etc/systemd/system/sweeps-sync.service /etc/systemd/system/sweeps-sync.timer
     /etc/apt/apt.conf.d/52platform-restart /etc/sysctl.d/60-platform.conf
     /etc/modprobe.d/platform.conf /etc/security/limits.d/60-platform.conf /etc/cron.allow /etc/at.allow
     /etc/iptables/rules.v4

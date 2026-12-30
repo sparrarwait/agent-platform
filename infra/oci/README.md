@@ -204,12 +204,14 @@ If the DuckDB plus Parquet decision (M1) is agreed, OCI's part is small and free
 ours became Pay As You Go on 22 December 2026, so check the real allowance before setting
 the snapshot budget. The reporting feed below shares it.
 
-B110 also runs large parameter sweeps on OCI Always Free compute. Before that is
-built, a new decision has to say how sweep code reaches the watchman (it has no SSH and is
-rebuilt from cloud-init, so the code would come from a pinned, hash-checked bundle in
-Object Storage), which unprivileged user runs it at the lowest priority with B108's
-reserved slice, and the one policy that lets the watchman write results to the
-snapshots bucket and nothing else.
+## Strategy tests on the watchman (B401)
+
+The watchman tests new strategy questions on its spare cores. It reads the newest prices and
+questions from the reporting feed and writes results to `platform-sweeps`, which the database
+reads every hour. `sweeps-sync.timer` fetches and sends; `sweeps-run.timer` tests with no
+network. To switch it on: apply with OpenTofu (this rebuilds the watchman, so follow the rebuild
+steps above, new Tailscale key included), then `./scripts/reporting-db.sh prices` once. To see
+it working: `./scripts/watchman-run.sh 'systemctl list-timers "sweeps-*"; journalctl -u sweeps-run -n 20'`.
 
 The snapshots bucket and its identity become a new decision and a pull request when M1 is
 agreed.

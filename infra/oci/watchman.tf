@@ -52,6 +52,9 @@ resource "oci_core_instance" "watchman" {
 
   is_pv_encryption_in_transit_enabled = true
 
+  # The first boot fetches the sweeps' code (B401), so it and the right to read it come first.
+  depends_on = [oci_objectstorage_object.sweeps_code, oci_identity_policy.watchman_sweeps]
+
   # Break-glass commands arrive through the Oracle Cloud Agent, which polls
   # OCI outbound: no SSH, no inbound rule, every command audited (B58).
   agent_config {
@@ -77,6 +80,13 @@ resource "oci_core_instance" "watchman" {
       check_py               = file("${path.module}/../../src/agent_platform/host/watchman_check.py")
       check_unit             = file("${path.module}/watchman/watchman-check.service")
       check_timer            = file("${path.module}/watchman/watchman-check.timer")
+      sweeps_py_sha          = sha256(file("${path.module}/../../src/agent_platform/host/watchman_sweeps.py"))
+      backtest_py_sha        = sha256(file("${path.module}/../../src/agent_platform/investment/backtest.py"))
+      sweeps_requirements    = file("${path.module}/watchman/sweeps.txt")
+      sweeps_run_unit        = file("${path.module}/watchman/sweeps-run.service")
+      sweeps_run_timer       = file("${path.module}/watchman/sweeps-run.timer")
+      sweeps_sync_unit       = file("${path.module}/watchman/sweeps-sync.service")
+      sweeps_sync_timer      = file("${path.module}/watchman/sweeps-sync.timer")
       restart_conf           = file("${path.module}/watchman/restart-when-needed.conf")
       sysctl_conf            = file("${path.module}/watchman/kernel.conf")
       modules_conf           = file("${path.module}/watchman/unused-modules.conf")

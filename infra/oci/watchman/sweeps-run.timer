@@ -1,0 +1,9 @@
+[Unit]
+Description=Run sweeps-run (decision B401)
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

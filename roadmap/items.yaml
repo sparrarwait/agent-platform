@@ -284,6 +284,12 @@ items:
     decisions: [B400]
     what: A report that finds free time on the Mac and every free allowance in Oracle, the Arm machine first, and suggests useful work for it.
     needs: [slowest-jobs]
+  - id: watchman-sweeps
+    decisions: [B401]
+    built: true
+    kind: improve
+    name: Run strategy tests on Oracle's Arm machine
+    what: New test rounds run on the watchman's spare cores, and the database checks and records them.
   - id: serverless
     kind: improve
     name: Look at a serverless approach

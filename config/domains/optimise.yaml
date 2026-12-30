@@ -12,10 +12,11 @@ principles:
 owns:
   parts: []
   agents: []
-  roadmap: [quiet-hours, slowest-jobs, container-memory, serverless]
+  roadmap: [quiet-hours, slowest-jobs, container-memory, watchman-sweeps, serverless]
   decisions: [B31, B106, B107, B108, B120, B134, B230]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
+      B401: How strategy tests run on the Oracle machine
       B85: How much memory the analysis tool may use
     unbuilt:
       B123: A plan of which agent runs when, so that they don't collide
@@ -46,6 +47,7 @@ today:
   B134: Each free database is to average at least 80% busy with useful work.
   B230: Being under a target shows free time and is not an alarm.
   B400: A report is to show free Oracle capacity, the Arm machine first, and suggest useful work. Not built yet.
+  B401: New strategy tests run on the watchman's spare cores, once it is rebuilt.
 history: {}
 
 depends_on:

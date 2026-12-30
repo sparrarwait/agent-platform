@@ -128,7 +128,8 @@ case "$command" in
       sweeps=$(<"$root/infra/oci/reporting/sweeps.sql")
       sweep_views=$(<"$root/infra/oci/reporting/sweep-views.sql")
       sweeps=${sweeps//__SWEEP_VIEWS__/"$sweep_views"}
-      sql+=$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'${sweeps//__QUESTIONS_URI__/$feed/questions/}
+      sweeps=${sweeps//__QUESTIONS_URI__/$feed/questions/}
+      sql+=$'\n'$(<"$root/infra/oci/reporting/views.sql")$'\n'${sweeps//__RESULTS_URI__/${feed/reporting-feed/sweeps}/results/}
     elif [[ "$command" = app ]]; then
       workspace=$(<"$root/infra/oci/reporting/workspace.sql")
       quote="'"
