@@ -40,6 +40,29 @@ scripts:
   undo: Partly.
   admin: true
   never_by_model: true
+- id: sonar-list
+  command: scripts/sonar-reviews.sh --list
+  file: scripts/sonar-reviews.sh
+  group: Mac, run by hand
+  does: Shows which approved SonarQube findings would be marked. Fetches from GitHub.
+  risk: none
+  undo: nothing to undo
+- id: sonar-mark
+  command: scripts/sonar-reviews.sh
+  file: scripts/sonar-reviews.sh
+  group: Mac, run by hand
+  does: Marks the approved findings in SonarQube, with a key kept in the Keychain.
+  risk: high
+  undo: Yes. A finding can be reopened in SonarQube.
+  never_by_model: true
+- id: sonar-reviews-py
+  command: scripts/sonar_reviews.py
+  file: scripts/sonar_reviews.py
+  group: Mac, run by hand
+  does: The part of sonar-reviews.sh that talks to SonarQube.
+  risk: high
+  undo: Yes. A finding can be reopened in SonarQube.
+  never_by_model: true
 - id: new-secret
   command: scripts/new-secret.sh <name>
   file: scripts/new-secret.sh
@@ -48,6 +71,32 @@ scripts:
   risk: high
   undo: Partly. Oracle keeps the old version.
   never_by_model: true
+- id: mail-account
+  command: scripts/mail-account.sh
+  file: scripts/mail-account.sh
+  group: Mac, run by hand
+  does: Keeps one mailbox's sign-in on the Mac for the mail gate.
+  risk: high
+  undo: Yes, by removing the sign-in at the provider.
+  admin: true
+  never_by_model: true
+- id: email-setup
+  command: scripts/email-setup.sh
+  file: scripts/email-setup.sh
+  group: Mac, run by hand
+  does: Sets up every mailbox sign-in, the Oracle notice details and the Azure check, from a details file and a few questions.
+  risk: high
+  undo: Yes, by removing the sign-ins at the providers.
+  admin: true
+  never_by_model: true
+- id: mail-draft
+  command: scripts/mail-draft.sh
+  file: scripts/mail-draft.sh
+  group: Mac, run by hand
+  does: Puts a draft email on the mail page. It sends nothing.
+  risk: low
+  undo: Yes, reject it.
+  admin: true
 - id: roadmap-password
   command: scripts/roadmap-password.sh
   file: scripts/roadmap-password.sh
@@ -132,7 +181,7 @@ scripts:
   risk: low
   undo: Yes, delete the records.
 - id: model-trial
-  command: scripts/model-trial.sh <model|first|second>
+  command: scripts/model-trial.sh <model|first|second|retest>
   file: scripts/model-trial.sh
   group: Mac, run by hand
   does: Downloads a model and takes the usual one away for one to several hours.
@@ -262,13 +311,6 @@ scripts:
   does: Checks containers run the pinned images; writes a figure for Grafana.
   risk: low
   undo: Yes, the next run replaces it.
-- id: journal-snapshot
-  command: python -m agent_platform.analytics.snapshot
-  file: src/agent_platform/analytics/snapshot.py
-  group: Mac, jobs that already run by themselves
-  does: Copies the journal for analysis.
-  risk: low
-  undo: Yes, the next run replaces it.
 - id: telemetry
   command: python -m agent_platform.host.telemetry
   file: src/agent_platform/host/telemetry.py
@@ -290,6 +332,14 @@ scripts:
   does: Puts finished digests where their page reads them.
   risk: low
   undo: Yes, the next run replaces it.
+- id: mailgate
+  command: python -m agent_platform.host.mailgate
+  file: src/agent_platform/host/mailgate.py
+  group: Mac, jobs that already run by themselves
+  does: Takes an email you approved on the mail page to the mail gate, which sends it.
+  risk: high
+  undo: No. An email can't be called back.
+  never_by_model: true
 - id: heartbeat
   command: python -m agent_platform.host.heartbeat
   file: src/agent_platform/host/heartbeat.py
@@ -473,11 +523,19 @@ scripts:
   risk: high
   undo: Yes, restart it.
   never_by_model: true
+- id: mailgate-agent
+  command: python -m agent_platform.agents.mailgate
+  file: src/agent_platform/agents/mailgate/__main__.py
+  group: Agent containers (started by the Mac's jobs, never by hand)
+  does: Sends the one email that was approved.
+  risk: high
+  undo: No. An email can't be called back.
+  never_by_model: true
 - id: pages-server
   command: python -m agent_platform.pages.server
   file: src/agent_platform/pages/server.py
   group: Long-running services (started by the installer, never by hand)
-  does: Serves the roadmap, home and digest pages.
+  does: Serves the roadmap, home, digest and mail pages.
   risk: high
   undo: Yes, restart it.
   never_by_model: true
@@ -604,6 +662,13 @@ scripts:
   does: The same as scripts/harness.sh.
   risk: low
   undo: Yes, delete the files.
+- id: eval-platform-questions
+  command: python -m agent_platform.evals.platform_questions
+  file: src/agent_platform/evals/platform_questions.py
+  group: Tests and builders (from a copy of the code)
+  does: The model retest's questions for one model, which scripts/model-trial.sh retest runs.
+  risk: low
+  undo: Yes, delete the files.
 - id: eval-questions
   command: python -m agent_platform.evals.questions
   file: src/agent_platform/evals/questions.py
@@ -688,6 +753,13 @@ scripts:
   does: Checks a change brings in no known flaw.
   risk: none
   undo: nothing to undo
+- id: context-check
+  command: python scripts/context_check.py
+  file: scripts/context_check.py
+  group: Tests and builders (from a copy of the code)
+  does: Checks a pull request looked again at each domain file whose code it changes.
+  risk: none
+  undo: nothing to undo
 - id: roadmap-check
   command: python scripts/roadmap_check.py
   file: scripts/roadmap_check.py
@@ -695,6 +767,13 @@ scripts:
   does: Checks a pull request names its roadmap item.
   risk: none
   undo: nothing to undo
+- id: servicenow-preview
+  command: python -m agent_platform.servicenow
+  file: src/agent_platform/servicenow.py
+  group: Tests and builders (from a copy of the code)
+  does: Writes the preview of what ServiceNow would hold into the folder servicenow-preview, as files to read. Connects to nothing.
+  risk: none
+  undo: delete the folder
 - id: scanner-rules
   command: python scripts/scanner-rules.py
   file: scripts/scanner-rules.py
@@ -748,9 +827,27 @@ scripts:
   command: python -m agent_platform.host.infrastructure
   file: src/agent_platform/host/infrastructure.py
   group: Mac, jobs that already run by themselves
-  does: Looks at the machine under the containers, the private network and GitHub's protection, and records it.
+  does: Looks at the machine under the containers, the private network, GitHub's protection and Azure, and records it.
   risk: low
   undo: Partly. What it records stays.
+- id: azure-watch
+  command: scripts/azure-watch.sh
+  file: scripts/azure-watch.sh
+  group: Mac, run by hand
+  does: Keeps the look-only Azure sign-in on the Mac for the daily check.
+  risk: high
+  undo: Yes, by removing that app's access in Azure.
+  admin: true
+  never_by_model: true
+- id: azure-watch-setup
+  command: python -m agent_platform.host.azure_watch
+  file: src/agent_platform/host/azure_watch.py
+  group: Mac, run by hand
+  does: Saves the look-only Azure sign-in and takes one look.
+  risk: high
+  undo: Yes, by removing that app's access in Azure.
+  admin: true
+  never_by_model: true
 - id: oracle-notices
   command: python -m agent_platform.host.notices
   file: src/agent_platform/host/notices.py

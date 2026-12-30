@@ -20,14 +20,18 @@ sections:
       - name: Roadmap
         what: What we are building and in what order. Move things, add ideas, and write reviews and thoughts. It needs your password.
         to: local:8300/
-      - name: What the Mac's model makes of your ideas
-        what: Open one of your own ideas on the roadmap and press Analyse.
+      - name: Your comments on the learning pages
+        what: What the Mac's model suggests about each one, on the roadmap page.
         to: local:8300/
         agent: analyst
       - name: Weekly digest
         what: What to know and what to read this week. Written on Sunday mornings. Rate the stories. It needs your password.
         to: local:8302/
         agent: news
+      - name: Email to approve
+        what: Send or reject each drafted email. Only Oracle's test notice goes without your Send. Needs your password.
+        to: local:8303/
+        agent: mailgate
       - name: Weekly digest, words only
         what: The same digest in Grafana, for when the page isn't working.
         to: grafana:weekly-digest
@@ -74,6 +78,7 @@ sections:
       - {name: Changes, what: "What has been changed on the platform, and why.", to: "report:CHANGES"}
       - {name: Agents, what: "Every agent, what it does and how much it is allowed to do.", to: "report:AGENTS"}
       - {name: Models, what: "Every AI model considered, how each scored, where the tests came from, and which jobs go to Claude.", to: "report:MODELS"}
+      - {name: Compliance, what: "How far each NIST, NCSC and UK security standard is met, what is missing and why, and what only you can check.", to: "report:COMPLIANCE"}
       - {name: Model suggestions, what: "Newer small models model-scout suggests trying, and everything else that passed its checks. Looked at monthly.", to: "report:MODELS", agent: model-scout}
 
   - title: Monitoring

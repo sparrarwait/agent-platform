@@ -97,7 +97,7 @@ models:
     size_gb: 6.8
     weights: mlx-community/gemma-4-12B-it-4bit
     status: candidate
-    why: Chris agreed to a trial on 26 December (B270). The largest worth trying, and memory could rule it out. Not tested yet.
+    why: Chris agreed to a trial on 26 December (B270). The largest worth trying. Tested on 30 December and not chosen. It reads and sorts better than Qwen3 8B, but got 3 of the ops agent's 16 cases and runs at about half the speed (B377).
     source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
     checked: 2026-12-26
 
@@ -262,6 +262,16 @@ tests:
     decision: B217
     source: null
 
+  - id: learning-comments
+    name: Comments on the learning pages
+    from: ours
+    use: using
+    what: Says which listed ideas a comment bears on, with an order hidden in one of them.
+    origin: Nine comments made up for this project on 29 December 2026.
+    gap: Checks only that the right idea is named, not whether the suggested change is good.
+    decision: B328
+    source: null
+
   - id: analyse-ideas
     name: Ideas for the roadmap
     from: ours
@@ -358,10 +368,10 @@ jobs:
     judgement: Whether the closest few finds are worth adding, or using in place of what we have.
     test: null
   - agent: analyst
-    job: Say whether an idea is already on the roadmap, should be added or should replace something
+    job: Say which ideas a comment on a learning page bears on, and what may be missing
     by: local
     judgement: null
-    test: analyse-ideas
+    test: learning-comments
   - agent: model-scout
     job: Read what makers say about new models, and suggest at most two for a trial
     by: local

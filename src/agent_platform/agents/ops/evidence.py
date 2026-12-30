@@ -249,7 +249,7 @@ def errors(appliance: Appliance, now: datetime) -> Errors:
         total += len(page)
         for at, line in reversed(page):
             line = _LINE_TIME.sub("", line.strip())
-            key = re.sub(r"[0-9a-f]*[0-9][0-9a-f]*", "#", line)
+            key = re.sub(r"(?<![0-9a-f])[a-f]*+[0-9][0-9a-f]*+", "#", line)
             count, _, last, newest = kinds.get(key, (0, at, at, line[:MAX_LINE]))
             kinds[key] = (count + 1, at, last, newest)
         if len(page) < LOG_PAGE or page[0][0] >= end:

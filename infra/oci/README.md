@@ -10,6 +10,7 @@ Creates the platform's Oracle Cloud foundation in the London home region:
 | Default security list taken over | Removes OCI's default "SSH from anywhere" rule |
 | Events rule and email topic `platform-alerts` | Oracle emails the owner when users, permissions, keys, buckets or the database change, or the database is about to stop (B305). Confirm the address from the email Oracle sends |
 | Policies `mac-reads-oracles-maintenance` and `mac-reads-oracles-notices` | The Mac may see planned maintenance, announcements and the audit log, to hold work and tell the digest (B306). Reads only |
+| Policy `mac-looks-at-alarms` | The Mac may list the spend alarm and event rules in the tenancy's root, for the same check (B414) |
 | Policy `mac-looks-at-settings` | The Mac may look at settings, never contents, so the daily check can compare them with this folder (B296) |
 | Vault (DEFAULT, free) and an HSM master key | Single store of record for secrets (B5) |
 | Bucket `platform-tfstate` | Private, versioned, encrypted with the master key |
@@ -196,7 +197,7 @@ If the DuckDB plus Parquet decision (M1) is agreed, OCI's part is small and free
   key goes in Vault and is fetched like any other secret (X6).
 - **The Mac reads files in place** with DuckDB's `httpfs` extension against the
   bucket's S3-compatible endpoint, which goes straight to Oracle (no watchman proxy).
-- **Space:** Always Free gives 20 GB of Object Storage in total, shared with state and
+- **Space:** Always Free gives a Pay As You Go account 10 GB of Standard Object Storage, shared with state and
   backups. Snapshots need a size budget, and the $1 tripwire catches any overspill.
 - No paid service. The OCI AI Data Platform was rejected at about £125 a month.
 

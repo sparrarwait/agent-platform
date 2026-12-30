@@ -260,7 +260,7 @@ class Scanner:
         inside = {(k["ecosystem"], k["name"], k["version"]) for result in report["results"]
                   for entry in result["packages"] if (k := entry["package"]).get("ecosystem") and k.get("version")}
         if repo in PROJECTS:
-            release = re.search(r"\d+\.\d+\.\d+", tag)[0]
+            release = re.search(r"(?<!\d)\d+\.\d+\.\d+", tag)[0]
             inside |= {("GIT", PROJECTS[repo], f"v{release}"), *(("Go", m, f"v{v}") for m, v in go_modules(repo, release))}
         self.holds[ref] = sorted(map(list, inside))
         found: dict[str, float | None] = {}
@@ -274,7 +274,7 @@ class Scanner:
             if repo in SELF_DESCRIBING:
                 return {}
             raise CheckError(f"{repo} has no address in PROJECTS")
-        release = re.search(r"\d+\.\d+\.\d+", tag)[0]
+        release = re.search(r"(?<!\d)\d+\.\d+\.\d+", tag)[0]
         found: dict[str, float | None] = {}
         # Two lists, because each has flaws that the other lacks.
         for record in self.query("GIT", PROJECTS[repo], release):
@@ -330,7 +330,7 @@ class Scanner:
         sign_in = (f"https://ghcr.io/token?scope=repository:{path}:pull" if host == "ghcr.io" else
                    f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{path}:pull")
         auth = {"Authorization": f"Bearer {self.fetch(sign_in)[0]['token']}"}
-        numbers = re.search(r"\d+(\.\d+)+", tag)
+        numbers = re.search(r"(?<!\d)\d+(\.\d+)+", tag)
         if not numbers or numbers[0].count(".") < 2:  # such as 3.12-slim, a name that moves with each build
             kinds = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json"
             _, headers = self.fetch(f"https://{host}/v2/{path}/manifests/{tag}", None, auth | {"Accept": kinds})

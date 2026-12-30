@@ -16,6 +16,8 @@ For the model in use it only runs the three general tests on it where it is, so 
 Instead of one id, a round runs several in turn, with the usual model back between them:
     first   every test on the model in use, then on each candidate, set up as the model in use is
     second  the ops days with thinking on, for each of those, then the model in use with less memory set aside
+    retest  questions about the nine domain files, shown in three sizes, on the model in use and one other
+            (B280, B376). It keeps every reply, so running it again carries on, and a model already scored isn't run twice
 A run with other settings is scored under the model's name with the setting after it.
 Nothing here changes which model the agents use: that is a reviewed change to the playbook's settings.
 It needs root to stop and start the usual model's launchd job. The candidate and the tests run as the
@@ -72,9 +74,14 @@ SPARE_GB = 20
 # launchd job that runs one has this as its working directory.
 CODE = Path(__file__).resolve().parents[2]
 ROUNDS = ("first", "second")
+# The retest of 30 December 2026 (B376): the model in use and the one Gemma that passed the day before (B280).
+RETEST, RETEST_MODELS = "retest", ("gemma-4-12b",)
+RETEST_FOLDER = "retest-sizes"  # the first retest's answers stay in `retest`
+NIGHTLY = ("eval-ops", "eval-readers")  # tests of the usual model: a retest runs through them, and they miss a night
+RETEST_QUIET = timedelta(hours=8)  # the slowest model may take longer than the usual hold on the alert
 TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
 SHARE_FLAG = "--gpu-memory-utilization"
-SCORED = ("PASS  scored ", " passed, p50 ", "wrong  ")  # the lines where a test gives its result
+SCORED = ("PASS  scored ", " passed, p50 ", "wrong  ", "RETEST  ")  # the lines where a test gives its result
 WEIGHTS = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")  # a repository's name, never an option to the server
 
 
@@ -162,6 +169,12 @@ class Variant:
 
 def plan(path: Path, name: str, usual: str) -> list[Variant]:
     """What to run for one id, or for a round."""
+    if name == RETEST:
+        in_use = [m for m in catalogue.load(path).models if m["runs"] == "mac" and m["weights"] == usual]
+        if not in_use:
+            raise TrialError("the model in use isn't in the registry")
+        chosen = [in_use[0], *(pick(path, m) for m in RETEST_MODELS)]
+        return _named([Variant(m["id"], m["weights"], m["size_gb"]) for m in chosen])
     if name not in ROUNDS:
         chosen = pick(path, name)
         if chosen["weights"] != usual and chosen["status"] != "candidate":
@@ -415,8 +428,12 @@ def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log:
     return ran, back
 
 
-def tests_for(python: str, variant: Variant, port: int, args: argparse.Namespace, *, general_only: bool = False) -> list[list[str]]:
+def tests_for(python: str, variant: Variant, port: int, args: argparse.Namespace, *, general_only: bool = False,
+              retest: Path | None = None) -> list[list[str]]:
     start, base = [python, "-E", "-s", "-m"], f"http://127.0.0.1:{port}"
+    if retest:
+        return [[*start, "agent_platform.evals.platform_questions", "--config", str(args.config), "--prompts", str(args.prompts),
+                 "--base-url", base, "--out", str(retest / variant.label)]]
     tag = ["--tag", variant.tag] if variant.tag else []
 
     def evals(name: str, *extra: str) -> list[str]:
@@ -436,19 +453,19 @@ def summary(label: str, scored: list[str], held_gb: float | None, seconds: float
 
 
 def run_variant(mac: Mac, variant: Variant, plist: dict[str, Any], args: argparse.Namespace,
-                *, everything: bool) -> tuple[bool, bool, list[str]]:
+                *, everything: bool, retest: Path | None = None) -> tuple[bool, bool, list[str]]:
     """Whether every test was scored, whether the usual model is answering, and what to say at the end."""
     usual = plist["ProgramArguments"][2]
     mac.scored, mac.held_gb, began = [], None, time.monotonic()
     if variant.weights == usual and not variant.share:
         mac.say(f"Testing {variant.label}, the model in use, where it is.")
-        tests = tests_for(sys.executable, variant, 8000, args, general_only=not everything)
+        tests = tests_for(sys.executable, variant, 8000, args, general_only=not everything, retest=retest)
         ran = sum(mac.run(t) == 0 for t in tests)
         back = mac.served(8000) == usual
         if pid := mac.usual_pid():
             mac.measure(pid)
     else:
-        tests = tests_for(sys.executable, variant, PORT, args)
+        tests = tests_for(sys.executable, variant, PORT, args, retest=retest)
         command = candidate_command(plist, variant.weights, variant.share)
         ran, back = trial(mac, usual, command, tests, Path("/var/log/agent-platform/model-trial.log"))
     return ran == len(tests), back, summary(variant.label, mac.scored, mac.held_gb, time.monotonic() - began)
@@ -456,7 +473,7 @@ def run_variant(mac: Mac, variant: Variant, plist: dict[str, Any], args: argpars
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.host.model_trial", description=__doc__.splitlines()[0])
-    parser.add_argument("model", help="an id in the registry, or a round: first or second")
+    parser.add_argument("model", help="an id in the registry, a round (first or second), or retest")
     for name in ("models", "config", "prompts", "cases", "journal"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -478,6 +495,9 @@ def main(argv: list[str] | None = None) -> int:
             raise TrialError("the usual model isn't answering, so this isn't the time")
         others = [v for v in variants if v.weights != usual or v.share]  # these take the usual model's place
         slots = schedule(PLIST.parent, args.config / "news.yaml") if others else []
+        out = Path(plist["WorkingDirectory"]) / RETEST_FOLDER if args.model == RETEST else None
+        if out:
+            slots, mac.quiet = [s for s in slots if s.name not in NIGHTLY], RETEST_QUIET
         if due := clash(slots, datetime.now(UTC)):
             raise TrialError(f"not now: {due}")
         if wanted := {v.weights: v.size_gb for v in variants if v.weights != usual}:
@@ -487,17 +507,27 @@ def main(argv: list[str] | None = None) -> int:
             for weights, size in wanted.items():
                 say(f"Downloading {weights}, {size} GB, if it isn't here already. The usual model works on.")
                 if mac.run([python, "-c", "import sys, huggingface_hub; huggingface_hub.snapshot_download(sys.argv[1])", weights]):
-                    raise TrialError("the download didn't finish. Nothing was changed")
+                    if not out:
+                        raise TrialError("the download didn't finish. Nothing was changed")
+                    told += [f"{v.label}: not scored, its download didn't finish" for v in variants if v.weights == weights]
+                    variants = [v for v in variants if v.weights != weights]
+                    mac.scored = []
         for sig in (signal.SIGTERM, signal.SIGHUP):
             signal.signal(sig, stop)
-        good = True
+        good = not told
         for n, variant in enumerate(variants):
+            done = out / variant.label / "result.txt" if out else None
+            if done and done.exists():
+                mac.scored = []
+                mac.run(["/bin/cat", str(done)])  # as the platform user, who owns the folder: root reads nothing in it
+                told += [f"{variant.label}: done in an earlier run", *(f"    {line}" for line in mac.scored)]
+                continue
             if variant in others and (due := clash(slots, datetime.now(UTC))):
                 told.append(f"Not run, as {due}: {', '.join(v.label for v in variants[n:])}")
                 good = False
                 break
             try:
-                scored, back, lines = run_variant(mac, variant, plist, args, everything=args.model in ROUNDS)
+                scored, back, lines = run_variant(mac, variant, plist, args, everything=args.model in ROUNDS, retest=out)
             except TrialError as exc:  # one model that won't start doesn't stop the rest
                 scored, back, lines = False, mac.served(8000) == usual, [f"{variant.label}: not scored, {exc}"]
             told += lines
@@ -506,6 +536,9 @@ def main(argv: list[str] | None = None) -> int:
                 break
         say("\n--- Summary: paste from here into the thread. The Models page shows the scores from tomorrow.")
         say("\n".join(told))
+        if out:
+            say("\nThen run this and attach the file it makes, so Claude can mark the written answers:\n"
+                f"    sudo -u {plist['UserName']} sh -c 'cd \"{out}\" && grep -r \"\" */to-mark.jsonl */sat.jsonl' > ~/Downloads/retest-sizes.txt")
         return int(not good)
     except KeyboardInterrupt:
         say("\n".join([*told, "Stopped."]))

@@ -24,7 +24,7 @@ from typing import Any
 
 import yaml
 
-from agent_platform import context
+from agent_platform import context, domain_files
 from agent_platform.agents.chaos.attempts import ATTEMPTS
 from agent_platform.appliance import render
 from agent_platform.compliance import DECISIONS, ENFORCEMENT, ROOT
@@ -211,7 +211,7 @@ def domains() -> list[dict[str, Any]]:
               for p in yaml.safe_load((LEARN / "map.yaml").read_text())["parts"]}
     found = []
     for key in roadmap["domains"]:
-        d = yaml.safe_load((ROOT / f"config/domains/{key}.yaml").read_text())
+        d = domain_files.read(ROOT, key)
         owned = [*d["owns"]["parts"], *d["owns"]["agents"]]
         found.append({
             "id": key,
@@ -231,6 +231,17 @@ def domains() -> list[dict[str, Any]]:
             "depends": [{"id": x["domain"], "for": x["for"]} for x in d["depends_on"]],
         })
     return found
+
+
+def comment_on(data: dict[str, Any]) -> dict[str, Any]:
+    """What the roadmap app needs to take a comment: the pages' names and the list of ideas (B328)."""
+    pages = {key: part["name"] for key, part in ((p["id"], p) for p in data["map"]["parts"])}
+    for group in ("topics", "agents", "views"):
+        pages |= {key: page.get("name") or page.get("title") for key, page in data[group].items()}
+    pages |= {f"domain-{d['id']}": f"{d['name']} (domain)" for d in data["domains"]}
+    ideas = [{"id": f"idea-{n}", "name": i["name"], "what": i["means"]}
+             for n, i in enumerate(i for g in data["concepts"]["groups"] for i in g["ideas"])]
+    return {"pages": {"map": "The learning area as a whole", **pages}, "ideas": ideas}
 
 
 def load(folder: str, values: dict[str, str]) -> dict[str, Any]:
@@ -306,10 +317,13 @@ def main() -> None:
     what = parser.add_mutually_exclusive_group(required=True)
     what.add_argument("--out", type=Path, help="write the learning page here, or - to print it")
     what.add_argument("--readme", action="store_true", help="rewrite the README's part of it")
+    what.add_argument("--comments", action="store_true", help="print the pages and ideas a comment may name, as JSON")
     args = parser.parse_args()
     if args.readme:
         README.write_text(with_block(README.read_text()))
         print(f"wrote {README}")
+    elif args.comments:
+        print(json.dumps(comment_on(content()), ensure_ascii=False))
     elif str(args.out) == "-":
         print(page(content()))
     else:

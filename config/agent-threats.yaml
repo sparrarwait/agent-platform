@@ -652,27 +652,31 @@ agents:
     before_live: []
 
   analyst:
-    reviewed: 2026-12-26
+    reviewed: 2026-12-30
     access:
       egress: []
       services: [journal-own]
       claude_budget_usd_month: 0
       broker: false
     untrusted_input: >-
-      One idea Chris wrote and the names on the roadmap. Nobody else can write there, but Chris may paste
-      words from somewhere else into an idea.
+      One idea or one comment Chris wrote, with names from the roadmap or the learning list. Nobody else
+      can write there, but Chris may paste words from somewhere else into either.
     worst_case: >-
-      Chris reads a wrong opinion about an idea and follows it. It can't change the roadmap, start a
+      Chris reads a wrong suggestion about a comment or a wrong opinion about an idea and follows it. It can't change the roadmap, start a
       build, reach the internet, spend money, send a message or read anything else.
     risks:
       ASI01:
         defence: >-
           Each question allows only a few answers, and code makes the verdict from them. One of the test
-          ideas holds a hidden order.
+          ideas and one of the test comments hold a hidden order. For a comment, code keeps only ids it
+          offered and cuts what the model wrote to a fixed length.
         tests:
           - test_analyse.py::test_code_makes_the_verdict_from_the_answers
           - test_analyse.py::test_an_item_that_is_not_on_the_roadmap_is_refused
-        accepted: Pasted words can still sway the opinion about that one idea.
+          - test_analyst.py::test_a_comment_reaches_the_model_and_its_suggestions_reach_the_page
+        accepted: >-
+          Pasted words can still sway the answer about that one idea or comment, and a suggested change is
+          copied into the project chat only when Chris chooses to.
       ASI02:
         defence: The model has no tools, and the agent can reach no site and no Claude.
         tests:
@@ -713,7 +717,8 @@ agents:
           - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
       ASI08:
         defence: >-
-          One question at a time, five waiting at most, and six calls to the model for each. It waits while
+          One question at a time, five waiting at most, and at most six calls to the model for each (two for a
+          comment). It waits while
           the kill switch is on, and gives up after two hours. Nothing depends on it.
         tests:
           - test_analyst.py::test_only_a_few_questions_can_wait
@@ -724,7 +729,9 @@ agents:
           goes with a verdict.
         tests:
           - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
-        accepted: It was wrong about one idea in ten in its tests.
+        accepted: >-
+          It was wrong about one idea in ten in its tests. The comment tests check only that the right
+          idea is named, not that the suggested change is good.
       ASI10:
         defence: >-
           Nothing it can reach changes anything but its own journal events and its one answer, and its
@@ -732,5 +739,98 @@ agents:
         tests:
           - test_analyst.py::test_an_answer_changes_nothing_on_the_roadmap
           - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
-    before_live:
-      - It is rebuilt on the shared harness (B274), and its cases pass there.
+    before_live: []
+
+  mailgate:
+    reviewed: 2026-12-30
+    access:
+      egress: [smtp.gmail.com, login.microsoftonline.com, graph.microsoft.com]
+      services: [journal-own]
+      claude_budget_usd_month: 0
+      broker: false
+    untrusted_input: >-
+      The words of a draft, which may have come from a model or a web page, and what
+      Google's and Microsoft's servers answer.
+    worst_case: >-
+      An email leaves in Chris's name that they did not mean to send. If the program itself were taken
+      over, it could use the Gmail app password to send anything from that mailbox or read it, and the
+      Microsoft sign-in to send anything from Chris's Hotmail. It can't read the Hotmail. It also reads the folder
+      with Chris's details for the Oracle notice, which the approval page's container can read too (B348).
+      Oracle's test notice goes without a yes (B349), so a wrong date or detail reaches Oracle unread.
+    risks:
+      ASI01:
+        defence: >-
+          No model. Words in a draft are only ever sent or shown. Code checks the type and the address
+          against a reviewed list. Only a form's email with fixed words goes without your yes.
+        tests:
+          - test_mailgate.py::test_anything_the_rules_do_not_list_is_refused_even_when_approved
+      ASI02:
+        defence: >-
+          One email a run, from the account its type names, to an address listed for it, ten a day at
+          most, and never twice.
+        tests:
+          - test_mailgate.py::test_an_allowed_email_goes_once_from_the_listed_account
+          - test_mailgate.py::test_the_daily_limit_holds
+          - test_mailgate.py::test_a_failure_is_never_tried_again
+      ASI03:
+        defence: >-
+          Its own one-hour certificate, only while it runs. The mailbox sign-ins are in one folder that
+          no other container sees. The Microsoft sign-in asks only to send.
+        tests:
+          - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
+          - test_mailgate.py::test_outlook_asks_only_to_send_and_keeps_the_newer_sign_in
+          - test_mailgate.py::test_the_notice_carries_the_filled_form_and_keeps_your_details_out_of_everything_else
+          - test_identity.py::test_certificate_expires_after_one_hour
+        accepted: >-
+          The Gmail account is Chris's own, so a stolen app password opens all of that mail and can send from it.
+          Chris chose it on 29 December 2026 because Google allowed no second account.
+      ASI04:
+        defence: >-
+          A pinned image, hash-checked packages, and code and rules from reviewed pull requests, mounted
+          read-only. The mail code is Python's own, and pypdf, hash-checked, fills Oracle's form from a blank kept on
+          the Mac.
+        tests:
+          - test_runtime_requirements.py::test_every_pin_carries_hashes
+          - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
+      ASI05:
+        defence: Drafts and answers are parsed, never run. A subject can't hold a line break that adds a header.
+        tests:
+          - test_mailgate.py::test_anything_the_rules_do_not_list_is_refused_even_when_approved
+      ASI06:
+        defence: >-
+          It remembers nothing but its own journal entries, which say only that a draft was tried.
+        tests:
+          - test_mailgate.py::test_a_run_that_dies_after_sending_is_not_repeated
+          - test_platformd.py::test_an_agent_with_its_own_journal_only_sees_nothing_else
+      ASI07:
+        defence: >-
+          No agent can write a draft or a yes: neither folder is in any agent's container, and the gate
+          checks the draft against the fingerprint you approved, or the one taken when a form's email was queued.
+        tests:
+          - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
+          - test_mailgate.py::test_a_draft_changed_after_approval_is_refused
+      ASI08:
+        defence: >-
+          Nothing is retried once it may have gone. It waits while the kill switch is on, and nothing
+          depends on it.
+        tests:
+          - test_mailgate.py::test_approved_email_waits_for_the_kill_switch
+          - test_mailgate.py::test_a_run_that_dies_after_sending_is_not_repeated
+      ASI09:
+        defence: >-
+          The page shows the address, the account and every word as plain text, and approves only the
+          draft that was on the screen. Oracle's test notice skips the page: its words are fixed, and it goes to
+          Oracle once in 30 days at most (B349, accepted by Chris).
+        tests:
+          - test_mailgate.py::test_the_page_approves_only_what_it_showed_and_only_while_sending_is_on
+          - test_mailgate.py::test_a_second_notice_to_oracle_within_30_days_waits_for_you
+          - test_mailgate.py::test_oracles_notice_goes_without_a_yes_and_nothing_else_does
+      ASI10:
+        defence: >-
+          It runs only for an approved email or Oracle's notice, its `live` switch turns it off alone, and the
+          kill switch cuts its connections.
+        tests:
+          - test_mailgate.py::test_only_it_may_reach_a_mail_server
+          - test_identity.py::test_an_agent_that_is_switched_off_gets_nothing
+    before_live: []
+

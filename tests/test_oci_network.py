@@ -86,6 +86,13 @@ def test_vault_is_the_free_default_type():
         )
 
 
+def test_old_backups_expire_only_after_the_retention_rule():
+    """B413"""
+    text = (ROOT / "infra" / "oci" / "storage.tf").read_text()
+    days = int(re.search(r'name        = "delete-after-90-days".*?time_amount = (\d+)', text, re.S).group(1))
+    assert days == 90 > int(re.search(r'retention_rules.*?time_amount = (\d+)', text, re.S).group(1))
+
+
 def test_state_backend_is_the_private_bucket_and_names_no_namespace():
     backend = (OCI / "backend.tf").read_text()
     assert re.search(r'backend\s+"s3"', backend)

@@ -5,6 +5,8 @@ from pathlib import Path
 
 import yaml
 
+from agent_platform import domain_files
+
 ROOT = Path(__file__).parents[1]
 FILES = sorted((ROOT / "config/domains").glob("*.yaml"))
 
@@ -73,3 +75,16 @@ def test_a_file_that_explains_its_domain_explains_all_of_it():
         assert not set(one["today"]) & set(one["history"]), f.name
         assert set(one["today"]) | set(one["history"]) == set(owned(one, "decisions")), f.name
         assert all(d["domain"] in ids and d["domain"] != one["id"] and d["for"] for d in one["depends_on"]), f.name
+
+
+def test_what_a_file_calls_unbuilt_or_switched_off_agrees_with_the_records():
+    for f in FILES:
+        one = domain_files.read(ROOT, f.stem)
+        assert not re.search(r"\{\w+\}", str(list(one["explains"]))), f"{f.name}: a value nobody fills in"
+        assert not domain_files.corrections(ROOT, one), f"{f.name} disagrees with enforcement.yaml or agents.yaml"
+
+
+def test_the_local_models_name_comes_from_the_registry():
+    assert "{local_model}" in (ROOT / "config/domains/local-model.yaml").read_text()
+    in_use = [m["name"] for m in read("config/models.yaml")["models"] if m["runs"] == "mac" and m["status"] == "in use"]
+    assert any(in_use[0] in line for line in domain_files.read(ROOT, "local-model")["explains"][0]["does"])

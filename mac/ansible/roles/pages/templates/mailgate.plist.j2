@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (mac/ansible/roles/pages). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{ launchd_prefix }}.mailgate</string>
+  <key>UserName</key>
+  <string>{{ platform_user }}</string>
+  <key>WorkingDirectory</key>
+  <string>{{ deploy_root }}/lib</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DOCKER_HOST</key>
+    <string>{{ platform_docker_env.DOCKER_HOST }}</string>
+    <key>HOME</key>
+    <string>{{ platform_home }}</string>
+    <key>PATH</key>
+    <string>{{ homebrew_prefix }}/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ venv_python }}</string>
+    <string>-E</string>
+    <string>-s</string>
+    <string>-m</string>
+    <string>agent_platform.host.mailgate</string>
+    <string>run</string>
+    <string>--registry</string>
+    <string>{{ deploy_root }}/config/agents.json</string>
+    <string>--rules</string>
+    <string>{{ agents_dir }}/runtime/config/mail.json</string>
+    <string>--journal</string>
+    <string>{{ platform_home }}/data/journal/journal.db</string>
+    <string>--killswitch</string>
+    <string>{{ appliance_dir }}/state/killswitch/data.json</string>
+    <string>--agents-dir</string>
+    <string>{{ agents_dir }}</string>
+    <string>--outbox</string>
+    <string>{{ pages_dir }}/outbox</string>
+    <string>--decisions</string>
+    <string>{{ pages_dir }}/state/mail-decisions</string>
+    <string>--kept</string>
+    <string>{{ pages_dir }}/mail-kept/mail.jsonl</string>
+    <string>--private</string>
+    <string>{{ platform_home }}/data/notice</string>
+    <string>--docker-compose</string>
+    <string>{{ homebrew_prefix }}/bin/docker-compose</string>
+  </array>
+  <!-- As soon as the page records a yes or no, or a draft appears (B349), and every 5 minutes in case that was missed. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>WatchPaths</key>
+  <array>
+    <string>{{ pages_dir }}/state/mail-decisions</string>
+    <string>{{ pages_dir }}/outbox/drafts</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>StandardOutPath</key>
+  <string>{{ log_dir }}/mailgate.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{ log_dir }}/mailgate.log</string>
+</dict>
+</plist>

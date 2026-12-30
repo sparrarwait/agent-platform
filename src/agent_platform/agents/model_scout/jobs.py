@@ -170,7 +170,7 @@ class Scout:
         if self.config.not_for_us & set(re.split(r"[-_./]", model.weights.split("/", 1)[1].lower())):
             return "made for something else"
         # Billions of numbers, at half a byte each: no need to ask for the size of something far too big.
-        billions = [float(n) for n in re.findall(r"(?<![a-z\d.])(\d+(?:\.\d+)?)b(?![a-z\d])", model.weights.lower())]
+        billions = [float(n) for n in re.findall(r"(?<![a-z\d.])(\d++(?:\.\d++)?)b(?![a-z\d])", model.weights.lower())]
         if billions and max(billions) / 2 > self.config.largest_gb:
             return "the wrong size"
         return "" if family else "not supported by our model software"

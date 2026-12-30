@@ -47,7 +47,7 @@ jobs:
       - {job: reporting-check, name: Reporting check, when: Every 5 minutes, text: Checks that the reporting database answers.}
       - {job: digest-page, name: Digest page, when: Every 5 minutes, text: Puts a finished weekly digest on its page.}
       - {job: analyst, name: Idea questions, when: Every 5 minutes, text: Carries a question from the roadmap page to the analyst agent and the answer back.}
-      - {job: journal-snapshot, name: Journal copy, when: Hourly, text: Makes a read-only copy of the journal for analysis.}
+      - {job: mailgate, name: Approved email, when: Every 5 minutes, text: "Takes an approved email, or Oracle's test notice, to the mail gate."}
       - {job: prices, name: Share prices, when: Looks hourly, text: Collects each day's closing prices when they are due.}
       - {job: paper, name: Paper portfolios, when: Looks hourly, text: Runs the pretend trades when a market has closed.}
       - {job: practice-orders, name: Practice orders, when: Looks hourly, text: Prepares the practice account's orders, while that is switched on.}
@@ -89,12 +89,13 @@ about:
   architecture-scout: Follows who matters in the field.
   model-scout: Looks for better local models.
   analyst: Answers one question from the roadmap page.
+  mailgate: Sends an email once you have approved it.
   prometheus: Collects and keeps the measurements.
   alertmanager: Sends the alerts.
   loki: Keeps the logs.
   alloy: Carries logs and measurements to where they are kept.
   grafana: Draws the dashboards.
-  pages: Shows you the roadmap, home, learning and digest pages.
+  pages: Shows you the roadmap, home, learning, digest and mail pages.
 
 stacks:
   appliance: The gateway

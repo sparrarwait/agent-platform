@@ -14,25 +14,37 @@ owns:
   agents: [analyst, architecture-scout]
   roadmap: [
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
-      licence, servicenow, install-approve]
+      licence, servicenow, install-approve, scout-suggestions, one-app]
   decisions: [
-      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B268, B269]
+      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
       B222: Where the installer looks up the settings that only your Mac has
       B254: How the roadmap is kept in step with what is built
       B255: How the roadmap is grouped into epics
       B287: Grouping the roadmap by domain
+      B375: How the domain files are kept true when the code changes
       B272: A trial of three steps on your own rough epics, keeping a record of each
       B285: The nine domains the platform's facts are being gathered into
       B320: Why an install no longer waits for a check that only looks
+      B268: How the Analyse button reaches its verdict, while the button is off
     unbuilt:
       B126: How to tell whether an improvement improved anything
+      B385: Where every scout's suggestions will show, and how one reaches the roadmap
       B233: What the roadmap app may ask Claude, and why it never starts a build
       B234: How your answers in the roadmap app teach us about the Mac's model
       B290: Approving an install from your phone, with Face ID and a password
+      B335: How the Mac checks an approval from your phone
+      B336: The small program that waits for your approval
+      B337: Which changes your phone can approve
+      B338: Why other software's updates stay at the keyboard at first
+      B339: What a retry from your phone does to the kill switch
+      B380: One app for all of the Mac's pages
+      B381: One address for the app, and what guards it in place of separate ports
+      B382: The app draws the reports itself
     tracking:
       B195: The home page of links
+      B360: What ServiceNow is told about the platform
       B286: Where each domain keeps the decisions its pages leave out
 
 # What is true about the domain, in plain words.
@@ -51,19 +63,21 @@ explains:
     name: GitHub and the installer
     does:
       - Holds how the platform is set up. A change is proposed, checked and merged there.
+      - Refuses a change to a domain's code until someone confirms that the domain's file is still true.
       - Installs merged changes on the Mac with one command, with the kill switch on while it works.
     does_not:
       - Install anything by itself.
     if_it_fails: Nothing new can be built or installed. What is running carries on.
     code: [scripts/update-mac.sh, mac/ansible/site.yml, .github/workflows]
   - id: analyst
-    name: analyst, which answers the Analyse button
+    name: analyst, which reads your comments on the learning pages
     does:
-      - Nothing now. It is switched off, because the Mac's model judged roadmap ideas poorly.
+      - Suggests what a comment on a learning page may be missing and how the page might change.
+      - Leaves the Analyse button off, because the Mac's model judged roadmap ideas poorly.
     does_not:
       - Add, remove or build anything.
-    if_it_fails: There is nothing to fail while it is off.
-    code: [src/agent_platform/agents/analyst, src/agent_platform/pages/analyse.py]
+    if_it_fails: Your comment is kept without a suggestion.
+    code: [src/agent_platform/agents/analyst, src/agent_platform/pages/analyse.py, src/agent_platform/pages/feedback.py]
   - id: architecture-scout
     name: architecture-scout, which watches the field
     does:
@@ -74,7 +88,18 @@ explains:
     if_it_fails: There are no suggestions that month.
     code: [src/agent_platform/agents/architecture_scout, config/architecture-scout.yaml]
 
+# Code that no part above names, so that a change to it still asks whether this file holds (B375).
+other_code:
+  - infra/github
+  - src/agent_platform/home
+  - mac/ansible/roles/home
+  - home
+  - src/agent_platform/servicenow.py
+  - src/agent_platform/domain_files.py
+  - scripts/context_check.py
+
 today:
+  B375: A change to a domain's code asks whether its file is still true.
   B13: Checks run on GitHub's own machines only.
   B14: The repository is public.
   B22: GitHub's settings are written as code, and you apply them.
@@ -95,16 +120,26 @@ today:
   B234: Claude's corrections can become tests of the Mac's model. Not built yet.
   B240: One small locked-down service serves the roadmap app, the home page and the learning area.
   B254: Every change must name its roadmap item, or say why it has none.
-  B268: The Analyse button asks the Mac's model for one of four verdicts. The agent behind it is switched off.
-  B269: A small agent runs the model once for each question. It is switched off.
+  B268: The Analyse button asks the Mac's model for one of four verdicts. The button is off.
+  B269: A small agent runs the model once for each question, now for your comments on the learning pages.
   B272: A rough idea goes through three recorded steps before any new screen is built.
   B285: There are nine domains, each with one file.
   B286: A decision that no learning page explains is listed in its domain's file.
   B287: The roadmap is grouped by the nine domains.
   B290: You are to be able to approve an install from your phone, with Face ID and a password. Not built yet.
+  B335: The Mac is to check a phone approval itself, for one exact version, once. Not built yet.
+  B336: One small program with admin rights is to wait for approvals. Not built yet.
+  B337: Your phone is to approve changes to the locks, but not to the approval program. Not built yet.
+  B338: Homebrew's security updates are to stay at the keyboard at first. Not built yet.
+  B339: A retry from your phone that passes is to turn the agents back on if they were on before. Not built yet.
+  B380: The Mac's pages are to become one app for iPad and iPhone, built after the harness work. Not built yet.
+  B381: The app is to have one address, with other guards in place of a separate port for each page. Not built yet.
+  B382: The app is to draw the reports itself from the Mac's figures. Not built yet.
   B320: An install waits for a timed job only when starting over it could matter.
+  B385: Scout suggestions are to show by domain in one app, with a press to add one to your roadmap. Not built yet.
 history:
   B255: The roadmap was ordered by five epics. The nine domains replaced them (B287).
+  B360: ServiceNow is told only what one approved file says, and you import it by hand.
 
 depends_on:
   - {domain: security, for: "The checks every change must pass, and the rules on who may approve."}

@@ -650,9 +650,9 @@ groups:
             /var/log/agent-platform/notices.log.
 
       # --- what the software stands on (B295) ------------------------------------------------
-      # Digest only: neither of these sends a message of its own.
+      # Digest only: neither of these sends a message of its own. Azure is the exception below.
       - alert: InfrastructureNeedsALook
-        expr: platform_infrastructure_finding > 0
+        expr: platform_infrastructure_finding{part!="azure"} > 0
         labels:
           tier: digest
           decision: B295
@@ -661,6 +661,18 @@ groups:
           description: >-
             {{ $labels.what }}. It is in /var/log/agent-platform/infrastructure.log. Ask Claude what to do;
             nothing has been changed.
+
+      # Nothing runs in the Azure account yet, so anything there is a message at once (B370).
+      - alert: SomethingInAzure
+        expr: platform_infrastructure_finding{part="azure"} > 0
+        labels:
+          tier: urgent
+          decision: B370
+        annotations:
+          summary: "Something in Azure that shouldn't be there"
+          description: >-
+            {{ $labels.what }}. If this wasn't you: change your Hotmail password, sign out everywhere at
+            account.microsoft.com, then cancel the subscription in the Azure portal.
 
       - alert: InfrastructureNotChecked
         expr: time() - platform_infrastructure_checked_timestamp_seconds > 3 * 86400

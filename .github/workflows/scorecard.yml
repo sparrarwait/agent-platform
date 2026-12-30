@@ -7,7 +7,8 @@ on:
     - cron: "23 5 * * 1" # weekly, Monday 05:23 UTC
   branch_protection_rule:
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   analysis:

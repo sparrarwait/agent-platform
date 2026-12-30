@@ -54,6 +54,19 @@ def test_the_model_registry_reaches_the_app_without_typed_scores():
     assert "order by test_place, test, best" in (ROOT / "apex/pages/p00007-models.apx").read_text()
 
 
+def test_the_compliance_register_reaches_the_app():
+    sent = facts.compliance_page(ROOT)
+    assert set(sent) == {"compliance_standards", "compliance_items"} and all(sent.values())
+    for name, rows in sent.items():
+        table = SQL.split(f"INSERT INTO reporting.facts_{name} (", 1)[1].split(";", 1)[0]
+        assert f"$.{name}[*]" in table and all(f"'$.{key}'" in table for key in rows[0])
+    page = (APP / "pages" / "p00008-compliance.apx").read_text()
+    assert "Met means a test proves it in the code" in page and "Nothing yet" not in page
+    for view in ("gaps", "checks"):  # an empty list would read as everything being met
+        body = SQL.split(f"VIEW reporting.app_compliance_{view} AS", 1)[1].split(";", 1)[0]
+        assert "'No figures yet." in body and "NOT EXISTS (SELECT 1 FROM reporting.facts_compliance_standards)" in body
+
+
 def test_every_strategy_card_is_complete_and_names_real_decisions():
     cards = facts.strategies(ROOT)
     assert cards and all(c["description"] and c["status"] in facts.STATUSES for c in cards)
@@ -202,7 +215,7 @@ def test_the_facts_are_taken_whole_or_not_at_all():
     assert body.index("-20020") < body.index("DELETE FROM")
     assert body.count("COMMIT") == 1 and body.index("COMMIT") > body.rindex("INSERT INTO")
     assert "ROLLBACK" in body
-    assert body.count("ERROR ON ERROR COLUMNS") == body.count("JSON_TABLE(") == 9
+    assert body.count("ERROR ON ERROR COLUMNS") == body.count("JSON_TABLE(") == 11
     for out in ("PUT_OBJECT", "EXPORT_DATA", "DELETE_OBJECT", "UTL_HTTP", "SEND_REQUEST"):
         assert out not in SQL.upper(), out
 

@@ -182,7 +182,16 @@ def test_the_agents_own_tunnel_to_a_broker_closes_when_the_gateway_takes_over():
     closed = {r["match"]["headers"][0]["string_match"]["prefix"]: r["direct_response"]["status"]
               for r in routes[:2]}
     assert closed == {"demo.trading212.com": 403, "live.trading212.com": 403}
-    assert {r["route"]["cluster"] for r in routes[2:] if "route" in r} == {"outside"}, "and they come first"
+    assert {r["route"]["cluster"] for r in routes[2:] if "route" in r} == {"outside", "mail_out"}, "and they come first"
+
+
+def test_a_mail_server_is_reached_on_its_sending_port_only(envoy):
+    by_name = listeners(envoy)
+    routes = hcm(by_name["egress"])["route_config"]["virtual_hosts"][0]["routes"]
+    asked = {r["match"]["headers"][0]["string_match"].get("exact"): r["route"]["cluster"] for r in routes if "route" in r}
+    assert asked["smtp.gmail.com:465"] == "mail_out" and "smtp.gmail.com:443" not in asked
+    out = by_name["mail_out"]["filter_chains"][0]["filters"][0]["typed_config"]
+    assert out["port_value"] == 465
 
 
 # --- pages the gateway fetches (B350) ----------------------------------------------------------
@@ -231,8 +240,9 @@ def test_every_tunnel_passes_a_gate_that_asks_the_kill_switch(registry):
         assert listener["filter_chains"][0]["filters"][0]["typed_config"]["cluster"] == "killswitch"
     listed = {h for a in registry.agents.values() for h in a.egress} - render.BROKER_HOSTS
     for r in routes:
-        if r.get("route", {}).get("cluster") == "outside":
-            host = r["match"]["headers"][0]["string_match"]["exact"].removesuffix(":443")
+        if r.get("route", {}).get("cluster") in ("outside", "mail_out"):
+            host, port = r["match"]["headers"][0]["string_match"]["exact"].split(":")
+            assert port == ("465" if r["route"]["cluster"] == "mail_out" else "443")
             assert f'"inline_string": "{host}"' in json.dumps(r["typed_per_filter_config"])
             listed.remove(host)
     assert not listed, "every listed site has a route"

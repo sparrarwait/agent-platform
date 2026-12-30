@@ -51,6 +51,8 @@ GOOD = {
         "platform-backups": {"public-access-type": "NoPublicAccess", "versioning": "Disabled"},
     },
     "os retention-rule list": {"platform-backups": RULE_30},
+    "os object-lifecycle-policy get": {"platform-backups": {"items": [
+        {"action": "DELETE", "is-enabled": True, "time-unit": "DAYS", "time-amount": "90"}]}},
     "compute instance list": [{"display-name": "watchman"}],
     "events rule list": [{"display-name": "platform-alerts", "is-enabled": True}],
     "ons subscription list": [{"protocol": "EMAIL", "lifecycle-state": "ACTIVE"}],
@@ -92,6 +94,7 @@ def test_only_the_watchman_is_missing_after_the_first_apply(tmp_path):
         ("os retention-rule list", {}, "retention"),
         ("os retention-rule list",
          {"platform-backups": {"items": [{"duration": {"time-amount": 7, "time-unit": "DAYS"}}]}}, "retention"),
+        ("os object-lifecycle-policy get", {"platform-backups": {"items": []}}, "90-day delete rule"),
         ("os bucket get",
          GOOD["os bucket get"] | {"platform-backups": {"public-access-type": "ObjectRead"}}, "platform-backups"),
         ("os bucket get",

@@ -13,6 +13,7 @@ Needs Docker, about 2 GB of memory and a few minutes.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -26,7 +27,14 @@ import yaml
 
 from agent_platform.home import build as home
 from agent_platform.learning import build as learning
-from agent_platform.pages import DIGEST_PORT, DOORS, HOME_PORT, ROADMAP_PORT, signin
+from agent_platform.pages import (
+    DIGEST_PORT,
+    DOORS,
+    HOME_PORT,
+    MAIL_PORT,
+    ROADMAP_PORT,
+    signin,
+)
 from agent_platform.pages.grouping import grouped
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,6 +68,12 @@ STORY = {"id": "read-1", "part": "read", "source": "Example", "subject": "local 
          "text": "Words about it.", "links": [["https://example.com/", "A story"]]}
 EDITION = {"id": "1", "week": "Quiet.", "at": "2026-12-20T07:00:00+00:00", "text": "YOUR WEEK", "stories": [STORY]}
 
+# One email waiting on the mail page, and what the Mac says about it.
+MAIL_ID = "abcdefghijkl"
+DRAFT = {"id": MAIL_ID, "type": "platform-test", "to": "owner", "subject": "A test", "body": "Testing.",
+         "at": "2026-12-20T07:00:00+00:00"}
+MAIL_STATUS = {"ready": True, "types": {"platform-test": {"name": "A test", "from": "The platform"}}, "done": []}
+
 # One good example of everything a page can send. A new address without one fails before ZAP starts.
 SENDS: dict[tuple[int, str], list[dict[str, Any]]] = {
     (ROADMAP_PORT, "/api/sign-in"): [{"password": PASSWORD}],
@@ -67,25 +81,33 @@ SENDS: dict[tuple[int, str], list[dict[str, Any]]] = {
         {"do": "add", "rev": 0, "name": "An idea", "what": "What it is", "kind": "new", "before": None, "epic": ""},
         {"do": "note", "rev": 0, "on": ITEM, "kind": "review", "verdict": "happy", "text": "Good"},
         {"do": "gate", "rev": 0, "id": GATE, "open": True},
+        {"do": "comment", "rev": 0, "page": "map", "words": "Say more about this"},
         {"do": "move", "rev": 0, "id": ITEM, "before": None},
         {"do": "undo", "rev": 0},
     ],
     (DIGEST_PORT, "/api/sign-in"): [{"password": PASSWORD}],
     (DIGEST_PORT, "/api/rate"): [{"edition": "1", "story": "read-1", "said": "less", "why": "too basic"}],
+    (MAIL_PORT, "/api/sign-in"): [{"password": PASSWORD}],
+    # The draft's own fingerprint, so the example is accepted. Nothing here could send it.
+    (MAIL_PORT, "/api/decide"): [{"id": MAIL_ID, "sha256": hashlib.sha256(json.dumps(DRAFT).encode()).hexdigest(), "say": "reject"}],
 }
 # Signing out would end ZAP's own session, and it would then attack only the "sign in first" answer.
-LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out")}
+LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out"), (MAIL_PORT, "/api/sign-out")}
 
 # The service as it is, except that every change counts as made from the latest page. Without this,
 # one accepted change would make the page's number old, and the rest would be turned away unread.
+# One change at a time, so that two of ZAP's can't both take the same number: the loser would be turned
+# away unread, and ZAP reads "this value refused, that one taken" as a finding.
 START = """
-import sys
+import sys, threading
 from agent_platform.pages import roadmap, server
 real = roadmap.Roadmap.change
+one_at_a_time = threading.Lock()
 def change(self, asked):
-    if isinstance(asked, dict) and type(asked.get("rev")) is int:
-        asked["rev"] = self.data["rev"]
-    return real(self, asked)
+    with one_at_a_time:
+        if isinstance(asked, dict) and type(asked.get("rev")) is int:
+            asked["rev"] = self.data["rev"]
+        return real(self, asked)
 roadmap.Roadmap.change = change
 server.main()
 """
@@ -169,17 +191,20 @@ def judge(report: dict[str, Any]) -> tuple[list[str], list[str]]:
 
 def fill(tmp: Path) -> None:
     """The folders the playbook would make on the Mac."""
-    for folder in ("runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest", "analyses", "zap"):
+    for folder in ("runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest", "analyses", "outbox", "outbox/drafts", "zap"):
         (tmp / folder).mkdir(parents=True)
     lib = tmp / "runtime/lib/agent_platform"
     shutil.copy(ROOT / "src/agent_platform/__init__.py", lib)
     shutil.copytree(ROOT / "src/agent_platform/pages", lib / "pages", ignore=shutil.ignore_patterns("__pycache__"))
     (tmp / "runtime/items.json").write_text(json.dumps(ITEMS))
     (tmp / "runtime/epics.json").write_text(json.dumps(EPICS))
+    (tmp / "runtime/learning.json").write_text(json.dumps(learning.comment_on(learning.content())))
     (tmp / "runtime/site/home.html").write_text(home.page(None, as_of=home.last_change(), hosted=True))
     (tmp / "runtime/site/learning.html").write_text(learning.page(learning.content()))
     (tmp / "sign-in/password.json").write_text(signin.make(PASSWORD))
     (tmp / "digest/digests.json").write_text(json.dumps({"editions": [EDITION]}))
+    (tmp / "outbox/drafts" / f"{MAIL_ID}.json").write_text(json.dumps(DRAFT))
+    (tmp / "outbox/status.json").write_text(json.dumps(MAIL_STATUS))
     for path in tmp.rglob("*"):
         path.chmod(0o755 if path.is_dir() else 0o644)
     for folder in (tmp / "state", tmp / "zap"):
@@ -202,12 +227,13 @@ def run(tmp: Path, tag: str) -> list[str]:
            "--memory", memory, "--memory-swap", memory, "--pids-limit", str(PAGES["pids_limit"]),
            *(a for k, v in PAGES["environment"].items() for a in ("-e", f"{k}={v}")), "-w", "/pages",
            "-v", f"{tmp}/runtime:/pages:ro", "-v", f"{tmp}/sign-in:/sign-in:ro", "-v", f"{tmp}/state:/state",
-           "-v", f"{tmp}/digest:/digest:ro", "-v", f"{tmp}/analyses:/analyses:ro", PAGES["image"], command[0], "-s", "-c", START, *command[module + 1:])
+           "-v", f"{tmp}/digest:/digest:ro", "-v", f"{tmp}/analyses:/analyses:ro",
+           "-v", f"{tmp}/outbox:/outbox:ro", PAGES["image"], command[0], "-s", "-c", START, *command[module + 1:])
     for _ in range(40):
         if "ready" in docker("logs", tag, check=False):
             break
         subprocess.run(["sleep", "0.5"], check=True)
-    said = docker("exec", tag, "python", "-c", ENTER, PASSWORD, str(ROADMAP_PORT), str(DIGEST_PORT))
+    said = docker("exec", tag, "python", "-c", ENTER, PASSWORD, str(ROADMAP_PORT), str(DIGEST_PORT), str(MAIL_PORT))
     cookies = {int(line.split()[0]): line.split()[1] for line in said.splitlines()}
     (tmp / "zap/plan.yaml").write_text(yaml.safe_dump(plan(cookies)))
     (tmp / "zap/plan.yaml").chmod(0o644)
@@ -226,9 +252,9 @@ def run(tmp: Path, tag: str) -> list[str]:
     if seen != {port for port, _ in DOORS.values()}:
         bad.append(f"ZAP reached only {sorted(seen)}")
     # A session that ended, or a restart, means that some of the attacks hit nothing.
-    paths = {ROADMAP_PORT: "/api/roadmap", DIGEST_PORT: "/api/digest"}
+    paths = {ROADMAP_PORT: "/api/roadmap", DIGEST_PORT: "/api/digest", MAIL_PORT: "/api/mail"}
     still = docker("exec", tag, "python", "-c", STILL_IN, *(a for p, c in cookies.items() for a in (str(p), paths[p], c)), check=False)
-    if still.split() != ["200", "200"]:
+    if still.split() != ["200"] * len(paths):
         bad.append(f"it was signed out before the end ({still or 'no answer'})")
     state = docker("inspect", tag, "--format", "{{.State.OOMKilled}} {{.RestartCount}}")
     if state != "false 0":

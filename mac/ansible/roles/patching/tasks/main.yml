@@ -48,6 +48,15 @@
     daemon_template: "{{ playbook_dir }}/roles/patching/templates/patching.plist.j2"
 
 # The daily look at what the software stands on (B295). It only reads, and reports to the digest.
+- name: Create the folder for the look-only Azure sign-in (B370)
+  ansible.builtin.file:
+    path: "{{ platform_home }}/data/azure"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0700"
+  become: true
+
 - name: Daily infrastructure check
   ansible.builtin.include_role:
     name: common

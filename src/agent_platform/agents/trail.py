@@ -41,15 +41,18 @@ class Trail:
         last = self.steps[-1] if self.steps and not self.left_out else None
         if last and last["did"] == did and last.get("wrong", "") == wrong:
             last["times"] = last.get("times", 1) + 1
-            last["seconds"] = round(last["seconds"] + seconds, 1)
+            last["seconds"] += seconds
         elif len(self.steps) < MOST_STEPS:
-            self.steps.append({"did": did, "seconds": round(seconds, 1), **({"wrong": wrong} if wrong else {})})
+            self.steps.append({"did": did, "seconds": seconds, **({"wrong": wrong} if wrong else {})})
         else:
             self.left_out += 1
 
     def payload(self, ended: str) -> dict[str, Any]:
         return {"run": self.run, "job": self.job, "seconds": round(time.monotonic() - self.began, 1),
-                "ended": ended, "steps": self.steps, **({"left_out": self.left_out} if self.left_out else {})}
+                "ended": ended,
+                # Rounded only here: rounding as they add up made thirteen quick reads drift.
+                "steps": [{**s, "seconds": round(s["seconds"], 1)} for s in self.steps],
+                **({"left_out": self.left_out} if self.left_out else {})}
 
 
 _current: ContextVar[Trail | None] = ContextVar("trail", default=None)

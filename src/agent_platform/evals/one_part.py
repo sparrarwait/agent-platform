@@ -15,11 +15,12 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from agent_platform import context_loader, domain_files
 from agent_platform.evals import harness, ops, private, questions
 from agent_platform.evals.replay import Backend
 from agent_platform.pages import domain, study
@@ -31,7 +32,6 @@ LOCAL_NAME = "local-model-questions"  # the same job on a file that explains its
 LOCAL_SETS = ("local-model-questions.yaml", "local-model-questions-held.yaml")
 MOST_PICKED, MOST_CLOSEST = 3, 3
 CUT = 0.09  # for the look-up with no AI. The best on the first 20, so not tuned to the held-back ones
-ROOM = 100  # tokens, on top of what a short answer gets
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,7 @@ def cases(config: Path, known: Mapping[str, str], sets: tuple[str, str] = SETS) 
 def _ask(backend: Backend, system: str, user: str, read: Any) -> Any:
     """One short question, without reasoning. Nothing usable reads as nothing."""
     asked = body(system, user, False)
-    answer = backend.chat(asked | {"max_tokens": asked["max_tokens"] + ROOM})
+    answer = backend.chat(asked | {"max_tokens": asked["max_tokens"] + context_loader.ROOM})
     try:
         return read(study.last_object(answer))
     except (ValueError, KeyError, TypeError, IndexError, AttributeError):
@@ -72,32 +72,41 @@ def candidates(backend: Backend, prompt: str, question: str, known: Mapping[str,
 
 def answer(backend: Backend, pick: str, one: str, question: str, known: Mapping[str, str]) -> tuple[str, str]:
     """The part that answers and what it says, or nothing for both."""
-    def read(a: Mapping[str, Any]) -> str:
-        return " ".join(str(a["answer"]).split()) if a["answers"] is True else ""
+    return first(backend, one, question, [(part, known[part]) for part in candidates(backend, pick, question, known)])
 
-    for part in candidates(backend, pick, question, known):
-        if said := _ask(backend, one, f"The part:\n{known[part]}\n\nThe question:\n{question}", read):
-            return part, said[:600]
+
+def first(backend: Backend, one: str, question: str, pieces: Iterable[tuple[str, str]]) -> tuple[str, str]:
+    """Each piece is asked about by itself, and the first that answers is the answer."""
+    for part, text in pieces:
+        if said := context_loader.said(backend.chat(context_loader.asked(one, text, question))):
+            return part, said
     return "", ""
+
+
+def mark(case: Question, part: str, said: str, seconds: float, marks: private.Marks,
+         prompts: tuple[str, str, str], *, wording: bool) -> ops.Result:
+    """Code checks the part. Claude marks the wording, against the prompts' third: its checklist."""
+    pick, one, rubric = prompts
+    if not case.parts:
+        failed: tuple[str, ...] = (f"answered from {part} what the file doesn't say",) if part else ()
+    elif not part:
+        failed = (f"{private.NO_ANSWER}: said it didn't know",)
+    elif part not in case.parts:
+        failed = (f"answered from the wrong part, {part}",)
+    else:
+        failed = marks.judge(rubric, case, said) if wording else ()
+    sha = hashlib.sha256(json.dumps([pick, one, case.message, case.parts]).encode()).hexdigest()
+    return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
 
 
 def job(root: Path, prompts: Path, marks: private.Marks, domain_name: str = "gateway") -> harness.Job:
     own = domain_name != "gateway"  # the Gateway's file is read with its learning page; a newer file explains itself
-    known = questions.file_parts(root, domain_name) if own else questions.parts(root)
+    known = domain_files.lines(domain_files.read(root, domain_name)) if own else questions.parts(root)
     name, sets = (LOCAL_NAME, LOCAL_SETS) if own else (NAME, SETS)
     pick, one, rubric = ((prompts / p).read_text().strip() for p in ("trial/pick.md", "trial/one-part.md", "marking/answer.md"))
 
     def result(case: Question, part: str, said: str, seconds: float, *, wording: bool) -> ops.Result:
-        if not case.parts:
-            failed: tuple[str, ...] = (f"answered from {part} what the file doesn't say",) if part else ()
-        elif not part:
-            failed = (f"{private.NO_ANSWER}: said it didn't know",)
-        elif part not in case.parts:
-            failed = (f"answered from the wrong part, {part}",)
-        else:
-            failed = marks.judge(rubric, case, said) if wording else ()
-        sha = hashlib.sha256(json.dumps([pick, one, case.message, case.parts]).encode()).hexdigest()
-        return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
+        return mark(case, part, said, seconds, marks, (pick, one, rubric), wording=wording)
 
     def run(case: Question, backend: Backend) -> ops.Result:
         start = time.monotonic()

@@ -37,7 +37,7 @@ from typing import Any
 import yaml
 
 from agent_platform import pages
-from agent_platform.identity.registry import BROKER_HOSTS, Registry, load
+from agent_platform.identity.registry import BROKER_HOSTS, MAIL_PORTS, Registry, load
 
 MODEL_PORT = 10001
 EGRESS_PORT = 10000
@@ -107,6 +107,7 @@ SWITCH_OFF = b'{"engaged": false}'  # as mac/appliance/killswitch/serve.py write
 SWITCH_CHECK = "killswitch_check"
 SWITCH_CHECK_PORT = 9903  # inside Envoy's container only
 OUTSIDE = "outside"
+MAIL_OUT = "mail_out"  # the same, on a mail server's sending port (B346)
 # Which agent's certificate a request came with, over anything the agent sent under that name.
 CALLER_HEADER = {"header": {"key": "x-agent-id", "value": "%DOWNSTREAM_PEER_URI_SAN%"},
                  "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}
@@ -144,6 +145,7 @@ def opa_data(registry: Registry) -> dict[str, Any]:
             for a in registry.agents.values() if a.live  # to OPA, one that is off is unknown (B165)
         },
         "broker_hosts": sorted(BROKER_HOSTS),
+        "mail_ports": MAIL_PORTS,
         "broker_gateway": {
             "live": registry.broker_gateway.live,
             "host": BROKER_HOST,
@@ -741,8 +743,10 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             "direct_response": {"status": 403},
         } for h in sorted(BROKER_HOSTS)]
     egress_routes += [{
-        "match": {"connect_matcher": {}, "headers": [{"name": ":authority", "string_match": {"exact": f"{h}:443"}}]},
-        "route": {"cluster": OUTSIDE, "upgrade_configs": [{"upgrade_type": "CONNECT", "connect_config": {}}]},
+        "match": {"connect_matcher": {}, "headers": [
+            {"name": ":authority", "string_match": {"exact": f"{h}:{MAIL_PORTS.get(h, 443)}"}}]},
+        "route": {"cluster": MAIL_OUT if h in MAIL_PORTS else OUTSIDE,
+                  "upgrade_configs": [{"upgrade_type": "CONNECT", "connect_config": {}}]},
         "typed_per_filter_config": _tunnel_to(h),
     } for h in egress_hosts if h not in BROKER_HOSTS]
     # OPA has refused anything else already; this is for the day it doesn't.
@@ -797,14 +801,19 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
         "address": {"socket_address": {"address": "127.0.0.1", "port_value": SWITCH_CHECK_PORT}},
         "filter_chains": [{"filters": [_tcp_proxy(SWITCH_CHECK, "killswitch")]}],
     })
-    listeners.append(_internal_listener(OUTSIDE, {
-        "name": "envoy.filters.network.sni_dynamic_forward_proxy",
-        "typed_config": {
-            "@type": "type.googleapis.com/envoy.extensions.filters.network.sni_dynamic_forward_proxy.v3.FilterConfig",
-            "port_value": 443,
-            "dns_cache_config": dns_cache,
-        },
-    }, _tcp_proxy(OUTSIDE, "egress_forward")))
+    mail_ports = sorted({MAIL_PORTS[h] for h in egress_hosts if h in MAIL_PORTS})
+    ways_out = [(OUTSIDE, 443)] + [(MAIL_OUT, port) for port in mail_ports]
+    if len(mail_ports) > 1:
+        raise ValueError("every mail server must use the same sending port")
+    for name, port in ways_out:
+        listeners.append(_internal_listener(name, {
+            "name": "envoy.filters.network.sni_dynamic_forward_proxy",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.sni_dynamic_forward_proxy.v3.FilterConfig",
+                "port_value": port,
+                "dns_cache_config": dns_cache,
+            },
+        }, _tcp_proxy(name, "egress_forward")))
     # One per broker host: it opens a CONNECT tunnel to that exact host through the watchman's
     # broker proxy, so the broker sees OCI's fixed address (B32).
     for h in broker_hosts:
@@ -835,7 +844,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             },
         },
     ]
-    clusters += [_gated_cluster(name) for name in (OUTSIDE, *map(broker_listener_name, broker_hosts))]
+    clusters += [_gated_cluster(name) for name in (*(n for n, _ in ways_out), *map(broker_listener_name, broker_hosts))]
 
     clusters.append(web_cluster())
     if gateway.live:
