@@ -30,6 +30,7 @@ function card(draft, view) {
   box.append(make("p", "Type: " + type.name));
   box.append(make("p", "From: " + type.from));
   box.append(make("p", "To: " + (draft.to === "owner" ? "you" : draft.to)));
+  if (type.unasked) box.append(make("p", "This kind goes by itself, without your Send. Reject stops it if it is still here."));
   const text = make("pre", draft.body);
   text.style.whiteSpace = "pre-wrap";
   box.append(text);

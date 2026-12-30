@@ -28,7 +28,7 @@ import time
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -45,6 +45,7 @@ from agent_platform.pages.roadmap import keep
 TIMEOUT = 300
 SHOWN = 20  # finished emails the page still lists
 STATES = ("sent", "failed", "unsure", "refused", "rejected")
+UNASKED_DAYS = 30  # one email to an outsider without your Send, per type, in this long (B349)
 
 
 @dataclass
@@ -66,7 +67,7 @@ class Desk:
                 done.append({k: held[k] for k in ("id", "type", "to", "subject", "state", "note", "when")})
             except (ValueError, KeyError, TypeError):  # half a line, from a Mac that lost power
                 continue
-        types = {key: {"name": kind.name, "from": rules.accounts[kind.account]["name"]} for key, kind in rules.types.items()}
+        types = {key: {"name": kind.name, "from": rules.accounts[kind.account]["name"], "unasked": kind.unasked} for key, kind in rules.types.items()}
         text = json.dumps({"ready": ready, "types": types, "done": done[-SHOWN:][::-1]}, ensure_ascii=False)
         path = self.outbox / "status.json"
         if not path.exists() or path.read_text() != text:
@@ -114,13 +115,51 @@ def _answer(path: Path, sha: str) -> tuple[str, str] | None:
     return (state, note) if found.get("sha") == sha and state in STATES else None
 
 
+def _sent_outside_lately(journal: Journal, kind: str, since: str) -> bool:
+    """Whether this type has gone, or may have gone, to anyone but you since then."""
+    failed = {e.payload.get("sha256") for e in journal.events(kind=jobs.FAILED) if not e.payload.get("unsure")}
+    return any(e.actor == jobs.ACTOR and e.at >= since and e.payload.get("type") == kind
+               and e.payload.get("to_owner") is not True and e.payload.get("sha256") not in failed
+               for e in journal.events(kind=jobs.SENDING))
+
+
+def _unasked(desk: Desk, rules: mail_rules.Rules, journal: Journal, now: datetime) -> list[tuple[str, str]]:
+    """Drafts that go without your Send, as (file name, fingerprint) (B349).
+
+    Only a form's email can, and only one that passes every rule. To an outside address it is one in
+    30 days: another one waits on the page for you, so a fault can't write to them again and again.
+    """
+    since = (now - timedelta(days=UNASKED_DAYS)).isoformat()
+    found: list[tuple[str, str]] = []
+    outside: set[str] = set()
+    for held in sorted((desk.outbox / "drafts").glob("*.json")):
+        if (desk.decisions / held.name).exists():
+            continue  # you said yes or no, and that is what counts
+        try:
+            raw = held.read_bytes()
+            draft, kind = mail_rules.check(rules, raw)
+        except (OSError, mail_rules.Refused):
+            continue
+        if not kind.unasked or draft["id"] != held.stem:
+            continue
+        if draft["to"] != mail_rules.OWNER:
+            if draft["type"] in outside or _sent_outside_lately(journal, draft["type"], since):
+                continue
+            outside.add(draft["type"])
+        found.append((held.name, notice.fingerprint(raw, desk.private)))
+    return found
+
+
 def work(desk: Desk, rules: mail_rules.Rules, journal: Journal, engaged: Callable[[], bool], start: Callable[[], int],
          now: Callable[[], datetime] = lambda: datetime.now(UTC), ready: bool = True) -> tuple[int, str]:
-    """Act on each decision. Returns the exit code and a line for the log, with none of the email in it."""
+    """Act on each decision, and each email that needs none. Returns the exit code and a line for the log, with none of the email in it."""
     counts: dict[str, int] = {}
     waiting = False
-    for path in sorted(desk.decisions.glob("*.json")) if desk.decisions.is_dir() else []:
-        decision = read_decision(path)
+    asked = {p.name: None for p in sorted(desk.decisions.glob("*.json"))} if desk.decisions.is_dir() else {}
+    itself = dict(_unasked(desk, rules, journal, now()))
+    for name in [*asked, *itself]:
+        path = desk.decisions / name  # no file is there for an email that needs no yes
+        decision = {"say": "send", "sha256": itself[name]} if name in itself else read_decision(path)
         held = desk.outbox / "drafts" / path.name
         if decision is None or not held.is_file():
             path.unlink(missing_ok=True)
@@ -128,14 +167,14 @@ def work(desk: Desk, rules: mail_rules.Rules, journal: Journal, engaged: Callabl
         raw = held.read_bytes()
         sha = notice.fingerprint(raw, desk.private)
         if decision["sha256"] != sha:  # not the draft that was on the screen
-            path.unlink()
+            path.unlink(missing_ok=True)
             continue
         try:
             draft = json.loads(raw)
             if draft["id"] != path.stem:
                 raise ValueError
         except (ValueError, KeyError, TypeError):
-            path.unlink()
+            path.unlink(missing_ok=True)
             held.unlink()
             continue
         if decision["say"] == "reject":
@@ -160,7 +199,7 @@ def work(desk: Desk, rules: mail_rules.Rules, journal: Journal, engaged: Callabl
             elif tried:
                 state, note = tried, "" if tried == "sent" else "The run stopped. It may have gone: check the account."
             else:  # nothing was tried, so the draft stays and can be approved again
-                path.unlink()
+                path.unlink(missing_ok=True)
                 return 1, f"FAILED  the mail gate didn't run ({code}). Nothing was sent"
         else:  # a run that died after sending, found on the next look
             state, note = before, "" if before == "sent" else "The run stopped. It may have gone: check the account."
@@ -327,7 +366,10 @@ def main(argv: list[str] | None = None) -> int:
         except mail_rules.Refused as exc:
             print(f"FAIL  {exc}")
             return 1
-        print("PASS  the draft is on the mail page: http://localhost:8303")
+        if kind and kind.unasked:
+            print("PASS  it goes by itself, without your Send. See what became of it: http://localhost:8303")
+        else:
+            print("PASS  the draft is on the mail page: http://localhost:8303")
         return 0
     desk = Desk(args.outbox, args.decisions, args.agents_dir / jobs.NAME, args.kept, args.private)
     live = registry.load(args.registry).get(jobs.NAME) is not None

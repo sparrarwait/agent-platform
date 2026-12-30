@@ -87,8 +87,8 @@ agents:
     area: platform
     permission_level: 2
     description: >-
-      The only part that can send an email. It sends one that you approved on the mail page, from the
-      account listed for its type, to an address listed for it. It reads no mail.
+      The only part that can send an email. It sends one you approved on the mail page, or Oracle's test
+      notice by itself, from the account listed for its type, to an address listed for it. It reads no mail.
     egress: [smtp.gmail.com, login.microsoftonline.com, graph.microsoft.com]
     claude_budget_usd_month: 0
     broker: false

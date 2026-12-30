@@ -1557,6 +1557,14 @@ B348:
     - test_mailgate.py::test_a_yes_covers_your_details_and_the_dates
     - test_mailgate.py::test_testing_starts_five_full_working_days_after_sending
   review: A rehearsal to yourself arrives with Oracle's real form correctly filled in, before anything goes to Oracle.
+B349:
+  state: built
+  tests:
+    - test_mailgate.py::test_oracles_notice_goes_without_a_yes_and_nothing_else_does
+    - test_mailgate.py::test_only_a_form_with_fixed_words_may_go_without_a_yes
+    - test_mailgate.py::test_a_second_notice_to_oracle_within_30_days_waits_for_you
+    - test_mailgate.py::test_the_notice_still_waits_for_the_kill_switch
+  review: A rehearsal to yourself arrives without Send being pressed.
 B370:
   state: built
   tests:
