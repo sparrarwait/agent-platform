@@ -57,6 +57,15 @@ scripts:
   undo: Yes, by removing the sign-in at the provider.
   admin: true
   never_by_model: true
+- id: email-setup
+  command: scripts/email-setup.sh
+  file: scripts/email-setup.sh
+  group: Mac, run by hand
+  does: Sets up every mailbox sign-in, the Oracle notice details and the Azure check, from a details file and a few questions.
+  risk: high
+  undo: Yes, by removing the sign-ins at the providers.
+  admin: true
+  never_by_model: true
 - id: mail-draft
   command: scripts/mail-draft.sh
   file: scripts/mail-draft.sh
