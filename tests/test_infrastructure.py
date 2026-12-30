@@ -141,18 +141,28 @@ def oracle(**changes):
         "network security-list": [{"display-name": "egress-only", "ingress-security-rules": []}],
         "network internet-gateway": [],
         "network subnet": [{"display-name": "private", "prohibit-public-ip-on-vnic": True}],
-        "os bucket": [{"name": "platform-backups"}],
+        "os bucket": [{"name": n} for n in infra.BUCKETS],
         "db autonomous-database": [{"display-name": "platform-reporting", "whitelisted-ips": ["a", "b"],
                                     "is-mtls-connection-required": True, "is-free-tier": True}],
         "compute instance": [{"display-name": None, "lifecycle-state": "RUNNING"}],  # names are held back
         "iam policy": [{"name": n, "statements": ["Allow group g to inspect x"]} for n in infra.POLICIES],
     } | changes.pop("lists", {})
     public = changes.pop("public", "NoPublicAccess")
+    bucket = {"public-access-type": public, "versioning": "Enabled", "object-lifecycle-policy-etag": "e"} \
+        | changes.pop("bucket", {})
+    retention = changes.pop("retention", [{"duration": {"time-amount": "30", "time-unit": "DAYS"}}])
+    expiry = changes.pop("expiry", None)
 
     def run(argv, **kw):
         what = argv[3:]
+        if what[1] == "retention-rule":
+            return done(json.dumps({"data": {"items": retention}}))
+        if what[1] == "object-lifecycle-policy":
+            days = 90 if "platform-backups" in what else 7
+            rule = {"action": "DELETE", "is-enabled": True, "time-unit": "DAYS", "time-amount": str(days)}
+            return done(json.dumps({"data": {"items": [rule] if expiry is None else expiry}}))
         if what[2] == "get":
-            return done(json.dumps({"data": {"public-access-type": public}}))
+            return done(json.dumps({"data": bucket}))
         rows = answers[" ".join(what[:2])]
         return done(json.dumps({"data": rows}) if rows else "")  # the CLI prints nothing for an empty list
 
@@ -178,6 +188,65 @@ def test_what_oracle_should_not_have_is_reported():
     assert found["machines"].endswith("lists 2"), "the terminated one isn't counted"
 
 
+def test_bucket_and_machine_settings_that_have_slipped_are_reported():
+    found = infra.check_oracle(oracle(bucket={"versioning": "Suspended"}, retention=[], expiry=[], lists={
+        "compute instance": [{"lifecycle-state": "STOPPED"}]}), "c")
+    assert set(found) == {"versioning", "retention", "expiry-backups", "expiry-feed", "stopped"}
+    none = infra.check_oracle(oracle(bucket={"object-lifecycle-policy-etag": None},
+                                     lists={"os bucket": [{"name": "platform-backups"}]}), "c")
+    assert set(none) == {"expiry-backups", "nobucket-platform-tfstate", "nobucket-platform-reporting-feed"}
+
+
+def alarms(**changes):
+    answers = {
+        "network nsg": [],
+        "budgets budget": [{"display-name": "free-tier-tripwire", "lifecycle-state": "ACTIVE", "alert-rule-count": 2}],
+        "events rule": [{"display-name": "platform-alerts", "is-enabled": True, "lifecycle-state": "ACTIVE"}],
+        "ons subscription": [{"protocol": "EMAIL", "lifecycle-state": "ACTIVE"}],
+    } | changes
+
+    def run(argv, **kw):
+        rows = answers[" ".join(argv[3:5])]
+        return done(json.dumps({"data": rows}) if rows else "")
+
+    return infra.Oracle("oci", "config", run)
+
+
+def test_alarms_that_are_in_place_are_clean_and_ones_that_are_not_are_reported():
+    assert infra.check_alarms(alarms(), "c", "t") == {}
+    gone = alarms(**{"network nsg": [{"display-name": "n"}], "budgets budget": [], "events rule": [],
+                     "ons subscription": [{"protocol": "EMAIL", "lifecycle-state": "PENDING"}]})
+    assert set(infra.check_alarms(gone, "c", "t")) == {"nsg-n", "budget", "events", "email"}
+    one = [{"display-name": "free-tier-tripwire", "lifecycle-state": "ACTIVE", "alert-rule-count": 1}]
+    assert set(infra.check_alarms(alarms(**{"budgets budget": one}), "c", "t")) == {"budget-alerts"}
+    for refused in (infra.Oracle("oci", "c", says("", 1)), None):
+        with pytest.raises(CheckError):
+            infra.check_alarms(refused, "c", "t")
+
+
+def test_the_daily_check_covers_everything_the_attest_script_does():
+    """Chris, 30 December 2026: everything should be checked every day."""
+    covered = {
+        "compartment agent-platform exists": "every oracle call asks inside it",
+        "no $1": "ingress, nsg, gateway and subnet findings",
+        "budget tripwire exists": "budget",
+        "bucket $b is private": "bucket-",
+        "bucket $b keeps every version": "versioning",
+        "bucket $b can't be overwritten or deleted for 30 days": "retention",
+        "bucket $b is emptied of copies over 90 days old": "expiry-backups",
+        "Oracle emails changes worth knowing": "events",
+        "the alert email address is confirmed": "email",
+        "watchman is running": "stopped",
+    }
+    script = (ROOT / "scripts/oci-attest.sh").read_text()
+    assert set(re.findall(r'\bpass "([^"]+)"', script)) == set(covered), "add a daily check for what is new"
+    tf = "".join(p.read_text() for p in (ROOT / "infra/oci").glob("*.tf"))
+    assert set(infra.BUCKETS) == set(re.findall(r'name\s+= "(platform-[a-z-]+)"\n\s+access_type', tf))
+    assert sorted(map(int, re.findall(r'time_amount = (\d+)', tf))) == sorted(
+        [infra.KEEP_DAYS, infra.DELETE_DAYS, infra.FEED_DAYS])
+    assert f'"{infra.BUDGET}"' in tf and f'"{infra.EVENTS_RULE}"' in tf
+
+
 def test_rules_that_are_held_back_are_not_taken_as_clean():
     hidden = oracle(lists={"network security-list": [{"display-name": "x", "ingress-security-rules": None}]})
     with pytest.raises(CheckError):
@@ -198,15 +267,15 @@ def test_the_expected_permissions_are_the_ones_in_the_code():
                        r'[^}]*?\n\s*name\s*=\s*"([^"]+)"', text)
     # The check asks about the platform's compartment, so a policy in the tenancy's root isn't listed there.
     assert {name for where, name in found if where != "var.tenancy_ocid"} == infra.POLICIES
-    assert [name for where, name in found if where == "var.tenancy_ocid"] == ["mac-reads-oracles-notices"]
+    assert [name for where, name in found if where == "var.tenancy_ocid"] == ["mac-reads-oracles-notices", "mac-looks-at-alarms"]
 
 
 def test_the_mac_may_only_look_at_oracle():
     text = (ROOT / "infra/oci/audit.tf").read_text()
     grants = re.findall(r'^      "(\w+) ([\w-]+)",', text, re.MULTILINE)
-    assert len(grants) == 7
+    assert len(grants) == 11
     # `read` on a database hands out its wallet, and on objects or secrets their contents.
-    assert {what for verb, what in grants if verb == "read"} == {"buckets"}
+    assert {what for verb, what in grants if verb == "read"} == {"buckets", "network-security-groups"}
     assert {verb for verb, _ in grants} == {"inspect", "read"}
 
 

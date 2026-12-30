@@ -40,6 +40,10 @@
     <string>{{ oci_dir }}/config</string>
     <string>--compartment</string>
     <string>{{ oci_compartment_id }}</string>
+{% if oci_tenancy_ocid is defined %}
+    <string>--tenancy</string>
+    <string>{{ oci_tenancy_ocid }}</string>
+{% endif %}
 {% endif %}
   </array>
   <!-- Once a day, after the 05:30 flaw check and before the morning digest (07:00). -->

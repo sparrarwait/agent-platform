@@ -1625,8 +1625,17 @@ B412:
     - test_backup.py::test_the_price_history_is_copied_once_a_week
     - test_mac_ansible.py::test_backup_runs_nightly_and_after_a_restart_from_root_owned_code
 B413:
-  state: planned
-  review: Chris agreed 90 days on 30 December 2026. Written but not applied; after the apply, check the rule is on the bucket in Oracle.
+  state: deployed
+  tests:
+    - test_oci_network.py::test_old_backups_expire_only_after_the_retention_rule
+  review: Applied and seen on the bucket on 30 December 2026.
+B414:
+  state: built
+  tests:
+    - test_infrastructure.py::test_the_daily_check_covers_everything_the_attest_script_does
+    - test_infrastructure.py::test_alarms_that_are_in_place_are_clean_and_ones_that_are_not_are_reported
+    - test_infrastructure.py::test_bucket_and_machine_settings_that_have_slipped_are_reported
+    - test_infrastructure.py::test_the_mac_may_only_look_at_oracle
 B376:
   state: built
   tests:
