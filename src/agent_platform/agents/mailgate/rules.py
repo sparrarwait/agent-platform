@@ -32,6 +32,7 @@ class Kind:
     account: str
     to: tuple[str, ...]
     form: str = ""  # the one form this type attaches, if any
+    unasked: bool = False  # goes without your Send (B349)
 
 
 @dataclass(frozen=True)
@@ -54,14 +55,17 @@ def parse(data: Any) -> Rules:
             raise Refused(f"account {key} needs a name and a known provider")
     types = {}
     for key, entry in data["types"].items():
-        if not NAME.fullmatch(key) or set(entry) - {"form"} != {"name", "account", "to"} or entry["account"] not in accounts:
+        if not NAME.fullmatch(key) or set(entry) - {"form", "unasked"} != {"name", "account", "to"} or entry["account"] not in accounts:
             raise Refused(f"type {key} needs a name, a listed account and who it may write to")
         to = entry["to"]
         if not to or not all(isinstance(a, str) and (a == OWNER or ADDRESS.fullmatch(a)) for a in to):
             raise Refused(f"type {key} may write only to whole addresses, or {OWNER}")
         if entry.get("form", notice.FORM) != notice.FORM:
             raise Refused(f"type {key} names a form that isn't known")
-        types[key] = Kind(entry["name"], entry["account"], tuple(to), entry.get("form", ""))
+        unasked = entry.get("unasked", False)
+        if type(unasked) is not bool or (unasked and not entry.get("form")):
+            raise Refused(f"type {key}: only a form's email, whose words are fixed, may go without your Send")
+        types[key] = Kind(entry["name"], entry["account"], tuple(to), entry.get("form", ""), unasked)
     return Rules(limit, accounts, types)
 
 

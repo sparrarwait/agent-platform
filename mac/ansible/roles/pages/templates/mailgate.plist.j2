@@ -47,12 +47,13 @@
     <string>--docker-compose</string>
     <string>{{ homebrew_prefix }}/bin/docker-compose</string>
   </array>
-  <!-- As soon as the page records a yes or no, and every 5 minutes in case that was missed (B345). -->
+  <!-- As soon as the page records a yes or no, or a draft appears (B349), and every 5 minutes in case that was missed. -->
   <key>RunAtLoad</key>
   <true/>
   <key>WatchPaths</key>
   <array>
     <string>{{ pages_dir }}/state/mail-decisions</string>
+    <string>{{ pages_dir }}/outbox/drafts</string>
   </array>
   <key>StartInterval</key>
   <integer>300</integer>

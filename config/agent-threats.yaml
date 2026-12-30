@@ -749,18 +749,19 @@ agents:
       claude_budget_usd_month: 0
       broker: false
     untrusted_input: >-
-      The words of an approved draft, which may have come from a model or a web page, and what
+      The words of a draft, which may have come from a model or a web page, and what
       Google's and Microsoft's servers answer.
     worst_case: >-
       An email leaves in Chris's name that they did not mean to send. If the program itself were taken
       over, it could use the Gmail app password to send anything from that mailbox or read it, and the
       Microsoft sign-in to send anything from Chris's Hotmail. It can't read the Hotmail. It also reads the folder
       with Chris's details for the Oracle notice, which the approval page's container can read too (B348).
+      Oracle's test notice goes without a yes (B349), so a wrong date or detail reaches Oracle unread.
     risks:
       ASI01:
         defence: >-
           No model. Words in a draft are only ever sent or shown. Code checks the type and the address
-          against a reviewed list after your yes.
+          against a reviewed list. Only a form's email with fixed words goes without your yes.
         tests:
           - test_mailgate.py::test_anything_the_rules_do_not_list_is_refused_even_when_approved
       ASI02:
@@ -804,7 +805,7 @@ agents:
       ASI07:
         defence: >-
           No agent can write a draft or a yes: neither folder is in any agent's container, and the gate
-          checks the draft against the fingerprint you approved.
+          checks the draft against the fingerprint you approved, or the one taken when a form's email was queued.
         tests:
           - test_mailgate.py::test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes
           - test_mailgate.py::test_a_draft_changed_after_approval_is_refused
@@ -818,12 +819,15 @@ agents:
       ASI09:
         defence: >-
           The page shows the address, the account and every word as plain text, and approves only the
-          draft that was on the screen.
+          draft that was on the screen. Oracle's test notice skips the page: its words are fixed, and it goes to
+          Oracle once in 30 days at most (B349, accepted by Chris).
         tests:
           - test_mailgate.py::test_the_page_approves_only_what_it_showed_and_only_while_sending_is_on
+          - test_mailgate.py::test_a_second_notice_to_oracle_within_30_days_waits_for_you
+          - test_mailgate.py::test_oracles_notice_goes_without_a_yes_and_nothing_else_does
       ASI10:
         defence: >-
-          It runs only when you have approved something, its `live` switch turns it off alone, and the
+          It runs only for an approved email or Oracle's notice, its `live` switch turns it off alone, and the
           kill switch cuts its connections.
         tests:
           - test_mailgate.py::test_only_it_may_reach_a_mail_server
