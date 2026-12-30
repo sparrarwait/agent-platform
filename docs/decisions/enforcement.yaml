@@ -1618,7 +1618,7 @@ B412:
     - test_mac_ansible.py::test_backup_runs_nightly_and_after_a_restart_from_root_owned_code
 B413:
   state: planned
-  review: Written but not applied. After Chris approves the plan and applies it, check the rule is on the bucket in Oracle.
+  review: Chris agreed 90 days on 30 December 2026. Written but not applied; after the apply, check the rule is on the bucket in Oracle.
 B376:
   state: built
   tests:

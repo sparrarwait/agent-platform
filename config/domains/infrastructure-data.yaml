@@ -12,7 +12,7 @@ owns:
   parts: [journal, jobs, backups, reporting, network]
   agents: []
   roadmap: [azure-ideas]
-  decisions: [B1, B2, B3, B10, B18, B19, B25, B32, B33, B35, B37, B38, B39, B57, B96, B112, B124, B132, B412, B413]
+  decisions: [B1, B2, B3, B10, B18, B19, B25, B32, B33, B35, B37, B38, B39, B57, B96, B112, B124, B132]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B29: Which parts of the install tool may be used
