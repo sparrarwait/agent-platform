@@ -52,8 +52,9 @@ resource "oci_core_instance" "watchman" {
 
   is_pv_encryption_in_transit_enabled = true
 
-  # The first boot fetches the sweeps' code (B401), so it and the right to read it come first.
-  depends_on = [oci_objectstorage_object.sweeps_code, oci_identity_policy.watchman_sweeps]
+  # The first boot fetches the sweeps' code (B401), so the code is uploaded first. The right to read
+  # it can't be: that names this machine. The boot waits for it, as for the Tailscale key.
+  depends_on = [oci_objectstorage_object.sweeps_code]
 
   # Break-glass commands arrive through the Oracle Cloud Agent, which polls
   # OCI outbound: no SSH, no inbound rule, every command audited (B58).
