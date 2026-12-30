@@ -68,7 +68,7 @@ items:
     built: true
     what: Each change names its roadmap item, a check holds the list to the decision record, and an install marks what it delivered.
   - id: domain-files
-    decisions: [B285, B286, B287]
+    decisions: [B285, B286, B287, B375]
     kind: improve
     name: Write each fact once, in its domain's file
     state: Under way

@@ -98,12 +98,20 @@ explains:
   - id: mailgate
     name: the mail gate, the only part that can send email
     does:
-      - Sends an email you have approved on the Mac, only from the account and to the addresses its type lists.
-      - Fills in Oracle's test notice with your details, which stay on the Mac.
+      - Nothing yet. It is built and switched off.
+      - Once on, sends an email you have approved on the Mac, only from the account and to the addresses its type lists.
+      - Once on, fills in Oracle's test notice with your details, which stay on the Mac.
     does_not:
       - Read any mail, use a model, or send anything you haven't approved.
     if_it_fails: Nothing is sent, and the draft or what became of it shows on the mail page.
     code: [src/agent_platform/agents/mailgate, src/agent_platform/host/mailgate.py]
+
+# Code that no part above names, so that a change to it still asks whether this file holds (B375).
+other_code:
+  - src/agent_platform/compliance.py
+  - src/agent_platform/threats.py
+  - src/agent_platform/merge_check.py
+  - mac/ansible/roles/patching
 
 today:
   B4: Your machines join one private network, and nothing at home or in Oracle is open to the internet.

@@ -1599,3 +1599,11 @@ B360:
           test_servicenow.py::test_nothing_unfit_to_send_is_in_it,
           test_servicenow.py::test_nothing_the_repository_has_is_left_out]
   review: The owner reads the preview before importing it, and the instance's address never goes in the repository.
+B375:
+  state: built
+  tests:
+    - test_context_check.py::test_a_change_to_a_domains_code_asks_about_its_file
+    - test_context_check.py::test_listing_a_decision_is_not_reading_the_file
+    - test_context_check.py::test_every_piece_of_code_belongs_to_a_domain
+    - test_domain_files.py::test_what_a_file_calls_unbuilt_or_switched_off_agrees_with_the_records
+  review: The check can tell that somebody confirmed a file, not that they read it. Read one confirmed file a month against its code.

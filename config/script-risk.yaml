@@ -714,6 +714,13 @@ scripts:
   does: Checks a change brings in no known flaw.
   risk: none
   undo: nothing to undo
+- id: context-check
+  command: python scripts/context_check.py
+  file: scripts/context_check.py
+  group: Tests and builders (from a copy of the code)
+  does: Checks a pull request looked again at each domain file whose code it changes.
+  risk: none
+  undo: nothing to undo
 - id: roadmap-check
   command: python scripts/roadmap_check.py
   file: scripts/roadmap_check.py

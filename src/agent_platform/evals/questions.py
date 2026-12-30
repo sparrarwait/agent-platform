@@ -20,6 +20,7 @@ from typing import Any
 
 import yaml
 
+from agent_platform import domain_files
 from agent_platform.evals import chain, path
 from agent_platform.evals.replay import LocalModel, ModelGone, patiently
 from agent_platform.pages import domain, study
@@ -57,7 +58,7 @@ def parts(root: Path, name: str = "gateway") -> dict[str, str]:
 
 def file_parts(root: Path, name: str) -> dict[str, str]:
     """A file that explains its own domain (B278), each line of it that answers something under its own name."""
-    held = yaml.safe_load((root / f"config/domains/{name}.yaml").read_text())
+    held = domain_files.read(root, name)
     made = {"purpose": held["purpose"].strip()}
     made |= {f"principle-{p['decision']}": p["says"] for p in held["principles"]}
     for entry in held["explains"]:
