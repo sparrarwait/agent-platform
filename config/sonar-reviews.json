@@ -260,6 +260,21 @@
    "findings": {
     "AaKqAbCRdRLvphnYZKeu": "pythonsecurity:S8703 src/agent_platform/host/heartbeat.py:146"
    }
+  },
+  {
+   "verdict": "falsepositive",
+   "reason": "Already rewritten so that it cannot backtrack badly. Timed on long hostile input: eight times the length takes about eight times as long. SonarQube does not take the guard into account.",
+   "findings": {
+    "AaKqAbCsdRLvphnYZKfG": "python:S8786 src/agent_platform/agents/model_scout/jobs.py:173",
+    "AaKqAbCndRLvphnYZKfD": "python:S8786 src/agent_platform/agents/news/jobs.py:266",
+    "AaKqAbCldRLvphnYZKfB": "python:S8786 src/agent_platform/agents/news/sources.py:163",
+    "AaKqAbCvdRLvphnYZKfJ": "python:S8786 src/agent_platform/agents/ops/evidence.py:252",
+    "AaKqAbDSdRLvphnYZKfj": "python:S8786 src/agent_platform/evals/ops.py:225",
+    "AaKqAbDSdRLvphnYZKfk": "python:S8786 src/agent_platform/evals/ops.py:264",
+    "AaKu-7lJIQGme875Dvx7": "python:S8786 src/agent_platform/host/patching.py:263",
+    "AaKqAbCbdRLvphnYZKe3": "python:S8786 src/agent_platform/host/patching.py:277",
+    "AaKqAbCbdRLvphnYZKe4": "python:S8786 src/agent_platform/host/patching.py:333"
+   }
   }
  ]
 }
