@@ -20,7 +20,6 @@ from typing import Any
 
 import yaml
 
-from agent_platform import domain_files
 from agent_platform.evals import chain, path
 from agent_platform.evals.replay import LocalModel, ModelGone, patiently
 from agent_platform.pages import domain, study
@@ -53,24 +52,6 @@ def parts(root: Path, name: str = "gateway") -> dict[str, str]:
     made |= {f"rule-{rule}": f"This must never happen: {says}" for rule, says in trial.rules.items()}
     for gap, value in path.GAPS.items():
         made = {key: text.replace(gap, value) for key, text in made.items()}
-    return made
-
-
-def file_parts(root: Path, name: str) -> dict[str, str]:
-    """A file that explains its own domain (B278), each line of it that answers something under its own name."""
-    held = domain_files.read(root, name)
-    made = {"purpose": held["purpose"].strip()}
-    made |= {f"principle-{p['decision']}": p["says"] for p in held["principles"]}
-    for entry in held["explains"]:
-        who, key = entry["name"], entry["id"]
-        made[f"does-{key}"] = f"{who}. It does: {' '.join(entry['does'])}"
-        # Each line says "not" itself: under one heading the model copied a line and left the "not" behind.
-        made[f"not-{key}"] = f"{who}. {' '.join(f'It does not {line[0].lower()}{line[1:]}' for line in entry['does_not'])}"
-        made[f"fails-{key}"] = f"{who}. If it fails: {' '.join(entry['if_it_fails'].split())}"
-        made[f"code-{key}"] = f"{who}. Its code is in: {', '.join(entry['code'])}"
-    made |= {f"decision-{b}": says for b, says in held["today"].items()}
-    made |= {f"past-{b}": says for b, says in held["history"].items()}
-    made |= {f"depends-{d['domain']}": f"{held['name']} depends on {d['domain']}: {d['for']}" for d in held["depends_on"]}
     return made
 
 

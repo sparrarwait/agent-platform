@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import sys
 import time
 from collections import Counter
@@ -28,7 +27,8 @@ from typing import Any
 
 import yaml
 
-from agent_platform.evals import harness, one_part, ops, private, questions
+from agent_platform import domain_files
+from agent_platform.evals import harness, one_part, ops, private
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone
 
 QUESTIONS = "platform-questions.yaml"
@@ -38,8 +38,6 @@ DONE = "result.txt"
 SAT = "sat.jsonl"  # what became of each question at each size, with the key of the answer to mark
 SIZES = ("line", "group", "file")
 PROMPTS = ("trial/pick.md", "trial/one-part.md", "marking/answer.md", "trial/piece.md")
-PART = re.compile(r"(?:does|not|fails|code)-(.+)")
-FEW = 5  # decisions in a group, which have no part of their own to sit with
 
 
 class Kept:
@@ -69,7 +67,7 @@ def cases(root: Path) -> list[tuple[str, dict[str, str], one_part.Question]]:
     held = dict(yaml.safe_load((config / QUESTIONS).read_text())["domains"])
     made = []
     for name, asked in {OWN: None, **held}.items():
-        known = questions.file_parts(root, name)
+        known = domain_files.lines(domain_files.read(root, name))
         if asked is None:
             found = one_part.cases(config, known, one_part.LOCAL_SETS)
         else:
@@ -83,28 +81,11 @@ def cases(root: Path) -> list[tuple[str, dict[str, str], one_part.Question]]:
     return made
 
 
-def groups(known: Mapping[str, str]) -> list[list[str]]:
-    """Every line of a file in one group, so that what a part does and doesn't do are read together."""
-    held: dict[str, list[str]] = {}
-    seen: Counter[str] = Counter()
-    for key in known:
-        kind = key.split("-", 1)[0]
-        if part := PART.fullmatch(key):
-            name = f"part {part[1]}"
-        elif kind in ("decision", "past"):
-            name = f"{kind} {seen[kind] // FEW}"
-            seen[kind] += 1
-        else:
-            name = "depends" if kind == "depends" else "purpose"
-        held.setdefault(name, []).append(key)
-    return list(held.values())
-
-
 def answers(backend: Backend, words: tuple[str, ...], question: str, known: Mapping[str, str]) -> dict[str, tuple[str, str]]:
     """For each size, the line or the first line of the group that answered, and what the model said."""
     pick, one, _, piece = words
     chosen = one_part.candidates(backend, pick, question, known)
-    sets = groups(known)
+    sets = domain_files.groups(known)
     # In the order their lines were chosen, each group once.
     near = [s for _, s in sorted((min(chosen.index(k) for k in s if k in chosen), s) for s in sets if set(s) & set(chosen))]
 
@@ -113,7 +94,7 @@ def answers(backend: Backend, words: tuple[str, ...], question: str, known: Mapp
 
     return {"line": one_part.first(backend, one, question, [(k, known[k]) for k in chosen]),
             "group": one_part.first(backend, piece, question, [(s[0], text(s)) for s in near]),
-            "file": one_part.first(backend, piece, question, [("file", "\n\n".join(text(s) for s in sets))])}
+            "file": one_part.first(backend, piece, question, [("file", domain_files.whole(known))])}
 
 
 def judge(case: one_part.Question, said: str, marks: private.Marks, rubric: str) -> tuple[str, ...]:

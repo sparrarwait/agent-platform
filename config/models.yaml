@@ -97,7 +97,7 @@ models:
     size_gb: 6.8
     weights: mlx-community/gemma-4-12B-it-4bit
     status: candidate
-    why: Chris agreed to a trial on 26 December (B270). The largest worth trying, and memory could rule it out. Not tested yet.
+    why: Chris agreed to a trial on 26 December (B270). The largest worth trying. Tested on 30 December and not chosen. It reads and sorts better than Qwen3 8B, but got 3 of the ops agent's 16 cases and runs at about half the speed (B377).
     source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
     checked: 2026-12-26
 

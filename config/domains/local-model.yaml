@@ -36,6 +36,7 @@ owns:
       B279: The broken rule and finding checks, asked in small pieces
       B280: The model retest on questions about the domain files, and what it takes to change model
       B376: The test of how much of a domain's file to show the model at once
+      B377: How a question about a domain reaches the Mac's model
       B407: When training or tuning a model of our own would be considered
 
 # What is true about the domain, in plain words. A part is something the domain owns, or a piece of it
@@ -90,6 +91,7 @@ explains:
 
 # Code that no part above names, so that a change to it still asks whether this file holds (B375).
 other_code:
+  - src/agent_platform/context_loader.py
   - src/agent_platform/models
   - src/agent_platform/agents
   - mac/agents
@@ -129,6 +131,7 @@ today:
   B279: Broken rules are checked one rule at a time, and a yes must quote the idea.
   B280: The model retest asks 136 questions on the domain files, and a Gemma needs 7 more right to take Qwen's place.
   B376: The retest shows the model a line, a group of lines or a whole domain file, to find which answers best.
+  B377: One loader shows the model a whole domain file, and tells a missing fact from a reply it can't read. No agent uses it yet.
   B407: No model is trained for now, and tuning one waits for enough checked examples.
 history:
   B54: The 4-bit and 8-bit comparison is done, and 4-bit was kept.

@@ -1635,6 +1635,13 @@ B376:
     - test_platform_questions.py::test_the_retest_runs_two_models_and_skips_one_already_scored
   review: Chris runs it on the Mac once, Claude marks the answers without knowing the model or size, and the two review the scores before any more context is built.
 
+B377:
+  state: built
+  tests:
+    - test_context_loader.py::test_it_sends_exactly_what_the_retest_scored
+    - test_context_loader.py::test_a_missing_fact_is_kept_apart_from_a_reply_that_cannot_be_read
+    - test_context_loader.py::test_the_records_win_where_a_file_disagrees_with_them
+
 B400:
   state: planned
   review: The quiet hours report isn't built yet. Until then, a pull request that puts work on the watchman is checked for new internet access and lowest priority.
