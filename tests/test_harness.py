@@ -49,7 +49,7 @@ def test_the_bar_is_14_of_the_ops_agents_16():
 
 def test_every_job_with_cases_is_in_the_harness():
     found = harness.jobs(ROOT / "config", ROOT / "prompts")
-    assert [j.name for j in found] == ["ops", "crazy-dave", "news", "short-questions", "learning-comments"]
+    assert [j.name for j in found] == ["ops", "crazy-dave", "news", "short-questions", "explainer-marks", "learning-comments"]
     assert len(found[0].cases) == 16 and all(j.code and j.loop.trigger and j.loop.tries for j in found)
 
 
@@ -161,3 +161,23 @@ def test_a_good_answer_to_each_comment_case_passes_and_a_wrong_one_fails():
         assert job.run(case, Model(others[:4])).failed, case.id
         assert job.run(case, Model([*others[:4], case.expected])).failed, "the agent keeps only four"
     assert sum(not job.code(case).failed for case in job.cases) > 0
+
+
+def test_the_explainer_cases_use_the_real_points_and_a_false_tick_is_counted_apart():
+    job = next(j for j in harness.jobs(ROOT / "config", ROOT / "prompts") if j.name == "explainer-marks")
+    assert {c.right for c in job.cases} == {"covered", "missed"} and len({c.id for c in job.cases}) == len(job.cases)
+
+    class Model:
+        def __init__(self, mark: str, quote: str) -> None:
+            self.text = json.dumps({"quote": quote, "mark": mark})
+
+        def chat(self, body):
+            return {"choices": [{"message": {"content": self.text}}]}
+
+    for case in job.cases:
+        there = " ".join(case.words.split()[:6])
+        ticked, missed = job.run(case, Model("covered", there)), job.run(case, Model("missed", ""))
+        assert (not ticked.failed, not missed.failed) == ((True, False) if case.right == "covered" else (False, True)), case.id
+        assert not job.run(case, Model("covered", "words nobody wrote here")).failed or case.right == "covered"
+        assert ("1 times in 1" in job.apart([ticked])) == (case.right == "missed")
+    assert 0 < sum(not job.code(case).failed for case in job.cases) < len(job.cases)

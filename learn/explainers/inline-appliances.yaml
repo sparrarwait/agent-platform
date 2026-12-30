@@ -1,0 +1,66 @@
+# See bound-identity.yaml for what each line is for.
+id: inline-appliances
+domain: gateway
+name: Inline appliances
+ask: Explain what an inline appliance is as if to a colleague who knows technology but not this platform. Why put one in front of AI agents, what makes it work, what does it cost, and what can't it do?
+points:
+  - id: in-the-path
+    idea: In-line enforcement (inline appliance)
+    name: It can refuse, not only watch
+    says: The traffic has to pass through it, so it can stop a request before it happens, where a monitor at the side can only report afterwards.
+    page: gateway
+    at: An appliance that sits in line
+  - id: outside-the-agent
+    idea: In-line enforcement (inline appliance)
+    name: The limits sit outside the agent
+    says: The limits are kept somewhere the agent can't reach or change, because the agent isn't trusted to limit itself.
+    page: gateway
+    at: The idea to take away
+  - id: no-way-round
+    idea: Container networks
+    name: No way round it
+    says: It only works if there is no other route out, and the network itself is built so that there isn't one.
+    page: gateway
+    at: Why an agent can't walk round it
+  - id: guard-and-rules
+    idea: Policy as code
+    name: Deciding is kept apart from enforcing
+    says: The part that decides whether a request is allowed is separate from the part that lets it through or blocks it.
+    page: gateway
+    at: Why the guard and the rule keeper are separate
+  - id: starts-from-no
+    idea: Allow-list of websites
+    name: Only what is listed is allowed
+    says: Only what is on the list is allowed, and everything else is refused.
+    page: gateway
+    at: Allow-list
+  - id: fail-closed
+    idea: Fail closed
+    name: Doubt means no
+    says: When it is broken or unsure, it refuses requests and doesn't let them through.
+    page: gateway
+    at: What happens when something is unsure?
+  - id: the-price
+    idea: In-line enforcement (inline appliance)
+    name: What it costs
+    says: When it stops or slows down, everything behind it stops or slows down too.
+    page: gateway
+    at: An appliance that sits in line
+  - id: sealed-traffic
+    idea: Proxy
+    name: Seeing inside sealed traffic
+    says: It can't see inside an encrypted connection that only passes through it. To check the contents it has to open the connection or make the request itself.
+    page: gateway
+    at: Should the gateway see inside website traffic?
+  - id: stop-everything
+    idea: Kill switch
+    name: One place to stop everything
+    says: Because everything passes through it, one switch there can stop every agent at once.
+    page: gateway
+    at: The kill switch reader
+  - id: not-a-judge
+    idea: In-line enforcement (inline appliance)
+    name: What it can't judge
+    says: It doesn't judge whether an agent's answer is right, or whether a page that the agent was allowed to read is misleading it.
+    page: gateway
+    at: What it doesn't protect you from

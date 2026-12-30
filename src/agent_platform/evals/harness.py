@@ -55,7 +55,7 @@ from agent_platform.evals import ops, private, readers
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone
 from agent_platform.identity import registry
 from agent_platform.models import compare
-from agent_platform.pages import feedback
+from agent_platform.pages import explainers, feedback
 from agent_platform.pages.analyse import Unusable
 
 ROUNDS = 3
@@ -265,10 +265,21 @@ def jobs(config: Path, prompts: Path) -> list[Job]:
     # The short questions' file is also read by the model comparison, which takes no other keys.
     short = Loop("a harness run or a model trial", "code compares each answer with the expected one", 1,
                  "never: it is only a test, and its score is for you to read")
-    made_of_files = [comment_job(path) if name == "learning-comments"
+    makers = {"learning-comments": comment_job, "explainer-marks": lambda path: explainer_job(path, prompts)}
+    made_of_files = [makers[name](path) if name in makers
                      else file_job(name, path, short if name == "short-questions" else None)
                      for name, path in files.items()]
     return found + made_of_files
+
+
+@dataclass(frozen=True)
+class ExplainerCase:
+    id: str
+    topic: str
+    words: str
+    point: str
+    says: str
+    right: str  # covered or missed
 
 
 def offered(case: compare.Case) -> tuple[list[dict[str, str]], str]:
@@ -299,6 +310,48 @@ def comment_job(path: Path) -> Job:
         return _answer(case, said, suite, 0, kept_by_the_agent)
 
     return replace(job, code=code)
+
+
+FALSE_TICK = "ticked a point that isn't there"
+
+
+def explainer_job(path: Path, prompts: Path) -> Job:
+    """Made-up explanations with the right mark for each point, asked and read by the analyst's own code.
+
+    For a point that isn't there, "not sure" is as good as "missed": neither ticks it off. Ticking it off is
+    the mistake that matters, so those are counted beside the total. With no AI, a point counts as covered
+    when the explanation shares half of its longer words."""
+    data = yaml.safe_load(path.read_text())
+    if set(data) != {"version", "loop", "explanations"}:
+        raise ops.CaseError(f"{path.name} needs exactly a version, a loop and explanations")
+    system = (prompts / "roadmap" / f"{explainers.QUESTION}.md").read_text()
+    topics = {t["id"]: t for t in (yaml.safe_load(f.read_text()) for f in (path.parents[2] / "learn/explainers").glob("*.yaml"))}
+    cases = []
+    for one in data["explanations"]:
+        topic = topics[one["topic"]]
+        says = {p["id"]: p["says"] for p in topic["points"]}
+        cases += [ExplainerCase(f"{one['id']}-{point}", topic["name"], one["words"], point, says[point], mark)
+                  for mark in (explainers.COVERED, explainers.MISSED) for point in one.get(mark, [])]
+
+    def marked(case: ExplainerCase, mark: str, said: str, seconds: float) -> ops.Result:
+        ticked, there = mark == explainers.COVERED, case.right == explainers.COVERED
+        failed = () if ticked == there else (FALSE_TICK,) if ticked else (f"marked a covered point as {mark}",)
+        sha = hashlib.sha256(json.dumps([system, case.topic, case.words, case.says, case.right]).encode()).hexdigest()
+        return ops.Result(case.id, sha, failed, said[:ops.MOST_ANSWER], seconds)
+
+    def run(case: ExplainerCase, backend: Backend) -> ops.Result:
+        start, said = time.monotonic(), []
+        [got] = explainers.mark(backend.chat, system, case.topic, case.words, [{"id": case.point, "what": case.says}], said.append)
+        return marked(case, got["mark"], said[-1] if said else "", round(time.monotonic() - start, 1))
+
+    def code(case: ExplainerCase) -> ops.Result:
+        point, held = (set(re.findall(r"\b[a-z]{5}", text.lower())) for text in (case.says, case.words))
+        return marked(case, explainers.COVERED if 2 * len(point & held) >= len(point) else explainers.MISSED, "", 0)
+
+    def apart(results: Sequence[ops.Result]) -> str:
+        return f"{sum(FALSE_TICK in r.failed for r in results)} times in {len(results)} it {FALSE_TICK}"
+
+    return Job("explainer-marks", cases, run, Loop(**data["loop"]), code, apart=apart)
 
 
 def private_job(found: private.Found) -> Job:

@@ -46,7 +46,7 @@ decisions:
     otherwise: The local model could choose for nothing, but choosing is where it was weakest.
 what_if:
   - q: What does Anthropic see of your platform?
-    a: Only what the agents send, which is alerts with nearby log lines and summaries of public articles. It doesn't see the journal, your keys or your account. Before giving Claude a new job, ask what it would need to be shown.
+    a: Only what the agents send, which is alerts with nearby log lines, summaries of public articles, and what you explain from memory in the roadmap app. It doesn't see the journal, your keys or your account. Before giving Claude a new job, ask what it would need to be shown.
   - q: A new, better model comes out. Should you switch the same day?
     a: No. Run the test cases against it first. A model that is better in general can still be worse at your particular question.
   - q: You double the budget. What improves?

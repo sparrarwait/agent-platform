@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from agent_platform.pages import feedback
+from agent_platform.pages import explainers, feedback
 from agent_platform.pages.asks import MOST_WAITING, Asks, listed
 
 KINDS = ("new", "improve", "safe")
@@ -32,6 +32,7 @@ VERDICTS = ("happy", "change", "unsure")
 MOST_NAME, MOST_WHAT, MOST_NOTE = 90, 400, 4000
 MOST_UNDO, MOST_LOG = 100, 500
 MOST_COMMENTS = 100
+MOST_TRIES = 50  # explanations kept
 JUDGING = False  # the Analyse button stays off until the analyst can judge an idea again (B274)
 MOST_BYTES = 1_000_000  # of the whole file, and it is held in memory
 ID = re.compile(r"[a-z][a-z0-9-]{0,40}")
@@ -45,12 +46,13 @@ SPLIT = {"roadmap-build": ("optimise", "monitoring")}
 
 # What undo has to put back. The history is only ever added to.
 PARTS = ("order", "own", "parked", "dropped", "opened", "asked", "notes", "epics", "own_epics", "grouped", "alarm",
-         "comments")
+         "comments", "tries")
 EMPTY: dict[str, Any] = {"version": 1, "rev": 0, "order": [], "own": {}, "parked": {}, "dropped": {}, "opened": {},
                          "asked": {}, "notes": {}, "back": [], "log": [], "undo": [],
-                         "epics": [], "own_epics": {}, "grouped": {}, "alarm": {}, "comments": {}}
+                         "epics": [], "own_epics": {}, "grouped": {}, "alarm": {}, "comments": {},
+                         "tries": {}}
 # Added after the first version, so a file from before them is still read.
-LATER = ("epics", "own_epics", "grouped", "alarm", "comments")
+LATER = ("epics", "own_epics", "grouped", "alarm", "comments", "tries")
 
 
 class Refused(ValueError):
@@ -108,6 +110,11 @@ def _random() -> str:
     """Letters only. ZAP tests for injected sums by looking for the answer, such as 89140, in what comes
     back, and random digits could hold it by chance."""
     return "".join(secrets.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(12))
+
+
+def _sampled() -> bool:
+    """Whether this is one of the few that Claude checks once the Mac's model marks by itself (B421)."""
+    return secrets.randbelow(explainers.SAMPLE) == 0
 
 
 def _one_of(value: Any, allowed: tuple[str, ...], what: str) -> str:
@@ -284,6 +291,7 @@ class Roadmap:
                 if item.get("built") and "done" not in item:
                     known[name] = {**item, "state": "Built, waiting for its install"}
             held = self.asks.view() if self.asks else {"ready": False, "waiting": {}, "answers": {}}
+            standing = explainers.standing(explainers.pairs(data["tries"], held["answers"]))
             return {
                 "rev": data["rev"],
                 "items": known,
@@ -303,6 +311,8 @@ class Roadmap:
                 "analyse": {**held, "ready": held["ready"] and JUDGING},
                 "feedback": {"ready": held["ready"], "pages": self.learning["pages"], "comments": data["comments"],
                              "ideas": {i["id"]: i["name"] for i in self.learning["ideas"]}},
+                "explain": explainers.view(self.learning.get("explainers", []), data["tries"], held["answers"], standing["alone"]),
+                "standing": standing,
                 "log": data["log"][:60],
                 "undo": data["undo"][-1]["said"] if data["undo"] else None,
             }
@@ -323,7 +333,7 @@ class Roadmap:
             data = copy.deepcopy(self.data)
             said = known[0](self, data, **rest)
             now = self.clock().isoformat(timespec="seconds")
-            if asked["do"] not in ("undo", "analyse", "comment"):  # a question that has been asked can't be taken back
+            if asked["do"] not in ("undo", "analyse", "comment", "explain", "check"):  # a question that has been asked can't be taken back
                 data["undo"] = [*data["undo"], {"said": said, "was": _difference(self.data, data)}][-MOST_UNDO:]
             data["log"] = [{"at": now, "said": said}, *data["log"]][:MOST_LOG]
             data["rev"] += 1
@@ -510,6 +520,68 @@ class Roadmap:
         data["comments"].pop(self._name(data, id, "comments"))
         return "Removed a comment"
 
+    def _topic(self, topic: Any) -> dict[str, Any]:
+        found = next((t for t in self.learning.get("explainers", []) if t["id"] == topic), None)
+        if found is None:
+            raise Refused("That topic isn't in the learning area")
+        return found
+
+    def _explain(self, data: dict[str, Any], topic: Any, words: Any) -> str:
+        """Keep an explanation written from memory, and leave it for the Mac's model to mark."""
+        found = self._topic(topic)
+        words = _text(words, "Your explanation", explainers.MOST_WORDS)
+        if len(data["tries"]) >= MOST_TRIES:
+            raise Refused("There are a lot of explanations. Remove some old ones first.")
+        name = f"try-{_random()}"
+        now = self.clock().isoformat(timespec="seconds")
+        data["tries"][name] = {"topic": found["id"], "words": words, "at": now, "yours": {}}
+        # Kept either way, and the owner can mark it without a model.
+        self._ask_to_mark(data, name, False)
+        return f"Explained {found['name']}"
+
+    def _ask_to_mark(self, data: dict[str, Any], name: str, must: bool) -> bool:
+        """Leave an explanation to be marked. Claude checks it too, until the Mac's model can be left to it."""
+        held = self.asks.view() if self.asks else {"ready": False, "waiting": {}, "answers": {}}
+        if not held["ready"] or name in held["waiting"] or len(held["waiting"]) >= MOST_WAITING:
+            return False
+        mine = data["tries"][name]
+        topic = self._topic(mine["topic"])
+        found = explainers.pairs(data["tries"], held["answers"])
+        run = _random()
+        self.asks.folder.mkdir(mode=0o700, exist_ok=True)
+        keep(self.asks.folder / f"{run}.json", json.dumps({
+            "run": run, "id": name, "at": self.clock().isoformat(timespec="seconds"), "idea": mine["words"],
+            "kind": explainers.KIND, "page": topic["name"],
+            "claude": must or not explainers.standing(found)["alone"] or _sampled(),
+            "learned": explainers.learned(topic["id"], found),
+            "items": [{"id": p["id"], "name": p["name"], "what": p["says"], "built": True, "parked": False}
+                      for p in topic["points"]]}, ensure_ascii=False))
+        return True
+
+    def _check(self, data: dict[str, Any], id: Any) -> str:
+        """Ask for Claude's check of an explanation that hasn't had one."""
+        name = self._name(data, id, "tries")
+        answers = self.asks.view()["answers"] if self.asks else {}
+        if any(m["claude"] for m in answers.get(name, {}).get("marks", [])):
+            raise Refused("Claude has checked that one already")
+        if not self._ask_to_mark(data, name, True):
+            raise Refused("It can't be asked just now. Try again in a few minutes")
+        return "Asked Claude to check an explanation"
+
+    def _mark(self, data: dict[str, Any], id: Any, point: Any, mark: Any) -> str:
+        """The owner's own mark for one point, which beats the model's."""
+        held = data["tries"][self._name(data, id, "tries")]
+        called = next((p["name"] for p in self._topic(held["topic"])["points"] if p["id"] == point), None)
+        if called is None:
+            raise Refused("That point isn't in this topic")
+        mark = _one_of(mark, (explainers.COVERED, explainers.MISSED), "The mark")
+        held["yours"] = {**held["yours"], point: mark}
+        return f"Marked “{called}” as {mark}"
+
+    def _remove_try(self, data: dict[str, Any], id: Any) -> str:
+        data["tries"].pop(self._name(data, id, "tries"))
+        return "Removed an explanation"
+
     def _note(self, data: dict[str, Any], on: Any, kind: Any, verdict: Any, text: Any) -> str:
         if on is not None and (not isinstance(on, str) or on not in {*self.items, *data["own"]}):
             raise Refused("That item isn't there any more")
@@ -559,6 +631,10 @@ class Roadmap:
         "analyse": (_analyse, {"id"}),
         "comment": (_comment, {"page", "words"}),
         "remove-comment": (_remove_comment, {"id"}),
+        "explain": (_explain, {"topic", "words"}),
+        "mark": (_mark, {"id", "point", "mark"}),
+        "check": (_check, {"id"}),
+        "remove-try": (_remove_try, {"id"}),
         "note": (_note, {"on", "kind", "verdict", "text"}),
         "edit-note": (_edit_note, {"id", "text"}),
         "remove-note": (_remove_note, {"id"}),

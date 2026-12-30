@@ -27,14 +27,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ask", type=Path, default=Path("/ask"))
     parser.add_argument("--answer", type=Path, default=Path("/answer"))
     args = parser.parse_args(argv)
-    if registry.load(args.config / "agents.json").get(NAME) is None:
+    me = registry.load(args.config / "agents.json").get(NAME)
+    if me is None:
         print("STOPPED  switched off in config/agents.yaml", file=sys.stderr)
         return 1
     ask = json.loads((args.ask / ASK).read_text())
     appliance = Appliance(Identity(args.identity))
     try:
         appliance.identity.wait(60)
-        Analyst(appliance, context.load(args.config / "context.yaml"), args.prompts).run(ask, args.answer / ANSWER)
+        Analyst(appliance, context.load(args.config / "context.yaml"), args.prompts,
+                claude_budget_usd=me.claude_budget_usd_month).run(ask, args.answer / ANSWER)
     except ApplianceError as exc:
         print(f"STOPPED  {exc}", file=sys.stderr)
         return REFUSED if exc.status == 403 else 1

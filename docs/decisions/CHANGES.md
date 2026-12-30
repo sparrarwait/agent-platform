@@ -20,3 +20,4 @@ Add new lines at the end.
 | 2026-12-30 | A learning page on the four ways to make a model smaller, with reading, and a roadmap option to try it on the Mac | Local model | 307 |
 | 2026-12-30 | The one app (B380) no longer waits for the harness work: it is the next build after the compression page. The sandpit now holds the Mac's own pages too, with a made-up password, and its check asks each of their four front pages through the gateway | Roadmap and build | 308 |
 | 2026-12-30 | The one sign-in (B365) signs out after 15 minutes unused, not the 30 proposed, and after 12 hours at most. The owner chose the 15. Not built yet | Roadmap and build | 308 |
+| 2026-12-30 | You can explain bound identity and inline appliances from memory in the roadmap app. Built before the one app, not with it | Learning | 310 |

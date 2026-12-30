@@ -19,6 +19,7 @@ from agent_platform.appliance import render
 from agent_platform.identity import registry as registry_mod
 from agent_platform.investment import backtest
 from agent_platform.learning import build, gateway
+from agent_platform.pages import explainers
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = registry_mod.load()
@@ -115,7 +116,7 @@ def test_every_idea_points_at_real_pages_and_papers():
     assert len({i["name"] for i in ideas}) == len(ideas) and len(set(papers)) == len(papers)
     for idea in ideas:
         # A misspelt key would read as "not yet explained". YAML also turns a key called `on` into `true`.
-        assert set(idea) <= {"name", "means", "pages", "brief", "papers"}, idea["name"]
+        assert set(idea) <= {"name", "means", "pages", "brief", "papers", "domain"}, idea["name"]
         assert set(idea.get("pages", [])) | set(idea.get("brief", [])) <= pages, idea["name"]
         assert set(idea.get("papers", [])) <= set(papers), idea["name"]
     used = {p for i in ideas for p in i.get("papers", [])}
@@ -262,3 +263,37 @@ def test_every_domain_file_has_a_page() -> None:
     for page in pages.values():
         assert page["parts"] and page["principles"] and page["today"], page["id"]
         assert {x["id"] for x in page["depends"]} <= set(pages), page["id"]
+
+
+def headings(page):
+    """Every heading, question and word a page teaches something under."""
+    found = [x.get(key) for part in ("short", "inside", "steps", "decisions", "what_if", "deeper", "words")
+             for x in page.get(part, []) for key in ("heading", "name", "question", "q", "word")]
+    return {f for f in found if f}
+
+
+def test_every_point_to_explain_is_taught_by_a_page_and_belongs_to_an_idea_of_that_domain():
+    """learn/explainers/<topic>.yaml. Marking someone down for what no page teaches would be unfair."""
+    topics = build.explainer_files(build.facts(REGISTRY))
+    ideas = {i["name"]: i for g in DATA["concepts"]["groups"] for i in g["ideas"]}
+    pages = {**DATA["pages"], **DATA["topics"], **DATA["agents"]}
+    domains = {d["id"] for d in DATA["domains"]}
+    assert {i["domain"] for i in ideas.values() if "domain" in i} <= domains
+    for topic in topics:
+        assert set(topic) == {"id", "domain", "name", "ask", "points"} and topic["domain"] in domains
+        assert (ROOT / f"learn/explainers/{topic['id']}.yaml").exists()
+        assert 1 < len(topic["points"]) <= explainers.MOST_POINTS
+        assert len({p["id"] for p in topic["points"]}) == len(topic["points"])
+        for point in topic["points"]:
+            assert set(point) == {"id", "idea", "name", "says", "page", "at"}, point["id"]
+            assert ideas[point["idea"]]["domain"] == topic["domain"], point["id"]
+            assert point["page"] in ideas[point["idea"]]["pages"], point["id"]
+            assert point["at"] in headings(pages[point["page"]]), f"{point['page']} has nothing called {point['at']!r}"
+    asked = {p["idea"] for t in topics for p in t["points"]}
+    assert {n for n, i in ideas.items() if "domain" in i} == asked, "an idea with a home has a point, and the other way round"
+
+
+def test_the_learning_page_does_not_give_the_points_away():
+    page = build.page(DATA)
+    assert DATA["explainers"] and "#explain=" in page
+    assert not [p["id"] for t in build.explainer_files(build.facts(REGISTRY)) for p in t["points"] if p["says"] in page]

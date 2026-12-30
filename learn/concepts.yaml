@@ -25,30 +25,30 @@ groups:
       - {name: "Compose files", means: "The list of containers that start together.", pages: [components]}
       - {name: "Container locks", means: "Read-only files, no extra powers and limits.", pages: [components]}
       - {name: "Memory and process limits", means: "The ceiling each box is given.", pages: [components]}
-      - {name: "Container networks", means: "Who can talk to whom.", pages: [components, gateway]}
+      - {name: "Container networks", means: "Who can talk to whom.", pages: [components, gateway], domain: gateway}
       - {name: "Breaking out of a container", means: "What could go wrong with the wall, and the second wall behind it.", pages: [components]}
   - name: "Networks"
     what: "How the pieces reach each other and the outside."
     ideas:
       - {name: "Private network (VPN)", means: "An encrypted network that only your devices are on.", pages: [network]}
       - {name: "Ports and this-Mac-only addresses", means: "The numbered doors programs listen at.", pages: [network, components]}
-      - {name: "Proxy", means: "Something that makes a request on another's behalf.", pages: [gateway]}
-      - {name: "In-line enforcement (inline appliance)", means: "A control that traffic has to pass through, so it can refuse before anything happens.", pages: [gateway]}
-      - {name: "Allow-list of websites", means: "Only named places can be reached.", pages: [websites, gateway]}
-      - {name: "Certificates and mutual TLS", means: "Both sides proving who they are over a sealed connection.", pages: [identity, gateway]}
+      - {name: "Proxy", means: "Something that makes a request on another's behalf.", pages: [gateway], domain: gateway}
+      - {name: "In-line enforcement (inline appliance)", means: "A control that traffic has to pass through, so it can refuse before anything happens.", pages: [gateway], domain: gateway}
+      - {name: "Allow-list of websites", means: "Only named places can be reached.", pages: [websites, gateway], domain: gateway}
+      - {name: "Certificates and mutual TLS", means: "Both sides proving who they are over a sealed connection.", pages: [identity, gateway], domain: security}
       - {name: "Fixed address for the broker", means: "One address the broker can be told to trust.", pages: [watchman, trading212]}
   - name: "Security"
     what: "The ideas that limit what can go wrong."
     ideas:
-      - {name: "Zero trust", means: "Nothing is trusted for being on the inside; every request is checked.", pages: [identity]}
+      - {name: "Zero trust", means: "Nothing is trusted for being on the inside; every request is checked.", pages: [identity], domain: security}
       - {name: "Least privilege", means: "Each thing gets only what it needs.", pages: [services, components]}
       - {name: "Defence in depth", means: "Several different locks, so one failing isn't enough.", pages: [services]}
-      - {name: "Fail closed", means: "When in doubt, refuse.", pages: [gateway]}
-      - {name: "Policy as code", means: "Rules written so a program applies them the same way every time.", pages: [gateway]}
-      - {name: "Kill switch", means: "One button that stops the agents.", pages: [gateway, services]}
-      - {name: "Identity for programs", means: "A short-lived pass with the program's name on it.", pages: [identity]}
-      - {name: "Bound identity", means: "A pass that only works with proof of a key or a chip, so a copy is useless.", pages: [identity]}
-      - {name: "Security chip and root of trust", means: "A key that can be used but never copied.", pages: [identity]}
+      - {name: "Fail closed", means: "When in doubt, refuse.", pages: [gateway], domain: gateway}
+      - {name: "Policy as code", means: "Rules written so a program applies them the same way every time.", pages: [gateway], domain: gateway}
+      - {name: "Kill switch", means: "One button that stops the agents.", pages: [gateway, services], domain: gateway}
+      - {name: "Identity for programs", means: "A short-lived pass with the program's name on it.", pages: [identity], domain: security}
+      - {name: "Bound identity", means: "A pass that only works with proof of a key or a chip, so a copy is useless.", pages: [identity], domain: security}
+      - {name: "Security chip and root of trust", means: "A key that can be used but never copied.", pages: [identity], domain: security}
       - {name: "Keeping secrets", means: "One master copy of each key, and as few working copies as possible.", pages: [vault]}
       - {name: "Tamper-evident record", means: "A journal where changing the past shows.", pages: [journal]}
       - {name: "Prompt injection", means: "Text that tries to give a model new orders.", pages: [agents, locks-hold], papers: ["2406.13352"]}

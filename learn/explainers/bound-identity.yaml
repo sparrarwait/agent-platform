@@ -1,0 +1,64 @@
+# A topic to explain from memory, and the points a good answer includes. The roadmap app shows the
+# points only after a first try, and learn/ pages never show them. Each point says:
+#   idea    the entry in learn/concepts.yaml it belongs to, whose `domain` must be this file's
+#   says    what the answer has to say. The model is asked about one point at a time, so keep it to one thing
+#   page, at   the learning page that teaches it, and the heading, question or word there
+id: bound-identity
+domain: security
+name: Bound identity
+ask: Explain bound identity as if to a colleague who knows technology but not this platform. What problem does it solve, how does it work, how strong can it be, and where does it stop helping?
+points:
+  - id: who-not-where
+    idea: Zero trust
+    name: Who is asking, not where from
+    says: Access is decided by who or what is asking. Being inside the network doesn't earn any trust.
+    page: identity
+    at: The idea to take away
+  - id: copied-pass
+    idea: Bound identity
+    name: A copied pass is useless
+    says: The pass only works with proof of something else its holder has, such as a private key, so a copy of the pass alone is no use to a thief.
+    page: identity
+    at: What binds an identity, and how tightly
+  - id: strengths
+    idea: Bound identity
+    name: Some bindings are stronger
+    says: Binding to a key sealed in hardware is stronger than binding to a key held in ordinary software or memory.
+    page: identity
+    at: What binds an identity, and how tightly
+  - id: sealed-key
+    idea: Security chip and root of trust
+    name: A key that can't be copied
+    says: A key sealed in a security chip can be used to sign, but it can't be copied or taken out of the chip.
+    page: identity
+    at: The root key
+  - id: chain
+    idea: Security chip and root of trust
+    name: A chain back to one root
+    says: Trust comes down a chain. A root key vouches for another key, and that key signs the passes.
+    page: identity
+    at: A chain of trust
+  - id: short-lived
+    idea: Identity for programs
+    name: Passes run out quickly
+    says: Passes last only a short time, so a stolen one soon stops working by itself.
+    page: identity
+    at: Passes lasted a year instead of {minutes} minutes. What would you have to build?
+  - id: both-sides
+    idea: Certificates and mutual TLS
+    name: Both sides prove themselves
+    says: In mutual TLS, both sides of a connection show a certificate and prove who they are, not only the server.
+    page: gateway
+    at: How the pass works
+  - id: taken-over
+    idea: Bound identity
+    name: Where it stops helping
+    says: Binding doesn't stop an attacker who has taken over the running program, because the key is there for them to use.
+    page: identity
+    at: An attacker gets inside a running agent's box. Does binding the pass to the agent's key stop them acting as that agent?
+  - id: honest-gap
+    idea: Bound identity
+    name: How far this platform goes
+    says: On this platform only the root key is sealed in hardware. The agents' own keys are ordinary software keys.
+    page: identity
+    at: Where this platform stands
