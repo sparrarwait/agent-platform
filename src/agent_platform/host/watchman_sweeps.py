@@ -48,7 +48,7 @@ Oci = Callable[..., str]
 
 
 def oci(*args: str) -> str:
-    return subprocess.run([OCI, "--auth", "instance_principal", "os", *args],  # noqa: S603 - fixed program
+    return subprocess.run([OCI, "--auth", "instance_principal", "os", *args],
                           check=True, capture_output=True, text=True, timeout=600).stdout
 
 
@@ -90,18 +90,19 @@ def rows(parquet: Path) -> tuple[Iterator, int]:
                                 "autoload_known_extensions": False})
     db.execute("CREATE TABLE p AS SELECT ticker, day, open, low, close, volume, adj_close FROM read_parquet(?)",
                [str(parquet)])
-    db.execute(f"CREATE TABLE days AS SELECT day, row_number() OVER (ORDER BY day) AS n FROM p WHERE ticker = '{MARKET}'")
+    market = {"market": MARKET}
+    db.execute("CREATE TABLE days AS SELECT day, row_number() OVER (ORDER BY day) AS n FROM p WHERE ticker = $market", market)
     start = db.execute("SELECT count(*) + 1 FROM days WHERE day < ?", [FIRST_TEST]).fetchone()[0]
     length = db.execute("SELECT count(*) FROM days").fetchone()[0]
     if start <= backtest.YEAR or length < start + backtest.YEAR:
         raise SystemExit(f"the market history is too short: {length} days")
-    found = db.execute(f"""
+    found = db.execute("""
         SELECT 0, d.n, p.open, p.low, p.close, p.volume, p.adj_close FROM p JOIN days d ON d.day = p.day
-         WHERE p.ticker = '{MARKET}'
+         WHERE p.ticker = $market
         UNION ALL
         SELECT dense_rank() OVER (ORDER BY p.ticker), d.n, p.open, p.low, p.close, p.volume, p.adj_close
-          FROM p JOIN days d ON d.day = p.day WHERE p.ticker != '{MARKET}'
-        ORDER BY 1, 2""")
+          FROM p JOIN days d ON d.day = p.day WHERE p.ticker != $market
+        ORDER BY 1, 2""", market)
 
     def each() -> Iterator:
         while batch := found.fetchmany(5000):
