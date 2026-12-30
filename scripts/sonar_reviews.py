@@ -22,7 +22,8 @@ def send(path: str, form: dict | None, key: str) -> dict:
     request = urllib.request.Request(  # noqa: S310 - SITE is fixed and https
         f"{SITE}/{path}", data=urllib.parse.urlencode(form).encode() if form else None,
         headers={"Authorization": f"Bearer {key}"} if key else {})
-    with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310
+    # The address always starts with SITE, so no other scheme (file://) can be asked for.
+    with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         return json.load(answer)
 
 
