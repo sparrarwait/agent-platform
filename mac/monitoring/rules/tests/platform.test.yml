@@ -586,3 +586,37 @@ tests:
             exp_annotations:
               summary: The watchman is not checking its settings
               description: No nightly check from the watchman for 36 hours. Until it has been rebuilt with the check, this is expected.
+
+  - name: an agent under its pass mark and a measure nobody fixes reach the digest
+    interval: 1m
+    input_series:
+      - series: 'platform_agent_eval_passed_with_harness{agent="news", model="local"}'
+        values: '4x10'
+      - series: 'platform_agent_eval_cases{agent="news", model="local"}'
+        values: '8x10'
+      - series: 'platform_agent_eval_passed_with_harness{agent="ops", model="local"}'
+        values: '14x10'
+      - series: 'platform_agent_eval_cases{agent="ops", model="local"}'
+        values: '16x10'
+      - series: 'platform_loop_days_below{measure="backups", what="The nightly copy"}'
+        values: '7x10'
+      - series: 'platform_loop_days_open{measure="job-cost", what="What jobs take"}'
+        values: '29x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AgentBelowPassMark
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422, agent: news, model: local}
+            exp_annotations:
+              summary: "The news agent is under its pass mark on the Mac's model"
+              description: It gets 50% of its test cases right, under the 87.5% it needs. The wrong answers are in the journal's newest agent.eval event. Ask Claude to look at them.
+      - eval_time: 5m
+        alertname: LoopNotActioned
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422, measure: backups, what: The nightly copy}
+            exp_annotations:
+              summary: "Seven days without a fix: The nightly copy"
+              description: This has raised its alert on each check for 7 days. Ask Claude what it would take to put it right, or to change the bar.
+      - eval_time: 5m
+        alertname: LoopStillOpen
+        exp_alerts: []

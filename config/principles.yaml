@@ -72,7 +72,7 @@ principles:
     group: Work
     name: Measure first, and optimise only what a measurement shows
     says: Every limit is enforced in code. Spare capacity is not a problem to be solved.
-    decisions: [B8, B50, B120, B230, B115]
+    decisions: [B8, B50, B120, B230, B115, B422]
   - id: P13
     group: Size
     name: Small enough to explain

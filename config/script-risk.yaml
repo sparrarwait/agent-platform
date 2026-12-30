@@ -325,6 +325,13 @@ scripts:
   does: Adds one daily usage summary to the journal.
   risk: low
   undo: Partly. What it records stays.
+- id: loops
+  command: python -m agent_platform.host.loops
+  file: src/agent_platform/host/loops.py
+  group: Mac, jobs that already run by themselves
+  does: Checks each day that what the platform measures is acted on; writes to the journal and Grafana.
+  risk: low
+  undo: Partly. What it records stays.
 - id: digest-page
   command: python -m agent_platform.host.digest_page
   file: src/agent_platform/host/digest_page.py

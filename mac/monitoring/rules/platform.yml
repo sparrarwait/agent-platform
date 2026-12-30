@@ -699,6 +699,18 @@ groups:
             {{ $value }} test cases that the {{ $labels.model }} model used to pass now go wrong. The
             reasons are in the journal's newest agent.eval event, or ops.eval for Claude.
 
+      - alert: AgentBelowPassMark
+        # 7 in 8, the bar the harness uses, after the agent's own code has had its say (B422).
+        expr: platform_agent_eval_passed_with_harness / platform_agent_eval_cases{model="local"} < 0.875
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "The {{ $labels.agent }} agent is under its pass mark on the Mac's model"
+          description: >-
+            It gets {{ $value | humanizePercentage }} of its test cases right, under the 87.5% it needs.
+            The wrong answers are in the journal's newest agent.eval event. Ask Claude to look at them.
+
       - alert: AgentEvalMissed
         expr: time() - platform_agent_eval_last_run_timestamp_seconds > 3 * 86400
         for: 10m
@@ -710,3 +722,48 @@ groups:
           description: >-
             The nightly test has not been scored. The reason is in
             /var/log/agent-platform/eval-ops.log, or in eval-readers.log for an agent that reads the web.
+
+      # --- whether the measures are acted on (B422) ----------------------------------------
+      - alert: LoopNotActioned
+        expr: platform_loop_days_below >= 7
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "Seven days without a fix: {{ $labels.what }}"
+          description: >-
+            This has raised its alert on each check for {{ $value }} days. Ask Claude what it would take
+            to put it right, or to change the bar.
+
+      - alert: LoopFigureMissing
+        expr: platform_loop_days_missing >= 2
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "No figure is arriving for: {{ $labels.what }}"
+          description: >-
+            A measure that stops looks like good news. Ask Claude to look at why, or at
+            /var/log/agent-platform/loops.log.
+
+      - alert: LoopStillOpen
+        expr: platform_loop_days_open >= 30
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "A month with no whole loop: {{ $labels.what }}"
+          description: >-
+            It is measured or meant to be, and nothing closes the loop. Ask Claude to build it, or to
+            stop measuring it.
+
+      - alert: LoopCheckMissed
+        expr: time() - platform_loop_check_last_success_timestamp_seconds > 3 * 86400
+        for: 10m
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "The loop check has not run for 3 days"
+          description: The reason is in /var/log/agent-platform/loops.log.
+

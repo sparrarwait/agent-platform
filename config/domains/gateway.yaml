@@ -237,3 +237,11 @@ depends_on:
   - {domain: security, for: "Which agents exist, their certificates and what each may do."}
   - {domain: monitoring, for: "The record of requests and the alerts."}
   - {domain: infrastructure-data, for: "The Mac and its virtual machine, and the watchman that connections to sites pass through."}
+
+# What this domain measures, and what closes the loop on each (B422). `closed`: a miss raises an alert or
+# blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
+# The loop check (host/loops.py) reads these every day.
+measures:
+  - {id: refusals, what: Requests the gateway refuses, of: [gateway, websites], loop: closed, bar: No jump above the usual number, alerts: [EnvoyRefusalsHigh]}
+  - {id: certificates, what: Certificates being renewed, of: [services], loop: closed, bar: Renewed while an agent is running, alerts: [CertificatesNotRotating]}
+  - {id: claude-spend, what: What Claude costs, of: [claude], loop: closed, bar: Within the monthly cap, alerts: [ClaudeSpendWarning, ClaudeSpendHigh, ClaudeCreditCheck]}

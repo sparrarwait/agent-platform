@@ -197,3 +197,13 @@ depends_on:
   - {domain: gateway, for: "The gateway is where identities are checked and refusals are made."}
   - {domain: monitoring, for: "Messages about flaws, drift and a failed lock reach you through it."}
   - {domain: infrastructure-data, for: "The Mac, the watchman and Oracle that the locks are on."}
+
+# What this domain measures, and what closes the loop on each (B422). `closed`: a miss raises an alert or
+# blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
+# The loop check (host/loops.py) reads these every day.
+measures:
+  - {id: known-flaws, what: Known flaws in what the platform runs, of: [vault, identity, mac-locks], loop: closed, bar: Fixed within its deadline, alerts: [SecurityFixNeeded, SecurityFixLate, SecuritySweepMissed, CodeScanFailed, NewFlawsNoted]}
+  - {id: locks, what: Whether the locks hold, of: [chaos, identity, mac-locks], loop: closed, bar: Every attempt to break one is refused each night, alerts: [LockBroken, LocksNotTested]}
+  - {id: credentials, what: Credentials running out, of: [vault, identity], loop: closed, bar: Replaced before the date, alerts: [CredentialExpiring]}
+unmeasured:  # parts with nothing to measure, and why
+  mailgate: It sends only the listed kinds of email, each as you approve it, so there is no score to better.

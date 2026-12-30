@@ -57,3 +57,9 @@ depends_on:
   - {domain: monitoring, for: "The figures on how busy everything is."}
   - {domain: local-model, for: "The model takes the largest share of the Mac."}
   - {domain: infrastructure-data, for: "The Mac and Oracle whose room is shared out."}
+
+# What this domain measures, and what closes the loop on each (B422). `closed`: a miss raises an alert or
+# blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
+# The loop check (host/loops.py) reads these every day.
+measures:
+  - {id: spare-room, what: Memory limits against what is used, of: [capacity], loop: open, bar: No limit checked against use yet, next: container-memory}

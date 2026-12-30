@@ -143,3 +143,11 @@
   vars:
     daemon_name: telemetry-day
     daemon_template: "{{ playbook_dir }}/roles/monitoring/templates/telemetry-day.plist.j2"
+
+- name: Check each day that the platform's measures are acted on (B422)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: loops
+    daemon_template: "{{ playbook_dir }}/roles/monitoring/templates/loops.plist.j2"

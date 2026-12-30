@@ -60,7 +60,7 @@ UK = ZoneInfo("Europe/London")
 # moves the trial's hours with it. The number is the hours each may keep the model.
 MODEL_JOBS = {"eval-ops": 1, "eval-readers": 1, "crazy-dave": 2, "architecture-scout": 2, "model-scout": 2}
 # Timed jobs that never ask a model. Every timed job is in one list or the other, and a test sees to it.
-OTHER_JOBS = frozenset({"attest", "backup", "chaos", "image-pins", "infrastructure", "investment-check", "patching",
+OTHER_JOBS = frozenset({"attest", "backup", "chaos", "image-pins", "infrastructure", "investment-check", "loops", "patching",
                         "reporting-export", "reporting-facts", "secrets", "telemetry-day"})
 NEEDED = timedelta(hours=2)  # the longest one model's tests have been allowed for
 LONGEST = timedelta(hours=3)

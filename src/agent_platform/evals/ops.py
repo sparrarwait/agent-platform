@@ -363,6 +363,8 @@ def gauges(event: dict[str, Any], now: datetime) -> list[textfile.Gauge]:
     return [
         textfile.Gauge("platform_agent_eval_passed", "Test cases passed in the last run.", event["passed"], labels),
         textfile.Gauge("platform_agent_eval_cases", "Test cases in the last run.", event["total"], labels),
+        textfile.Gauge("platform_agent_eval_passed_with_harness", "Passed once the agent's own code has had its say.",
+                       event.get("passed_with_harness", event["passed"]), labels),
         textfile.Gauge("platform_agent_eval_slipped", "Cases that used to pass and failed twice running.",
                        len(event["slipped"]), labels),
         # Only for a test that runs every night: Claude's age would raise AgentEvalMissed (B174).

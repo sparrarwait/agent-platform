@@ -837,6 +837,71 @@
         "x": 0,
         "y": 58
       }
+    },
+    {
+      "type": "table",
+      "title": "Improvement loops",
+      "description": "Every measure the domain files list, and whether something closes its loop: closed, half or open (B422).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "platform_loop_state",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "instance": true,
+              "job": true
+            },
+            "indexByName": {
+              "what": 0,
+              "state": 1,
+              "measure": 2
+            },
+            "renameByName": {
+              "what": "What is measured",
+              "state": "Loop",
+              "measure": "Name"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Loop",
+            "desc": true
+          }
+        ]
+      },
+      "id": 15,
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 70
+      }
     }
   ]
 }

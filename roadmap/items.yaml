@@ -270,6 +270,32 @@ items:
     name: Handle Oracle's maintenance without being asked
     built: true
     what: The Mac reads Oracle's notices, keeps a maintenance calendar and holds work that needs what will be down.
+  - id: loop-checks
+    decisions: [B422]
+    kind: improve
+    name: A loop for every measure
+    built: true
+    what: Each domain says what it measures and what closes the loop, and a daily check says when nobody is acting on it.
+    needs: [telemetry]
+  - id: digest-scores
+    kind: improve
+    name: Let your ratings shape the digest
+    state: Waits for four weeks of ratings
+    what: Code turns your ratings into scores for sources and subjects, and the scores order each week's articles. The ratings are saved today and nothing reads them.
+    needs: [digest-ratings]
+  - id: useful-marks
+    kind: improve
+    name: Say whether a find or a verdict was useful
+    state: Agreed, built with the one app
+    what: One yes or no on each strategy idea, comment suggestion and urgent alert verdict, kept as test cases for the Mac's model.
+    needs: [one-app]
+  - id: change-measures
+    decisions: [B126]
+    kind: improve
+    name: Before and after figures for speed-ups
+    state: Agreed, not built
+    what: A change meant to make something faster or lighter names its figure, and the figure is compared before and after.
+    needs: [loop-checks]
   - id: compliance-page
     decisions: [B355]
     kind: new
