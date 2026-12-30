@@ -1,11 +1,27 @@
-# Analytics support on the Mac (decision B85). DuckDB runs inside agent containers and
-# never opens the live journal (SQLite WAL can't be shared across the VM boundary), so an
-# hourly job on the Mac writes a consistent read-only copy for it to attach.
+# Takes away the hourly journal copy made for DuckDB in containers, which nothing read
+# (decision B411). DuckDB itself stays: the price and export jobs use it on the Mac.
+# Delete this role once the Mac has run it.
 
-- name: Hourly journal copy for DuckDB
-  ansible.builtin.include_role:
-    name: common
-    tasks_from: launch_daemon
-  vars:
-    daemon_name: journal-snapshot
-    daemon_template: "{{ playbook_dir }}/roles/analytics/templates/journal-snapshot.plist.j2"
+- name: Check whether the old journal copy job is loaded
+  ansible.builtin.command: "launchctl print system/{{ launchd_prefix }}.journal-snapshot"
+  register: journal_copy_loaded
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Unload the old journal copy job
+  ansible.builtin.command: "launchctl bootout system/{{ launchd_prefix }}.journal-snapshot"
+  when: journal_copy_loaded.rc == 0
+  changed_when: true
+  become: true
+
+- name: Remove the old job, its log and the folders only it and DuckDB's containers used
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/Library/LaunchDaemons/{{ launchd_prefix }}.journal-snapshot.plist"
+    - "{{ log_dir }}/journal-snapshot.log"
+    - "{{ platform_home }}/data/journal-snapshot"
+    - "{{ platform_home }}/data/duckdb-spill"
+  become: true

@@ -21,6 +21,9 @@ owns:
       B141: Which address the reporting database sees us arrive from
     detail:
       B109: Which of Oracle's analysis tools are used, and which aren't
+      B405: No machine learning or graph database for now
+      B412: The weekly copy of the price history
+      B413: How long backups are kept before Oracle deletes them
       B111: What file format the nightly copy travels in
       B125: What else goes with the nightly copy
       B144: Which login the reports are read with
@@ -50,6 +53,7 @@ explains:
     name: Backups
     does:
       - Copies the journal to locked storage in London every night, and tests the copy restores.
+      - Copies the price history there once a week.
     does_not:
       - Let anyone delete a backup for 30 days, administrators included.
     if_it_fails: One broken disk or a theft would lose what was written since the last good copy.
@@ -71,6 +75,29 @@ explains:
     if_it_fails: The Mac and Oracle can't reach each other, and the watchman reports the silence.
     code: [infra/tailscale, infra/oci/network.tf]
 
+# Code that no part above names, so that a change to it still asks whether this file holds (B375).
+other_code:
+  - src/agent_platform/maintenance.py
+  - infra/oci/audit.tf
+  - infra/oci/backend.tf
+  - infra/oci/budget.tf
+  - infra/oci/compartment.tf
+  - infra/oci/outputs.tf
+  - infra/oci/variables.tf
+  - infra/oci/versions.tf
+  - infra/oci/reporting
+  - infra/oci/feed.tf
+  - infra/oci/README.md
+  - infra/oci/.terraform.lock.hcl
+  - mac/ansible/roles/colima
+  - mac/ansible/roles/common
+  - mac/ansible/roles/tailscale
+  - mac/ansible/group_vars
+  - mac/ansible/ansible.cfg
+  - mac/ansible/inventory.yml
+  - mac/Brewfile
+  - mac/bootstrap.sh
+
 today:
   B1: The Mac does the work, and Oracle watches, keeps backups and holds reports.
   B2: One tool sets up both the Mac and the Oracle machines.
@@ -90,11 +117,14 @@ today:
   B60: Oracle's setup records are kept in a storage bucket.
   B96: You apply Oracle changes from the Mac with a sign-in that expires within the hour.
   B109: Heavy analysis is to run in the database on its copy. Not built yet.
+  B405: There is no machine learning or graph database for now.
   B111: The nightly copy travels as files through a private bucket.
   B112: At 04:15 the whole journal is added to the reporting feed.
   B124: One read-only app is your reporting screen.
   B125: The nightly copy also carries usage and job results. Oracle's limits and spend are still to come.
   B132: The journal is backed up at 03:30 and the copy is checked by restoring it.
+  B412: The price history is backed up once a week.
+  B413: Backups are deleted once they are 90 days old.
   B133: All of Oracle's and Tailscale's setup records are kept in one place.
   B141: Only the platform's own network can reach the database.
   B144: Reading the database never uses the administrator's account.

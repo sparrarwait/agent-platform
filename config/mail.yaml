@@ -1,5 +1,6 @@
 # The only emails the platform can send (decision B345). The mail gate refuses anything that
 # doesn't match a row here, even when the owner has pressed Send.
+# `unasked: true` sends without that press (B349). Only a form's email, with fixed words, may have it.
 #
 # The repository is public, so no address of the owner's is written here. `owner` stands for it,
 # and the Mac holds it beside the mailbox sign-ins (scripts/mail-account.sh).
@@ -30,3 +31,4 @@ types:
     account: hotmail
     to: [security_test_notification_grp@oracle.com, owner]  # owner, so you can rehearse it
     form: oracle-test-notice  # the only type that may attach a file, and only Oracle's form (B348)
+    unasked: true  # the owner's choice of 30 December 2026 (B349)

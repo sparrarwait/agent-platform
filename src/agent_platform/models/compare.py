@@ -163,7 +163,7 @@ def _validate_expected(cid: str, check: str, expected: Any) -> None:
 def clean(answer: str) -> str:
     """Drop any reasoning block and surrounding whitespace or code fences."""
     text = _THINK.sub("", answer).strip()
-    fenced = re.fullmatch(r"```[a-zA-Z]*\n?(.*?)\n?```", text, re.DOTALL)
+    fenced = re.fullmatch(r"```[a-zA-Z]*+\n?(.*)```", text, re.DOTALL)
     return fenced.group(1).strip() if fenced else text
 
 

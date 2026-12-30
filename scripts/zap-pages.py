@@ -96,14 +96,18 @@ LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out"), (MA
 
 # The service as it is, except that every change counts as made from the latest page. Without this,
 # one accepted change would make the page's number old, and the rest would be turned away unread.
+# One change at a time, so that two of ZAP's can't both take the same number: the loser would be turned
+# away unread, and ZAP reads "this value refused, that one taken" as a finding.
 START = """
-import sys
+import sys, threading
 from agent_platform.pages import roadmap, server
 real = roadmap.Roadmap.change
+one_at_a_time = threading.Lock()
 def change(self, asked):
-    if isinstance(asked, dict) and type(asked.get("rev")) is int:
-        asked["rev"] = self.data["rev"]
-    return real(self, asked)
+    with one_at_a_time:
+        if isinstance(asked, dict) and type(asked.get("rev")) is int:
+            asked["rev"] = self.data["rev"]
+        return real(self, asked)
 roadmap.Roadmap.change = change
 server.main()
 """

@@ -87,13 +87,13 @@ agents:
     area: platform
     permission_level: 2
     description: >-
-      The only part that can send an email. It sends one that you approved on the mail page, from the
-      account listed for its type, to an address listed for it. It reads no mail.
+      The only part that can send an email. It sends one you approved on the mail page, or Oracle's test
+      notice by itself, from the account listed for its type, to an address listed for it. It reads no mail.
     egress: [smtp.gmail.com, login.microsoftonline.com, graph.microsoft.com]
     claude_budget_usd_month: 0
     broker: false
     services: [journal-own]
-    live: false
+    live: true
 
   - name: chaos
     area: platform
@@ -149,13 +149,13 @@ agents:
     area: platform
     permission_level: 1
     description: >-
-      Says what the Mac's model makes of an idea on the roadmap when Chris presses Analyse: add it, we
-      already have it, do it in place of something, or not now. It changes nothing on the roadmap.
+      Reads a comment Chris leaves on a learning page and suggests which ideas bear on it, what may be
+      missing and how the page might change (B328). It changes nothing. The Analyse button is off (B274).
     egress: []
     claude_budget_usd_month: 0
     broker: false
     services: [journal-own]
-    live: false
+    live: true
 
 # The gateway's own route to Trading 212 demo (B163). While `live` is false it doesn't exist, and
 # `execution` reaches the demo host through an encrypted tunnel, holding the key itself. When it is

@@ -70,6 +70,12 @@ explains:
     if_it_fails: There is no new list that week.
     code: [src/agent_platform/agents/crazy_dave, config/crazy-dave.yaml]
 
+# Code that no part above names, so that a change to it still asks whether this file holds (B375).
+other_code:
+  - src/agent_platform/investment
+  - src/agent_platform/agents/execution
+  - src/agent_platform/tax_check.py
+
 today:
   B90: When agents choose shares, it is only from a list that fixed rules produce. Not built yet.
   B91: Old history tests the fixed rules only. An agent's choices are judged going forward. Not built yet.

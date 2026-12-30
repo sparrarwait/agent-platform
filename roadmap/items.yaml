@@ -68,7 +68,7 @@ items:
     built: true
     what: Each change names its roadmap item, a check holds the list to the decision record, and an install marks what it delivered.
   - id: domain-files
-    decisions: [B285, B286, B287]
+    decisions: [B285, B286, B287, B375, B376, B377]
     kind: improve
     name: Write each fact once, in its domain's file
     state: Under way
@@ -143,7 +143,7 @@ items:
   - id: install-approve
     kind: new
     name: Approve an install from your phone
-    decisions: [B290]
+    decisions: [B290, B335, B336, B337, B338, B339]
     state: Agreed, not built
     what: See what will install on your iPhone or iPad, approve it with Face ID and a password, and the Mac runs it. An unlocked device alone can do nothing.
   - id: one-sign-in
@@ -152,6 +152,13 @@ items:
     decisions: [B365]
     state: Agreed, not built
     what: One address and one sign-in, with Face ID and a password, for the pages the Mac serves, from the Mac, iPhone or iPad. Oracle keeps its own.
+  - id: one-app
+    kind: new
+    name: One app for the platform
+    decisions: [B380, B381, B382]
+    state: Agreed, not built
+    what: Every page in one app for iPad and iPhone, with a first screen of what matters today. After the harness work.
+    needs: [one-sign-in, harness]
   - id: command-approve
     kind: new
     name: Changes you approve with Face ID
@@ -201,7 +208,7 @@ items:
     name: Comment on the learning pages
     decisions: [B328]
     built: true
-    what: Leave a comment on a learning page and copy it into the project. The Mac's model adds suggestions once it passes its tests.
+    what: Leave a comment on a learning page and copy it into the project. The Mac's model adds suggestions; it passed its tests on 30 December 2026.
     needs: [learning-domains]
   - id: learning-views
     kind: new
@@ -217,7 +224,7 @@ items:
   - id: security-sweep
     kind: safe
     name: Regular security sweeps that can't be skipped
-    decisions: [B256, B257, B258, B259, B260, B295, B296, B297, B305]
+    decisions: [B256, B257, B258, B259, B260, B295, B296, B297, B305, B414]
     built: true
     what: Check through the day for new flaws, rescan all the code when the scanners' rules change, say when a sweep is missed, and put security first by itself for a serious flaw with a fix.
     needs: [patching, model-trials]
@@ -274,15 +281,25 @@ items:
   - id: container-memory
     kind: improve
     name: Right-size the containers' memory
-    state: Idea
+    decisions: [B411]
+    partly: true
+    state: DuckDB's share freed, limits not set
     what: Set each limit from what is really used, and start the news agent only when it has work.
     needs: [telemetry]
   - id: quiet-hours
     kind: improve
     name: Fill the quiet hours
     state: Planned
-    what: A report that finds free time on the Mac and in Oracle, and suggests useful work for it.
+    decisions: [B400]
+    what: A report that finds free time on the Mac and every free allowance in Oracle, the Arm machine first, and suggests useful work for it.
     needs: [slowest-jobs]
+  - id: put-off-counts
+    kind: improve
+    name: Say when a put-off decision is worth another look
+    decisions: [B405, B406, B407, B410]
+    partly: true
+    state: Choices agreed, the counting isn't built
+    what: Code counts what each put-off decision is waiting for, and tells you when there is enough.
   - id: serverless
     kind: improve
     name: Look at a serverless approach
@@ -301,12 +318,18 @@ items:
     kind: new
     name: One daily summary of the platform's emails
     state: Idea
-    what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first.
+    what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first. It should also spot replies to notices the platform sends, such as Oracle's about a security test, which for now are checked by hand.
   - id: azure-ideas
     kind: new
     name: Explore what the Azure account could do for the platform
     state: Idea
-    what: The account is kept and watched (B370). Look at what Azure's free allowances offer, what each would need, and how it would be kept from costing money, before anything runs there.
+    what: The account is kept and watched (B370). Its free services stop after 30 days unless it is upgraded, which would let the card be charged. Before upgrading or running anything there, find a real use for it and say how it would be kept from costing money.
+  - id: scout-suggestions
+    decisions: [B385]
+    kind: improve
+    name: Every scout's suggestions in one place
+    state: Agreed, built with the one app
+    what: Each domain shows what its scouts suggest, and a press adds one to the roadmap as an idea to explore.
   - id: licence
     kind: safe
     name: Open the code under the freest licence
@@ -326,9 +349,10 @@ items:
   - id: servicenow
     kind: new
     name: ServiceNow view of the platform
-    state: Idea
-    what: The architecture and every agent, shown in ServiceNow with no financial numbers.
-    needs: [gate-settled, cleanup]
+    state: Under way
+    what: The architecture and every agent, shown in ServiceNow with no financial numbers. First a preview you import by hand (B360).
+    decisions: [B360]
+    partly: true
   - id: gate-practice
     kind: gate
     name: "Gate: ready to practise"

@@ -20,6 +20,15 @@ made from these lines.
 
 A file may also explain its domain: `explains:` (what each part does, doesn't, what happens when it fails and
 where its code is), `today:` and `history:` (each decision in one line) and `depends_on:`. A test holds a file
-that has `explains:` to covering all of it. Only Local model and harness does so far.
+that has `explains:` to covering all of it. All nine do. `other_code:` lists code that no part names.
+
+## Keeping it true (B375)
+
+- `{local_model}` is filled in from `config/models.yaml`. Any code that shows a file reads it through
+  `agent_platform.domain_files`.
+- A decision's line says "Not built yet" only while `docs/decisions/enforcement.yaml` calls it planned, and an
+  agent is "switched off" only while `config/agents.yaml` says so. A test fails when they disagree.
+- A pull request that changes a domain's code corrects what its file says, or has this line in its description:
+  `Context: gateway, security still right because <why>`. Read the file before you write it.
 
 The repository is public, so the owner's own ideas and test cases are never written here.

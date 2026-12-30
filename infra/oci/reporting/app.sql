@@ -463,10 +463,17 @@ SELECT place,
        CASE WHEN LAG(theme) OVER (ORDER BY place) = theme THEN NULL ELSE why END AS why,
        status, what, controls
   FROM reporting.facts_compliance_items
- WHERE kind = 'open';
+ WHERE kind = 'open'
+-- With no figures, say so: an empty list would read as everything being met.
+UNION ALL
+SELECT 0, NULL, NULL, NULL, 'No figures yet. They arrive with the next nightly copy.', NULL
+  FROM dual WHERE NOT EXISTS (SELECT 1 FROM reporting.facts_compliance_standards);
 
 CREATE OR REPLACE VIEW reporting.app_compliance_checks AS
-SELECT place, what, controls FROM reporting.facts_compliance_items WHERE kind = 'check';
+SELECT place, what, controls FROM reporting.facts_compliance_items WHERE kind = 'check'
+UNION ALL
+SELECT 0, 'No figures yet. They arrive with the next nightly copy.', NULL
+  FROM dual WHERE NOT EXISTS (SELECT 1 FROM reporting.facts_compliance_standards);
 
 CREATE OR REPLACE VIEW reporting.app_strategies AS
 SELECT id, name, UPPER(SUBSTR(status, 1, 1)) || SUBSTR(status, 2) AS status, since, scenarios, changes_coming, description,

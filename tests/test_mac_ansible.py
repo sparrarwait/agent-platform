@@ -21,6 +21,7 @@ import jinja2
 import pytest
 import yaml
 
+from agent_platform.backup import nightly
 from agent_platform.models import compare
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -380,16 +381,13 @@ def test_heartbeat_runs_every_minute_as_platform_user_from_root_owned_code():
     assert args[args.index("--url") + 1] == "http://watchman:9101/heartbeat"
 
 
-def test_journal_copy_for_duckdb_runs_hourly_as_platform_user_from_root_owned_code():
-    plist = _plist("analytics", "journal-snapshot.plist.j2")
-    assert plist["UserName"] == VARS["platform_user"]
-    assert plist["StartInterval"] == 3600 and plist["RunAtLoad"] is True
-    assert plist["WorkingDirectory"].startswith(VARS["deploy_root"])
-    args = plist["ProgramArguments"]
-    assert args[args.index("-m") + 1] == "agent_platform.analytics.snapshot"
-    home = f"/Users/{VARS['platform_user']}"
-    assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
-    assert args[args.index("--out") + 1] == f"{home}/data/journal-snapshot/journal.db"
+def test_the_old_journal_copy_is_unloaded_and_removed():
+    tasks = yaml.safe_load((ROOT / "mac" / "ansible" / "roles" / "analytics" / "tasks" / "main.yml").read_text())
+    assert any("bootout" in task.get("ansible.builtin.command", "") for task in tasks)
+    gone = next(task for task in tasks if "loop" in task)
+    assert gone["ansible.builtin.file"]["state"] == "absent"
+    assert "{{ platform_home }}/data/journal-snapshot" in gone["loop"]
+    assert not any(path.endswith("data/journal") for path in gone["loop"])  # never the journal itself
 
 
 def test_the_patching_check_runs_as_platform_user_from_root_owned_code():
@@ -550,6 +548,7 @@ def test_backup_runs_nightly_and_after_a_restart_from_root_owned_code():
     args = plist["ProgramArguments"]
     home = f"/Users/{VARS['platform_user']}"
     assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
+    assert "--prices" in args and str(nightly.PRICES) == f"{home}/data/marketdata/tiingo"  # the price job's folder (B412)
     settings = [args[i + 1] for i, a in enumerate(args) if a == "--settings"]
     assert settings == [f"{home}/backup-settings/localhost.yml", f"{home}/backup-settings/local.auto.tfvars.json"]
     # The containers' VM can't see the settings.

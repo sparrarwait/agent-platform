@@ -28,10 +28,9 @@ from pathlib import Path
 
 import duckdb
 
-from agent_platform.analytics.snapshot import snapshot
 from agent_platform.backup.nightly import BackupError, Bucket
 from agent_platform.host import runs, textfile
-from agent_platform.journal import Journal, JournalError
+from agent_platform.journal import Journal, JournalError, snapshot
 
 BUCKET = "platform-reporting-feed"
 PREFIX = "journal/"

@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+      - run: python -m pip install --require-hashes --no-deps --only-binary ':all:' -r requirements/dev.txt
       - id: rules
         run: python scripts/scanner-rules.py >> "$GITHUB_OUTPUT"
       - id: known
@@ -60,6 +60,26 @@ jobs:
         with:
           path: rules-scanned
           key: ${{ needs.rules.outputs.key }}
+
+  sonarqube:
+    # The same for SonarQube Cloud (B248): a likely bug or weakness on main that was neither fixed nor
+    # listed with a reason. Its results are public, so no key is needed.
+    name: sonarqube findings nobody has dealt with
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          curl -fsS --proto '=https' --retry 3 -o found.json \
+            "https://sonarcloud.io/api/issues/search?componentKeys=sparrarwait_agent-platform&resolved=false&types=BUG,VULNERABILITY&severities=MAJOR,CRITICAL,BLOCKER&ps=500"
+          jq -r --slurpfile held config/sonar-reviews.json '
+            [$held[0].reviews[].findings | keys[]] as $listed
+            | .issues[] | select(.key | IN($listed[]) | not)
+            | "\(.severity): \(.rule) at \(.component):\(.line)"' found.json > open.txt
+          cat open.txt
+          test ! -s open.txt
 
   findings:
     # A pull request answers only for the lines it changes. A new CodeQL rule can find something in the

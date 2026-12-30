@@ -40,6 +40,29 @@ scripts:
   undo: Partly.
   admin: true
   never_by_model: true
+- id: sonar-list
+  command: scripts/sonar-reviews.sh --list
+  file: scripts/sonar-reviews.sh
+  group: Mac, run by hand
+  does: Shows which approved SonarQube findings would be marked. Fetches from GitHub.
+  risk: none
+  undo: nothing to undo
+- id: sonar-mark
+  command: scripts/sonar-reviews.sh
+  file: scripts/sonar-reviews.sh
+  group: Mac, run by hand
+  does: Marks the approved findings in SonarQube, with a key kept in the Keychain.
+  risk: high
+  undo: Yes. A finding can be reopened in SonarQube.
+  never_by_model: true
+- id: sonar-reviews-py
+  command: scripts/sonar_reviews.py
+  file: scripts/sonar_reviews.py
+  group: Mac, run by hand
+  does: The part of sonar-reviews.sh that talks to SonarQube.
+  risk: high
+  undo: Yes. A finding can be reopened in SonarQube.
+  never_by_model: true
 - id: new-secret
   command: scripts/new-secret.sh <name>
   file: scripts/new-secret.sh
@@ -55,6 +78,15 @@ scripts:
   does: Keeps one mailbox's sign-in on the Mac for the mail gate.
   risk: high
   undo: Yes, by removing the sign-in at the provider.
+  admin: true
+  never_by_model: true
+- id: email-setup
+  command: scripts/email-setup.sh
+  file: scripts/email-setup.sh
+  group: Mac, run by hand
+  does: Sets up every mailbox sign-in, the Oracle notice details and the Azure check, from a details file and a few questions.
+  risk: high
+  undo: Yes, by removing the sign-ins at the providers.
   admin: true
   never_by_model: true
 - id: mail-draft
@@ -263,13 +295,6 @@ scripts:
   file: src/agent_platform/host/images.py
   group: Mac, jobs that already run by themselves
   does: Checks containers run the pinned images; writes a figure for Grafana.
-  risk: low
-  undo: Yes, the next run replaces it.
-- id: journal-snapshot
-  command: python -m agent_platform.analytics.snapshot
-  file: src/agent_platform/analytics/snapshot.py
-  group: Mac, jobs that already run by themselves
-  does: Copies the journal for analysis.
   risk: low
   undo: Yes, the next run replaces it.
 - id: telemetry
@@ -714,6 +739,13 @@ scripts:
   does: Checks a change brings in no known flaw.
   risk: none
   undo: nothing to undo
+- id: context-check
+  command: python scripts/context_check.py
+  file: scripts/context_check.py
+  group: Tests and builders (from a copy of the code)
+  does: Checks a pull request looked again at each domain file whose code it changes.
+  risk: none
+  undo: nothing to undo
 - id: roadmap-check
   command: python scripts/roadmap_check.py
   file: scripts/roadmap_check.py
@@ -721,6 +753,13 @@ scripts:
   does: Checks a pull request names its roadmap item.
   risk: none
   undo: nothing to undo
+- id: servicenow-preview
+  command: python -m agent_platform.servicenow
+  file: src/agent_platform/servicenow.py
+  group: Tests and builders (from a copy of the code)
+  does: Writes the preview of what ServiceNow would hold into the folder servicenow-preview, as files to read. Connects to nothing.
+  risk: none
+  undo: delete the folder
 - id: scanner-rules
   command: python scripts/scanner-rules.py
   file: scripts/scanner-rules.py

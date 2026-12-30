@@ -63,7 +63,8 @@ def gate(raw: bytes, sha: str, rules: mail_rules.Rules, journal: Any, keys: Path
         return {**done, "note": str(exc)}
     except (OSError, ValueError, KeyError) as exc:
         return {**done, "note": f"your own address or details couldn't be read ({type(exc).__name__})"}
-    record = {"draft": draft["id"], "type": draft["type"], "account": kind.account, "sha256": sha}
+    record = {"draft": draft["id"], "type": draft["type"], "account": kind.account, "sha256": sha,
+              "to_owner": draft["to"] == mail_rules.OWNER}
     journal.append(ACTOR, SENDING, record)  # written first, so a run that dies can't send twice
     try:
         deliver(rules.accounts[kind.account]["provider"], to, subject, body, attachment)

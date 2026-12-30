@@ -20,8 +20,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sqlite3
+import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -205,3 +207,34 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def snapshot(journal: Path, out: Path) -> int:
+    """Write a consistent copy of the live journal to `out` and return its last sequence number.
+
+    `VACUUM INTO` copies the file while others write to it. The copy is switched to an ordinary
+    rollback journal, so it is one file, and moved into place in one step.
+    """
+    out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=out.parent, prefix=".tmp-", suffix=".db")
+    os.close(fd)
+    tmp = Path(tmp_name)
+    tmp.unlink()  # VACUUM INTO refuses to overwrite an existing file
+    try:
+        src = sqlite3.connect(f"{journal.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            src.execute("VACUUM INTO ?", (str(tmp),))
+        finally:
+            src.close()
+        copy = sqlite3.connect(tmp)
+        try:
+            copy.execute("PRAGMA journal_mode = DELETE")  # no WAL or -shm next to the copy
+            seq = copy.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()[0]
+        finally:
+            copy.close()
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, out)
+        return seq
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise

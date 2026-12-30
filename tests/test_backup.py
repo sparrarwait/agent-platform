@@ -5,6 +5,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import tarfile
 import shutil
 import sqlite3
 from datetime import UTC, datetime, timedelta
@@ -115,6 +116,32 @@ def test_a_file_made_later_joins_once_it_is_there(oci, journal, tmp_path, monkey
     oci.objects.clear()  # both runs are in the same second, and a copy can't be replaced
     assert nightly.main(run) == 0
     assert any(name.endswith("/roadmap.json") for name in oci.objects)
+
+
+def test_the_price_history_is_copied_once_a_week(oci, tmp_path):
+    folder = tmp_path / "tiingo"
+    (folder / "revised").mkdir(parents=True)
+    (folder / "ABC.csv.gz").write_bytes(b"prices")
+    (folder / "revised" / "ABC.csv.gz").write_bytes(b"older prices")
+    (folder / "XYZ.tmp").write_bytes(b"half")
+
+    def copy(days: int):
+        scratch = tmp_path / f"day-{days}"
+        scratch.mkdir()
+        return nightly.backup_prices(folder, bucket(oci), scratch, NOW + timedelta(days=days))
+
+    first = copy(0)
+    assert first.startswith("prices/") and copy(6) is None
+    assert copy(7) is not None and len(oci.objects) == 2
+    (tmp_path / "got.tar").write_bytes(oci.objects[first])
+    with tarfile.open(tmp_path / "got.tar") as tar:
+        names = sorted(member.name for member in tar.getmembers() if member.isfile())
+    assert names == ["tiingo/ABC.csv.gz", "tiingo/revised/ABC.csv.gz"]
+
+
+def test_no_price_history_yet_is_not_a_failure(oci, tmp_path):
+    assert nightly.backup_prices(tmp_path / "none", bucket(oci), tmp_path, NOW) is None
+    assert not oci.calls
 
 
 def test_the_next_night_adds_a_new_copy(oci, journal, tmp_path):

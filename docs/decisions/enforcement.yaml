@@ -326,19 +326,6 @@ B84:
   tests:
     - test_mac_ansible.py::test_kill_switch_starts_engaged_and_is_never_overwritten
     - test_mac_ansible.py::test_appliance_only_starts_when_nothing_is_missing
-B85:
-  state: built
-  tests:
-    - test_analytics.py::test_duckdb_fits_beside_the_always_on_containers
-    - test_analytics.py::test_duckdb_leaves_cpu_for_the_rest_of_the_mac
-    - test_analytics.py::test_the_journal_is_attached_read_only
-    - test_analytics.py::test_spill_directory_is_on_the_data_volume_and_not_backed_up
-    - test_analytics.py::test_no_extension_is_downloaded_and_settings_are_locked_last
-    - test_analytics.py::test_duckdb_reads_the_hourly_copy_not_the_live_journal
-    - test_analytics.py::test_only_one_duckdb_job_holds_the_lock
-    - test_analytics.py::test_snapshot_is_a_consistent_rollback_journal_copy
-    - test_mac_ansible.py::test_journal_copy_for_duckdb_runs_hourly_as_platform_user_from_root_owned_code
-  review: The first analytics agent's code runs every DuckDB connection inside one_at_a_time() and applies settings_sql(), and its image installs the listed extensions from a pinned DuckDB release with checked hashes.
 B90:
   state: planned
   review: The investment agents aren't built yet. When they are, add a test that a symbol outside the screen's shortlist is dropped and logged.
@@ -1431,6 +1418,21 @@ B285:
 B290:
   state: planned
   review: Not built yet. When it is, add tests that an install needs both a fresh Face ID check and the password, that an approval can't be used for another version or twice, and that repeated wrong passwords lock it.
+B335:
+  state: planned
+  review: Not built yet. When it is, test that a wrong password, a reused or old approval, another version, another address and another passkey are refused, and that five wrong passwords lock it.
+B336:
+  state: planned
+  review: Not built yet. When it is, test that the program does nothing but install or retry, and that nothing it runs can be changed without admin rights.
+B337:
+  state: planned
+  review: Not built yet. When it is, test that a change to a lock shows the second warning and that a change to the approval program is refused.
+B338:
+  state: planned
+  review: Not built yet. When it is, test that a phone install never updates Homebrew's software.
+B339:
+  state: planned
+  review: Not built yet. When it is, test a passing retry with the switch off and on before the first try.
 B295:
   state: built
   tests:
@@ -1443,12 +1445,12 @@ B305:
     - test_oci_network.py::test_oracle_emails_changes_to_the_owner
   review: After applying, Chris confirms the subscription email, and creating then deleting an empty group sends an email. Applied on 29 December 2026, when the settings check passed and both emails arrived.
 B306:
-  state: built
+  state: deployed
   tests:
     - test_notices.py::test_a_window_holds_only_the_jobs_that_need_that_part
     - test_notices.py::test_an_unreadable_calendar_holds_trading
     - test_notices.py::test_the_new_permissions_only_read
-  review: After applying the permissions and installing, notices.log says ok for all four sources. Not yet run against the account.
+  review: After applying the permissions and installing, notices.log says ok for all four sources. It did on 29 December 2026.
 B297:
   state: built
   tests:
@@ -1520,13 +1522,13 @@ B312:
     - test_oci_watchman.py::test_the_first_boot_ends_with_a_restart_and_keeps_what_it_built
   review: Run Command answered after the rebuild on 29 Dec 2026. The health check's CIS score of the real machine is still to be read.
 B340:
-  state: built
+  state: deployed
   tests:
     - test_trail.py::test_each_step_is_kept_in_order_with_what_went_wrong
     - test_trail.py::test_a_run_that_stops_part_way_still_leaves_its_trail
     - test_trail.py::test_a_call_that_fails_says_which_task_and_why
     - test_trail.py::test_the_words_never_set_off_ops_own_log_search
-  review: After the next install, a news, ops or monthly run leaves a `.trail` event in the journal.
+  review: The ops digest of 30 Dec 2026 left a trail on the Mac, ended done, 38.6 seconds. No news or monthly run has left one yet.
 B345:
   state: built
   tests:
@@ -1555,6 +1557,14 @@ B348:
     - test_mailgate.py::test_a_yes_covers_your_details_and_the_dates
     - test_mailgate.py::test_testing_starts_five_full_working_days_after_sending
   review: A rehearsal to yourself arrives with Oracle's real form correctly filled in, before anything goes to Oracle.
+B349:
+  state: built
+  tests:
+    - test_mailgate.py::test_oracles_notice_goes_without_a_yes_and_nothing_else_does
+    - test_mailgate.py::test_only_a_form_with_fixed_words_may_go_without_a_yes
+    - test_mailgate.py::test_a_second_notice_to_oracle_within_30_days_waits_for_you
+    - test_mailgate.py::test_the_notice_still_waits_for_the_kill_switch
+  review: A rehearsal to yourself arrives without Send being pressed.
 B370:
   state: built
   tests:
@@ -1575,5 +1585,87 @@ B280:
   tests:
     - test_platform_questions.py::test_there_are_136_questions_over_all_nine_domains
     - test_platform_questions.py::test_a_run_that_stops_carries_on_where_it_was
-    - test_platform_questions.py::test_the_retest_runs_three_models_and_skips_one_already_scored
+    - test_platform_questions.py::test_the_retest_runs_two_models_and_skips_one_already_scored
   review: Chris runs it on the Mac, Claude marks the written answers, and the two compare with the pass mark.
+
+B360:
+  state: built
+  tests: [test_servicenow.py::test_only_the_approved_columns_leave,
+          test_servicenow.py::test_nothing_unfit_to_send_is_in_it,
+          test_servicenow.py::test_nothing_the_repository_has_is_left_out]
+  review: The owner reads the preview before importing it, and the instance's address never goes in the repository.
+B375:
+  state: built
+  tests:
+    - test_context_check.py::test_a_change_to_a_domains_code_asks_about_its_file
+    - test_context_check.py::test_listing_a_decision_is_not_reading_the_file
+    - test_context_check.py::test_every_piece_of_code_belongs_to_a_domain
+    - test_domain_files.py::test_what_a_file_calls_unbuilt_or_switched_off_agrees_with_the_records
+  review: The check can tell that somebody confirmed a file, not that they read it. Read one confirmed file a month against its code.
+B405:
+  state: deployed
+  review: A person checks that no machine learning model or property graph is made in the reporting database and that no graph database is installed, until a later decision allows one.
+B406:
+  state: planned
+  review: Not built yet. Add a test that each count reads its figure and that only a number reached is reported.
+B407:
+  state: deployed
+  review: A person checks that no pull request adds training or a tuned model without the examples and held-back cases B407 asks for.
+B410:
+  state: planned
+  review: Not built yet. Built with B406's counts; add a test that the kept data's size and the number of outside sources are read, and that only a number reached is reported.
+B411:
+  state: built
+  tests:
+    - test_mac_ansible.py::test_the_old_journal_copy_is_unloaded_and_removed
+    - test_container_memory.py::test_the_always_on_containers_leave_room_for_one_run_containers
+B412:
+  state: built
+  tests:
+    - test_backup.py::test_the_price_history_is_copied_once_a_week
+    - test_mac_ansible.py::test_backup_runs_nightly_and_after_a_restart_from_root_owned_code
+B413:
+  state: deployed
+  tests:
+    - test_oci_network.py::test_old_backups_expire_only_after_the_retention_rule
+  review: Applied and seen on the bucket on 30 December 2026.
+B414:
+  state: built
+  tests:
+    - test_infrastructure.py::test_the_daily_check_covers_everything_the_attest_script_does
+    - test_infrastructure.py::test_alarms_that_are_in_place_are_clean_and_ones_that_are_not_are_reported
+    - test_infrastructure.py::test_bucket_and_machine_settings_that_have_slipped_are_reported
+    - test_infrastructure.py::test_the_mac_may_only_look_at_oracle
+B376:
+  state: built
+  tests:
+    - test_platform_questions.py::test_a_group_keeps_what_a_part_does_and_does_not_do_together
+    - test_platform_questions.py::test_each_size_shows_its_own_amount_and_only_the_line_must_be_the_right_one
+    - test_platform_questions.py::test_the_retest_runs_two_models_and_skips_one_already_scored
+  review: Chris runs it on the Mac once, Claude marks the answers without knowing the model or size, and the two review the scores before any more context is built.
+
+B377:
+  state: built
+  tests:
+    - test_context_loader.py::test_it_sends_exactly_what_the_retest_scored
+    - test_context_loader.py::test_a_missing_fact_is_kept_apart_from_a_reply_that_cannot_be_read
+    - test_context_loader.py::test_the_records_win_where_a_file_disagrees_with_them
+
+B400:
+  state: planned
+  review: The quiet hours report isn't built yet. Until then, a pull request that puts work on the watchman is checked for new internet access and lowest priority.
+B385:
+  state: planned
+  review: Not built yet. When it is, test that each suggestion shows under its domain, that Explore adds one idea to the roadmap and Not now hides it, and that the page showing strangers' words cannot give the roadmap any other order.
+
+B380:
+  state: planned
+  review: Not built yet. When it is, add tests that every area, agent and report has a place in the app, that the app has no route to the kill switch, and that an old status file reads as Unknown.
+
+B381:
+  state: planned
+  review: Not built yet. When it is, add tests that outside words are escaped, no other script can run, sending an email asks for the password again, and the app cannot approve an install.
+
+B382:
+  state: planned
+  review: Not built yet. When it is, add tests that each report is drawn from the Mac's own figures and shows the date of its data.

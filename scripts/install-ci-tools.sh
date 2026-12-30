@@ -22,7 +22,7 @@ trap 'rm -rf "$work"' EXIT
 
 fetch() { # name url sha256
   local name="$1" url="$2" sum="$3" file="$work/$1.tar.gz"
-  curl -fsSL --retry 3 -o "$file" "$url"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$file" "$url"
   echo "$sum  $file" | sha256sum --check --quiet
   tar -xzf "$file" -C "$work" "$name"
   install -m 0755 "$work/$name" "$dest/$name"
@@ -39,14 +39,14 @@ fetch tofu \
   "$TOFU_SHA256"
 
 # OPA and OSV-Scanner ship as single static binaries rather than tarballs.
-curl -fsSL --retry 3 -o "$work/opa" \
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$work/opa" \
   "https://github.com/open-policy-agent/opa/releases/download/v${OPA_VERSION}/opa_linux_amd64_static"
 echo "$OPA_SHA256  $work/opa" | sha256sum --check --quiet
 install -m 0755 "$work/opa" "$dest/opa"
-curl -fsSL --retry 3 -o "$work/osv-scanner" \
+curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$work/osv-scanner" \
   "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
 echo "$OSV_SHA256  $work/osv-scanner" | sha256sum --check --quiet
 install -m 0755 "$work/osv-scanner" "$dest/osv-scanner"
 
-if [ -n "${GITHUB_PATH:-}" ]; then echo "$dest" >> "$GITHUB_PATH"; fi
+if [[ -n "${GITHUB_PATH:-}" ]]; then echo "$dest" >> "$GITHUB_PATH"; fi
 echo "installed: $(ls "$dest" | tr '\n' ' ')"

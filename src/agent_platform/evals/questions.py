@@ -55,23 +55,6 @@ def parts(root: Path, name: str = "gateway") -> dict[str, str]:
     return made
 
 
-def file_parts(root: Path, name: str) -> dict[str, str]:
-    """A file that explains its own domain (B278), each line of it that answers something under its own name."""
-    held = yaml.safe_load((root / f"config/domains/{name}.yaml").read_text())
-    made = {"purpose": held["purpose"].strip()}
-    made |= {f"principle-{p['decision']}": p["says"] for p in held["principles"]}
-    for entry in held["explains"]:
-        who, key = entry["name"], entry["id"]
-        made[f"does-{key}"] = f"{who}. It does: {' '.join(entry['does'])}"
-        made[f"not-{key}"] = f"{who}. It does not: {' '.join(entry['does_not'])}"
-        made[f"fails-{key}"] = f"{who}. If it fails: {' '.join(entry['if_it_fails'].split())}"
-        made[f"code-{key}"] = f"{who}. Its code is in: {', '.join(entry['code'])}"
-    made |= {f"decision-{b}": says for b, says in held["today"].items()}
-    made |= {f"past-{b}": says for b, says in held["history"].items()}
-    made |= {f"depends-{d['domain']}": f"{held['name']} depends on {d['domain']}: {d['for']}" for d in held["depends_on"]}
-    return made
-
-
 def load(file: Path, known: Mapping[str, str]) -> list[dict[str, Any]]:
     made = []
     for q in yaml.safe_load(file.read_text())["questions"]:

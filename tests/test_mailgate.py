@@ -283,10 +283,10 @@ def test_only_the_gate_sees_the_sign_ins_and_only_the_page_can_say_yes():
     assert not any("state" in v or "outbox" in v for s in agents.values() for v in s["volumes"])
 
 
-def test_it_starts_switched_off_and_only_it_may_reach_a_mail_server():
+def test_only_it_may_reach_a_mail_server():
     reg = registry.load()
     gate = reg.agents["mailgate"]
-    assert not gate.live and gate.permission_level == 2 and gate.services == ("journal-own",)
+    assert gate.live and gate.permission_level == 2 and gate.services == ("journal-own",)
     assert [a.name for a in reg.agents.values() if set(registry.MAIL_PORTS) & set(a.egress)] == ["mailgate"]
 
 
@@ -436,3 +436,36 @@ def test_the_filled_form_is_attached_to_both_kinds_of_send(keys):
 
     send.outlook(None, keys, ORACLE, "Hi", "Words.", ("form.pdf", b"%PDF"), request=request)
     assert json.loads(seen[1])["message"]["attachments"][0]["contentBytes"] == "JVBERg=="
+
+
+def test_oracles_notice_goes_without_a_yes_and_nothing_else_does(desk, journal, keys, private):
+    desk.private = private
+    other = host.draft(desk.outbox, RULES, "platform-test", "owner", "Hi", "Testing.")
+    notice_draft(desk, private)
+    delivered = []
+    host.work(desk, RULES, journal, lambda: False, gate_run(desk, journal, keys, lambda *a: delivered.append(a), private))
+    assert len(delivered) == 1
+    assert [p.stem for p in (desk.outbox / "drafts").glob("*.json")] == [other]
+
+
+def test_the_notice_still_waits_for_the_kill_switch(desk, journal, private):
+    desk.private = private
+    notice_draft(desk, private)
+    assert "waits" in host.work(desk, RULES, journal, lambda: True, never)[1]
+
+
+def test_a_second_notice_to_oracle_within_30_days_waits_for_you(desk, journal, keys, private):
+    desk.private = private
+    delivered = []
+    for _ in range(2):
+        notice_draft(desk, private)
+        host.work(desk, RULES, journal, lambda: False, gate_run(desk, journal, keys, lambda *a: delivered.append(a), private))
+    assert len(delivered) == 1
+    assert len(list((desk.outbox / "drafts").glob("*.json"))) == 1
+
+
+def test_only_a_form_with_fixed_words_may_go_without_a_yes():
+    data = yaml.safe_load((ROOT / "config/mail.yaml").read_text())
+    data["types"]["platform-test"]["unasked"] = True
+    with pytest.raises(mail_rules.Refused):
+        mail_rules.parse(data)

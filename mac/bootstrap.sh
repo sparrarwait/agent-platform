@@ -12,9 +12,9 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
-[ "$(uname -s)" = "Darwin" ] || die "this script is for macOS"
-[ "$(uname -m)" = "arm64" ] || die "expected Apple Silicon (arm64)"
-[ "$(id -u)" -ne 0 ] || die "run as your admin user, not root"
+[[ "$(uname -s)" = "Darwin" ]] || die "this script is for macOS"
+[[ "$(uname -m)" = "arm64" ]] || die "expected Apple Silicon (arm64)"
+[[ "$(id -u)" -ne 0 ]] || die "run as your admin user, not root"
 id -Gn | tr ' ' '\n' | grep -qx admin || die "$(id -un) is not an administrator"
 
 say "Checking FileVault (must be on before anything else is installed)"
@@ -30,7 +30,7 @@ fi
 say "Homebrew"
 # Installed by hand from Homebrew's signed, notarised .pkg (docs/mac-setup.md step 5), so this
 # script never pipes code from the internet into a shell.
-[ -x /opt/homebrew/bin/brew ] \
+[[ -x /opt/homebrew/bin/brew ]] \
   || die "install Homebrew from its signed .pkg first (docs/mac-setup.md step 5), then re-run"
 eval "$(/opt/homebrew/bin/brew shellenv)"
 export HOMEBREW_NO_ANALYTICS=1 HOMEBREW_NO_INSECURE_REDIRECT=1

@@ -37,7 +37,7 @@ def closest(words: str, ideas: list[dict[str, str]], most: int = CLOSEST) -> lis
     return [i for _, i in sorted(zip(scores, ideas, strict=True), key=lambda x: -x[0])][:most]
 
 
-def _read(text: str, offered: set[str]) -> tuple[list[str], list[str], str]:
+def read(text: str, offered: set[str]) -> tuple[list[str], list[str], str]:
     try:
         got = json.loads(text[text.index("{"):text.rindex("}") + 1])
         related = [i for i in dict.fromkeys(got["related"]) if i in offered][:MOST_RELATED]
@@ -65,7 +65,7 @@ def suggest(chat: Chat, system: str, page: str, words: str, ideas: list[dict[str
         try:
             text = str(chat(request)["choices"][0]["message"]["content"] or "")
             said(text)
-            return _read(text.rsplit("</think>", 1)[-1], {i["id"] for i in ideas})
+            return read(text.rsplit("</think>", 1)[-1], {i["id"] for i in ideas})
         except (Unusable, KeyError, IndexError, TypeError):
             continue
     raise Unusable("no answer that could be used")
