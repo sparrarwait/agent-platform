@@ -1590,7 +1590,7 @@ B280:
   tests:
     - test_platform_questions.py::test_there_are_136_questions_over_all_nine_domains
     - test_platform_questions.py::test_a_run_that_stops_carries_on_where_it_was
-    - test_platform_questions.py::test_the_retest_runs_three_models_and_skips_one_already_scored
+    - test_platform_questions.py::test_the_retest_runs_two_models_and_skips_one_already_scored
   review: Chris runs it on the Mac, Claude marks the written answers, and the two compare with the pass mark.
 
 B360:
@@ -1607,3 +1607,10 @@ B375:
     - test_context_check.py::test_every_piece_of_code_belongs_to_a_domain
     - test_domain_files.py::test_what_a_file_calls_unbuilt_or_switched_off_agrees_with_the_records
   review: The check can tell that somebody confirmed a file, not that they read it. Read one confirmed file a month against its code.
+B376:
+  state: built
+  tests:
+    - test_platform_questions.py::test_a_group_keeps_what_a_part_does_and_does_not_do_together
+    - test_platform_questions.py::test_each_size_shows_its_own_amount_and_only_the_line_must_be_the_right_one
+    - test_platform_questions.py::test_the_retest_runs_two_models_and_skips_one_already_scored
+  review: Chris runs it on the Mac once, Claude marks the answers without knowing the model or size, and the two review the scores before any more context is built.
