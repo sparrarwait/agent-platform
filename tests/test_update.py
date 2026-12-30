@@ -214,15 +214,66 @@ def test_the_yes_is_a_fresh_password_that_reaches_only_sudo_and_the_playbook(go,
 
 @pytest.mark.parametrize(("change", "why"), [
     ({"conclusion": "failure"}, "failed on GitHub"),
-    ({"status": "in_progress", "conclusion": None}, "still running"),
-    ({"name": "something else"}, "still running"),  # the check never started
-    ({"app": {"slug": "an-impostor"}}, "still running"),
+    ({"conclusion": "cancelled"}, "something newer was merged"),
+    ({"status": "in_progress", "conclusion": None}, "hadn't finished"),
+    ({"name": "something else"}, "hadn't finished"),  # the check never started
+    ({"app": {"slug": "an-impostor"}}, "hadn't finished"),
 ])
 def test_only_a_commit_whose_tests_passed_is_offered(go, tmp_path, change, why):
     mac = Mac(tmp_path)
     mac.checks = [GREEN[0] | change, *GREEN[1:]]
     assert why in go(mac)[0]
     assert not mac.order(*STEPS)
+
+
+RUNNING = [GREEN[0] | {"status": "in_progress", "conclusion": None}, *GREEN[1:]]
+
+
+def later(mac, *answers):
+    """GitHub gives each of `answers` in turn, and then keeps to the last."""
+    queue, was = list(answers), mac.fetch
+
+    def fetch(url):
+        if url == u.FLAWED:
+            return was(url)
+        now = queue.pop(0) if len(queue) > 1 else queue[0]
+        mac.calls.append(("github", ""))
+        if isinstance(now, Exception):
+            raise now
+        return {"check_runs": now}
+
+    mac.fetch = fetch
+
+
+def test_running_tests_are_waited_for_after_the_yes(go, tmp_path):
+    mac = Mac(tmp_path)
+    later(mac, RUNNING, RUNNING, OSError("no network"), GREEN)
+    result, said = go(mac)
+    assert result == 0 and "You can leave this running" in said and mac.recorded == NEW
+    # sudo is locked again for as long as the wait lasts
+    seen = mac.order("sudo -S", "sudo -k", "github", "killswitch on")
+    assert seen[:8] == ["github", "sudo -k", "sudo -S", "sudo -k", "github", "github", "github", "sudo -S"]
+
+
+def test_a_test_that_fails_during_the_wait_stops_the_install(go, tmp_path):
+    mac = Mac(tmp_path)
+    later(mac, RUNNING, [GREEN[0] | {"conclusion": "failure"}, *GREEN[1:]], GREEN)
+    assert "failed on GitHub" in go(mac)[0]
+    assert not mac.order(*STEPS) and mac.head == OLD and mac.password == ""
+
+
+def test_the_wait_for_tests_ends(go, tmp_path):
+    mac = Mac(tmp_path)
+    later(mac, RUNNING)
+    assert "after 45 minutes" in go(mac)[0]
+    assert len(mac.order("github")) == 31 and not mac.order(*STEPS)
+
+
+def test_the_list_only_says_the_tests_are_running(go, tmp_path):
+    mac = Mac(tmp_path)
+    mac.checks = RUNNING
+    result, said = go(mac, list_only=True)
+    assert result == 0 and "still running" in said and "wait for them" not in said
 
 
 def test_other_failed_checks_are_mentioned(go, tmp_path):

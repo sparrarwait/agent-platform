@@ -1662,3 +1662,9 @@ B381:
 B382:
   state: planned
   review: Not built yet. When it is, add tests that each report is drawn from the Mac's own figures and shows the date of its data.
+B415:
+  state: built
+  tests:
+    - test_update.py::test_running_tests_are_waited_for_after_the_yes
+    - test_update.py::test_a_test_that_fails_during_the_wait_stops_the_install
+    - test_update.py::test_the_wait_for_tests_ends
