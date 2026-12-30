@@ -19,7 +19,7 @@ owns:
   decisions: [
       B4, B5, B6, B12, B20, B21, B23, B27, B28, B30, B34, B40, B42, B46, B56, B58, B61, B80, B83, B84,
       B97, B155, B156, B157, B165, B166, B175, B185, B186, B187, B188, B231, B258, B310, B311,
-      B312]
+      B312, B345, B346, B347]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B26: Which kinds of network address may appear in the public code
@@ -27,9 +27,6 @@ owns:
       B81: How our own programs' libraries are installed
       B105: Which strength of key each part uses
     detail:
-      B345: Which emails the platform can send, and from which account
-      B346: How the mail gate reaches Gmail and Microsoft
-      B347: How you approve each email
       B348: How the Oracle test notice is filled in without publishing your details
       B235: What the nightly flaw check looks at, and with which tools
       B236: Which flaws reach your phone, and when the 14 days start
@@ -98,9 +95,8 @@ explains:
   - id: mailgate
     name: the mail gate, the only part that can send email
     does:
-      - Nothing yet. It is built and switched off.
-      - Once on, sends an email you have approved on the Mac, only from the account and to the addresses its type lists.
-      - Once on, fills in Oracle's test notice with your details, which stay on the Mac.
+      - Sends an email you have approved on the Mac, only from the account and to the addresses its type lists.
+      - Fills in Oracle's test notice with your details, which stay on the Mac.
     does_not:
       - Read any mail, use a model, or send anything you haven't approved.
     if_it_fails: Nothing is sent, and the draft or what became of it shows on the mail page.

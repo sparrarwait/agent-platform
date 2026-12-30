@@ -68,6 +68,7 @@ agents:
   ops: {name: Operations watcher, description: "Reads alerts and logs, writes a daily health note and can stop all agents."}
   chaos: {name: Resilience tester, description: "Tries each night what no agent should be able to do, and records that each control held."}
   crazy-dave: {name: Strategy idea finder, description: "Lists unusual strategies from public sources for a person to consider."}
+  mailgate: {name: Mail sender, description: "Sends an email once the owner has approved it, only to listed addresses."}
   analyst: {name: Comment reader, description: "Suggests what a comment on the learning pages may be missing."}
   architecture-scout: {name: Architecture scout, description: "Each month suggests improvements to the platform from public talks and papers."}
   model-scout: {name: Model scout, description: "Each month suggests newer small models worth a trial."}

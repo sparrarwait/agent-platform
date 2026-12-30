@@ -90,7 +90,7 @@ about:
   architecture-scout: Follows who matters in the field.
   model-scout: Looks for better local models.
   analyst: Answers one question from the roadmap page.
-  mailgate: Sends an email you have approved. It starts switched off.
+  mailgate: Sends an email once you have approved it.
   prometheus: Collects and keeps the measurements.
   alertmanager: Sends the alerts.
   loki: Keeps the logs.
