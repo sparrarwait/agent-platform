@@ -309,6 +309,41 @@ test_nobody_tunnels_past_the_gateway if {
 		with data.agents as agents with data.broker_hosts as broker_hosts with data.broker_gateway as {"live": false} with http.send as off
 }
 
+# --- pages the gateway fetches (B350) ---------------------------------------------------------
+
+readers := {"reader": {"egress": ["feeds.example.org"], "claude_budget_usd_month": 0, "broker": false, "services": [], "gateway_fetch": true}}
+
+page(method, host, path, headers) := {"attributes": {
+	"source": {"principal": "spiffe://platform/agent/reader"},
+	"destination": {"address": {"socketAddress": {"portValue": 10004}}},
+	"request": {"http": {"method": method, "host": host, "path": path, "headers": headers}},
+}}
+
+plain := {":authority": "feeds.example.org", ":method": "GET", ":path": "/a", "accept-encoding": "identity"}
+
+fetched(input_) if {
+	authz.allow with input as input_
+		with data.agents as readers with data.broker_hosts as broker_hosts with data.models as models with http.send as off
+}
+
+test_a_listed_page_is_fetched if fetched(page("GET", "feeds.example.org", "/a?b=1", plain))
+
+test_only_reading if not fetched(page("POST", "feeds.example.org", "/a", plain))
+
+test_only_listed_sites if not fetched(page("GET", "evil.example.com", "/a", plain))
+
+test_no_sign_in_goes_out if {
+	not fetched(page("GET", "feeds.example.org", "/a", object.union(plain, {"authorization": "Bearer x"})))
+}
+
+test_no_long_address if {
+	not fetched(page("GET", "feeds.example.org", concat("", ["/", concat("", [c | some _ in numbers.range(1, 2048); c := "a"])]), plain))
+}
+
+test_no_tunnel_for_an_agent_whose_pages_are_fetched if {
+	not fetched(connect("reader", "feeds.example.org:443"))
+}
+
 # --- the fields of a model call ----------------------------------------------------------------
 
 with_fields(agent, name, extra) := object.union(model(agent, name), {"parsed_body": object.union({"model": name}, extra)})

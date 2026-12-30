@@ -35,6 +35,8 @@ SERVER_NAME = "appliance"  # the name in Envoy's certificate, whatever address i
 MODEL_PORT = 10001
 SERVICE_PORT = 10002
 BROKER_PORT = 10003
+WEB_PORT = 10004
+MAX_PAGE = 8_000_000
 MAX_ANSWER = 2_000_000
 # Too many events in a minute, or a gateway that couldn't reach the Mac. The waits outlast platformd's minute.
 BUSY, WAITS = frozenset({429, 503}), (5.0, 20.0, 45.0)
@@ -127,6 +129,26 @@ class _Connection(http.client.HTTPSConnection):
     def connect(self) -> None:
         raw = socket.create_connection((self.host, self.port), self.timeout)
         self.sock = self._tls.wrap_socket(raw, server_hostname=SERVER_NAME)
+
+
+def web_request(identity: Identity, host: str, path: str, *, timeout: float = 35) -> tuple[int, bytes]:
+    """One page, fetched by the gateway (B350). A redirect comes back as it is and isn't followed.
+
+    An ApplianceError means the gateway itself refused: the site isn't listed, the kill switch is
+    on, or too much was asked for.
+    """
+    conn = _Connection(WEB_PORT, identity.tls(), timeout)
+    try:
+        conn.request("GET", path, headers={"Host": host})
+        response = conn.getresponse()
+        if response.status in (403, 429) and response.getheader("x-gateway"):
+            raise ApplianceError(f"the gateway refused {host}: HTTP {response.status}", response.status)
+        answer = response.read(MAX_PAGE + 1)
+        if len(answer) > MAX_PAGE:
+            raise OSError(f"{host}: the answer is too big")
+        return response.status, answer
+    finally:
+        conn.close()
 
 
 def broker_request(identity: Identity, method: str, path: str, headers: dict[str, str], body: bytes | None,

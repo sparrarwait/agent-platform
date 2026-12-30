@@ -36,7 +36,7 @@ def main(argv: list[str] | None, name: str, prog: str, description: str, job: Jo
     try:
         appliance.identity.wait(60)
         with trail.recorded(appliance, name, "run"):
-            job(appliance, Site(appliance.identity, me.egress).get, me, args.config, args.prompts)
+            job(appliance, Site(appliance.identity, me.egress, fetched=me.gateway_fetch).get, me, args.config, args.prompts)
     except errors as exc:
         print(f"STOPPED  {exc}", file=sys.stderr)
         return REFUSED if getattr(exc, "status", 0) == 403 else 1

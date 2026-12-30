@@ -126,6 +126,7 @@ allow if {
 	port == 10000
 	connect_host in agent.egress
 	not broker_violation
+	not agent.gateway_fetch
 }
 
 broker_violation if {
@@ -137,6 +138,31 @@ broker_violation if {
 broker_violation if {
 	connect_host in data.broker_hosts
 	data.broker_gateway.live
+}
+
+# Pages the gateway fetches (10004, B350): a GET for a site on the agent's list, with no body and
+# no header that could carry anything, such as a sign-in. Envoy sets the few headers sites need.
+fetch_headers := {
+	":authority", ":method", ":path", ":scheme", "host", "user-agent", "accept-encoding",
+	"x-forwarded-proto", "x-request-id",
+}
+
+longest_address := 2048
+
+allow if {
+	not engaged
+	agent.gateway_fetch
+	port == 10004
+	request.method == "GET"
+	request.host in agent.egress
+	not request.host in data.broker_hosts
+	count(request.path) <= longest_address
+	not other_headers
+}
+
+other_headers if {
+	some name, _ in request.headers
+	not name in fetch_headers
 }
 
 # Trading 212 through the gateway (10003, B163), which reads each request and adds the key.

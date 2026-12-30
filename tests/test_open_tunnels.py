@@ -63,6 +63,8 @@ def docker(*args: str) -> str:
 
 
 class Gateway:
+    envoy_args: tuple[str, ...] = ()  # more of them, for tests of other doors
+
     monitoring = "127.0.0.1"  # where Envoy finds Alloy. Nothing is there, which must never hold a request up.
 
     def __init__(self, folder: Path) -> None:
@@ -72,14 +74,15 @@ class Gateway:
         self.registry = replace(registry, agents={n: replace(a, live=True) for n, a in registry.agents.items()})
         now = datetime.now(UTC)
         root = SoftwareSigner()
-        issuer = Issuer.start(root, self.registry, now)
+        issuer = self.issuer = Issuer.start(root, self.registry, now)
         write_trust_dir(issuer, root.public_key(), folder / "trust", now)
         self.identities = {}
         for agent in ("news", "execution"):
             for part in ("request", "issued"):
                 (folder / "agents" / agent / "identity" / part).mkdir(parents=True)
             self.identities[agent] = Identity(folder / "agents" / agent / "identity")
-        AgentCertificates(folder / "agents").refresh(issuer, now)
+        self.certificates = AgentCertificates(folder / "agents")
+        self.certificates.refresh(issuer, now)
         self.set(engaged=False)
 
     def set(self, *, engaged: bool) -> None:
@@ -104,7 +107,7 @@ class Gateway:
         self.run("opa", "-v", f"{APPLIANCE}/policy:/policy:ro",
                  "-v", f"{self.folder}/generated/opa:/generated/opa:ro",
                  image=SERVICES["opa"]["image"], command=SERVICES["opa"]["command"])
-        self.run("envoy", "-p", f"127.0.0.1::{render.EGRESS_PORT}",
+        self.run("envoy", "-p", f"127.0.0.1::{render.EGRESS_PORT}", *self.envoy_args,
                  "--add-host", f"host.docker.internal:{self.monitoring}", "--add-host", "litellm:127.0.0.1",
                  "-v", f"{self.folder}/generated/envoy.yaml:/etc/envoy/envoy.yaml:ro",
                  "-v", f"{self.folder}/generated/sds:/etc/envoy/sds:ro",

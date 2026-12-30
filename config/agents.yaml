@@ -157,6 +157,10 @@ agents:
     services: [journal-own]
     live: true
 
+# Agents whose pages the gateway fetches for them (B350), so that it can read and check each
+# request. One that isn't listed opens a sealed tunnel to the site, as before.
+gateway_fetch: [crazy-dave]
+
 # The gateway's own route to Trading 212 demo (B163). While `live` is false it doesn't exist, and
 # `execution` reaches the demo host through an encrypted tunnel, holding the key itself. When it is
 # true the gateway holds the key, reads every request, and refuses the tunnel.

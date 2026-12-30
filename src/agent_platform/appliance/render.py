@@ -44,6 +44,14 @@ EGRESS_PORT = 10000
 BROKER_PROXY_PORT = 3128
 SERVICE_PORT = 10002
 BROKER_PORT = 10003
+WEB_PORT = 10004
+# Pages one agent may ask for in a minute. An agent waits 3 seconds between pages (agents/web.py).
+WEB_PER_MINUTE = 30
+WEB_USER_AGENT = "agent-platform/1.0"
+# Addresses that are never a public website: this machine, private and tailnet ranges, link-local and
+# the reserved blocks. IPv4 only, because that is all the gateway looks up.
+INSIDE_RANGES = (("0.0.0.0", 8), ("10.0.0.0", 8), ("100.64.0.0", 10), ("127.0.0.0", 8), ("169.254.0.0", 16),
+                 ("172.16.0.0", 12), ("192.168.0.0", 16), ("198.18.0.0", 15), ("224.0.0.0", 3))
 # The Mac's own loopback, as a container in Colima sees it.
 MAC = "host.docker.internal"
 LOCAL_MODEL_PORT = 8000
@@ -132,6 +140,7 @@ def opa_data(registry: Registry) -> dict[str, Any]:
                 "claude_budget_usd_month": a.claude_budget_usd_month,
                 "broker": a.broker,
                 "services": list(a.services),
+                "gateway_fetch": a.gateway_fetch,
             }
             for a in registry.agents.values() if a.live  # to OPA, one that is off is unknown (B165)
         },
@@ -244,12 +253,13 @@ def _router() -> dict[str, Any]:
     }
 
 
-def request_log(listener: str, allowed: bool) -> dict[str, Any]:
+def request_log(listener: str, allowed: bool, *, query: bool = False) -> dict[str, Any]:
     """Send requests to Loki through Alloy: those OPA refused, or couldn't answer for (B157), or those
     it allowed (B252). Each has a stream of its own, so nothing that counts refusals sees the others.
 
     Envoy doesn't wait for it, so a refusal is still a refusal while monitoring is down. The
     path is sent without its query, which could hold anything. A tunnel is sent when it closes.
+    A page the gateway fetches is the exception (B350): its whole address is what left the Mac.
     """
     def text(value: str) -> dict[str, str]:
         return {"string_value": value}
@@ -259,7 +269,7 @@ def request_log(listener: str, allowed: bool) -> dict[str, Any]:
         "listener": listener,
         "method": "%REQ(:METHOD)%",
         "host": "%REQ(:AUTHORITY):200%",
-        "path": "%PATH(NQ:PATH):200%",
+        "path": "%PATH(WQ:PATH):2100%" if query else "%PATH(NQ:PATH):200%",
         "status": "%RESPONSE_CODE%",
         **({"milliseconds": "%DURATION%", "bytes_in": "%BYTES_RECEIVED%", "bytes_out": "%BYTES_SENT%"} if allowed else {}),
     }
@@ -353,7 +363,8 @@ def _tunnel_to(host: str) -> dict[str, Any]:
     }}
 
 
-def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_connect: bool = False) -> dict:
+def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_connect: bool = False,
+         query: bool = False) -> dict:
     config: dict[str, Any] = {
         "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
         "stat_prefix": stat_prefix,
@@ -362,7 +373,7 @@ def _hcm(stat_prefix: str, routes: list[dict], filters: list[dict], upgrade_conn
         "access_log": [{
             "name": "envoy.access_loggers.stdout",
             "typed_config": {"@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog"},
-        }, request_log(stat_prefix, allowed=False), request_log(stat_prefix, allowed=True)],
+        }, *(request_log(stat_prefix, allowed=a, query=query) for a in (False, True))],
     }
     if upgrade_connect:
         config["upgrade_configs"] = [{"upgrade_type": "CONNECT"}]
@@ -560,21 +571,149 @@ def broker_api_cluster() -> dict[str, Any]:
                 "envoy_internal_address": {"server_listener_name": broker_listener_name(BROKER_HOST)}
             }}}]}],
         },
-        "transport_socket": {
-            "name": "envoy.transport_sockets.tls",
-            "typed_config": {
-                "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
-                "sni": BROKER_HOST,
-                "common_tls_context": {
-                    "tls_params": {"tls_minimum_protocol_version": "TLSv1_2"},
-                    "validation_context": {
-                        "trusted_ca": {"filename": "/etc/ssl/certs/ca-certificates.crt"},
-                        "match_typed_subject_alt_names": [{"san_type": "DNS", "matcher": {"exact": BROKER_HOST}}],
-                    },
+        "transport_socket": _public_tls(BROKER_HOST),
+    }
+
+
+def _public_tls(host: str) -> dict[str, Any]:
+    """Our own TLS to a public host, checked against its certificate and its name."""
+    return {
+        "name": "envoy.transport_sockets.tls",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
+            "sni": host,
+            "common_tls_context": {
+                "tls_params": {"tls_minimum_protocol_version": "TLSv1_2"},
+                "validation_context": {
+                    "trusted_ca": {"filename": "/etc/ssl/certs/ca-certificates.crt"},
+                    "match_typed_subject_alt_names": [{"san_type": "DNS", "matcher": {"exact": host}}],
                 },
             },
         },
     }
+
+
+# The names fetched pages are looked up under, kept apart from the tunnels' cache.
+# Inside addresses are dropped from every answer, not only the first one, so a failed connection
+# can never fall back to one.
+WEB_DNS = {"name": "web_dns", "dns_lookup_family": "V4_ONLY", "max_hosts": 256,
+           "resolved_address_filter": {"ranges": [{"address_prefix": a, "prefix_len": n} for a, n in INSIDE_RANGES]}}
+
+
+def web_cluster() -> dict[str, Any]:
+    """One way out for fetched pages. Each connection is checked against the certificate of the
+    name it was asked for, and the listener only lets listed names this far."""
+    return {
+        "name": "web",
+        "connect_timeout": "5s",
+        "lb_policy": "CLUSTER_PROVIDED",
+        "cluster_type": {
+            "name": "envoy.clusters.dynamic_forward_proxy",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.clusters.dynamic_forward_proxy.v3.ClusterConfig",
+                "dns_cache_config": WEB_DNS,
+            },
+        },
+        "typed_extension_protocol_options": {
+            "envoy.extensions.upstreams.http.v3.HttpProtocolOptions": {
+                "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions",
+                "upstream_http_protocol_options": {"auto_sni": True, "auto_san_validation": True},
+                "explicit_http_config": {"http_protocol_options": {}},
+            }
+        },
+        "transport_socket": {
+            "name": "envoy.transport_sockets.tls",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext",
+                "common_tls_context": {
+                    "tls_params": {"tls_minimum_protocol_version": "TLSv1_2"},
+                    "validation_context": {"trusted_ca": {"filename": "/etc/ssl/certs/ca-certificates.crt"}},
+                },
+            },
+        },
+    }
+
+
+def _only_public_addresses() -> list[dict[str, Any]]:
+    """Look the site's name up, then refuse it if the answer is an address on the inside. So a
+    listed name that someone points inwards gets no connection at all."""
+    lookup = {"name": "envoy.filters.http.dynamic_forward_proxy", "typed_config": {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.FilterConfig",
+        "dns_cache_config": WEB_DNS, "save_upstream_address": True,
+    }}
+    refuse = {"name": "envoy.filters.http.rbac", "typed_config": {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC",
+        "rules": {"action": "DENY", "policies": {"inside": {
+            "principals": [{"any": True}],
+            "permissions": [{"matcher": {
+                "name": "envoy.rbac.matchers.upstream_ip_port",
+                "typed_config": {
+                    "@type": "type.googleapis.com/envoy.extensions.rbac.matchers.upstream_ip_port.v3.UpstreamIpPortMatcher",
+                    "upstream_ip": {"address_prefix": address, "prefix_len": length},
+                },
+            }} for address, length in INSIDE_RANGES],
+        }}},
+    }}
+    return [lookup, refuse]
+
+
+def web_listener(hosts: list[str], registry: Registry) -> dict[str, Any]:
+    """Pages the gateway fetches (B350). The agent says which listed site and which page; Envoy
+    makes the connection itself, so OPA and the log see everything that leaves.
+
+    One virtual host for each site, so the request can only go to the site it names. Nothing the
+    agent sent goes on but the address: OPA refuses other headers, and the rest are set here.
+    """
+    per_agent = {
+        "name": "envoy.filters.http.local_ratelimit",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit",
+            "stat_prefix": "web",
+            # Every descriptor without a value here is given a bucket of its own: one per agent's box.
+            "token_bucket": {"max_tokens": 10000, "tokens_per_fill": 10000, "fill_interval": "60s"},
+            "descriptors": [{"entries": [{"key": "remote_address"}],
+                             "token_bucket": {"max_tokens": WEB_PER_MINUTE, "tokens_per_fill": WEB_PER_MINUTE,
+                                              "fill_interval": "60s"}}],
+            "rate_limits": [{"actions": [{"remote_address": {}}]}],
+            "filter_enabled": {"default_value": {"numerator": 100, "denominator": "HUNDRED"}},
+            "filter_enforced": {"default_value": {"numerator": 100, "denominator": "HUNDRED"}},
+        },
+    }
+    router = _router()
+    router["typed_config"]["suppress_envoy_headers"] = True
+    # A page is asked for with no body. A body of unannounced length arrives after OPA has been
+    # asked, so it is turned away here.
+    no_body = {"name": "envoy.filters.http.lua", "typed_config": {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua",
+        "default_source_code": {"inline_string": (
+            "function envoy_on_request(h)\n"
+            "  if h:body() then h:respond({[':status'] = '403'}, '') end\n"
+            "end\n")}}}
+    hcm = _hcm("web", [], [_ext_authz(read_body=False), no_body, per_agent, *_only_public_addresses(), router],
+               query=True)
+    config = hcm["typed_config"]
+    # Without a route, Envoy answers before it asks OPA, and a refusal would go unlogged and uncounted.
+    nowhere = {"match": {"prefix": "/"}, "direct_response": {"status": 403}}
+    config["route_config"]["virtual_hosts"] = [{
+        "name": "web_" + h, "domains": [h],
+        "routes": [{
+            "match": {"prefix": "/", "headers": [{"name": ":method", "string_match": {"exact": "GET"}}]},
+            "route": {"cluster": "web", "timeout": "30s"},
+            "request_headers_to_add": [{"header": {"key": "user-agent", "value": WEB_USER_AGENT},
+                                        "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"},
+                                       {"header": {"key": "accept-encoding", "value": "identity"},
+                                        "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"}],
+            "request_headers_to_remove": ["x-forwarded-proto", "x-request-id"],
+        }, nowhere],
+    } for h in hosts] + [{"name": "web_unlisted", "domains": ["*"], "routes": [nowhere]}]
+    config["generate_request_id"] = False
+    # So the agent can tell the gateway's refusal from a site's.
+    config["local_reply_config"] = {"mappers": [{
+        "filter": {"status_code_filter": {"comparison": {
+            "op": "GE", "value": {"default_value": 400, "runtime_key": "web_local_reply"}}}},
+        "headers_to_add": [{"header": {"key": "x-gateway", "value": "refused"}}],
+    }]}
+    return _listener("web", WEB_PORT, hcm, registry)
 
 
 def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
@@ -642,6 +781,8 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
             registry,
         ),
     ]
+    web_hosts = sorted({h for a in registry.agents.values() if a.gateway_fetch for h in a.egress})
+    listeners.append(web_listener(web_hosts, registry))
     listeners.append(_listener(
         "services", SERVICE_PORT, _hcm("services", service_routes(), [_ext_authz(read_body=False), _router()]), registry))
     if gateway.live:
@@ -705,6 +846,7 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     ]
     clusters += [_gated_cluster(name) for name in (*(n for n, _ in ways_out), *map(broker_listener_name, broker_hosts))]
 
+    clusters.append(web_cluster())
     if gateway.live:
         clusters.append(broker_api_cluster())
 

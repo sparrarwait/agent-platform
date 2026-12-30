@@ -122,6 +122,20 @@ scripts:
   risk: none
   undo: nothing to undo
   admin: true
+- id: web-check
+  command: scripts/web-check.sh
+  file: scripts/web-check.sh
+  group: Mac, run by hand
+  does: Checks that crazy-dave can still read its sites, using a throwaway container. Needs the kill switch off.
+  risk: none
+  undo: nothing to undo
+- id: web-check-program
+  command: python -m agent_platform.agents.crazy_dave.site_check
+  file: src/agent_platform/agents/crazy_dave/site_check.py
+  group: Agents (only run inside their own containers)
+  does: What scripts/web-check.sh runs. Asks for crazy-dave's sites and writes nothing.
+  risk: none
+  undo: nothing to undo
 - id: ops-check
   command: scripts/ops-test.sh check
   file: scripts/ops-test.sh

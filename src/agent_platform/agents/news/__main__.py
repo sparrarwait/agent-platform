@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(3600)
         return 1
     appliance = Appliance(Identity(args.identity))
-    news = News(appliance, Site(appliance.identity, me.egress).get, load_config(args.config / "news.yaml"),
+    news = News(appliance, Site(appliance.identity, me.egress, fetched=me.gateway_fetch).get, load_config(args.config / "news.yaml"),
                 context.load(args.config / "context.yaml"), me.claude_budget_usd_month, args.prompts, args.prices, log=say)
     last = None
     while True:

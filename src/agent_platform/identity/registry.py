@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -43,6 +43,7 @@ class Agent:
     live: bool
     area: str
     permission_level: int
+    gateway_fetch: bool = False  # the gateway fetches its pages, and it opens no tunnel (B350)
 
     def spiffe_id(self, trust_domain: str) -> str:
         return f"spiffe://{trust_domain}/agent/{self.name}"
@@ -143,10 +144,10 @@ def _broker_gateway(entry: object) -> BrokerGateway:
 
 def parse(data: object) -> Registry:
     if not isinstance(data, dict) or set(data) != {
-        "trust_domain", "certificate_lifetime_minutes", "agents", "planned", "broker_gateway"
+        "trust_domain", "certificate_lifetime_minutes", "agents", "planned", "broker_gateway", "gateway_fetch"
     }:
         raise RegistryError("expected exactly trust_domain, certificate_lifetime_minutes, agents, "
-                            "planned, broker_gateway")
+                            "planned, broker_gateway, gateway_fetch")
     domain = data["trust_domain"]
     if not isinstance(domain, str) or not NAME.match(domain):
         raise RegistryError("trust_domain must be a short lower-case name")
@@ -185,6 +186,11 @@ def parse(data: object) -> Registry:
         agents[name] = Agent(name, str(entry["description"]), tuple(egress), float(budget), broker,
                              tuple(services), live, area, level)
 
+    fetched = data["gateway_fetch"]
+    if not isinstance(fetched, list) or not all(n in agents and not agents[n].broker for n in fetched):
+        raise RegistryError("gateway_fetch must list agents from the registry, never the broker's")
+    for name in fetched:
+        agents[name] = replace(agents[name], gateway_fetch=True)
     brokers = [a.name for a in agents.values() if a.broker]
     if len(brokers) > 1:
         raise RegistryError(f"only one agent may have broker access, found {brokers}")
