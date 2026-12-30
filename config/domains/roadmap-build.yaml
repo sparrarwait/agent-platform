@@ -16,7 +16,7 @@ owns:
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
       licence, servicenow, install-approve]
   decisions: [
-      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B268, B269]
+      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
       B222: Where the installer looks up the settings that only your Mac has
@@ -26,6 +26,7 @@ owns:
       B272: A trial of three steps on your own rough epics, keeping a record of each
       B285: The nine domains the platform's facts are being gathered into
       B320: Why an install no longer waits for a check that only looks
+      B268: How the Analyse button reaches its verdict, while the button is off
     unbuilt:
       B126: How to tell whether an improvement improved anything
       B233: What the roadmap app may ask Claude, and why it never starts a build
@@ -63,13 +64,14 @@ explains:
     if_it_fails: Nothing new can be built or installed. What is running carries on.
     code: [scripts/update-mac.sh, mac/ansible/site.yml, .github/workflows]
   - id: analyst
-    name: analyst, which answers the Analyse button
+    name: analyst, which reads your comments on the learning pages
     does:
-      - Nothing now. It is switched off, because the Mac's model judged roadmap ideas poorly.
+      - Suggests what a comment on a learning page may be missing and how the page might change.
+      - Leaves the Analyse button off, because the Mac's model judged roadmap ideas poorly.
     does_not:
       - Add, remove or build anything.
-    if_it_fails: There is nothing to fail while it is off.
-    code: [src/agent_platform/agents/analyst, src/agent_platform/pages/analyse.py]
+    if_it_fails: Your comment is kept without a suggestion.
+    code: [src/agent_platform/agents/analyst, src/agent_platform/pages/analyse.py, src/agent_platform/pages/feedback.py]
   - id: architecture-scout
     name: architecture-scout, which watches the field
     does:
@@ -101,8 +103,8 @@ today:
   B234: Claude's corrections can become tests of the Mac's model. Not built yet.
   B240: One small locked-down service serves the roadmap app, the home page and the learning area.
   B254: Every change must name its roadmap item, or say why it has none.
-  B268: The Analyse button asks the Mac's model for one of four verdicts. The agent behind it is switched off.
-  B269: A small agent runs the model once for each question. It is switched off.
+  B268: The Analyse button asks the Mac's model for one of four verdicts. The button is off.
+  B269: A small agent runs the model once for each question, now for your comments on the learning pages.
   B272: A rough idea goes through three recorded steps before any new screen is built.
   B285: There are nine domains, each with one file.
   B286: A decision that no learning page explains is listed in its domain's file.
