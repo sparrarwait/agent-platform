@@ -13,7 +13,8 @@ owns:
   parts: [you, repo]
   agents: [analyst, architecture-scout]
   roadmap: [
-      roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,      licence, servicenow, install-approve, scout-suggestions, one-app]
+      roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
+      licence, servicenow, install-approve, scout-suggestions, one-app]
   decisions: [
       B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
