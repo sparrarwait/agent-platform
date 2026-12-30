@@ -281,7 +281,8 @@ items:
     kind: improve
     name: Fill the quiet hours
     state: Planned
-    what: A report that finds free time on the Mac and in Oracle, and suggests useful work for it.
+    decisions: [B400]
+    what: A report that finds free time on the Mac and every free allowance in Oracle, the Arm machine first, and suggests useful work for it.
     needs: [slowest-jobs]
   - id: serverless
     kind: improve
@@ -306,7 +307,7 @@ items:
     kind: new
     name: Explore what the Azure account could do for the platform
     state: Idea
-    what: The account is kept and watched (B370). Look at what Azure's free allowances offer, what each would need, and how it would be kept from costing money, before anything runs there.
+    what: The account is kept and watched (B370). Its free services stop after 30 days unless it is upgraded, which would let the card be charged. Before upgrading or running anything there, find a real use for it and say how it would be kept from costing money.
   - id: licence
     kind: safe
     name: Open the code under the freest licence

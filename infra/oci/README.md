@@ -196,7 +196,7 @@ If the DuckDB plus Parquet decision (M1) is agreed, OCI's part is small and free
   key goes in Vault and is fetched like any other secret (X6).
 - **The Mac reads files in place** with DuckDB's `httpfs` extension against the
   bucket's S3-compatible endpoint, which goes straight to Oracle (no watchman proxy).
-- **Space:** Always Free gives 20 GB of Object Storage in total, shared with state and
+- **Space:** Always Free gives a Pay As You Go account 10 GB of Standard Object Storage, shared with state and
   backups. Snapshots need a size budget, and the $1 tripwire catches any overspill.
 - No paid service. The OCI AI Data Platform was rejected at about £125 a month.
 
