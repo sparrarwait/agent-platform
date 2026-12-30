@@ -33,7 +33,7 @@ appliance() { docker-compose --project-directory "$box/appliance" -f "$box/appli
 agents() { docker-compose --project-directory "$box/agents" -f "$box/agents/compose.yaml" "$@"; }
 in_vm() { colima ssh --profile "$profile" -- "$@"; }
 walls() { in_vm sudo sh -s "$1" < "$repo/mac/sandpit/vm-walls.sh"; }
-started() { [ -S "$HOME/.colima/$profile/docker.sock" ] && [[ -f "$box/appliance/compose.sandpit.yaml" ]]; }
+started() { [[ -S "$HOME/.colima/$profile/docker.sock" ]] && [[ -f "$box/appliance/compose.sandpit.yaml" ]]; }
 need_started() { started || die "the sandpit isn't running: scripts/sandpit.sh up"; }
 
 start_vm() {
@@ -47,9 +47,10 @@ start_vm() {
   # --mount matters: without it, the whole of your home folder is shared with the machine.
   colima start --profile "$profile" --vm-type vz --cpu 4 --memory 4 --disk 20 \
     --mount "$box:w" --activate=false --ssh-config=false
-  if in_vm test -e "$HOME/.ssh" || in_vm test -e "$HOME/Library"; then
-    die "STOPPED: the sandpit's machine can see your home folder. Run: colima delete --profile $profile, then try again"
-  fi
+  # The machine has to answer "hidden". A question that failed to run is not a pass.
+  seen="$(in_vm sh -c 'if test -e "$1" || test -e "$2"; then echo seen; else echo hidden; fi' _ "$HOME/.ssh" "$HOME/Library")" || seen=unanswered
+  [[ "$seen" == hidden ]] ||
+    die "STOPPED: the sandpit's machine may see your home folder ($seen). Run: colima delete --profile $profile, then try again"
 }
 
 # The wall that matters most: the machine must not reach the Mac, or it would look like you to the
@@ -66,6 +67,7 @@ seal_and_prove() {
   if knock host.lima.internal "$port"; then die "STOPPED: the machine can still reach the Mac. Nothing was started."; fi
   if knock 1.1.1.1 443; then die "STOPPED: the machine can still reach the internet. Nothing was started."; fi
   kill "$door" 2>/dev/null || true
+  wait "$door" 2>/dev/null || true # or the shell reports the door it has just closed as a fault
   trap - EXIT
   echo "ok  the walls hold: it can't reach the Mac or the internet, and can't see your home folder"
 }
@@ -75,7 +77,7 @@ up() {
   mkdir -p "$box/empty"
   if started; then appliance stop >/dev/null 2>&1 || true; fi
   walls unseal # open for downloads only, with nothing running
-  [ -f "$box/appliance/compose.sandpit.yaml" ] || "$python" -B -m agent_platform.sandpit.build --repo "$repo" --out "$box"
+  [[ -f "$box/appliance/compose.sandpit.yaml" ]] || "$python" -B -m agent_platform.sandpit.build --repo "$repo" --out "$box"
   docker network inspect appliance-metrics >/dev/null 2>&1 ||
     docker network create --internal --subnet 10.250.99.0/28 appliance-metrics >/dev/null
   appliance pull --quiet

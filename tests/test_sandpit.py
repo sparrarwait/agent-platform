@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -99,3 +100,9 @@ def test_the_stand_in_answers_for_every_model_route():
 def test_no_attack_yet_is_said_plainly(tmp_path):
     assert mac.report(tmp_path / "journal.db") == (1, "No attack has been run yet.")
 
+
+@pytest.mark.parametrize(("answer", "passes"), [("echo hidden", True), ("echo seen", False), ("exit 1", False), (":", False)])
+def test_the_home_folder_check_passes_only_on_a_clear_answer(tmp_path, answer, passes):
+    check = SCRIPT.split("# The machine has to answer", 1)[1].split("\n}", 1)[0].split("\n", 1)[1]
+    code = f'set -eu\ndie() {{ exit 3; }}\nin_vm() {{ {answer}; }}\nprofile=x\n{check}\n'
+    assert (subprocess.run(["bash", "-c", code], env={"HOME": str(tmp_path)}, check=False).returncode == 0) is passes
