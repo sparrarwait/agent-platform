@@ -8,7 +8,7 @@ short:
 inside:
   - name: What you approve
     role: Before it happens
-    text: Every install on the Mac, every change to Oracle, anything that spends money and anything done in your name.
+    text: Every install on the Mac, every change to Oracle, anything that spends money and anything done in your name. The one exception you agreed is Oracle's test notice, which is emailed without your Send.
   - name: What runs without you
     role: Seen afterwards
     text: Changes that touch nothing live and pass every test, the nightly jobs, and the agents' work inside their limits.

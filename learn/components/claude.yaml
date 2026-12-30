@@ -13,8 +13,8 @@ inside:
     role: ${cap} a month
     text: The gateway stops at the limit, and Anthropic stops at the same limit on its side.
   - name: The jobs it does
-    role: Two today
-    text: It judges urgent alerts for `ops`, and chooses what is worth your time for `news`.
+    role: Three today
+    text: It judges urgent alerts for `ops`, chooses what is worth your time for `news`, and judges which new ideas are worth a suggestion for `architecture-scout`.
 fails:
   - part: Claude can't be reached
     then: For an alert, `ops` asks the local model. For the digest, it lists the newest articles and says that Claude wasn't used.

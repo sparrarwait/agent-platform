@@ -92,6 +92,8 @@ what_if:
     a: One line in the settings, which is that agent's list of sites, plus its safety card. A test checks both, you approve the install, and the gateway's rules are rebuilt from the settings. Nobody edits the gateway by hand.
 
 deeper:
+  - heading: An appliance that sits in line
+    text: A control is in line when the traffic has to go through it, so it can refuse an action before it happens. A monitor at the side only sees a copy and can report afterwards. Firewalls are the old example, and this gateway is the same idea for agents. Its strength is that it can say no. Its cost is that when it stops, or slows, everything behind it does too, and that it is worth attacking. It only counts as in line if there is no way round it.
   - heading: Why the guard and the rule keeper are separate
     text: Security designers call Envoy the enforcement point and OPA the decision point. Keeping them apart means the rules can be read, tested and changed without touching the traffic, and the same rule keeper could serve other doors later. The cost is one extra question for every request, which has to be answered within half a second.
   - heading: How the pass works
@@ -120,7 +122,13 @@ reading:
     minutes: 6
     why: Optional, and more technical. The opening gives the idea. The feature list assumes networking knowledge.
 
+  - title: Zero trust architecture (SP 800-207)
+    by: National Institute of Standards and Technology
+    url: https://csrc.nist.gov/pubs/sp/800/207/final
+    minutes: 10
+    why: Optional. Read the part on the policy decision point and the policy enforcement point, which are the standard names for the rule keeper and the guard.
 words:
+  - {word: In line, means: "In the path of the traffic, so it can stop a request and not only watch it."}
   - {word: Proxy, means: "Something that makes a request on another's behalf, so the two sides never talk directly."}
   - {word: Policy, means: "A rule written so that a machine can apply it the same way every time."}
   - {word: Certificate, means: "A digital pass that proves who holds it, signed by someone both sides trust."}
