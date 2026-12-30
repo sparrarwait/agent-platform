@@ -545,6 +545,15 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
     return 0
 
 
+def mark_findings(shell: Shell, say: Callable[[str], None]) -> None:
+    """Mark the approved SonarQube findings (B248), if this Mac holds the key. It never fails an install."""
+    done = shell.run(["scripts/sonar-reviews.sh", "--if-stored"], quiet=True, timeout=180)
+    if done.code:
+        say("\nThe SonarQube findings could not be marked. The install is not affected. Paste this to Claude:")
+    if done.out.strip():
+        say(done.out.strip())
+
+
 def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="scripts/update-mac.sh", description="Install what has been merged.")
     parser.add_argument("--list", action="store_true", help="only show what is new")
@@ -571,7 +580,10 @@ def main(argv: Iterable[str] | None = None) -> int:
                 fh.write(line + "\n")
 
         try:
-            return update(shell, say, list_only=args.list, again=args.again)
+            result = update(shell, say, list_only=args.list, again=args.again)
+            if result == 0 and not args.list:
+                mark_findings(shell, say)
+            return result
         except Stop as exc:
             say(f"\nSTOPPED: {exc}\n\nPaste this to Claude. The full log is {shell.log}")
         except (KeyboardInterrupt, EOFError):
