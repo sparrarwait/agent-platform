@@ -2,8 +2,9 @@
 
 Run by scripts/update-mac.sh in Chris's admin account. In order:
 
-1. Fetch main, check that its tests passed on GitHub, and list what is new since the last install.
-2. Ask for the Mac password. That is the yes, and it covers exactly the commit in the list.
+1. Fetch main, list what is new since the last install, and look at its tests on GitHub.
+2. Ask for the Mac password. That is the yes, and it covers exactly the commit in the list. If the
+   tests are still running, wait for them before anything changes (B415).
 3. Wait for a gap between the jobs that mustn't be interrupted. A job that says it only looks
    holds the install up only while it is running (B320).
 4. Fill in this Mac's own settings, then kill switch on, security updates for Homebrew's software
@@ -53,6 +54,8 @@ BREW = "/opt/homebrew/bin/brew"
 PAGES = Path("/Users/platform/data/pages/runtime")
 # What the nightly check (B235) found in Homebrew's software, with a newer version to install.
 FLAWED = "http://127.0.0.1:9090/api/v1/query?query=platform_patching_due_timestamp_seconds%7Bpart%3D%22software%22%7D"
+TESTS_WAIT_MINUTES = 45  # how long to wait for GitHub's checks before giving up (B415)
+TESTS_POLL_SECONDS = 90  # GitHub allows 60 unsigned requests an hour
 QUIET_MINUTES = 45  # no timed job may be due this soon, unless its plist carries LOOKS_ONLY
 # In a job's plist: it only looks, so it may start in the middle of an install (B320).
 LOOKS_ONLY = "AgentPlatformLooksOnly"
@@ -103,6 +106,10 @@ SHAPES = {
 
 class Stop(Exception):
     """Something isn't right, in words Chris can act on."""
+
+
+class NoAnswer(Stop):
+    """GitHub couldn't be asked, which may be different next time."""
 
 
 @dataclass
@@ -168,22 +175,47 @@ def find_target(shell: Shell) -> str:
     return target
 
 
-def check_tests(shell: Shell, target: str) -> list[str]:
-    """Stop unless the required checks passed on this very commit. Returns the others that failed."""
+def check_tests(shell: Shell, target: str) -> tuple[bool, list[str]]:
+    """Stop if a required check failed on this very commit.
+
+    Returns whether any is still to finish, and the other checks that failed.
+    """
     try:
         runs = shell.fetch(f"https://api.github.com/repos/{REPO}/commits/{target}/check-runs?per_page=100")["check_runs"]
         runs = [r for r in runs if r["app"]["slug"] == "github-actions"]
         waiting = {r["name"] for r in runs if r["status"] != "completed"}
-        bad = {r["name"] for r in runs if r["status"] == "completed"
+        bad = {r["name"]: r["conclusion"] for r in runs if r["status"] == "completed"
                and r["conclusion"] not in ("success", "neutral", "skipped")}
         names = {r["name"] for r in runs}
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise Stop(f"GitHub didn't say whether the tests passed ({type(exc).__name__})") from None
-    if REQUIRED & bad:
-        raise Stop(f"these checks failed on GitHub: {', '.join(sorted(REQUIRED & bad))}")
-    if REQUIRED & waiting or REQUIRED - names:
-        raise Stop("the tests are still running on GitHub. Try again in a few minutes")
-    return sorted(bad)
+        raise NoAnswer(f"GitHub didn't say whether the tests passed ({type(exc).__name__})") from None
+    failed = sorted(n for n in REQUIRED & bad.keys() if bad[n] != "cancelled")
+    if failed:
+        raise Stop(f"these checks failed on GitHub: {', '.join(failed)}")
+    if REQUIRED & bad.keys():
+        raise Stop("GitHub cancelled these checks, usually because something newer was merged: "
+                   f"{', '.join(sorted(REQUIRED & bad.keys()))}. Run the installer again to see the new list")
+    return bool(REQUIRED & waiting or REQUIRED - names), sorted(bad)
+
+
+def wait_for_tests(shell: Shell, say: Callable[[str], None], target: str,
+                   sleep: Callable[[float], None]) -> list[str]:
+    """Look again until the required checks have finished. Returns the others that failed."""
+    say(f"Waiting up to {TESTS_WAIT_MINUTES} minutes for the tests. You can leave this running. "
+        "Nothing has changed yet; Control-C stops here.")
+    for _ in range(TESTS_WAIT_MINUTES * 60 // TESTS_POLL_SECONDS):
+        sleep(TESTS_POLL_SECONDS)
+        try:
+            running, others = check_tests(shell, target)
+        except NoAnswer:
+            continue  # a dropped connection shouldn't end the wait
+        if not running:
+            return others
+    raise Stop(f"the tests hadn't finished on GitHub after {TESTS_WAIT_MINUTES} minutes. Nothing has changed")
+
+
+def passed(say: Callable[[str], None], others: list[str]) -> None:
+    say("The tests passed on GitHub." + (f" These other checks failed: {', '.join(others)}." if others else ""))
 
 
 def last_installed(shell: Shell, target: str) -> str | None:
@@ -521,8 +553,12 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
             + "\n".join(f"  - {name} {change}" for name, change in fixes.items()) + "\n")
     if since == target and not again and not fixes:
         return 0
-    others = check_tests(shell, target)
-    say("The tests passed on GitHub." + (f" These other checks failed: {', '.join(others)}." if others else ""))
+    running, others = check_tests(shell, target)
+    if running:
+        say("The tests are still running on GitHub."
+            + ("" if list_only else " The installer will wait for them after your password."))
+    else:
+        passed(say, others)
     if list_only:
         return 0
     shell.password = ask("\nTo install this, type your Mac password. To stop, just press Return: ")
@@ -534,6 +570,11 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
         shell.run(["sudo", "-k"], quiet=True)  # so an earlier password can't stand in for this yes
         if not shell.sudo_ready():
             raise Stop("that password wasn't accepted")
+        if running:
+            shell.run(["sudo", "-k"], quiet=True)  # nothing can use sudo while we wait
+            passed(say, wait_for_tests(shell, say, target, sleep))
+            if not shell.sudo_ready():
+                raise Stop("that password wasn't accepted")
         threading.Thread(target=keep_sudo, args=(shell, stop), daemon=True).start()
         wait_until_quiet(shell, say, sleep, now)
         install(shell, say, target, sleep, now, fixes)
