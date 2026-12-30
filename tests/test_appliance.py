@@ -530,6 +530,12 @@ def test_envoy_is_the_only_door_from_the_agents_network():
     assert on_agents == ["envoy"]
 
 
+def test_the_agents_network_uses_isolated_gateway_mode():
+    options = COMPOSE["networks"]["agents"]["driver_opts"]
+    assert options == {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"}
+    assert COMPOSE["networks"]["agents"]["internal"] is True  # the mode only exists for these
+
+
 def test_opa_cannot_reach_the_internet():
     assert SERVICES["opa"]["networks"] == ["control"]
 
