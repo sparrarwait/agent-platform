@@ -16,7 +16,7 @@ owns:
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
       licence, servicenow, install-approve, scout-suggestions, one-app]
   decisions: [
-      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269]
+      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269, B415]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
       B222: Where the installer looks up the settings that only your Mac has
@@ -136,6 +136,7 @@ today:
   B381: The app is to have one address, with other guards in place of a separate port for each page. Not built yet.
   B382: The app is to draw the reports itself from the Mac's figures. Not built yet.
   B320: An install waits for a timed job only when starting over it could matter.
+  B415: An install waits for GitHub's tests after your password, so you can leave it running.
   B385: Scout suggestions are to show by domain in one app, with a press to add one to your roadmap. Not built yet.
 history:
   B255: The roadmap was ordered by five epics. The nine domains replaced them (B287).

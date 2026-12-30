@@ -88,6 +88,11 @@ decisions:
     chose: The installer, if every check passed and they were running before.
     gave_up: You turning them back on yourself each time.
     otherwise: It would be one more step to forget. If something else stopped them during the install, they stay stopped until you decide.
+  - id: B415
+    question: What if the tests are still running when you install?
+    chose: You give your password and leave it. It waits, then installs, or stops if a test fails.
+    gave_up: Your password being held for longer, up to 45 minutes more.
+    otherwise: You would have to keep coming back to try again. Nothing on the Mac changes until the tests pass, and it can't use admin rights while it waits.
   - id: B12
     question: Who checks the work for security mistakes?
     chose: Several free scanners, on every change.
