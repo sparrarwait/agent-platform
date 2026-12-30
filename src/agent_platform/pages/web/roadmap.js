@@ -216,10 +216,14 @@ async function copyComment(key) {
   catch { say('Safari wouldn’t copy it.', false); }
 }
 
+// "Comment on this page" lands here, and the section is well down the page.
+let arriving = new URLSearchParams(location.hash.slice(1)).has('comment');
+
 function drawComments() {
   const chosen = $('comment-page').value || new URLSearchParams(location.hash.slice(1)).get('comment') || 'map';
   $('comment-page').innerHTML = Object.entries(V.feedback.pages).map(([id, name]) => `<option value="${E(id)}">${E(name)}</option>`).join('');
   if (chosen in V.feedback.pages) $('comment-page').value = chosen;
+  if (arriving && $('learning').offsetParent) { $('learning').scrollIntoView(); arriving = false; }
   $('comments').innerHTML = Object.entries(V.feedback.comments).reverse().map(commentHtml).join('') || '<p class="soft">None yet.</p>';
 }
 
