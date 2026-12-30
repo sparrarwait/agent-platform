@@ -281,7 +281,7 @@ function drawExplain() {
   const now = JSON.stringify([t, V.standing, V.analyse.waiting, V.analyse.answers]);
   if (now !== topicDrawn) { // left alone when nothing changed, so an older try stays open
     topicDrawn = now;
-    $('tries').innerHTML = `<p><b>${t.done ? 'Finished: every point is ticked off' : `${ticked} of ${t.total} points ticked off`}</b></p><p class="soft">${standing()}</p>
+    $('tries').innerHTML = `<p><b>${t.done ? 'Finished: every point is ticked off' : `${ticked} of ${t.total} points ticked off`}</b></p><p class="soft">${E(standing())}</p>
       ${t.tries.map((x, i) => tryHtml(t, x, !i)).join('') || '<p class="soft">Nothing yet. You see the points a good answer includes after your first try.</p>'}`;
   }
   if (topicFrom && $('explain').offsetParent) { $('explain').scrollIntoView(); topicFrom = null; }
