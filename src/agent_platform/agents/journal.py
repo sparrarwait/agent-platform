@@ -1,4 +1,4 @@
-"""The journal as an agent in a container sees it: through platformd (B85, B150, B161).
+"""The journal as an agent in a container sees it: through platformd (B150, B161).
 
 It has the two methods the investment code uses, so `run_once` and `reconcile` don't know the
 difference. platformd decides who wrote an event and which kinds an agent may write.

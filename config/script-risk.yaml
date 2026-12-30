@@ -297,13 +297,6 @@ scripts:
   does: Checks containers run the pinned images; writes a figure for Grafana.
   risk: low
   undo: Yes, the next run replaces it.
-- id: journal-snapshot
-  command: python -m agent_platform.analytics.snapshot
-  file: src/agent_platform/analytics/snapshot.py
-  group: Mac, jobs that already run by themselves
-  does: Copies the journal for analysis.
-  risk: low
-  undo: Yes, the next run replaces it.
 - id: telemetry
   command: python -m agent_platform.host.telemetry
   file: src/agent_platform/host/telemetry.py
