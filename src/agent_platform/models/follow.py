@@ -21,7 +21,9 @@ def _count(word: str, text: str) -> int:
 
 
 def _is_json(text: str) -> bool:
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.IGNORECASE)
+    text = re.sub(r"^```(?:json)?\s*+", "", text.strip(), flags=re.IGNORECASE)
+    if text.endswith("```"):
+        text = text.removesuffix("```").rstrip()
     try:
         json.loads(text)
     except ValueError:
