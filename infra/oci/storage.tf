@@ -84,3 +84,41 @@ resource "oci_identity_policy" "mac_backups" {
     "Allow group ${oci_identity_group.mac.name} to manage objects in compartment id ${oci_identity_compartment.platform.id} where all {target.bucket.name = '${oci_objectstorage_bucket.backups.name}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
   ]
 }
+
+# Copies are deleted once they are 90 days old, so the space used stops growing (B413). Each journal
+# copy holds the whole history, so nothing is lost while backups keep running; if they stopped, the
+# urgent alert after 36 hours is what stands between that and an empty bucket 90 days later. The
+# 30-day retention rule above still applies first.
+resource "oci_identity_policy" "backups_lifecycle" {
+  # Object Storage deletes expired objects itself, and needs permission to.
+  compartment_id = oci_identity_compartment.platform.id
+  name           = "object-storage-expires-old-backups"
+  description    = "Lets Object Storage delete backups past their age, and in no other bucket but the feed"
+  statements = [
+    "Allow service objectstorage-${var.region} to manage object-family in compartment id ${oci_identity_compartment.platform.id} where target.bucket.name = '${oci_objectstorage_bucket.backups.name}'",
+  ]
+}
+
+resource "terraform_data" "backups_lifecycle_settled" {
+  triggers_replace = oci_identity_policy.backups_lifecycle.id
+
+  provisioner "local-exec" {
+    command = "sleep 60"
+  }
+}
+
+resource "oci_objectstorage_object_lifecycle_policy" "backups" {
+  namespace = data.oci_objectstorage_namespace.this.namespace
+  bucket    = oci_objectstorage_bucket.backups.name
+
+  rules {
+    name        = "delete-after-90-days"
+    action      = "DELETE"
+    is_enabled  = true
+    target      = "objects"
+    time_amount = 90
+    time_unit   = "DAYS"
+  }
+
+  depends_on = [terraform_data.backups_lifecycle_settled]
+}

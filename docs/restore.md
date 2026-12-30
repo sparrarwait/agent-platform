@@ -6,6 +6,7 @@ What the platform keeps off the Mac, and how to get it back (decision B132).
 |---|---|---|
 | The journal | `journal/YYYY/MM/DD/<time>-seq<last event>.db.gz` | 03:30 every night, and at every restart |
 | Settings files that are in no repository, the roadmap (`roadmap.json`) and the digest ratings (`ratings.json`) | `settings/YYYY/MM/DD/<time>/` | with each journal copy |
+| The price history, earlier versions of changed prices included | `prices/<time>.tar` | weekly |
 
 OpenTofu state for all three roots is in the versioned `platform-tfstate` bucket (B60,
 B133). Everything else is rebuilt: code and configuration from this repository, secrets
@@ -13,8 +14,9 @@ from Vault or Bitwarden, model weights by downloading them again. The root key c
 backed up, because it never leaves the Mac's Secure Enclave; a new Mac makes a new one
 (setup step 14).
 
-A copy can't be overwritten or deleted for 30 days, by anyone. After that it stays until
-someone deletes it.
+A copy can't be overwritten or deleted for 30 days, by anyone. Oracle deletes it once it is
+90 days old (B413). If backups ever stop, restore or take the newest copies out of the bucket
+before then.
 
 ## The restore drill
 
@@ -47,6 +49,18 @@ export OCI_CLI_AUTH=security_token OCI_CLI_PROFILE=agent-platform
 
 Run both every three months, and after any change to the journal, the backup code or the
 bucket.
+
+## Putting the price history back
+
+```sh
+oci os object list --bucket-name platform-backups --prefix prices/ --all \
+  --profile agent-platform --auth security_token --query 'data[].name'
+oci os object get --bucket-name platform-backups --name prices/<time>.tar --file prices.tar \
+  --profile agent-platform --auth security_token
+```
+
+Unpack it into `/Users/platform/data/marketdata/`, owned by `platform`. The price job then
+fetches only what is missing.
 
 ## Putting a restored journal back
 

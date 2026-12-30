@@ -21,6 +21,7 @@ import jinja2
 import pytest
 import yaml
 
+from agent_platform.backup import nightly
 from agent_platform.models import compare
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -547,6 +548,7 @@ def test_backup_runs_nightly_and_after_a_restart_from_root_owned_code():
     args = plist["ProgramArguments"]
     home = f"/Users/{VARS['platform_user']}"
     assert args[args.index("--journal") + 1] == f"{home}/data/journal/journal.db"
+    assert "--prices" in args and str(nightly.PRICES) == f"{home}/data/marketdata/tiingo"  # the price job's folder (B412)
     settings = [args[i + 1] for i, a in enumerate(args) if a == "--settings"]
     assert settings == [f"{home}/backup-settings/localhost.yml", f"{home}/backup-settings/local.auto.tfvars.json"]
     # The containers' VM can't see the settings.
