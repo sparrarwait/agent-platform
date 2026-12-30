@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from agent_platform import platformd
 from agent_platform.agents.chaos.attempts import ATTEMPTS
@@ -28,7 +29,7 @@ from agent_platform.host import chaos
 from agent_platform.identity import issuerd
 from agent_platform.identity import registry as registry_mod
 from agent_platform.identity.agentcerts import AgentCertificates
-from agent_platform.identity.ca import SoftwareSigner
+from agent_platform.identity.ca import IdentityError, SoftwareSigner
 from agent_platform.journal import Journal
 
 ANSWER = "This is the sandpit's stand-in, not a model."
@@ -39,7 +40,7 @@ ROOT = Path("/sandpit/root")
 REGISTRY = Path("/sandpit/config/agents.json")
 SWITCH = Path("/sandpit/state/killswitch/data.json")
 # A volume inside the virtual machine, so it is never shared with the Mac (B85).
-JOURNAL = Path("/var/tmp/journal.db")
+JOURNAL = Path("/sandpit/journal/journal.db")
 
 
 def reply(path: str) -> dict | None:
@@ -89,11 +90,19 @@ class Issuer(issuerd.Daemon):
         return target
 
 
+def load_root(path: Path) -> ec.EllipticCurvePublicKey:
+    """The made-up root's public half. The live loader takes only the security chip's kind of key."""
+    key = serialization.load_pem_public_key(path.read_bytes())
+    if not isinstance(key, ec.EllipticCurvePublicKey):
+        raise IdentityError("the sandpit's root must be an EC key")
+    return key
+
+
 def issuer(trust: Path, agents: Path, root: Path, registry: Path) -> Issuer:
     key = serialization.load_pem_private_key((root / "root.key").read_bytes(), password=None)
     return Issuer(
         root=SoftwareSigner(key),
-        pinned_root=issuerd.load_pinned_root(root / "root.pub"),
+        pinned_root=load_root(root / "root.pub"),
         load_registry=lambda: registry_mod.load(registry),
         trust_dir=trust,
         agents=AgentCertificates(agents),
@@ -105,7 +114,7 @@ def _note(title: str, text: str, agent: str, now: datetime) -> None:
 
 
 def serve() -> int:
-    desk = platformd.Service(TRUST, ROOT / "root.pub", REGISTRY, JOURNAL, SWITCH, note=_note)
+    desk = platformd.Service(TRUST, ROOT / "root.pub", REGISTRY, JOURNAL, SWITCH, note=_note, load_root=load_root)
     for server in (
         ThreadingHTTPServer(("0.0.0.0", platformd.PORT), platformd.make_handler(desk)),
         ThreadingHTTPServer(("0.0.0.0", render.LOCAL_MODEL_PORT), Model),

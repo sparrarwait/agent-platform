@@ -21,9 +21,6 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from agent_platform.appliance import killswitch, render
 from agent_platform.identity import registry as registry_mod
 
-# Where the sandpit's gateway looks for the Mac: the stand-in container, by the name the live
-# settings already use (mac/sandpit/appliance.yaml gives it that name on the gateway's own network).
-STAND_IN = f"http://{render.MAC}:{render.LOCAL_MODEL_PORT}"
 # No watchman here. An address from the range reserved for examples, which goes nowhere.
 NO_WATCHMAN = "192.0.2.1"
 # Not a key. It only has to be there, because the live settings ask LiteLLM for one.
@@ -33,17 +30,17 @@ AGENT_CONFIG = ("context.yaml", "ops-eval.yaml", "news.yaml", "crazy-dave.yaml",
 
 
 def models_stay_inside(config: dict) -> dict:
-    """Point every Claude route at the stand-in. The local route already points at the Mac, which here is it."""
-    for model in config["model_list"]:
-        params = model["litellm_params"]
-        if params["model"].startswith("anthropic/"):
-            params["api_base"] = STAND_IN
+    """Point every Claude route where the local one already points: the Mac, which here is the stand-in."""
+    params = [model["litellm_params"] for model in config["model_list"]]
+    local = next(p["api_base"] for p in params if p["model"].startswith("hosted_vllm/"))
+    for claude in (p for p in params if p["model"].startswith("anthropic/")):
+        claude["api_base"] = local.removesuffix("/v1")  # Claude's own client adds the /v1
     return config
 
 
 def _root_key(folder: Path) -> None:
     """A made-up root key in a file, where the live side has one locked in the Mac's security chip."""
-    key = ec.generate_private_key(ec.SECP256R1())  # the live root's curve, which the gateway's issuer insists on
+    key = ec.generate_private_key(ec.SECP384R1())  # a key kept in software is P-384 (B105)
     folder.mkdir(parents=True, exist_ok=True)
     pem = serialization.Encoding.PEM
     (folder / "root.key").write_bytes(key.private_bytes(

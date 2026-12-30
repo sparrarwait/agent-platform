@@ -38,7 +38,7 @@ services:
       - ../root:/sandpit/root:ro
       - ./trust:/sandpit/trust
       - ./state:/sandpit/state
-      - journal:/var/tmp
+      - journal:/sandpit/journal
     networks:
       control:
         # The name the live settings use for the Mac.

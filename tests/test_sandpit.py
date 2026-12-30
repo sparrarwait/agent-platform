@@ -60,8 +60,9 @@ def test_the_machine_is_sealed_and_proved_before_anything_starts():
 
 def test_the_folder_holds_nothing_live(box):
     litellm = yaml.safe_load((box / "appliance" / "generated" / "litellm.yaml").read_text())
-    assert all(m["litellm_params"]["api_base"].startswith("http://host.docker.internal:8000")
-               for m in litellm["model_list"])
+    bases = {m["model_name"]: m["litellm_params"]["api_base"] for m in litellm["model_list"]}
+    assert set(bases) > {"local"}
+    assert {base for name, base in bases.items() if name != "local"} == {bases["local"].removesuffix("/v1")}
     assert (box / "appliance" / "secrets" / "litellm.env").read_text() == build.MADE_UP_KEY
     assert not (box / "appliance" / "secrets" / "broker" / "key.json").exists()
     assert (box / "root" / "root.pub").read_text() != (ROOT / "config" / "identity" / "root.pub").read_text()

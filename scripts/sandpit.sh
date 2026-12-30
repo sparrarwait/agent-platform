@@ -16,9 +16,9 @@ profile=sandpit
 python="${SANDPIT_PYTHON:-$repo/.venv/bin/python}"
 
 die() { echo "$*" >&2; exit 1; }
-[ "$(id -u)" -ne 0 ] || die "run this as yourself, without sudo"
-[ "$(id -un)" != platform ] || die "run this from your own account, not the live side's"
-[ -x "$python" ] || die "the repository's Python isn't there: run 'uv sync --locked' in $repo"
+[[ "$(id -u)" -ne 0 ]] || die "run this as yourself, without sudo"
+[[ "$(id -un)" != platform ]] || die "run this from your own account, not the live side's"
+[[ -x "$python" ]] || die "the repository's Python isn't there: run 'uv sync --locked' in $repo"
 
 export PYTHONPATH="$repo/src"
 export DOCKER_HOST="unix://$HOME/.colima/$profile/docker.sock"
@@ -29,14 +29,14 @@ appliance() { docker-compose --project-directory "$box/appliance" -f "$box/appli
 agents() { docker-compose --project-directory "$box/agents" -f "$box/agents/compose.yaml" "$@"; }
 in_vm() { colima ssh --profile "$profile" -- "$@"; }
 walls() { in_vm sudo sh -s "$1" < "$repo/mac/sandpit/vm-walls.sh"; }
-started() { [ -S "$HOME/.colima/$profile/docker.sock" ] && [ -f "$box/appliance/compose.sandpit.yaml" ]; }
+started() { [ -S "$HOME/.colima/$profile/docker.sock" ] && [[ -f "$box/appliance/compose.sandpit.yaml" ]]; }
 need_started() { started || die "the sandpit isn't running: scripts/sandpit.sh up"; }
 
 start_vm() {
   mkdir -p "$box"
   # Without this, the virtual machine opens its own services on every address the Mac has.
   lima="$HOME/.colima/_lima/_config"
-  if [ ! -f "$lima/override.yaml" ]; then
+  if [[ ! -f "$lima/override.yaml" ]]; then
     mkdir -p "$lima"
     cp "$repo/mac/ansible/roles/colima/files/lima-override.yaml" "$lima/override.yaml"
   fi
@@ -77,7 +77,7 @@ up() {
   appliance pull --quiet
   image=$(awk '/image: python:/ {print $2; exit}' "$box/agents/compose.yaml")
   docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image"
-  if [ ! -f "$box/agents/runtime/site/.installed" ]; then
+  if [[ ! -f "$box/agents/runtime/site/.installed" ]]; then
     cp "$repo/requirements/runtime.txt" "$box/agents/runtime/requirements.txt"
     docker run --rm --user "$PLATFORM_UID" -v "$box/agents/runtime:/agent" "$image" \
       python -m pip install --target /agent/site --require-hashes --no-deps --only-binary=:all: \
@@ -85,6 +85,8 @@ up() {
     touch "$box/agents/runtime/site/.installed"
   fi
   seal_and_prove
+  # A new volume belongs to root. The stand-in runs as you, so it is handed its journal's folder.
+  appliance run --rm --no-deps --user 0 --cap-add CHOWN --entrypoint chown mac "$PLATFORM_UID" /sandpit/journal
   appliance up --detach --wait --wait-timeout 300
   echo "The sandpit is running. Its made-up files are in $box. Try: scripts/sandpit.sh attack"
 }

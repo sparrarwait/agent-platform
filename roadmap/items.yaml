@@ -299,6 +299,12 @@ items:
     state: DuckDB's share freed, limits not set
     what: Set each limit from what is really used, and start the news agent only when it has work.
     needs: [telemetry]
+  - id: model-memory
+    kind: improve
+    name: Check the local model's memory against what it needs
+    state: Wanted
+    what: A regular look at what the model holds, hour by hour, against what its work uses, so that its ceiling stays dialled in. The reading is `max_over_time(platform_gpu_memory_bytes[1h])` over a week.
+    needs: [telemetry]
   - id: quiet-hours
     kind: improve
     name: Fill the quiet hours
