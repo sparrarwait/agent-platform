@@ -113,8 +113,8 @@ class Gateway:
         self.port = int(docker("port", f"{self.id}-envoy", str(render.EGRESS_PORT)).splitlines()[0].rsplit(":", 1)[1])
         self.wait_until_open()
 
-    def wait_until_open(self) -> None:
-        waiting = [("news", SITE), ("execution", BROKER)]  # each route comes back in its own time
+    def wait_until_open(self, *routes: tuple[str, str]) -> None:
+        waiting = list(routes or [("news", SITE)])  # each route comes back in its own time
         for _ in range(60):
             try:
                 while waiting:
@@ -175,6 +175,8 @@ def seconds_until_closed(open_tunnel, most: float) -> float:
 
 
 def test_the_switch_ends_open_tunnels_and_so_does_a_silent_reader(gateway):
+    both = (("news", SITE), ("execution", BROKER))  # this test opens both, so it waits for both
+    gateway.wait_until_open(*both)
     for most, stop, start in (
         (ANSWERED, lambda: gateway.set(engaged=True), lambda: gateway.set(engaged=False)),
         (ANSWERED, lambda: gateway.switch.unlink(), lambda: gateway.set(engaged=False)),
@@ -191,7 +193,7 @@ def test_the_switch_ends_open_tunnels_and_so_does_a_silent_reader(gateway):
             with pytest.raises(ApplianceError):
                 gateway.open(agent, host)
         start()
-        gateway.wait_until_open()
+        gateway.wait_until_open(*both)
 
 
 def test_no_tunnel_outlives_its_time_limit(tmp_path, monkeypatch, request):
