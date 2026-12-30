@@ -94,6 +94,11 @@ items:
     state: Under way
     partly: true
     what: Test newer models against today's, one at a time. Other new builds wait for this. The model's reserved memory (B53) is trimmed as part of it.
+  - id: compression-lab
+    kind: new
+    name: Squeeze a small model yourself
+    state: Option
+    what: With the agents stopped, make three squeezed copies of a small open model on the Mac and run the model tests on each. For learning. Nothing the agents use changes.
   - id: harness-ops
     kind: improve
     name: A harness for the ops agent

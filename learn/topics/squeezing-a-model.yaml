@@ -1,0 +1,151 @@
+id: squeezing-a-model
+order: 7
+name: Making a model smaller
+title: Making a model smaller
+what: A model is a very large table of numbers. There are four ways to make it smaller, and the platform uses the simplest one. This page explains all four, what each costs, and what you could try yourself.
+about: [local-model, agents, claude, monitoring, jobs]
+short:
+  - heading: Think of it as
+    text: Fitting a reference library into a van. You can print every book in smaller type, throw out the books nobody opens, pay someone to write a shorter book that covers the same ground, or notice that many chapters repeat each other and keep one copy with notes on the differences.
+  - heading: What goes wrong without it
+    text: The model the Mac could run would be a quarter of the size, or it would take every scrap of memory and leave none for the agents. Each question would also take longer.
+  - heading: The idea to take away
+    text: Every way of making a model smaller loses something. The method matters less than knowing what was lost, and only a test on your own work can tell you that.
+steps:
+  - name: Start with the full model
+    decision: B11
+    text: The model the platform uses has 8 billion numbers, called weights. As published, each is stored in 16 bits, which comes to about 16 GB. That is half the Mac's memory before a single question is asked.
+  - name: Store each number in fewer bits
+    decision: B54
+    text: This is quantisation, the first of the four ways. Each weight is rounded to one of 16 levels, which takes 4 bits instead of 16. The file falls to about 4.6 GB. Someone else did this rounding and published the result, and the platform downloads it ready made.
+  - name: Compare it with a less squeezed copy
+    decision: B54
+    text: The same model was run at 4 bits and at 8 bits on this Mac, from the same converter, so that the rounding was the only difference. The 4-bit copy did well enough on the platform's questions to be kept, at about half the memory.
+  - name: Test it where squeezing hurts most
+    decision: B217
+    text: Rounding errors add up over long material. So the test hides a fact early, midway and late in a long document, with similar facts nearby, and asks for it back.
+  - name: Give it a ceiling
+    decision: B53
+    text: The model may take 12 GB of the Mac's 32, for its weights and for the working space each question needs. The smaller the weights, the more of that is left as working space.
+  - name: Keep a record of every model tried
+    decision: B216
+    text: The registry lists each model, how it was squeezed and how it scored, with the scores taken from the journal. A differently squeezed copy of the same model counts as a different model.
+  - name: Let the tests decide a swap
+    decision: B280
+    text: A newer or differently squeezed model takes over only if it beats the one in use by a set margin on the same questions. A smaller file is never a reason by itself.
+fails:
+  - part: The model is squeezed too far
+    then: It still answers fluently, and is wrong more often. Below about 4 bits the loss rises quickly unless the model is tuned again afterwards. Nothing announces it, so the tests are the only alarm.
+  - part: It is squeezed with the wrong examples
+    then: The better methods look at sample text to decide what to keep. A model squeezed on English chat can lose more of its skill with code, figures or another language than its overall score shows.
+  - part: The squeezed copy isn't the one you think
+    then: Two files with the same name from different converters can behave differently. The registry records the exact file, and scores are kept against that.
+  - part: The model is too big for the memory
+    then: The Mac starts using its disk as spare memory. Everything slows down and the disk wears. The ceiling exists to stop this before it starts.
+fails_note: The awkward failure is a small, even loss. A squeezed model rarely breaks. It gets a little worse at everything, and worst at the long and unusual questions that matter most.
+decisions:
+  - id: B54
+    question: How much should the model be squeezed?
+    chose: To 4 bits, after running the same model at 4 and 8 bits on the platform's own questions.
+    gave_up: Some accuracy that the tests could not see. A test only measures what it asks.
+    otherwise: At 8 bits the model would take nearly twice the memory and leave less room for each question. At 3 bits or fewer it would fit easily and make more mistakes.
+  - id: B53
+    question: How much memory may the model have?
+    chose: A fixed 12 GB, set in the model server.
+    gave_up: A larger model that would have fitted on a quiet day.
+    otherwise: With no ceiling, a long question on a busy day would push the Mac into using its disk as memory.
+  - id: B11
+    question: What runs the model, and who squeezed it?
+    chose: A version of vLLM for the Mac, serving copies that others have already squeezed into Apple's MLX format.
+    gave_up: Control over how the squeezing was done, and the learning that comes from doing it.
+    otherwise: Squeezing your own needs the full-size model, sample text and time on the graphics chip. That is worth doing to learn, and is not needed to run the platform.
+  - id: B216
+    question: How do you compare one squeezed model with another?
+    chose: Every model sits the same tests, and the registry keeps the scores and the time to answer side by side.
+    gave_up: Published league tables, which are quicker to read.
+    otherwise: A league table says how a model does on someone else's questions, usually at full size. It says nothing about the squeezed copy on your work.
+what_if:
+  - q: A 2-bit copy of a much larger model would fit in the same memory. Is that better than a 4-bit copy of a smaller one?
+    a: Sometimes, and you can't tell without testing. A big model squeezed hard often beats a small model squeezed lightly on general knowledge, and can be worse at following exact instructions. Run both on the same questions and keep the scores.
+  - q: Someone offers a model that is 90% smaller with a 2% loss. What do you ask?
+    a: Two per cent of what, measured on which questions, compared with what, and was it tuned again afterwards. Then ask to run it on your own test. A small average loss can hide a large loss on the one kind of question you care about.
+  - q: The Mac gets twice the memory. Do you run the same model at 8 bits, or a bigger model at 4?
+    a: Usually the bigger model at 4 bits, because the tests here found little difference between 4 and 8. Test both, since the answer depends on the job.
+  - q: Why not shrink the model by training a small one to copy Claude?
+    a: That is distillation, and it works. It needs a great many of Claude's answers, which cost money and which Anthropic's terms restrict from being used to train another model. It also needs training, which this Mac is slow at. It is a project of its own, not a setting.
+deeper:
+  - heading: 1. Quantisation, or fewer bits for each number
+    text: The cheapest method, and the only one the platform uses. The plain kind rounds every weight the same way and takes minutes. Better kinds look at sample text first. They round the weights that matter least more roughly, or adjust the rest to make up for the rounding. Their names are GPTQ, AWQ and, on a Mac, DWQ. All of them run after training, on the finished model.
+  - heading: 2. Pruning, or removing numbers
+    text: Many weights are close to zero and do little. Pruning sets them to exactly zero. Removing scattered weights saves little unless the software can skip zeros, and most can't. Removing whole rows, or whole layers, makes a model that is truly smaller and faster, and loses more, so it is usually tuned again afterwards.
+  - heading: 3. Distillation, or training a smaller model to imitate a larger one
+    text: A small model is trained on the large model's answers, which carry more than a plain right or wrong. This gives the best small models, and it is the only one of the four that is real training, with the cost and the data that training needs. Most small models you can download were made this way by their makers.
+  - heading: 4. Factorising, or finding the repetition
+    text: Each layer of a model is a large grid of numbers. A grid with a lot of pattern in it can be rewritten as two or three much smaller grids multiplied together. That is low-rank factorisation. Tensor networks, a method from physics, take the same idea further by breaking a grid into a chain of small pieces, and let you choose how much detail each layer keeps. One company reports cutting a 7 billion weight model's memory by 93% this way, with quantisation as well, for a loss of 2 to 3%. Those are its own figures, and there is no free tool to repeat them.
+  - heading: They can be combined
+    text: The four methods remove different things, so they stack. A model can be distilled, then factorised or pruned, then quantised. Each step loses a little, and the losses add up, so a combined result needs testing as a whole.
+  - heading: What to measure
+    text: Four things. Size on disk, memory in use while answering, words per second, and the score on your own tests. A method that wins on the first three and is not measured on the fourth has not been shown to work.
+  - heading: What you could try on this Mac
+    text: With the agents stopped, squeeze a small open model yourself and test the result. Take one with about 2 billion weights. Make a plain 4-bit copy, a plain 3-bit copy and a 3-bit copy tuned against the original, then run the platform's own model tests on all of them. It takes an afternoon, needs no rented machine, and shows on your own questions how much the cleverer squeezing wins back. It is on the roadmap as an option. The agents stay stopped while it runs, and nothing of theirs is changed.
+reading:
+  - title: A visual guide to quantization
+    by: Maarten Grootendorst
+    url: https://newsletter.maartengrootendorst.com/p/a-visual-guide-to-quantization
+    minutes: 20
+    why: Start here. Rounding the numbers, in pictures. Skip it if you read it from the local model's page.
+  - title: Quantization, a concept guide
+    by: Hugging Face
+    url: https://huggingface.co/docs/optimum/concept_guides/quantization
+    minutes: 10
+    why: The same idea with the arithmetic shown, including why sample text helps.
+  - title: Learned quantization in MLX
+    by: Apple's MLX team
+    url: https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/LEARNED_QUANTS.md
+    minutes: 5
+    why: The tools you would use on this Mac, and their makers' own advice on when each one works.
+  - title: Knowledge distillation
+    by: Wikipedia
+    url: https://en.wikipedia.org/wiki/Knowledge_distillation
+    minutes: 8
+    why: The first two sections are enough for the idea of a small model learning from a large one.
+  - title: Distilling the knowledge in a neural network
+    by: Geoffrey Hinton, Oriol Vinyals and Jeff Dean
+    url: https://arxiv.org/abs/1503.02531
+    minutes: 25
+    why: The paper that named distillation. The introduction is readable without the mathematics.
+  - title: A simple and effective pruning approach for large language models
+    by: Mingjie Sun and others
+    url: https://arxiv.org/abs/2306.11695
+    minutes: 15
+    why: Pruning a language model without training it again. Read the introduction and look at the tables to see how fast quality falls.
+  - title: Low-rank approximation
+    by: Wikipedia
+    url: https://en.wikipedia.org/wiki/Low-rank_approximation
+    minutes: 6
+    why: The opening only. It is the idea that tensor networks build on.
+  - title: "CompactifAI: extreme compression of large language models using quantum-inspired tensor networks"
+    by: Andrei Tomut and others, Multiverse Computing
+    url: https://arxiv.org/abs/2401.14109
+    minutes: 20
+    why: The tensor network method, from the company that sells it. Read sections 1 and 2 for how it works, and treat the results as the authors' claims.
+  - title: LLM Compressor
+    by: The vLLM project
+    url: https://github.com/vllm-project/llm-compressor
+    minutes: 5
+    why: The tool companies use to squeeze models for vLLM on ordinary servers. Read the front page to see which methods a business would reach for.
+  - title: Does quantization affect models' performance on long-context tasks?
+    by: Anmol Mekala and others
+    url: https://arxiv.org/abs/2505.20276
+    minutes: 10
+    why: Why the platform tests a squeezed model on long pages. The abstract and the first chart are enough.
+words:
+  - {word: Weights, means: "The numbers a model learned in training. Also called parameters."}
+  - {word: Bit, means: "The smallest piece of storage, a single 0 or 1. Four bits can tell 16 values apart, and sixteen bits 65,536."}
+  - {word: Quantisation, means: "Storing each weight in fewer bits."}
+  - {word: Calibration data, means: "Sample text a squeezing method reads to see which weights matter."}
+  - {word: Pruning, means: "Setting weights to zero, or removing them."}
+  - {word: Distillation, means: "Training a small model to imitate a large one. The large one is called the teacher."}
+  - {word: Low-rank factorisation, means: "Rewriting one large grid of numbers as smaller grids multiplied together."}
+  - {word: Tensor network, means: "A chain of small grids that together stand in for one very large one."}
+  - {word: Post-training, means: "Done to a finished model, without training it again."}
