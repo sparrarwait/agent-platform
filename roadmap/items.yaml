@@ -318,7 +318,7 @@ items:
     kind: new
     name: One daily summary of the platform's emails
     state: Idea
-    what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first.
+    what: A model on the Mac sorts the emails the platform causes into one daily summary. It needs access to the mailbox, so that has to be thought through first. It should also spot replies to notices the platform sends, such as Oracle's about a security test, which for now are checked by hand.
   - id: azure-ideas
     kind: new
     name: Explore what the Azure account could do for the platform
