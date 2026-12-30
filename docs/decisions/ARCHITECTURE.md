@@ -111,7 +111,7 @@ What every agent did is kept in a journal that only grows and shows tampering, w
 
 ### 9. Everything is code, reviewed and tested, and safe to publish
 
-The live system changes only with the owner's yes, and anything new is tried in the sandpit first.
+The live system changes only with the owner's yes, and anything new that the sandpit can run is tried there first.
 
 | Decision | What it says |
 |---|---|
@@ -128,7 +128,7 @@ Accepted against this principle:
 - **R2. Installs approved from a phone, by a program with admin rights that waits on the Mac** (B290, B335, B336, B337). An install can be approved away from the keyboard. The phone can also approve a change to the locks. Looked at again on 2027-01-11.
 - **R3. One type of email leaves without a press of Send** (B349). A fixed notice to one recipient, at most once in 30 days. Looked at again on 2027-01-11.
 - **R4. A description of the platform is held in a ServiceNow instance the owner does not control** (B18, B360). Learning ServiceNow needs a real instance. Looked at again on 2027-01-25.
-- **R5. The live Mac is the only place a change is first run for real** (B220, B221). There is no sandpit yet. Tests on GitHub use stand-ins, and the tests that need containers are skipped there. Looked at again on 2027-01-11.
+- **R5. The live Mac is the only place a change is first run for real** (B220, B221). There is no sandpit yet, and one will rehearse only what runs in containers. The Mac's own settings, timed jobs, secret delivery, backups and the cloud side will still be first run for real on the live system. Looked at again on 2027-01-11.
 
 ### 10. Each fact is written once
 

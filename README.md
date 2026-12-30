@@ -40,7 +40,7 @@ from that file.
 
 **Change**
 
-9. **Everything is code, reviewed and tested, and safe to publish.** The live system changes only with the owner's yes, and anything new is tried in the sandpit first.
+9. **Everything is code, reviewed and tested, and safe to publish.** The live system changes only with the owner's yes, and anything new that the sandpit can run is tried there first.
 10. **Each fact is written once.** Decisions an architect would defend are recorded with what was rejected. Details live beside the code.
 
 **Work**

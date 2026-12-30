@@ -56,7 +56,7 @@ principles:
   - id: P9
     group: Change
     name: Everything is code, reviewed and tested, and safe to publish
-    says: The live system changes only with the owner's yes, and anything new is tried in the sandpit first.
+    says: The live system changes only with the owner's yes, and anything new that the sandpit can run is tried there first.
     decisions: [B14, B154, B220, B231, B233, B246, B262]
   - id: P10
     group: Change
