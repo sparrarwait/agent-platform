@@ -4,7 +4,7 @@
 #   ./scripts/model-trial.sh qwen3.5-4b-4bit     an id from config/models.yaml
 #   ./scripts/model-trial.sh first               the model in use, then every candidate
 #   ./scripts/model-trial.sh second              thinking on, then the model in use with less memory
-#   ./scripts/model-trial.sh retest              questions about the domain files, on three models (B280)
+#   ./scripts/model-trial.sh retest              questions about the domain files in three sizes, on two models (B376)
 # A round takes several hours, and needs no watching after the password.
 # With the id of the model in use, it only tests that one where it is and stops nothing.
 set -eu

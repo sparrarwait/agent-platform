@@ -64,6 +64,11 @@ explains:
     if_it_fails: Alerts still reach you, only without a likely cause.
     code: [src/agent_platform/agents/ops, config/ops-eval.yaml]
 
+# Code that no part above names, so that a change to it still asks whether this file holds (B375).
+other_code:
+  - infra/oci/events.tf
+  - infra/oci/notices.tf
+
 today:
   B8: Measurements and logs are kept on the Mac and shown in Grafana.
   B9: The Mac and a small Oracle machine watch each other.
@@ -89,7 +94,7 @@ today:
   B263: If more than $1 goes on Claude in a day and spend is high, ops turns the kill switch on whatever the model says.
   B264: Code trims what the model reads for two alerts, and asks it again when it runs out of room.
   B265: Advice to delete the journal is replaced with a warning before you see it.
-  B306: The Mac is to read Oracle's notices every hour and keep a maintenance calendar. Not built yet.
+  B306: The Mac reads Oracle's notices every hour and keeps a maintenance calendar, so work is held when Oracle will be down.
   B340: Each agent run keeps its steps, how long each took and what went wrong.
 history: {}
 
