@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: ./scripts/install-ci-tools.sh
-      - run: python -m pip install --require-hashes --no-deps -r requirements/security.txt
+      - run: python -m pip install --require-hashes --no-deps --only-binary ':all:' -r requirements/security.txt
       - run: actionlint
       - run: zizmor --offline .github/workflows
 
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install --require-hashes --no-deps -r requirements/security.txt
+      - run: python -m pip install --require-hashes --no-deps --only-binary ':all:' -r requirements/security.txt
       - run: semgrep scan --config p/default --config p/secrets --error --metrics off
 
   dependencies:
@@ -72,7 +72,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: ./scripts/install-ci-tools.sh
-      - run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+      - run: python -m pip install --require-hashes --no-deps --only-binary ':all:' -r requirements/dev.txt
       # A pull request answers for what it brings in. The nightly run lists everything.
       - name: OSV-Scanner
         env:
@@ -101,7 +101,7 @@ jobs:
         with:
           python-version: "3.12"
       - if: steps.changed.outputs.pages
-        run: python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+        run: python -m pip install --require-hashes --no-deps --only-binary ':all:' -r requirements/dev.txt
       - name: Attack them with OWASP ZAP
         if: steps.changed.outputs.pages
         run: PYTHONPATH=src python scripts/zap-pages.py
