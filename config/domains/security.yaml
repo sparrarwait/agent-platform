@@ -15,11 +15,11 @@ owns:
   agents: [chaos, mailgate]
   roadmap: [patching, pipeline-security, security-sweep, full-review, security-agent, script-risk, watchman-care,
             compliance-page, compliance-schedule,
-            one-sign-in]
+            one-sign-in, sandpit]
   decisions: [
       B4, B5, B6, B12, B20, B21, B23, B27, B28, B30, B34, B40, B42, B46, B56, B58, B61, B80, B83, B84,
       B97, B155, B156, B157, B165, B166, B175, B185, B186, B187, B188, B231, B258, B310, B311,
-      B312, B345, B346, B347, B349]
+      B312, B345, B346, B347, B349, B419]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B26: Which kinds of network address may appear in the public code
@@ -109,6 +109,8 @@ other_code:
   - src/agent_platform/threats.py
   - src/agent_platform/merge_check.py
   - mac/ansible/roles/patching
+  - src/agent_platform/sandpit
+  - mac/sandpit
 
 today:
   B4: Your machines join one private network, and nothing at home or in Oracle is open to the internet.
@@ -178,6 +180,7 @@ today:
   B370: The Mac checks the Azure account each day, and you are messaged if anything appears or it could be charged.
   B355: The reporting app shows how far each security standard is met, and what is missing.
   B365: The Mac's pages are to have one sign-in, with Face ID and a password, and Oracle keeps its own. Not built yet.
+  B419: A sealed copy of the gateway and agents on your Mac is there to try things in. It is started when you want it.
 
 history: {}
 

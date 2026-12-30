@@ -12,7 +12,7 @@ principles:
 owns:
   parts: []
   agents: []
-  roadmap: [quiet-hours, put-off-counts, slowest-jobs, container-memory, serverless]
+  roadmap: [quiet-hours, put-off-counts, slowest-jobs, container-memory, model-memory, serverless]
   decisions: [B31, B85, B106, B107, B108, B120, B134, B230]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:

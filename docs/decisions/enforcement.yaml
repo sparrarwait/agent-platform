@@ -1699,3 +1699,10 @@ B418:
     - test_principles.py::test_a_new_decision_needs_a_home_under_a_principle
     - test_principles.py::test_a_risk_names_what_it_bends_and_is_looked_at_again
   review: The weekly review reads config/risks.yaml and closes, keeps or re-dates each open risk.
+B419:
+  state: built
+  tests:
+    - test_sandpit.py::test_the_sandpit_opens_no_port_and_has_no_way_out
+    - test_sandpit.py::test_the_machine_is_sealed_and_proved_before_anything_starts
+    - test_sandpit.py::test_the_folder_holds_nothing_live
+  review: The walls between the virtual machine and the Mac can only be seen on the Mac. `up` tests them at every start.

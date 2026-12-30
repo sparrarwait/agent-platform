@@ -41,7 +41,7 @@ decisions:
     otherwise: Comparing two different models would have shown which was better, but not why.
   - id: B53
     question: How much of the Mac should it have?
-    chose: Half of the memory, 16 GB of the 32, and no more.
+    chose: No more than 12 GB of the 32.
     gave_up: A larger, better model.
     otherwise: A bigger model would starve everything else. The Mac would then use its disk as spare memory, which is slow and wears it out.
 what_if:

@@ -157,7 +157,7 @@ models:
     size_gb: null
     weights: null
     status: turned down
-    why: Too big for the 16 GB of memory the Mac can spare for models (B53). This covers gpt-oss-20b and Mistral Small 24B.
+    why: Too big for the memory the Mac can spare for models (B53, B419). This covers gpt-oss-20b and Mistral Small 24B.
     source: https://github.com/sparrarwait/agent-platform/blob/main/DECISIONS.md
     checked: 2026-12-07
 

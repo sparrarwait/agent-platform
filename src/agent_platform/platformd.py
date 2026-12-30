@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 from cryptography import x509
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from agent_platform.appliance import killswitch
 from agent_platform.identity import registry as registry_mod
@@ -133,6 +134,8 @@ class Service:
     killswitch_file: Path
     note: Callable[[str, str, str, datetime], None] = send_note
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+    # How the pinned root is read. Only the sandpit, which has no security chip, reads another kind (B419).
+    load_root: Callable[[Path], ec.EllipticCurvePublicKey] = load_pinned_root
     log: Callable[[str], None] = lambda line: print(line, flush=True)
     limiter: RateLimiter = field(default_factory=RateLimiter)
     _verifier: RequestVerifier | None = None
@@ -145,7 +148,7 @@ class Service:
         """
         current = self.trust_dir / "current"
         trust = TrustBundle(
-            load_pinned_root(self.root_pub),
+            self.load_root(self.root_pub),
             x509.load_pem_x509_certificate((current / "intermediate.pem").read_bytes()),
             Endorsement.from_json((current / "endorsement.json").read_text()),
         )

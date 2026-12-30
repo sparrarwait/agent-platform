@@ -883,3 +883,38 @@ scripts:
   does: Checks that the watchman's settings are as built, and writes the answers for the Mac to collect.
   risk: low
   undo: nothing to undo beyond the next run
+- id: sandpit
+  command: scripts/sandpit.sh up|attack|certificate|switch|reload|stop|reset
+  file: scripts/sandpit.sh
+  group: Mac, run by hand
+  does: "Runs the sandpit, a sealed copy of the agents' side. It can't change the live side."
+  risk: low
+  undo: 'Yes: reset builds it again.'
+- id: sandpit-build
+  command: python -m agent_platform.sandpit.build
+  file: src/agent_platform/sandpit/build.py
+  group: Mac, run by hand
+  does: "Lays out the sandpit's folder from the repository."
+  risk: low
+  undo: 'Yes: delete the folder.'
+- id: sandpit-certificate
+  command: python -m agent_platform.sandpit.certificate
+  file: src/agent_platform/sandpit/certificate.py
+  group: Mac, run by hand
+  does: "Asks the sandpit's issuer for a made-up certificate."
+  risk: low
+  undo: 'nothing to undo'
+- id: sandpit-mac
+  command: python -m agent_platform.sandpit.mac
+  file: src/agent_platform/sandpit/mac.py
+  group: Tests and builders (from a copy of the code)
+  does: 'Plays the Mac inside the sandpit.'
+  risk: low
+  undo: 'nothing to undo'
+- id: sandpit-walls
+  command: sh mac/sandpit/vm-walls.sh seal|unseal
+  file: mac/sandpit/vm-walls.sh
+  group: Mac, run by hand
+  does: Closes or opens the sandpit machine's way out. Run by scripts/sandpit.sh, inside that machine.
+  risk: low
+  undo: 'Yes: the other word, or restart the machine.'

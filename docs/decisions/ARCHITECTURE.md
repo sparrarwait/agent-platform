@@ -2,7 +2,7 @@
 
 Made from `config/principles.yaml`, `config/risks.yaml` and the domain files by `python -m agent_platform.principles --write`. Do not edit it by hand.
 
-These 58 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
+These 59 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
 
 ## Safety
 
@@ -122,6 +122,7 @@ The live system changes only with the owner's yes, and anything new that the san
 | B233 | The app never starts a build. |
 | B246 | Every check on a change must pass before it merges. |
 | B262 | The platform is to run approved scripts by itself, with you approving risky changes. The running of them is not built yet. |
+| B419 | A sealed copy of the gateway and agents on your Mac is there to try things in. It is started when you want it. |
 
 Accepted against this principle:
 

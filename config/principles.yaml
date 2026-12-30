@@ -57,7 +57,7 @@ principles:
     group: Change
     name: Everything is code, reviewed and tested, and safe to publish
     says: The live system changes only with the owner's yes, and anything new that the sandpit can run is tried there first.
-    decisions: [B14, B154, B220, B231, B233, B246, B262]
+    decisions: [B14, B154, B220, B231, B233, B246, B262, B419]
   - id: P10
     group: Change
     name: Each fact is written once

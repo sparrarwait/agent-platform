@@ -46,8 +46,9 @@ ssh_password_authentication: false
 # checks the memory budget adds up.
 total_memory_gb: 32
 macos_reserve_gb: 5     # macOS, Tailscale, monitoring agents
-model_budget_gb: 16     # vllm-metal: Qwen3-8B at 4 or 8 bits (B53, B54); 14B and larger were rejected
+model_budget_gb: 12     # vllm-metal: Qwen3-8B at 4 or 8 bits (B53, B54); 14B and larger were rejected
 colima_memory_gb: 9     # agents, backtest workers, Prometheus/Loki/Grafana
+sandpit_memory_gb: 4    # the sandpit's own VM, when it is running (B419)
 colima_cpus: 8          # overnight backtests use these; models mostly use the GPU
 colima_disk_gb: 60      # of 256 GB; model weights live outside the VM
 # The only parts of the platform home the VM can see (all writable). Never add the home
@@ -107,8 +108,8 @@ local_model_variant: 4bit
 local_model_port: 8000
 local_model_served_name: local
 # Share of the 32 GB unified memory vllm-metal may take for weights and KV cache:
-# 0.5 is the 16 GB model budget above (the default, 0.92, would starve everything else).
-local_model_gpu_memory_utilization: 0.5
+# 0.375 is the 12 GB model budget above (the default, 0.92, would starve everything else).
+local_model_gpu_memory_utilization: 0.375
 local_model_max_len: 8192
 local_model_cache: "{{ platform_home }}/data/models/huggingface"
 

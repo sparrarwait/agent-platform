@@ -227,6 +227,13 @@ items:
     name: More strategy questions
     state: When there is room
     what: Add new strategies to test as they are found, while the database has time to spare.
+  - id: sandpit
+    decisions: [B419]
+    kind: new
+    name: A sandpit to try things in
+    partly: true
+    state: Under way
+    what: A sealed second copy of the gateway and agents on the Mac, to try things in. Later, installs are tried there first.
   - id: security-sweep
     kind: safe
     name: Regular security sweeps that can't be skipped
@@ -291,6 +298,12 @@ items:
     partly: true
     state: DuckDB's share freed, limits not set
     what: Set each limit from what is really used, and start the news agent only when it has work.
+    needs: [telemetry]
+  - id: model-memory
+    kind: improve
+    name: Check the local model's memory against what it needs
+    state: Wanted
+    what: A regular look at what the model holds, hour by hour, against what its work uses, so that its ceiling stays dialled in. The reading is `max_over_time(platform_gpu_memory_bytes[1h])` over a week.
     needs: [telemetry]
   - id: quiet-hours
     kind: improve
