@@ -1,6 +1,6 @@
 # The sandpit
 
-A second copy of the gateway and the agents, in its own small virtual machine on the Mac (decision
+A second copy of the gateway, the agents and the Mac's own pages, in its own small virtual machine on the Mac (decision
 B419). Break it as much as you like. The live side is a different machine, run by a different account.
 
 It has made-up keys, an empty journal and a stand-in that answers for the models. Once it has
@@ -12,7 +12,7 @@ Run everything from your own account, in `~/agent-platform`, without `sudo`.
 | --- | --- |
 | `scripts/sandpit.sh up` | Starts it and tests its walls. The first time downloads a few GB |
 | `scripts/sandpit.sh attack` | Runs the nightly attack against it |
-| `scripts/sandpit.sh check` | Runs the gateway test, then the attack. It turns its own kill switch on and off |
+| `scripts/sandpit.sh check` | Runs the gateway test, asks for each of the Mac's own pages, then runs the attack. It turns its own kill switch on and off |
 | `scripts/sandpit.sh stop` | Stops it and gives the memory back |
 | `scripts/sandpit.sh reset` | Throws away your changes and its journal |
 
@@ -54,6 +54,8 @@ left it. You can run the same two checks on yours with `scripts/sandpit.sh check
 
 ## What it can't show you
 
+- **The pages in your browser.** They run and are checked, but it opens no port on the Mac, so you
+  can't open them.
 - **The Mac's own side.** Its settings, timed jobs, delivery of secrets, security chip and backups
   aren't in it, and neither are Oracle or the watchman.
 - **How good a model is.** The stand-in gives the same sentence to every question.

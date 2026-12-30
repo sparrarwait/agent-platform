@@ -31,6 +31,7 @@ export PLATFORM_UID
 
 appliance() { docker-compose --project-directory "$box/appliance" -f "$box/appliance/compose.yaml" -f "$box/appliance/compose.sandpit.yaml" "$@"; }
 agents() { docker-compose --project-directory "$box/agents" -f "$box/agents/compose.yaml" "$@"; }
+pages() { docker-compose --project-directory "$box/pages" -f "$box/pages/compose.yaml" -f "$box/pages/compose.sandpit.yaml" "$@"; }
 in_vm() { colima ssh --profile "$profile" -- "$@"; }
 walls() { in_vm sudo sh -s "$1" < "$repo/mac/sandpit/vm-walls.sh"; }
 started() { [[ -S "$HOME/.colima/$profile/docker.sock" ]] && [[ -f "$box/appliance/compose.sandpit.yaml" ]]; }
@@ -76,8 +77,13 @@ up() {
   start_vm
   mkdir -p "$box/empty"
   if started; then appliance stop >/dev/null 2>&1 || true; fi
+  if [[ -f "$box/pages/compose.sandpit.yaml" ]]; then pages stop >/dev/null 2>&1 || true; fi
   walls unseal # open for downloads only, with nothing running
-  [[ -f "$box/appliance/compose.sandpit.yaml" ]] || "$python" -B -m agent_platform.sandpit.build --repo "$repo" --out "$box"
+  if [[ ! -f "$box/appliance/compose.sandpit.yaml" ]]; then
+    "$python" -B -m agent_platform.sandpit.build --repo "$repo" --out "$box"
+  elif [[ ! -f "$box/pages/compose.sandpit.yaml" ]]; then # made before it had the pages
+    "$python" -B -m agent_platform.sandpit.build --repo "$repo" --out "$box" --only-pages
+  fi
   docker network inspect appliance-metrics >/dev/null 2>&1 ||
     docker network create --internal --subnet 10.250.99.0/28 appliance-metrics >/dev/null
   appliance pull --quiet
@@ -94,6 +100,7 @@ up() {
   # A new volume belongs to root. The stand-in runs as you, so it is handed its journal's folder.
   appliance run --rm --no-deps --user 0 --cap-add CHOWN --entrypoint chown mac "$PLATFORM_UID" /sandpit/journal
   appliance up --detach --wait --wait-timeout 300
+  pages up --detach --wait --wait-timeout 120
   echo "The sandpit is running. Its made-up files are in $box. Try: scripts/sandpit.sh attack"
 }
 
@@ -116,6 +123,22 @@ reload() {
   sleep "${SANDPIT_SETTLE:-15}"
 }
 
+# Each of the pages' front doors, asked through the gateway as your browser would be. No port is
+# opened on the Mac, so the question is put from the virtual machine's own side of that network.
+doors() {
+  need_started
+  gateway=$(docker inspect -f '{{(index .NetworkSettings.Networks "appliance-egress").IPAddress}}' appliance-envoy-1)
+  image=$(awk '/image: python:/ {print $2; exit}' "$box/agents/compose.yaml")
+  docker run --rm --network host "$image" python -I -c '
+import sys, urllib.request
+for port in range(8300, 8304):
+    ask = urllib.request.Request(f"http://{sys.argv[1]}:{port}/", headers={"Host": f"localhost:{port}"})
+    with urllib.request.urlopen(ask, timeout=10) as answer:
+        assert answer.status == 200 and b"<html" in answer.read().lower(), port
+    print(f"ok  the page on port {port} answers through the gateway")
+' "$gateway" || die "STOPPED: one of the Mac's own pages didn't answer through the gateway"
+}
+
 # What the installer asks of a version before it touches the live side.
 check() {
   need_started
@@ -124,12 +147,14 @@ check() {
   bash "$repo/scripts/gateway-test.sh" sandpit "$box"
   set_switch False
   reload
+  doors
   attack
 }
 
 throw_away() {
+  if [[ -f "$box/pages/compose.sandpit.yaml" ]] && started; then pages down || true; fi # before its network goes
   if started; then appliance down --volumes || true; fi
-  rm -rf "${box:?}/appliance" "${box:?}/agents" "${box:?}/root"
+  rm -rf "${box:?}/appliance" "${box:?}/agents" "${box:?}/root" "${box:?}/pages" "${box:?}/notice"
 }
 
 # For the installer: a sandpit built from nothing, checked, and thrown away again by `clear`.
@@ -160,6 +185,7 @@ case "${1:-}" in
     echo "The sandpit's kill switch is now $2. The live one is untouched." ;;
   reload) need_started; appliance restart opa envoy ;;
   stop)
+    if [[ -f "$box/pages/compose.sandpit.yaml" ]] && started; then pages down || true; fi
     if started; then appliance down || true; fi
     colima stop --profile "$profile" ;;
   reset)
