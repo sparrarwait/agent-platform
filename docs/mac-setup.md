@@ -500,6 +500,9 @@ passed.`
 
 - Add `--list` to see what is new without installing, or `--again` to repeat an install when
   nothing is new.
+- If GitHub's tests are still running, type your password and leave it. It waits up to 45 minutes
+  and then installs, or stops if a test fails (B415). If something else is merged in the meantime,
+  GitHub may cancel those tests. It then stops, and you run it again to see the new list.
 - It may wait first, because a timed job is running or due within 45 minutes. Between 01:00 and
   06:30 that can be a long wait. The flaw check and the infrastructure check only look, so it waits
   for them only while they are running (B320).
