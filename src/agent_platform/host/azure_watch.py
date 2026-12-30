@@ -115,18 +115,25 @@ def check(path: Path, asking: Ask = ask) -> dict[str, str]:
 
 
 def setup(path: Path, prompt: Callable[[str], str] = input, hidden: Callable[[str], str] = getpass.getpass,
-          asking: Ask = ask) -> int:
-    you = {"tenant_id": prompt("Directory (tenant) ID: ").strip(),
-           "client_id": prompt("Application (client) ID of the watching app: ").strip()}
+          asking: Ask = ask, again: bool = False) -> int:
+    path = _signin(path)
+    if path.exists() and not again:
+        print("      The Azure sign-in was already given. Looking with it.")
+        return _look(path, asking)
+    you = {"tenant_id": prompt("Azure Directory (tenant) ID, from Bitwarden: ").strip(),
+           "client_id": prompt('Application (client) ID of "Platform watch", from Bitwarden: ').strip()}
     if not all(GUID.fullmatch(v) for v in you.values()):
         raise SystemExit("Nothing was changed: an ID looks like 12345678-1234-1234-1234-123456789012.")
-    you["client_secret"] = hidden("The client secret's value (nothing shows as you type): ").strip()
+    you["client_secret"] = hidden('"Platform watch" client secret value, from Bitwarden (nothing shows as you type): ').strip()
     if not you["client_secret"]:
         raise SystemExit("Nothing was changed: the secret is needed.")
-    path = _signin(path)
     path.unlink(missing_ok=True)
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
         json.dump(you, out)
+    return _look(path, asking)
+
+
+def _look(path: Path, asking: Ask) -> int:
     try:
         found = check(path, asking)
     except CheckError as exc:
@@ -141,9 +148,11 @@ def setup(path: Path, prompt: Callable[[str], str] = input, hidden: Callable[[st
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.host.azure_watch", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("setup").add_argument("--file", type=Path, required=True)
+    given = commands.add_parser("setup")
+    given.add_argument("--file", type=Path, required=True)
+    given.add_argument("--again", action="store_true", help="ask for the sign-in even if one is kept")
     args = parser.parse_args(argv)
-    return setup(args.file)
+    return setup(args.file, again=args.again)
 
 
 if __name__ == "__main__":

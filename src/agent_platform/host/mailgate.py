@@ -26,6 +26,7 @@ import subprocess
 import sys
 import time
 import urllib.parse
+import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -262,21 +263,81 @@ def details(folder: Path, form: Path, ask: Callable[[str], str] = input) -> None
     print("PASS  kept your details and Oracle's form on this Mac.")
 
 
+# The lines of the details file (scripts/email-setup.sh). Nothing secret goes in it.
+TEST_ADDRESS, HOTMAIL, GMAIL_LINE = "Test email address", "Hotmail address", "Gmail address"
+ADDRESS_LINES = {"owner": TEST_ADDRESS, "outlook": HOTMAIL, "gmail": GMAIL_LINE}
+DETAIL_LINES = {key: label.removesuffix(" (Enter for none)") for key, label in notice.PRIVATE.items()} | {"email": HOTMAIL}
+HOME_IP_URL = "https://checkip.amazonaws.com"
+
+
+def public_address() -> str:
+    """This home's internet address, as an outside service sees it. Empty if it can't be found."""
+    try:
+        with urllib.request.urlopen(HOME_IP_URL, timeout=15) as answer:  # a fixed https address
+            return answer.read(100).decode().strip()
+    except (OSError, ValueError):
+        return ""
+
+
+def read_answers(text: str) -> dict[str, str]:
+    """`Label: value` lines. Lines starting with # are notes."""
+    found = {}
+    for line in text.splitlines():
+        label, colon, value = line.partition(":")
+        if colon and not line.lstrip().startswith("#"):
+            found[label.strip()] = value.strip()
+    return found
+
+
+def complete(answers: dict[str, str], full_name: str, home_ip: Callable[[], str]) -> dict[str, str]:
+    """The file with what the Mac can look up added. Stops, naming every line still wrong, before anything is kept."""
+    answers = dict(answers)
+    names = full_name.split()
+    for key, place in (("first_name", 0), ("last_name", -1)):
+        if not answers.get(DETAIL_LINES[key]) and len(names) > 1:
+            answers[DETAIL_LINES[key]] = names[place]
+    if not answers.get(DETAIL_LINES["home_ip"]):
+        answers[DETAIL_LINES["home_ip"]] = home_ip()
+    wrong = [f"{DETAIL_LINES[key]} is empty" for key in notice.PRIVATE
+             if key not in notice.OPTIONAL and not answers.get(DETAIL_LINES[key])]
+    wrong += [f"{line} is empty" for line in (TEST_ADDRESS,) if not answers.get(line)]
+    wrong += [f"{line} isn't an email address" for line in ADDRESS_LINES.values()
+              if answers.get(line) and not mail_rules.ADDRESS.fullmatch(answers[line])]
+    if wrong:
+        raise SystemExit("Nothing was changed. In the details file:\n  " + "\n  ".join(wrong))
+    return answers
+
+
+def setup(keys: Path, private: Path, form: Path, answers: dict[str, str], again: bool = False,
+          ask: Callable[[str], str] = input, hidden: Callable[[str], str] = getpass.getpass,
+          sign_in: Callable[[str], str] = microsoft_sign_in) -> None:
+    """Everything the mail gate needs. Asks only for what isn't kept in a file: IDs, a password, a sign-in."""
+    questions = {notice.PRIVATE[key]: answers.get(line, "") for key, line in DETAIL_LINES.items()}
+    details(private, form, ask=lambda prompt: next(v for q, v in questions.items() if prompt.startswith(q)))
+    for which, line in ADDRESS_LINES.items():
+        if (keys / f"{which}.json").exists() and not again:
+            print(f"PASS  {which} was already set up.")
+        elif not answers.get(line):
+            print(f"      {which} skipped: the details file has no {line}.")
+        else:
+            account(keys, which, ask=ask, hidden=hidden, sign_in=sign_in, address=answers[line])
+
+
 def account(keys: Path, which: str, ask: Callable[[str], str] = input, hidden: Callable[[str], str] = getpass.getpass,
-            sign_in: Callable[[str], str] = microsoft_sign_in) -> None:
+            sign_in: Callable[[str], str] = microsoft_sign_in, address: str = "") -> None:
     """Ask for one account's details and keep them where only the platform account and the gate can read."""
-    address = ask({"gmail": "Your Gmail address: ", "outlook": "Your Hotmail address: ",
-                   "owner": "Your own address, for test emails: "}[which]).strip()
+    address = address or ask({"gmail": "Your Gmail address: ", "outlook": "Your Hotmail address: ",
+                              "owner": "Your own address, for test emails: "}[which]).strip()
     if not mail_rules.ADDRESS.fullmatch(address):
         raise SystemExit("Nothing was changed: that isn't an email address.")
     data = {"address": address}
     if which == "gmail":
-        password = "".join(hidden("The app password, 16 letters (nothing shows as you type): ").split())
+        password = "".join(hidden("Gmail app password, 16 letters, from Bitwarden (nothing shows as you type): ").split())
         if not (len(password) == 16 and password.isalpha()):
             raise SystemExit("Nothing was changed: an app password is 16 letters.")
         data["app_password"] = password
     if which == "outlook":
-        client = ask("The application (client) ID from Microsoft: ").strip()
+        client = ask("Application (client) ID of \"Platform mail\" (portal.azure.com, Microsoft Entra ID, App registrations): ").strip()
         if len(client) != 36 or set(client.lower()) - set("0123456789abcdef-"):
             raise SystemExit("Nothing was changed: that isn't an application ID.")
         data.update(client_id=client, refresh_token=sign_in(client))
@@ -307,7 +368,17 @@ def main(argv: list[str] | None = None) -> int:
     about = commands.add_parser("details")
     about.add_argument("--private", type=Path, required=True)
     about.add_argument("--form", type=Path, required=True)
+    whole = commands.add_parser("setup", help="everything at once; the details file comes on standard input")
+    for name in ("keys", "private", "form"):
+        whole.add_argument(f"--{name}", type=Path, required=True)
+    whole.add_argument("--full-name", default="")
+    whole.add_argument("--again", action="store_true", help="ask again for what is already set up")
     args = parser.parse_args(argv)
+    if args.command == "setup":
+        answers = complete(read_answers(sys.stdin.read()), args.full_name, public_address)
+        sys.stdin = Path("/dev/tty").open()  # noqa: SIM115 - the questions are asked at the keyboard
+        setup(args.keys, args.private, args.form, answers, again=args.again)
+        return 0
     if args.command == "account":
         account(args.keys, args.which)
         return 0

@@ -436,3 +436,49 @@ def test_the_filled_form_is_attached_to_both_kinds_of_send(keys):
 
     send.outlook(None, keys, ORACLE, "Hi", "Words.", ("form.pdf", b"%PDF"), request=request)
     assert json.loads(seen[1])["message"]["attachments"][0]["contentBytes"] == "JVBERg=="
+
+
+THEM = {**YOU, "email": "pat@example.org"}
+
+
+def answers_file(**changed):
+    lines = {line: THEM[key] for key, line in host.DETAIL_LINES.items()}
+    lines |= {host.TEST_ADDRESS: ME, host.GMAIL_LINE: "me@example.net", **changed}
+    return "# a note: ignored\n" + "".join(f"{line}: {value}\n" for line, value in lines.items())
+
+
+def test_setup_asks_only_for_the_ids_and_the_password(tmp_path):
+    keys, private = tmp_path / "keys", tmp_path / "private"
+    keys.mkdir(), private.mkdir()
+    form = tmp_path / "oracle-form.test"
+    form.write_bytes(b"%PDF-1.7 stand-in")
+    found = host.complete(host.read_answers(answers_file()), "", lambda: "")
+    asked = []
+    client = "12345678-1234-1234-1234-123456789012"
+    how = {"ask": lambda q: asked.append(q) or client, "hidden": lambda q: asked.append(q) or "abcd efgh ijkl mnop",
+           "sign_in": lambda c: "token"}
+    host.setup(keys, private, form, found, **how)
+    assert [q.split(" ")[0] for q in asked] == ["Application", "Gmail"]
+    assert notice.read_details(private) == THEM
+    assert json.loads((keys / "owner.json").read_text()) == {"address": ME}
+    host.setup(keys, private, form, found, **how)  # again, as after a failure: nothing more is asked
+    assert len(asked) == 2
+    host.setup(keys, private, form, found, again=True, **how)
+    assert len(asked) == 4
+
+
+def test_setup_looks_up_what_it_can_and_names_every_line_it_still_needs():
+    blanked = answers_file(**{"First name": "", "Surname": "", "Home internet (public) address": ""})
+    found = host.complete(host.read_answers(blanked), "Pat Q Example", lambda: "1.1.1.1")
+    assert (found["First name"], found["Surname"], found["Home internet (public) address"]) == ("Pat", "Example", "1.1.1.1")
+    with pytest.raises(SystemExit) as stop:
+        host.complete(host.read_answers(answers_file(**{"Phone number": "", "Oracle tenancy name": "", "Gmail address": "no"})),
+                      "", lambda: "")
+    for line in ("Phone number is empty", "Oracle tenancy name is empty", "Gmail address isn't an email address"):
+        assert line in str(stop.value)
+
+
+def test_the_setup_script_lists_the_same_lines_the_gate_reads():
+    script = (ROOT / "scripts/email-setup.sh").read_text()
+    for line in (*host.DETAIL_LINES.values(), *host.ADDRESS_LINES.values()):
+        assert f"'{line}'" in script or f'"{line}"' in script, line

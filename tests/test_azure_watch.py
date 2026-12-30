@@ -75,5 +75,9 @@ def test_setup_keeps_the_secret_to_the_owner_and_looks_at_once(tmp_path, capsys)
     assert azure_watch.setup(path, prompt=lambda _: answers.pop(0), hidden=lambda _: "s", asking=azure()) == 0
     assert path.stat().st_mode & 0o777 == 0o600
     assert "nothing in Azure to look at" in capsys.readouterr().out
+    def never(_):
+        raise AssertionError("a kept sign-in isn't asked for again")
+
+    assert azure_watch.setup(path, prompt=never, hidden=never, asking=azure()) == 0
     with pytest.raises(SystemExit):
-        azure_watch.setup(path, prompt=lambda _: "nonsense", hidden=lambda _: "s", asking=azure())
+        azure_watch.setup(path, prompt=lambda _: "nonsense", hidden=lambda _: "s", asking=azure(), again=True)
