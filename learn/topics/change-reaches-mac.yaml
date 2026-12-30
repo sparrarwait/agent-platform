@@ -93,6 +93,11 @@ decisions:
     chose: A sandpit, a sealed second copy of the gateway and agents on the same Mac, started when you want it.
     gave_up: Some of the model's spare memory, and a perfect wall, since it is all one machine.
     otherwise: The first real run of every change, and every experiment of yours, would be on the live system.
+  - id: B420
+    question: How is a change tried before it reaches the live side?
+    chose: The installer builds a sandpit from exactly what you approved, and attacks it first.
+    gave_up: A few more minutes on each install, and your own sandpit being stopped for it.
+    otherwise: A change that opens a lock would be found only after it was already live.
   - id: B415
     question: What if the tests are still running when you install?
     chose: You give your password and leave it. It waits, then installs, or stops if a test fails.

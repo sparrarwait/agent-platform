@@ -159,6 +159,49 @@ def test_a_lock_that_gives_way_turns_the_switch_back_on(go, tmp_path):
     assert mac.recorded is None
 
 
+def test_the_version_is_tried_in_a_sandpit_before_anything_live_is_touched(go, tmp_path):
+    mac = Mac(tmp_path)
+    assert go(mac)[0] == 0
+    order = mac.order("sudo -k", "worktree add", "sandpit.sh rehearse", "sandpit.sh clear", "worktree remove",
+                      "merge --quiet", "killswitch on")
+    assert order[:2] == ["sudo -k", "sudo -k"]  # sudo is locked before the new version's code runs
+    assert list(dict.fromkeys(order[2:]))[:4] == ["worktree add", "sandpit.sh rehearse", "sandpit.sh clear", "worktree remove"]
+    add = next(line for line, _ in mac.calls if "worktree add" in line)
+    assert add.endswith(NEW)  # the commit that was approved, and no other
+    assert all(PASSWORD not in stdin for line, stdin in mac.calls if "sandpit" in line or "uv sync" in line)
+
+
+@pytest.mark.parametrize("breaks", ["worktree add", "uv sync", "sandpit.sh rehearse"])
+def test_a_failed_rehearsal_leaves_the_live_side_alone(go, tmp_path, breaks):
+    mac = Mac(tmp_path, breaks=breaks)
+    result, said = go(mac)
+    assert "The live side has not been touched" in result
+    assert "--without-sandpit" in result
+    assert not mac.order(*STEPS)
+    assert not mac.on
+    assert "The kill switch is ON" not in said
+    assert mac.order("worktree remove") or breaks == "worktree add"
+
+
+def test_the_sandpit_can_be_left_out_by_asking_and_it_says_so(go, tmp_path):
+    mac = Mac(tmp_path)
+    result, said = go(mac, sandpit=False)
+    assert result == 0
+    assert "NOT tried in the sandpit" in said
+    assert not mac.order("sandpit.sh", "worktree add")
+
+
+def test_your_own_sandpit_is_stopped_first_to_make_room(go, tmp_path):
+    socket = tmp_path / ".colima" / "sandpit" / "docker.sock"
+    socket.parent.mkdir(parents=True)
+    socket.touch()
+    mac = Mac(tmp_path)
+    result, said = go(mac)
+    assert result == 0
+    assert mac.order("sandpit.sh stop", "sandpit.sh rehearse") == ["sandpit.sh stop", "sandpit.sh rehearse"]
+    assert "is kept" in said
+
+
 def test_the_switch_stays_on_if_it_was_on_before(go, tmp_path):
     mac = Mac(tmp_path, on=True)
     result, said = go(mac)

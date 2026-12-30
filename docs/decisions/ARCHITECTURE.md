@@ -2,7 +2,7 @@
 
 Made from `config/principles.yaml`, `config/risks.yaml` and the domain files by `python -m agent_platform.principles --write`. Do not edit it by hand.
 
-These 59 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
+These 60 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
 
 ## Safety
 
@@ -123,13 +123,14 @@ The live system changes only with the owner's yes, and anything new that the san
 | B246 | Every check on a change must pass before it merges. |
 | B262 | The platform is to run approved scripts by itself, with you approving risky changes. The running of them is not built yet. |
 | B419 | A sealed copy of the gateway and agents on your Mac is there to try things in. It is started when you want it. |
+| B420 | Each install is tried in a sandpit of its own first, and stops there if the gateway or the attack fails. |
 
 Accepted against this principle:
 
 - **R2. Installs approved from a phone, by a program with admin rights that waits on the Mac** (B290, B335, B336, B337). An install can be approved away from the keyboard. The phone can also approve a change to the locks. Looked at again on 2027-01-11.
 - **R3. One type of email leaves without a press of Send** (B349). A fixed notice to one recipient, at most once in 30 days. Looked at again on 2027-01-11.
 - **R4. A description of the platform is held in a ServiceNow instance the owner does not control** (B18, B360). Learning ServiceNow needs a real instance. Looked at again on 2027-01-25.
-- **R5. The live Mac is the only place a change is first run for real** (B220, B221). There is no sandpit yet, and one will rehearse only what runs in containers. The Mac's own settings, timed jobs, secret delivery, backups and the cloud side will still be first run for real on the live system. Looked at again on 2027-01-11.
+- **R5. Parts of a change are first run for real on the live Mac** (B220, B221, B420). The sandpit rehearses only what runs in containers. The Mac's own settings, timed jobs, secret delivery, backups and the cloud side are still first run for real on the live system. Looked at again on 2027-01-11.
 
 ### 10. Each fact is written once
 

@@ -228,12 +228,12 @@ items:
     state: When there is room
     what: Add new strategies to test as they are found, while the database has time to spare.
   - id: sandpit
-    decisions: [B419]
+    decisions: [B419, B420]
     kind: new
     name: A sandpit to try things in
     partly: true
     state: Under way
-    what: A sealed second copy of the gateway and agents on the Mac, to try things in. Later, installs are tried there first.
+    what: A sealed second copy of the gateway and agents on the Mac, to try things in. The installer tries each version there first.
   - id: security-sweep
     kind: safe
     name: Regular security sweeps that can't be skipped

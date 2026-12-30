@@ -55,13 +55,13 @@ risks:
     review: "2027-01-25"
     state: open
   - id: R5
-    name: The live Mac is the only place a change is first run for real
+    name: Parts of a change are first run for real on the live Mac
     bends: [P9]
-    decisions: [B220, B221]
+    decisions: [B220, B221, B420]
     because: >-
-      There is no sandpit yet, and one will rehearse only what runs in containers. The Mac's own settings, timed jobs,
-      secret delivery, backups and the cloud side will still be first run for real on the live system.
-    limits: Every install turns the kill switch on first, runs the gateway, security and attack checks, and leaves the switch on after a failure.
+      The sandpit rehearses only what runs in containers. The Mac's own settings, timed jobs, secret delivery,
+      backups and the cloud side are still first run for real on the live system.
+    limits: Every install tries the gateway and agents in the sandpit first, unless told not to. It then turns the kill switch on first, runs the gateway, security and attack checks, and leaves the switch on after a failure.
     review: "2027-01-11"
     state: open
   - id: R6

@@ -4,6 +4,7 @@
 #
 #   scripts/sandpit.sh up                start it, and check its walls
 #   scripts/sandpit.sh attack            run the nightly attack against it
+#   scripts/sandpit.sh check             the gateway test, then the attack
 #   scripts/sandpit.sh certificate news  issue an agent's certificate by hand
 #   scripts/sandpit.sh switch on|off     its own kill switch
 #   scripts/sandpit.sh reload            read your changes to the rules again
@@ -11,13 +12,16 @@
 #   scripts/sandpit.sh reset             throw away your changes and its journal
 set -eu
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-box="${HOME:?}/sandpit"
-profile=sandpit
+# The installer tries each version in a second one of its own, so that yours is left as you made it.
+name="${SANDPIT_NAME:-sandpit}"
 python="${SANDPIT_PYTHON:-$repo/.venv/bin/python}"
 
 die() { echo "$*" >&2; exit 1; }
 [[ "$(id -u)" -ne 0 ]] || die "run this as yourself, without sudo"
 [[ "$(id -un)" != platform ]] || die "run this from your own account, not the live side's"
+[[ "$name" == sandpit || "$name" == sandpit-rehearsal ]] || die "there is no sandpit called $name"
+box="${HOME:?}/$name"
+profile="$name"
 [[ -x "$python" ]] || die "the repository's Python isn't there: run 'uv sync --locked' in $repo"
 
 export PYTHONPATH="$repo/src"
@@ -29,7 +33,7 @@ appliance() { docker-compose --project-directory "$box/appliance" -f "$box/appli
 agents() { docker-compose --project-directory "$box/agents" -f "$box/agents/compose.yaml" "$@"; }
 in_vm() { colima ssh --profile "$profile" -- "$@"; }
 walls() { in_vm sudo sh -s "$1" < "$repo/mac/sandpit/vm-walls.sh"; }
-started() { [ -S "$HOME/.colima/$profile/docker.sock" ] && [[ -f "$box/appliance/compose.sandpit.yaml" ]]; }
+started() { [[ -S "$HOME/.colima/$profile/docker.sock" ]] && [[ -f "$box/appliance/compose.sandpit.yaml" ]]; }
 need_started() { started || die "the sandpit isn't running: scripts/sandpit.sh up"; }
 
 start_vm() {
@@ -43,9 +47,10 @@ start_vm() {
   # --mount matters: without it, the whole of your home folder is shared with the machine.
   colima start --profile "$profile" --vm-type vz --cpu 4 --memory 4 --disk 20 \
     --mount "$box:w" --activate=false --ssh-config=false
-  if in_vm test -e "$HOME/.ssh" || in_vm test -e "$HOME/Library"; then
-    die "STOPPED: the sandpit's machine can see your home folder. Run: colima delete --profile $profile, then try again"
-  fi
+  # The machine has to answer "hidden". A question that failed to run is not a pass.
+  seen="$(in_vm sh -c 'if test -e "$1" || test -e "$2"; then echo seen; else echo hidden; fi' _ "$HOME/.ssh" "$HOME/Library")" || seen=unanswered
+  [[ "$seen" == hidden ]] ||
+    die "STOPPED: the sandpit's machine may see your home folder ($seen). Run: colima delete --profile $profile, then try again"
 }
 
 # The wall that matters most: the machine must not reach the Mac, or it would look like you to the
@@ -62,6 +67,7 @@ seal_and_prove() {
   if knock host.lima.internal "$port"; then die "STOPPED: the machine can still reach the Mac. Nothing was started."; fi
   if knock 1.1.1.1 443; then die "STOPPED: the machine can still reach the internet. Nothing was started."; fi
   kill "$door" 2>/dev/null || true
+  wait "$door" 2>/dev/null || true # or the shell reports the door it has just closed as a fault
   trap - EXIT
   echo "ok  the walls hold: it can't reach the Mac or the internet, and can't see your home folder"
 }
@@ -71,7 +77,7 @@ up() {
   mkdir -p "$box/empty"
   if started; then appliance stop >/dev/null 2>&1 || true; fi
   walls unseal # open for downloads only, with nothing running
-  [ -f "$box/appliance/compose.sandpit.yaml" ] || "$python" -B -m agent_platform.sandpit.build --repo "$repo" --out "$box"
+  [[ -f "$box/appliance/compose.sandpit.yaml" ]] || "$python" -B -m agent_platform.sandpit.build --repo "$repo" --out "$box"
   docker network inspect appliance-metrics >/dev/null 2>&1 ||
     docker network create --internal --subnet 10.250.99.0/28 appliance-metrics >/dev/null
   appliance pull --quiet
@@ -99,8 +105,50 @@ attack() {
   appliance exec -T mac python -s -m agent_platform.sandpit.mac report
 }
 
+set_switch() {
+  "$python" -B -c "import pathlib,sys; from agent_platform.appliance import killswitch; killswitch.set_state(pathlib.Path(sys.argv[1]), engaged=$1)" "$box/appliance/state/killswitch/data.json"
+}
+
+# The rules and the switch are read again, and the gateway is given time to find the switch.
+reload() {
+  appliance restart opa envoy
+  appliance up --detach --wait --wait-timeout 300
+  sleep "${SANDPIT_SETTLE:-15}"
+}
+
+# What the installer asks of a version before it touches the live side.
+check() {
+  need_started
+  set_switch True
+  reload
+  bash "$repo/scripts/gateway-test.sh" sandpit "$box"
+  set_switch False
+  reload
+  attack
+}
+
+throw_away() {
+  if started; then appliance down --volumes || true; fi
+  rm -rf "${box:?}/appliance" "${box:?}/agents" "${box:?}/root"
+}
+
+# For the installer: a sandpit built from nothing, checked, and thrown away again by `clear`.
+rehearse() {
+  [[ "$name" == sandpit-rehearsal ]] || die "rehearse is the installer's: SANDPIT_NAME=sandpit-rehearsal"
+  start_vm
+  throw_away # whatever a broken run left
+  up
+  check
+}
+
 case "${1:-}" in
   up) up ;;
+  check) check ;;
+  rehearse) rehearse ;;
+  clear)
+    [[ "$name" == sandpit-rehearsal ]] || die "clear is the installer's. To start yours again: reset"
+    throw_away
+    colima stop --profile "$profile" ;;
   attack) attack ;;
   certificate)
     need_started
@@ -108,15 +156,14 @@ case "${1:-}" in
   switch)
     need_started
     case "${2:-}" in on) on=True ;; off) on=False ;; *) die "switch on, or switch off" ;; esac
-    "$python" -B -c "import pathlib,sys; from agent_platform.appliance import killswitch; killswitch.set_state(pathlib.Path(sys.argv[1]), engaged=$on)" "$box/appliance/state/killswitch/data.json"
+    set_switch "$on"
     echo "The sandpit's kill switch is now $2. The live one is untouched." ;;
   reload) need_started; appliance restart opa envoy ;;
   stop)
     if started; then appliance down || true; fi
     colima stop --profile "$profile" ;;
   reset)
-    if started; then appliance down --volumes || true; fi
-    rm -rf "${box:?}/appliance" "${box:?}/agents" "${box:?}/root"
+    throw_away
     echo "Reset. The next 'up' builds it again from the repository." ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  *) sed -n '2,13p' "$0"; exit 2 ;;
 esac

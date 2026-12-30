@@ -494,10 +494,12 @@ From here on, one command installs whatever has been merged (B220):
 ```
 
 It lists what is new and asks for your Mac password, which is your yes. Press Return instead to
-stop. It then looks up this Mac's own settings, turns the kill switch on, installs, runs every check
+stop. It first tries that version in a sandpit built from nothing (B420), with the gateway test and
+the chaos agent's attack, and stops with nothing changed if either fails. It then looks up this Mac's own settings, turns the kill switch on, installs, runs every check
 and turns the switch off again, if it was off before (B221). It ends with `INSTALLED. Every check
 passed.`
 
+- If the sandpit itself is at fault and an install can't wait, `--without-sandpit` leaves it out.
 - Add `--list` to see what is new without installing, or `--again` to repeat an install when
   nothing is new.
 - If GitHub's tests are still running, type your password and leave it. It waits up to 45 minutes
