@@ -101,7 +101,7 @@ other_code:
 today:
   B11: The model is served by vllm-metal.
   B52: vllm-metal is the one piece of software installed from outside the usual sources.
-  B53: One model runs at a time, on the Mac only, with half the memory set aside and room to read about 4,500 words at once.
+  B53: One model runs at a time, on the Mac only, with about a third of the memory set aside and room to read about 4,500 words at once.
   B55: A new model is compared on fixed short cases that code marks, some with hidden orders in them.
   B113: Every agent has a limit on what it may send in one call, and going over refuses the call.
   B114: Every run starts fresh.
