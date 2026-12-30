@@ -1,7 +1,7 @@
 """Mark the findings in config/sonar-reviews.json in SonarQube Cloud (B248).
 
-Chris approves each batch by merging the file. Run it through scripts/sonar-reviews.sh, which takes
-the file from main and the key from the Mac's Keychain. The key arrives on standard input.
+Only the list on main counts. Run it through scripts/sonar-reviews.sh, which takes the file from
+main and the key from the Mac's Keychain. The key arrives on standard input.
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The list of SonarQube findings Chris has approved, and what marks them (B248)."""
+"""The list of SonarQube findings we have judged, and what marks them (B248)."""
 import importlib.util
 import json
 from pathlib import Path
@@ -56,3 +56,20 @@ def test_only_the_list_on_main_is_applied_and_the_key_stays_off_the_command_line
     script = (ROOT / "scripts/sonar-reviews.sh").read_text()
     assert "git show origin/main:config/sonar-reviews.json" in script
     assert '-w | "$python"' in script
+
+
+def test_an_install_marks_the_list_and_never_fails_for_it():
+    from agent_platform.host import update
+
+    ran, said = [], []
+
+    class Shell:
+        def run(self, command, **_):
+            ran.append(command)
+            return update.Done(1, "FAIL  x")
+
+    update.mark_findings(Shell(), said.append)
+    assert ran == [["scripts/sonar-reviews.sh", "--if-stored"]]
+    assert "install is not affected" in said[0] and said[1] == "FAIL  x"
+    script = (ROOT / "scripts/sonar-reviews.sh").read_text()
+    assert script.index("--if-stored") < script.index("add-generic-password"), "an install never asks for the key"

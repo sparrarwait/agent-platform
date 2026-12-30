@@ -1,5 +1,6 @@
 #!/bin/bash
-# Mark the SonarQube findings you approved (by merging config/sonar-reviews.json), from your Mac.
+# Mark the SonarQube findings listed in config/sonar-reviews.json on main, from your Mac.
+# scripts/update-mac.sh runs this for you at each install, once the key is in the Keychain.
 #
 #   ~/agent-platform/scripts/sonar-reviews.sh           mark them
 #   ~/agent-platform/scripts/sonar-reviews.sh --list    only show what would change
@@ -11,7 +12,12 @@ cd "$(dirname "$0")/.."
 python=/opt/homebrew/bin/python3.12
 item=agent-platform-sonar
 
-# Only the list as it is on main is ever applied, because a merge there is the approval.
+# At an install, do nothing on a Mac that has never been given the key.
+if [[ "${1:-}" == --if-stored ]] && ! security find-generic-password -s "$item" >/dev/null 2>&1; then
+  exit 0
+fi
+
+# Only the list as it is on main is ever applied, because only a merge there counts.
 git fetch -q origin main
 list=$(mktemp)
 trap 'rm -f "$list"' EXIT
