@@ -80,3 +80,5 @@ aside section{border-top:3px solid var(--rule);padding:14px 0 22px}
 .why .btn{border-color:var(--hair);font-size:15px}
 #tools select{width:auto}
 .digest .warn{margin:14px 0}
+.points{list-style:none;margin:8px 0;padding:0}
+details.note>summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:700}

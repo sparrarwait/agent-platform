@@ -12,7 +12,7 @@ owns:
   parts: []
   agents: [news, newsletter]
   roadmap: [learning-concepts, learning-components, learning-domains, learning-comments, learning-explainers, learning-views, digest-ratings]
-  decisions: [B167, B168, B169, B241, B325, B326, B328]
+  decisions: [B167, B168, B169, B241, B325, B326, B328, B421]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     tracking:
       B180: This learning area
@@ -32,13 +32,17 @@ explains:
       - Has topic pages for ideas that cross several parts, a page for each switched-on agent, a list of every idea with its research, and a view of the components.
       - Is one file on your Mac that you open in Safari, and the Mac's web service shows the same page.
       - Has a link on each page that takes your comment to the roadmap app.
+      - Gives topics to explain from memory, with the points a good answer includes and the page that teaches each one. Bound identity and inline appliances are the first two.
+      - Has the Mac's model mark an explanation in the roadmap app, one point at a time. Code checks the words it quotes, adds up the score and says what to read. You can overrule any mark.
+      - Has Claude mark each explanation as well. Its marks count until the Mac's model, which is shown its own past mistakes, is right on 95 of the last 100 points. After that Claude checks one in five.
     does_not:
       - Show live data or go online. Health is in Grafana.
       - Answer your questions yet. That is planned.
-      - Mark anything you write yet. That is on the roadmap.
+      - Tick a point off on the Mac's model's word alone before then. Until then Claude's marks count, and yours beat both.
+      - Have topics to explain for the other domains yet.
       - Show business, classic, technical or AI architecture views yet. They are planned.
     if_it_fails: A change that adds a part, a container or a decision without explaining or listing it can't be merged.
-    code: [learn, src/agent_platform/learning]
+    code: [learn, src/agent_platform/learning, src/agent_platform/pages/explainers.py]
   - id: news
     name: news, which writes your weekly digest
     what: Reads a few chosen sites every week and tells you what deserves your one to two hours, with a line on each choice.
@@ -78,6 +82,7 @@ today:
   B326: A components view shows what runs on the Mac and beyond it. It is the first of several views.
   B327: Each domain has a learning page made from its own file.
   B328: You can comment on a learning page, and the Mac's model suggests what it may be missing.
+  B421: Claude checks each explanation you write until the Mac's model, which learns from those checks, marks well enough alone.
 history: {}
 
 depends_on:

@@ -74,8 +74,10 @@ agents:
   analyst:
     # Up to three short questions about one idea, each asked once more without reasoning if it has to be
     # (B268, B269). The longest holds the whole roadmap, and the window has to fit the reasoning too.
-    input_tokens: {local: 5800, claude: 0}
-    max_turns: 6
+    # An explanation is marked with up to ten short questions, each asked twice at most,
+    # and one to Claude (B421).
+    input_tokens: {local: 5800, claude: 6000}
+    max_turns: 21
     max_tool_result_tokens: 1500
     thinking_tokens: 2048
   mailgate:
