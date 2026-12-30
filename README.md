@@ -1,11 +1,15 @@
 # agent-platform
 
-A multi-agent learning platform: an investment strategy orchestrator, news, email and
-newsletter agents, built on a Mac mini (primary compute) and Oracle Cloud Always Free
-(watchman, backups, secret store, stable outbound address).
+A small platform for running AI agents safely at home, built to learn how such a platform should be
+designed. A handful of agents read, check, test and report. None of them is trusted: each has its own
+short-lived identity, and everything it asks for passes one gateway that can refuse it.
 
-Claude is the top-level intelligence. As much work as possible is devolved to local,
-compressed models served with vLLM on Apple Silicon.
+It runs on one Mac mini, with a small free allowance in Oracle Cloud that watches the Mac, keeps the
+backups and holds the secrets. A model on the Mac does most of the reading and writing. Claude is
+kept for the few judgements that need it, under a $5 monthly limit.
+
+The first real job is a cautious investment process on a practice account. The agents and what each
+may reach are listed in [config/agents.yaml](config/agents.yaml).
 
 > Not financial advice. This is a learning project with deliberately tiny stakes.
 >
@@ -15,17 +19,57 @@ compressed models served with vLLM on Apple Silicon.
 
 ## Principles
 
-1. Everything is code, and code is tested.
-2. Fail closed: a failed check refuses the action.
-3. A credential lives in exactly one place. Agents never hold raw secrets.
-4. No standing inbound access, at home or in the cloud.
-5. Every agent has a cryptographic identity and narrow authority.
-6. Watch from outside: the Mac and OCI monitor each other.
-7. Local models read, sort and summarise; code scores; Claude makes only the few judgement calls, under
-   a spend cap. A job moves off Claude once a local model does as well on the same test (B215).
-8. Record every decision with the alternatives rejected ([DECISIONS.md](DECISIONS.md)).
-9. Enforce and optimise at every level, at all times: every limit is checked in code that fails
-   closed, and every resource (context, tokens, spend, compute) is measured and used deliberately (B120).
+Thirteen, written once in [config/principles.yaml](config/principles.yaml) (B416). This list is made
+from that file.
+
+<!-- principles:start (made from config/principles.yaml by agent_platform.principles) -->
+
+**Safety**
+
+1. **No agent is trusted to limit itself.** Everything an agent asks for passes one gate, which decides by who is asking and what for.
+2. **When in doubt, no.** A missing answer, a failed check or a broken part refuses the action.
+3. **Every agent has its own short-lived identity and the least access its job needs.** An agent's pass lasts an hour, names only that agent, and a new agent starts switched off.
+4. **A stop that always works.** Any agent or check can pull it, and only the owner can release it.
+5. **Nothing listens to the internet.** Neither the Mac nor the cloud accepts a connection from outside the private network.
+6. **Secrets have one master copy.** Working copies exist only where a job needs them, and agents never see them.
+
+**Evidence**
+
+7. **Watched from outside, and tested by attack.** No machine reports its own death, and a control counts only once something has tried to break it.
+8. **The record cannot be quietly changed.** What every agent did is kept in a journal that only grows and shows tampering, with a copy held elsewhere.
+
+**Change**
+
+9. **Everything is code, reviewed and tested, and safe to publish.** The live system changes only with the owner's yes, and anything new that the sandpit can run is tried there first.
+10. **Each fact is written once.** Decisions an architect would defend are recorded with what was rejected. Details live beside the code.
+
+**Work**
+
+11. **The cheapest capable worker does the job.** Plain code first, then the local model, then Claude. A job moves only on a test that shows all three side by side.
+12. **Measure first, and optimise only what a measurement shows.** Every limit is enforced in code. Spare capacity is not a problem to be solved.
+
+**Size**
+
+13. **Small enough to explain.** The owner can explain every part. A part that is built twice, or cannot be explained in a page, is merged or removed.
+
+<!-- principles:end -->
+
+## How it is held to them
+
+- **Decisions.** A choice an architect would have to defend is recorded with why it was made and what
+  was rejected, and has a home under one principle. They are listed by principle in
+  [ARCHITECTURE.md](docs/decisions/ARCHITECTURE.md). The whole record is [DECISIONS.md](DECISIONS.md),
+  and smaller choices go in the [change log](docs/decisions/CHANGES.md) (B417).
+- **The gate.** A test refuses a new decision that names no principle. A decision that knowingly bends
+  one is written in the [risk log](config/risks.yaml) with its reason, what limits the damage and a
+  date to look again, and the test refuses a risk whose date has passed (B418).
+- **Proof.** Each decision points to the test that proves it, or says how a person checks it, in
+  [enforcement.yaml](docs/decisions/enforcement.yaml). That file also says how far each has got:
+  planned, built or running.
+- **Checks on every change.** Tests, secret scanning, code and container scanning and the infrastructure
+  plan must all pass before a change merges. Nothing reaches the Mac until its owner installs it there.
+
+After changing the principles or the risk log, run `uv run python -m agent_platform.principles --write`.
 
 ## What never goes in this repo
 
@@ -33,29 +77,6 @@ This repository is public. It must never contain secrets, API keys, account numb
 cloud resource identifiers (OCIDs), public IP addresses, home addresses, email rules or any
 other personal data. CI blocks known secret patterns, and the tests check for forbidden
 files. Real values live in OCI Vault and are injected at runtime.
-
-## Build plan
-
-The [day one readiness playbook](docs/day-one-playbook.md) sets the order these go live in, through to the investment framework, each in a deploy, test, repair, deploy loop.
-
-How far each decision has got (planned, built or deployed) is recorded per decision in
-[enforcement.yaml](docs/decisions/enforcement.yaml), and the compliance report shows which
-controls are running rather than only designed.
-
-| # | Increment | Status |
-|---|---|---|
-| 0 | Repo foundation: CI security pipeline, decision log, hygiene tests | Done; repository settings applied by hand on 13 Dec 2026, adopted by `infra/github` on setup day |
-| 1 | Mac base: Brewfile, Ansible, hardening, attestation tests ([setup day](docs/mac-setup.md)) | Deployed 22 Dec 2026 |
-| 2 | Private network: Tailscale with ACL tests ([infra/tailscale](infra/tailscale)) | Deployed 22 Dec 2026 |
-| 3 | OCI base: OpenTofu, no ingress, budget tripwire, Vault | Deployed 22 Dec 2026 |
-| 4 | Secrets: Vault as store of record, rotation drill | The Mac reads its secrets from the Vault; rotation drill not started |
-| 5 | Monitoring: OpenTelemetry, Grafana stack, dead-man's switch, Telegram | Deployed 22 Dec 2026; the ops agent (B103, B104) live since 23 Dec 2026 |
-| 6 | Agent identity v1: Secure Enclave root, one-hour certificates | Deployed 22 Dec 2026 |
-| 7 | Inline appliance v1: Envoy, OPA, LiteLLM, kill switch | Deployed 22 Dec 2026; carries the ops agent's traffic since 23 Dec 2026 |
-| 8 | Local models: vllm-metal, quantisation comparison | Deployed 22 Dec 2026; 4-bit kept after the comparison |
-| 9 | Backups and restore drill ([restoring](docs/restore.md)) | Deployed 22 Dec 2026; restore drill passed |
-| — | Analytics: DuckDB on the Mac, Parquet snapshots, reporting feed (B110, B111, B411) | the nightly reporting feed built (B112); strategy sweeps running in the reporting database (B135, B147); snapshots planned |
-| 10 | ServiceNow: traces and evals to the employee instance | Not started |
 
 ## How it works
 
@@ -107,21 +128,24 @@ description, edit [learn/map.yaml](learn/map.yaml) and run
 
 <!-- learn:end -->
 
-The playbook puts the learning area on the Mac as `/Users/Shared/How the platform works.html` (B181).
-To look at a change before it is installed:
+## Where to look
+
+| For | Look in |
+|---|---|
+| What each of the nine areas of the platform does today, written once | [config/domains/](config/domains) |
+| What is planned, and how far each thing has got | [roadmap/items.yaml](roadmap/items.yaml) |
+| What could go wrong, and what stops it | [docs/threat-model.md](docs/threat-model.md), [config/agent-threats.yaml](config/agent-threats.yaml) |
+| Which models have been tried, and on what tests | [config/models.yaml](config/models.yaml) |
+| Setting up the Mac, restoring from a backup, and what to do in an incident | [docs/mac-setup.md](docs/mac-setup.md), [docs/restore.md](docs/restore.md), [docs/incident-plan.md](docs/incident-plan.md) |
+| Reporting a security problem | [SECURITY.md](SECURITY.md) |
+
+On the Mac, the playbook puts the learning area at `/Users/Shared/How the platform works.html` (B181)
+and a home page that links to everything there is to see at `/Users/Shared/Platform home.html` (B195).
+Anything new that can be opened gets a line in [home/links.yaml](home/links.yaml) in the same pull
+request, and CI refuses one that has been left out. To look at either before it is installed:
 
 ```sh
 uv run python -m agent_platform.learning.build --out /tmp/learning.html && open /tmp/learning.html
-```
-
-## Finding everything
-
-The home page links to all there is to see: the latest from each agent, the reports, the dashboards,
-the guides and the accounts. The playbook puts it on the Mac as `/Users/Shared/Platform home.html`
-(B195). Anything new that can be opened gets a line in [home/links.yaml](home/links.yaml) in the same
-pull request, and CI refuses one that has been left out. To look at a change before it is installed:
-
-```sh
 uv run python -m agent_platform.home.build --out /tmp/home.html && open /tmp/home.html
 ```
 

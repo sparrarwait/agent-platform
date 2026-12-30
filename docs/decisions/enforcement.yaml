@@ -1682,3 +1682,20 @@ B415:
     - test_update.py::test_running_tests_are_waited_for_after_the_yes
     - test_update.py::test_a_test_that_fails_during_the_wait_stops_the_install
     - test_update.py::test_the_wait_for_tests_ends
+B416:
+  state: built
+  tests:
+    - test_principles.py::test_the_principles_and_the_risk_log_hold
+    - test_principles.py::test_the_readme_and_the_architecture_page_say_what_the_file_says
+  review: The owner agreed the thirteen principles and their wording. A change to either is shown to them.
+B417:
+  state: built
+  tests:
+    - test_principles.py::test_a_new_decision_needs_a_home_under_a_principle
+    - test_principles.py::test_a_decision_has_one_home_and_is_live
+B418:
+  state: built
+  tests:
+    - test_principles.py::test_a_new_decision_needs_a_home_under_a_principle
+    - test_principles.py::test_a_risk_names_what_it_bends_and_is_looked_at_again
+  review: The weekly review reads config/risks.yaml and closes, keeps or re-dates each open risk.

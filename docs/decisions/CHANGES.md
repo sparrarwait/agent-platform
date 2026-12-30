@@ -1,0 +1,18 @@
+# Change log
+
+Choices that are not architecture decisions (B417): a setting, a threshold, how a fix was done, a
+tool's version. Each is one line with its pull request. Why it was made is in that pull request, and
+how it works is beside the code and in its domain's file.
+
+A choice belongs in [DECISIONS.md](../../DECISIONS.md) instead when an architect would be asked to
+defend it: it changes what an agent can reach, where a secret or a record lives, who approves what,
+which worker does a job, or it bends a principle.
+
+Rows in DECISIONS.md numbered B415 or lower that have no home in
+[config/principles.yaml](../../config/principles.yaml) are the build notes from before this log
+began. They are still true unless marked superseded, and they stay where they are.
+
+Add new lines at the end.
+
+| Date | Change | Domain | Pull request |
+|---|---|---|---|

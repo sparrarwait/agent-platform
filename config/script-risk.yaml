@@ -739,6 +739,20 @@ scripts:
   does: Rewrites the control report.
   risk: low
   undo: Yes, it is under git.
+- id: principles-check
+  command: python -m agent_platform.principles --check
+  file: src/agent_platform/principles.py
+  group: Tests and builders (from a copy of the code)
+  does: Checks the principles, the decisions under them and the risk log.
+  risk: none
+  undo: nothing to undo
+- id: principles-write
+  command: python -m agent_platform.principles --write
+  file: src/agent_platform/principles.py
+  group: Tests and builders (from a copy of the code)
+  does: Rewrites the README's list of principles and the architecture decisions page.
+  risk: low
+  undo: Yes, it is under git.
 - id: backtest
   command: python -m agent_platform.investment.backtest
   file: src/agent_platform/investment/backtest.py
