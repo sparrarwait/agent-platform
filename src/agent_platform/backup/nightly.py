@@ -48,6 +48,8 @@ BUCKET = "platform-backups"
 JOURNAL_PREFIX = "journal/"
 SETTINGS_PREFIX = "settings/"
 PRICES_PREFIX = "prices/"
+# Where the price job keeps its histories. Fixed here, so that no argument can point the copy elsewhere.
+PRICES = Path("/Users/platform/data/marketdata/tiingo")
 # A day short of a week, so that a run a few minutes early still counts as the seventh night.
 PRICES_EVERY = timedelta(days=6, hours=12)
 # journal/2026/12/22/20261222T033000Z-seq42.db.gz: names sort by time.
@@ -247,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--if-there", type=Path, action="append", default=[],
                        help="the same, for a file that something else makes later")
     p_run.add_argument("--textfile-dir", type=Path, required=True)
-    p_run.add_argument("--prices", type=Path, help="the folder of price histories, copied weekly once it exists")
+    p_run.add_argument("--prices", action="store_true", help="copy the price histories weekly, once there are any")
     p_restore = sub.add_parser("restore", help="fetch a copy and verify it")
     p_restore.add_argument("--out", type=Path, required=True, help="the file to restore to; must not exist")
     p_restore.add_argument("--name", help="a copy's full name (default: the newest)")
@@ -263,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
                 record(args.textfile_dir, "attempt", now)
                 settings = [*args.settings, *(path for path in args.if_there if path.is_file())]
                 name = run(args.journal, settings, bucket, Path(tmp), now)
-                prices = backup_prices(args.prices, bucket, Path(tmp), now) if args.prices else None
+                prices = backup_prices(PRICES, bucket, Path(tmp), now) if args.prices else None
                 record(args.textfile_dir, "success", now)
                 print(f"{at} PASS  backed up and read back {name}, and {len(settings)} settings file(s)"
                       + "".join(f"; {path.name} isn't there yet" for path in args.if_there if path not in settings)
