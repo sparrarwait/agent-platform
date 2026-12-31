@@ -1,0 +1,52 @@
+/* The app's bar of places (B380): along the bottom on a phone, down the side on anything wider. */
+.app-nav { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: nowrap; gap: 2px; margin: 0; background: #fff; border-top: 1px solid #d5d8de; padding: 4px 4px calc(6px + env(safe-area-inset-bottom)); font: 16px/1.4 "Avenir Next", system-ui, sans-serif; }
+.app-nav .name, .app-nav .signed, .app-nav .long { display: none; }
+.app-nav > a { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; font-weight: 700; font-size: 13px; color: #3f434b; text-decoration: none; border: 0; padding: 0; }
+.app-nav > a[aria-current] { background: #dfe9ff; color: #083a9c; }
+.app-nav .badge { background: #c4160f; color: #fff; border-radius: 99px; font-size: 12px; min-width: 20px; padding: 1px 6px; text-align: center; }
+/* The pages that came from their own addresses. They have no sign-in of their own here. */
+body.framed { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+body.framed #leave, body.framed #sign-out { display: none !important; }
+body.framed #toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+/* The learning area styles every bar of links, so the app's bar says it again. */
+body.framed .app-nav > a { border: 0; padding-top: 0; padding-bottom: 0; }
+/* The sign-off page: each email on its own card, with buttons a thumb can hit. */
+body.framed #page { max-width: 46rem; margin: 0 auto; padding: 16px 16px 24px; font: 17px/1.5 "Avenir Next", system-ui, sans-serif; }
+body.framed #page h1 { font-size: 28px; line-height: 1.2; margin: 8px 0 4px; }
+body.framed #page h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: #6b7080; margin: 28px 0 10px; }
+body.framed #message:not(:empty) { background: #dfe9ff; color: #083a9c; border-radius: 10px; padding: 10px 14px; font-weight: 700; }
+body.framed #drafts section { border: 1px solid #d5d8de; border-radius: 14px; padding: 16px; margin: 0 0 14px; }
+body.framed #drafts h3 { margin: 0 0 8px; font-size: 20px; }
+body.framed #drafts p { margin: 2px 0; }
+body.framed #drafts pre { background: #f3f4f6; border-radius: 10px; padding: 12px; font: 15px/1.5 "Avenir Next", system-ui, sans-serif; overflow-wrap: anywhere; }
+body.framed #drafts table { width: 100%; border-collapse: collapse; font-size: 15px; }
+body.framed #drafts th, body.framed #drafts td { text-align: left; vertical-align: top; border-top: 1px solid #d5d8de; padding: 6px 8px 6px 0; overflow-wrap: anywhere; }
+body.framed #drafts label { display: block; margin: 14px 0 10px; font-weight: 700; }
+body.framed #drafts input { display: block; box-sizing: border-box; width: 100%; min-height: 48px; margin-top: 4px; border: 1px solid #8a8f9c; border-radius: 10px; padding: 0 12px; font: inherit; }
+body.framed #page button { min-height: 48px; min-width: 120px; margin: 4px 10px 0 0; border: 1px solid #8a8f9c; border-radius: 10px; background: #fff; color: #111; font: 700 16px "Avenir Next", system-ui, sans-serif; }
+body.framed #drafts button:first-of-type { background: #0a4fd6; border-color: #0a4fd6; color: #fff; }
+body.framed #page button:disabled { opacity: .5; }
+@media (min-width: 700px) {
+  .app-nav { right: auto; top: 0; width: 220px; flex-direction: column; gap: 4px; border-top: 0; border-right: 1px solid #d5d8de; padding: 20px 12px; }
+  .app-nav .name { display: block; font-weight: 800; font-size: 20px; margin: 0; padding: 0 14px 14px; color: #111; }
+  .app-nav .signed { display: block; margin: auto 0 0; padding: 0 14px; color: #4c515a; font-size: 14px; }
+  .app-nav .signed a { color: #0a4fd6; }
+  .app-nav .long { display: inline; }
+  .app-nav .short, .small-only { display: none; }
+  .app-nav > a { flex: none; justify-content: space-between; padding: 0 14px; font-size: 16px; }
+  body.framed .app-nav > a { padding: 0 14px; }
+  body.framed { padding: 0 0 0 220px; }
+  body.framed #toast { bottom: 16px; }
+}
+@media (prefers-color-scheme: dark) {
+  body.framed .app-nav { background: #151a22; border-color: #2c323c; }
+  body.framed .app-nav > a, body.framed .app-nav .name, body.framed .app-nav .signed, body.framed .app-nav .signed a { color: #e5e7eb; }
+  body.framed .app-nav > a[aria-current] { background: #16233f; }
+  body.framed #drafts section { border-color: #2c323c; }
+  body.framed #drafts pre { background: #1c222c; }
+  body.framed #page button { background: #1c222c; color: #e5e7eb; }
+}
+/* Beside the bar there is less room than the learning area's own sizes allow for, so its map gets the full width. */
+@media (min-width: 700px) and (max-width: 1120px) {
+  body.framed .board, body.framed .three { grid-template-columns: minmax(0, 1fr); }
+}

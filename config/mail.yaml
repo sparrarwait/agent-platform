@@ -31,4 +31,3 @@ types:
     account: hotmail
     to: [security_test_notification_grp@oracle.com, owner]  # owner, so you can rehearse it
     form: oracle-test-notice  # the only type that may attach a file, and only Oracle's form (B348)
-    unasked: true  # the owner's choice of 30 December 2026 (B349)

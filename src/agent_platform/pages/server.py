@@ -12,7 +12,7 @@ change what is behind the other:
 - 8302, the weekly digest. It has a sign-in of its own, because it shows words from other people's
   sites, and all it can do is save a rating (B241).
 - 8303, email waiting for your yes. A sign-in of its own, and all it can do is record a yes or no (B347).
-- 8304, the one app (B380). It only shows things, and is reached only through the sign-in on 8310.
+- 8304, the one app (B380): all of these in one frame, reached only through the sign-in on 8310.
 
 It uses only Python's standard library, and never fetches anything.
 """
@@ -158,22 +158,39 @@ class HomeDoor(Door):
         ask.send(HTTPStatus.OK, body, "text/html; charset=utf-8", policy)
 
 
-class AppDoor(Door):
-    """The one app (B380). It only shows things. The sign-in in front of it is the front door's (B365)."""
+def order(ask: Handler, origin: str | None) -> dict[str, Any] | None:
+    """The order, if it came from our own page. Otherwise it answers for itself, and gives None.
 
-    routes = frozenset(APP_ROUTES)
-    files = {"/": ("app.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css")}
+    With no origin to compare, which Envoy then does, the browser must say the page was ours.
+    """
+    said = ask.headers.get("Sec-Fetch-Site", "same-origin") if origin else ask.only("Sec-Fetch-Site")
+    if (ask.only("Origin") != origin if origin else not (ask.only("Origin") or "").startswith("https://")) \
+            or ask.only("Content-Type") != "application/json" or said != "same-origin":
+        ask.say(HTTPStatus.FORBIDDEN, {"error": "That didn't come from this page."})
+        return None
+    length = ask.only("Content-Length") or ""
+    if ask.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,7}", length):
+        ask.say(HTTPStatus.LENGTH_REQUIRED, {"error": "That isn't a request this page makes."})
+        return None
+    if int(length) > MOST_BODY:
+        ask.say(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "That is too long."})
+        return None
+    try:
+        data = json.loads(ask.rfile.read(int(length)))
+    except (ValueError, RecursionError):
+        data = None
+    if not isinstance(data, dict):
+        ask.say(HTTPStatus.BAD_REQUEST, {"error": "That isn't a request this page makes."})
+        return None
+    return data
 
-    def __init__(self, today: Today, **where: Any) -> None:
-        self.today = today
-        self.loaded = {path: ((WEB / name).read_bytes(), f"{kind}; charset=utf-8") for path, (name, kind) in self.files.items()}
-        super().__init__(APP_PORT, **where)
 
-    def handle_page(self, ask: Handler) -> None:
-        if ask.path in self.loaded:
-            body, kind = self.loaded[ask.path]
-            return ask.send(HTTPStatus.OK, body, kind, PAGE_POLICY)
-        return ask.say(HTTPStatus.OK, self.today.view())
+def change(ask: Handler, roadmap: Roadmap, data: dict[str, Any]) -> None:
+    try:
+        done = roadmap.change(data)
+    except Stale as e:
+        return ask.say(HTTPStatus.CONFLICT, {"error": str(e), "roadmap": roadmap.view()})
+    return ask.say(HTTPStatus.OK, {**done, "roadmap": roadmap.view()})
 
 
 class SignedInDoor(Door):
@@ -201,26 +218,7 @@ class SignedInDoor(Door):
         return found.value if found else None
 
     def body(self, ask: Handler) -> dict[str, Any] | None:
-        """The order, if it came from this page. Otherwise it answers for itself, and gives None."""
-        if (ask.only("Origin") != f"http://localhost:{self.port}" or ask.only("Content-Type") != "application/json"
-                or ask.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
-            ask.say(HTTPStatus.FORBIDDEN, {"error": "That didn't come from this page."})
-            return None
-        length = ask.only("Content-Length") or ""
-        if ask.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,7}", length):
-            ask.say(HTTPStatus.LENGTH_REQUIRED, {"error": "That isn't a request this page makes."})
-            return None
-        if int(length) > MOST_BODY:
-            ask.say(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "That is too long."})
-            return None
-        try:
-            data = json.loads(ask.rfile.read(int(length)))
-        except (ValueError, RecursionError):
-            data = None
-        if not isinstance(data, dict):
-            ask.say(HTTPStatus.BAD_REQUEST, {"error": "That isn't a request this page makes."})
-            return None
-        return data
+        return order(ask, f"http://localhost:{self.port}")
 
     def handle_page(self, ask: Handler) -> None:
         if ask.path in self.loaded:
@@ -275,11 +273,7 @@ class RoadmapDoor(SignedInDoor):
         return self.roadmap.view()
 
     def do(self, ask: Handler, data: dict[str, Any]) -> None:
-        try:
-            done = self.roadmap.change(data)
-        except Stale as e:
-            return ask.say(HTTPStatus.CONFLICT, {"error": str(e), "roadmap": self.view()})
-        return ask.say(HTTPStatus.OK, {**done, "roadmap": self.view()})
+        return change(ask, self.roadmap, data)
 
 
 class DigestDoor(SignedInDoor):
@@ -316,6 +310,84 @@ class MailDoor(SignedInDoor):
         return ask.say(HTTPStatus.OK, self.mail.decide(data))
 
 
+def framed(name: str, place: str) -> str:
+    """A page of the app: its own words, with the bar of places in it and no sign-in of its own."""
+    nav = (WEB / "nav.html").read_text()
+    nav = nav.replace(f'data-place="{place}"', f'data-place="{place}" aria-current="page"')
+    page = (WEB / name).read_text()
+    page = re.sub(r'<p class="soft"><a href="http://localhost:8301/">Platform home</a></p>[^\n]*?(?=</div>)', "", page)
+    page = page.replace('data-learning="http://localhost:8301/learning"', 'data-learning="/learning"')
+    page = page.replace("</head>", '<link rel="stylesheet" href="/nav.css">\n</head>')
+    return page.replace("<body>", f'<body class="framed">\n{nav}', 1)
+
+
+def framed_learning(page: str) -> str:
+    """The learning area inside the app. Its links to the roadmap stay inside it."""
+    page = page.replace("http://localhost:8300/#", "/roadmap#").replace(" (in the roadmap app, on your Mac)", " (in Roadmap)")
+    nav = (WEB / "nav.html").read_text().replace('data-place="learn"', 'data-place="learn" aria-current="page"')
+    page = page.replace("</head>", '<link rel="stylesheet" href="/nav.css">\n</head>')
+    return page.replace("<body>", f'<body class="framed">\n{nav}', 1)
+
+
+class AppDoor(Door):
+    """The one app (B380, B381). The sign-in in front of it is the front door's (B365), so it has no
+    session of its own. An order must come from the app's own page, and sending an email asks for
+    the password again. Envoy also checks that the order's origin is the app's address.
+    """
+
+    routes = frozenset(APP_ROUTES)
+
+    def __init__(self, today: Today, site: Path, roadmap: Roadmap, digests: Digests, mail: Mail, sign_in: SignIn, **where: Any) -> None:
+        self.today, self.roadmap, self.digests, self.mail, self.sign_in = today, roadmap, digests, mail, sign_in
+        html = "text/html; charset=utf-8"
+        home = (WEB / "app.html").read_text().replace("<!--nav-->\n", (WEB / "nav.html").read_text())
+        self.pages = {"/": (home.encode(), html, PAGE_POLICY),
+                      "/roadmap": (framed("roadmap.html", "roadmap").encode(), html, PAGE_POLICY),
+                      "/digest": (framed("digest.html", "learn").encode(), html, PAGE_POLICY),
+                      "/mail": (framed("mail.html", "waiting").encode(), html, PAGE_POLICY)}
+        learning = framed_learning((site / "learning.html").read_text())
+        policy = policy_for(learning).replace("style-src 'unsafe-inline'", "style-src 'self' 'unsafe-inline'")
+        self.pages["/learning"] = (learning.encode(), html, policy)
+        for path, name, kind in (("/app.js", "app.js", "javascript"), ("/roadmap.js", "roadmap.js", "javascript"),
+                                 ("/digest.js", "digest.js", "javascript"), ("/mail.js", "mail.js", "javascript"),
+                                 ("/app.css", "app.css", "css"), ("/nav.css", "nav.css", "css"),
+                                 ("/roadmap.css", "roadmap.css", "css"), ("/style.css", "roadmap.css", "css")):
+            self.pages[path] = ((WEB / name).read_bytes(), f"text/{kind}; charset=utf-8", PAGE_POLICY)
+        super().__init__(APP_PORT, **where)
+
+    def handle_page(self, ask: Handler) -> None:
+        if ask.command == "GET":
+            if ask.path in self.pages:
+                body, kind, policy = self.pages[ask.path]
+                return ask.send(HTTPStatus.OK, body, kind, policy)
+            read = {"/api/today": self.today.view, "/api/roadmap": self.roadmap.view, "/api/digest": self.digests.view,
+                    "/api/mail": lambda: {**self.mail.view(), "asks_password": True}}
+            return ask.say(HTTPStatus.OK, read[ask.path]())
+        data = order(ask, None)
+        if data is None:
+            return None
+        try:
+            if ask.path == "/api/change":
+                return change(ask, self.roadmap, data)
+            if ask.path == "/api/rate":
+                return ask.say(HTTPStatus.OK, self.digests.rate(data))
+            return self.decide(ask, data)
+        except Refused as e:
+            return ask.say(HTTPStatus.BAD_REQUEST, {"error": str(e)})
+
+    def decide(self, ask: Handler, data: dict[str, Any]) -> None:
+        password = data.pop("password", None)
+        if data.get("say") == "send":
+            try:
+                token = self.sign_in.enter(password) if isinstance(password, str) else None
+            except TooMany as e:
+                return ask.say(HTTPStatus.TOO_MANY_REQUESTS, {"error": f"Too many tries. Wait {e} seconds."})
+            if token is None:
+                return ask.say(HTTPStatus.FORBIDDEN, {"error": "That isn't the password, so nothing was sent."})
+            self.sign_in.leave(token)  # it proved who is there, once
+        return ask.say(HTTPStatus.OK, {**self.mail.decide(data), "asks_password": True})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--items", type=Path, required=True, help="roadmap/items.yaml, as JSON")
@@ -339,7 +411,8 @@ def main() -> None:
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
     mail = Mail(args.outbox, args.state / "mail-decisions", args.private)
     today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]))
-    for door in (HomeDoor(args.site), AppDoor(today), DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
+    app = AppDoor(today, args.site, roadmap, digests, mail, SignIn(password))
+    for door in (HomeDoor(args.site), app, DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)
     RoadmapDoor(roadmap, SignIn(password)).serve_forever()
