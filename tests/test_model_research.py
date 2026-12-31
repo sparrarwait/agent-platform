@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -169,6 +170,13 @@ def test_a_long_page_keeps_its_opening_and_its_results():
     page = "---\nx: y\n---\n# Name\n" + "Opening words here.\n" * 90 + "## How to install\n" + "Run this.\n" * 200 + "## Results\n| Build | 74.5 |\n"
     text = research.telling(page)
     assert text.startswith("# Name") and "| Build | 74.5 |" in text and "Run this." not in text and len(text) <= research.MOST_TEXT
+
+
+@pytest.mark.parametrize("mark", ["-", "- ", "<", "[", "![", "[a](", "|-", "`", "#", "<a "])
+def test_a_page_made_to_be_slow_is_read_quickly(mark):
+    start = time.process_time()
+    research.telling("# Name\n" + mark * 50_000 + "x\n")
+    assert time.process_time() - start < 2
 
 
 @pytest.mark.parametrize("change", [

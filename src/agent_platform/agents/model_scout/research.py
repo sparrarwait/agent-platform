@@ -140,9 +140,10 @@ def choose(asked: Sequence[Subject], methods: Sequence[Method], done: Mapping[st
 def telling(page: str) -> str:
     """The opening of a maker's page, then the parts that say how it did. Tables stay, because results are in them."""
     page = re.sub(r"\A---\n.*?\n---\n", "", page, flags=re.DOTALL)
-    page = re.sub(r"```.*?```|<[^>]*>|!\[[^\]]*\]\([^)]*\)", " ", page, flags=re.DOTALL)
-    page = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", page)
-    parts = re.split(r"\n(?=#{1,4} )", re.sub(r"\|?[ :|-]*-{3,}[ :|-]*(?=\n)", "", page))
+    page = re.sub(r"```.*?```|<[^<>]*>|!\[[^\[\]]*\]\([^()]*\)", " ", page, flags=re.DOTALL)
+    page = re.sub(r"\[([^\[\]]*)\]\([^()]*\)", r"\1", page)
+    page = "\n".join(line for line in page.splitlines() if "---" not in line or line.strip(" :|-"))  # a table's rule
+    parts = re.split(r"\n(?=#{1,4} )", page)
     lines = [[line for line in (one_line(raw) for raw in part.splitlines()) if line] for part in parts]
     lines = [[html.unescape(line) for line in part] for part in lines]
     whole = "\n".join(line for part in lines for line in part)
