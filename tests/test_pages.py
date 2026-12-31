@@ -379,7 +379,7 @@ def test_the_pages_are_published_to_this_mac_only_and_agents_are_refused():
 def test_the_playbook_starts_it_with_pages_it_has_built_and_backs_up_what_chris_writes():
     ansible = ROOT / "mac/ansible"
     mac = yaml.safe_load((ansible / "group_vars/all.yml").read_text())
-    assert mac["backup_when_there"] == ["{{ pages_dir }}/state/roadmap.json", "{{ pages_dir }}/state/ratings.json",
+    assert mac["backup_when_there"] == ["{{ pages_dir }}/state/roadmap.json", "{{ pages_dir }}/state/ratings.json", "{{ pages_dir }}/state/question-marks.json",
                                         "{{ pages_dir }}/analyses-kept/analyses.jsonl"]
     assert mac["pages_dir"].endswith("/data/pages")
     assert "--if-there" in (ansible / "roles/backup/templates/backup.plist.j2").read_text()

@@ -99,6 +99,8 @@ SENDS: dict[tuple[int, str], list[dict[str, Any]]] = {
 # The app takes the same orders (B380), and asks for the password again to send.
 SENDS.update({(APP_PORT, path): SENDS[port, path] for port, path in
               ((ROADMAP_PORT, "/api/change"), (DIGEST_PORT, "/api/rate"), (MAIL_PORT, "/api/decide"))})
+QUESTION = learning.comment_on(learning.content())["questions"][0]
+SENDS[APP_PORT, "/api/marks"] = [{"question": QUESTION, "said": "right"}, {"question": None, "said": None}]
 # Signing out would end ZAP's own session, and it would then attack only the "sign in first" answer.
 LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out"), (MAIL_PORT, "/api/sign-out")}
 

@@ -38,6 +38,7 @@ from agent_platform.pages import (
 from agent_platform.pages.asks import Asks
 from agent_platform.pages.digest import Digests
 from agent_platform.pages.mail import Mail
+from agent_platform.pages.questions import QuestionMarks
 from agent_platform.pages.roadmap import Refused, Roadmap, Stale
 from agent_platform.pages.signin import IDLE, SignIn, TooMany
 from agent_platform.pages.loops import Loops
@@ -67,7 +68,7 @@ class _Scripts(HTMLParser):
         self.scripts: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "script":
+        if tag == "script" and "src" not in dict(attrs):
             self.scripts.append("")
 
     def handle_data(self, data: str) -> None:
@@ -323,10 +324,10 @@ def framed(name: str, place: str) -> str:
 
 
 def framed_learning(page: str) -> str:
-    """The learning area inside the app. Its links to the roadmap stay inside it."""
+    """The learning area inside the app. Its links to the roadmap stay inside it, and marks are kept on the Mac."""
     page = page.replace("http://localhost:8300/#", "/roadmap#").replace(" (in the roadmap app, on your Mac)", " (in Roadmap)")
     nav = (WEB / "nav.html").read_text().replace('data-place="learn"', 'data-place="learn" aria-current="page"')
-    page = page.replace("</head>", '<link rel="stylesheet" href="/nav.css">\n</head>')
+    page = page.replace("</head>", '<link rel="stylesheet" href="/nav.css">\n<script src="/marks.js"></script>\n</head>')
     return page.replace("<body>", f'<body class="framed">\n{nav}', 1)
 
 
@@ -339,9 +340,9 @@ class AppDoor(Door):
     routes = frozenset(APP_ROUTES)
 
     def __init__(self, today: Today, site: Path, roadmap: Roadmap, digests: Digests, mail: Mail, sign_in: SignIn,
-                 loops: Loops, **where: Any) -> None:
+                 loops: Loops, marks: QuestionMarks, **where: Any) -> None:
         self.today, self.roadmap, self.digests, self.mail, self.sign_in = today, roadmap, digests, mail, sign_in
-        self.loops = loops
+        self.loops, self.marks = loops, marks
         html = "text/html; charset=utf-8"
         home = (WEB / "app.html").read_text().replace("<!--nav-->\n", (WEB / "nav.html").read_text())
         self.pages = {"/": (home.encode(), html, PAGE_POLICY),
@@ -353,11 +354,12 @@ class AppDoor(Door):
         # This address takes orders, so no style is taken on trust: only the page's own block, by its fingerprint.
         sheets = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'"
                           for s in re.findall(r"<style>(.*?)</style>", learning, re.S))
-        policy = policy_for(learning).replace("style-src 'unsafe-inline'", f"style-src 'self' {sheets}")
+        policy = policy_for(learning).replace("script-src ", "script-src 'self' ")
+        policy = policy.replace("style-src 'unsafe-inline'", f"style-src 'self' {sheets}; connect-src 'self'")
         self.pages["/learning"] = (learning.encode(), html, policy)
         for path, name, kind in (("/app.js", "app.js", "javascript"), ("/roadmap.js", "roadmap.js", "javascript"),
                                  ("/digest.js", "digest.js", "javascript"), ("/mail.js", "mail.js", "javascript"),
-                                 ("/loops.js", "loops.js", "javascript"),
+                                 ("/loops.js", "loops.js", "javascript"), ("/marks.js", "marks.js", "javascript"),
                                  ("/app.css", "app.css", "css"), ("/nav.css", "nav.css", "css"),
                                  ("/roadmap.css", "roadmap.css", "css"), ("/style.css", "roadmap.css", "css")):
             self.pages[path] = ((WEB / name).read_bytes(), f"text/{kind}; charset=utf-8", PAGE_POLICY)
@@ -369,7 +371,8 @@ class AppDoor(Door):
                 body, kind, policy = self.pages[ask.path]
                 return ask.send(HTTPStatus.OK, body, kind, policy)
             read = {"/api/today": self.today.view, "/api/roadmap": self.roadmap.view, "/api/digest": self.digests.view,
-                    "/api/mail": lambda: {**self.mail.view(), "asks_password": True}, "/api/loops": self.loops.view}
+                    "/api/mail": lambda: {**self.mail.view(), "asks_password": True}, "/api/loops": self.loops.view,
+                    "/api/marks": self.marks.view}
             return ask.say(HTTPStatus.OK, read[ask.path]())
         data = order(ask, None)
         if data is None:
@@ -379,6 +382,8 @@ class AppDoor(Door):
                 return change(ask, self.roadmap, data)
             if ask.path == "/api/rate":
                 return ask.say(HTTPStatus.OK, self.digests.rate(data))
+            if ask.path == "/api/marks":
+                return ask.say(HTTPStatus.OK, self.marks.mark(data))
             return self.decide(ask, data)
         except Refused as e:
             return ask.say(HTTPStatus.BAD_REQUEST, {"error": str(e)})
@@ -410,17 +415,19 @@ def main() -> None:
     parser.add_argument("--private", type=Path, help="your details and the blank form for the Oracle notice")
     args = parser.parse_args()
     password = args.sign_in / "password.json"
+    learning = json.loads(args.learning.read_text())
     roadmap = Roadmap(json.loads(args.items.read_text()), args.state / "roadmap.json",
                       delivered=args.items.with_name("delivered.json"),
                       epics=json.loads(args.items.with_name("epics.json").read_text()),
                       security=args.items.with_name("security.json"),
-                      learning=json.loads(args.learning.read_text()),
+                      learning=learning,
                       asks=Asks(args.state / "asks", args.analyses / "analyses.json"))
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
     mail = Mail(args.outbox, args.state / "mail-decisions", args.private)
     loops = Loops(args.today / "loops.json")
     today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]), loops=loops.card)
-    app = AppDoor(today, args.site, roadmap, digests, mail, SignIn(password), loops)
+    app = AppDoor(today, args.site, roadmap, digests, mail, SignIn(password), loops,
+                  QuestionMarks(args.state / "question-marks.json", learning["questions"]))
     for door in (HomeDoor(args.site), app, DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)

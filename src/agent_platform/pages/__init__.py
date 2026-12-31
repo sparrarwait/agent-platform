@@ -49,6 +49,9 @@ APP_ROUTES = (
     ("GET", "/api/mail"),
     ("POST", "/api/decide"),
     ("GET", "/learning"),
+    ("GET", "/marks.js"),
+    ("GET", "/api/marks"),
+    ("POST", "/api/marks"),
 )
 DIGEST_ROUTES = (
     ("GET", "/"),
