@@ -1,4 +1,4 @@
-# The model scout (decisions B218 and B423). Every week code maps the local model field and sorts it by the
+# The model scout (decisions B218 and B423). Once a month code maps the local model field and sorts it by the
 # limits under `map`. Once a month the Mac's own model reads about the untried ones that might fit and suggests
 # at most two for a trial. Chris approves each trial.
 version: 1
@@ -40,6 +40,13 @@ map:
 
 # One subject looked into properly each month (B424). Off until the Mac's model passes its test cases, and it
 # has no way to reach arXiv or Claude until then:  ./scripts/harness.sh --job model-research
+# Every model that isn't simply too big, read about once by the Mac's own model, then put on one of three lists by
+# code: test now, compress first or discount (B427). Off until the Mac's model passes its test cases:
+#   ./scripts/harness.sh --job model-survey
+survey:
+  live: false
+  most_read: 80           # pages a month. One that was read isn't read again for half a year
+
 research:
   live: false
   most_read: 14           # sources, each read alone by the Mac's model

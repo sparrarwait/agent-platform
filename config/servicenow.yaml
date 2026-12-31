@@ -72,7 +72,7 @@ agents:
   mailgate: {name: Mail sender, description: "Sends an email once the owner has approved it, only to listed addresses."}
   analyst: {name: Comment reader, description: "Suggests what a comment on the learning pages may be missing."}
   architecture-scout: {name: Architecture scout, description: "Each month suggests improvements to the platform from public talks and papers."}
-  model-scout: {name: Model scout, description: "Maps local models each week, and each month suggests which are worth a trial."}
+  model-scout: {name: Model scout, description: "Maps local models each month, and suggests which are worth a trial."}
 
 # Only models whose status is `in use` in the model registry.
 models:

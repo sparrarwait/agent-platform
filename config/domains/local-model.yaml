@@ -19,7 +19,7 @@ owns:
       model-30b, model-field-map]
   decisions: [
       B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,
-      B216, B217, B218, B219, B280, B423, B424]
+      B216, B217, B218, B219, B280, B423, B424, B425, B426, B427]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B52: Where the software that runs the local model is downloaded from
@@ -86,9 +86,9 @@ explains:
     code: [src/agent_platform/evals, scripts/harness.sh, scripts/ops-eval.sh, scripts/model-trial.sh]
   - id: model-scout
     name: model-scout, which looks for a better model
-    what: Maps the local model field each week and sorts it by what fits the Mac, and once a month suggests at most two models to try.
+    what: Once a month, maps the local model field, sorts it by what fits the Mac and suggests at most two models to try.
     does:
-      - Every Wednesday, sorts up to 120 models into should work, might work, needs resizing and never fits, and says what moved. Code does it, with no AI.
+      - On the 2nd of each month, sorts up to 120 models into should work, might work, needs resizing and never fits, and says what moved. Code does it, with no AI.
       - Finds the smaller copies other people make of each model, whoever they are, and adds up their real download sizes.
       - Once a month, reads what is new and suggests at most two models and three tests to try.
     does_not:
@@ -128,8 +128,11 @@ today:
   B216: One file lists every model considered, every test and the ways of squeezing a big model still to try. Scores come only from real runs.
   B217: Models sit three general tests, and each agent that uses one has its own.
   B218: Once a month model-scout reads about the untried models that fit, and only suggests.
-  B423: Every week code maps the whole local model field and sorts it into four groups.
+  B423: Once a month code maps the whole local model field and sorts it into four groups.
   B424: Once a month one subject is to be looked into properly, with one question to Claude. Built and switched off.
+  B425: The map's page lists what the AI scout found about models, copied by the Mac's own code.
+  B426: One command tests every agreed model, puts the best two through the harness, and saves the scores as the baseline.
+  B427: Each model on the map is to be read about and put on a list, test now, compress first or discount. Built and switched off.
   B219: A new model is tried one at a time with your yes, on a door no agent can reach.
   B261: The ops agent lets the model think before it answers.
   B267: A job or a model passes if it is right seven times in eight in each of three rounds, until a job has 100 cases.

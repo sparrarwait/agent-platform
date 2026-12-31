@@ -69,7 +69,7 @@ sections:
         to: field-map
         agent: architecture-scout
       - name: Local model map
-        what: Every local model worth knowing, sorted by whether it fits this Mac, and what moved. Made on Wednesdays.
+        what: Every local model worth knowing, sorted by whether it fits this Mac, and what moved. Made on the 2nd of each month.
         to: model-map
         agent: model-scout
 

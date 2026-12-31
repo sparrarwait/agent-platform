@@ -239,7 +239,7 @@ def sort_into(billions: float, copies: Sequence[Copy], family: Family | None, by
 
 
 def moves(before: Mapping[str, str], after: Mapping[str, str], unread: Collection[str]) -> dict[str, list[Any]]:
-    """What changed since last time. A model that couldn't be read this week hasn't left."""
+    """What changed since last time. A model that couldn't be read this time hasn't left."""
     return {"joined": [n for n in after if n not in before],
             "left": [n for n in before if n not in after and n not in unread],
             "moved": [[n, before[n], g] for n, g in after.items() if n in before and before[n] != g]}

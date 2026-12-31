@@ -67,7 +67,7 @@ principles:
     group: Work
     name: The cheapest capable worker does the job
     says: Plain code first, then the local model, then Claude. A job moves only on a test that shows all three side by side.
-    decisions: [B11, B103, B107, B114, B171, B215, B274, B421, B423, B424]
+    decisions: [B11, B103, B107, B114, B171, B215, B274, B421, B423, B424, B425, B426, B427]
   - id: P12
     group: Work
     name: Measure first, and optimise only what a measurement shows

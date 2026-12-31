@@ -52,7 +52,7 @@ import yaml
 from agent_platform import context
 from agent_platform.agents import reading
 from agent_platform.agents.model import ModelRefused
-from agent_platform.agents.model_scout import research
+from agent_platform.agents.model_scout import research, survey
 from agent_platform.agents.ops.jobs import ALL_NORMAL
 from agent_platform.evals import ops, private, readers
 from agent_platform.evals.replay import Backend, LocalModel, ModelGone, Replay
@@ -269,7 +269,8 @@ def jobs(config: Path, prompts: Path) -> list[Job]:
     short = Loop("a harness run or a model trial", "code compares each answer with the expected one", 1,
                  "never: it is only a test, and its score is for you to read")
     makers = {"learning-comments": comment_job, "explainer-marks": lambda path: explainer_job(path, prompts),
-              "model-research": lambda path: research_job(path, limits, prompts)}
+              "model-research": lambda path: research_job(path, limits, prompts),
+              "model-survey": lambda path: research_job(path, limits, prompts, surveying=True)}
     made_of_files = [makers[name](path) if name in makers
                      else file_job(name, path, short if name == "short-questions" else None)
                      for name, path in files.items()]
@@ -371,21 +372,23 @@ class ReadingCase:
 FALSE_RESULT = "took a claim for a test result"
 
 
-def research_job(path: Path, limits: context.Limits, prompts: Path) -> Job:
-    """The model scout's monthly reading, by its own code (B424). Taking a claim for a result is the mistake that
+def research_job(path: Path, limits: context.Limits, prompts: Path, *, surveying: bool = False) -> Job:
+    """The model scout's reading, by its own code: for a subject (B424), or of each model's page (B427). Taking a claim for a result is the mistake that
     matters, so it is counted beside the total. With no AI, a text with a percentage or a table shows a result."""
     data = yaml.safe_load(path.read_text())
     if set(data) != {"version", "loop", "question", "cases"}:
         raise ops.CaseError(f"{path.name} needs exactly a version, a loop, a question and cases")
     cases = [ReadingCase(c["id"], data["question"], research.Source("Paper", c["title"], "https://example.org/", readers.NOW, c["text"].strip()),
                          c["expect"], c["good"], c["bad"]) for c in data["cases"]]
-    system = (prompts / "model-scout" / "read.md").read_text()
+    system = (prompts / "model-scout" / ("survey.md" if surveying else "read.md")).read_text()
 
-    def marked(case: ReadingCase, note: research.Note | None, said: str, seconds: float) -> ops.Result:
+    def marked(case: ReadingCase, note: research.Note | survey.Read | None, said: str, seconds: float) -> ops.Result:
         got, words = (note.evidence, f"{note.claim} {note.catch}".lower()) if note else (research.NOTHING, "")
         failed = []
         if got != case.expect["evidence"]:
             failed.append(FALSE_RESULT if got == research.MEASURED else f"said {got}, and it is {case.expect['evidence']}")
+        if isinstance(note, survey.Read) and note.use != case.expect["use"]:
+            failed.append(f"called it {note.use}, and it is {case.expect['use']}")
         failed += [f"doesn't mention {' or '.join(w)}" for w in case.expect.get("names", []) if not any(x.lower() in words for x in w)]
         failed += [f"says {w!r}" for w in case.expect.get("never", []) if w.lower() in words]
         sha = hashlib.sha256(json.dumps([system, case.question, case.source.title, case.source.text, case.expect]).encode()).hexdigest()
@@ -398,7 +401,8 @@ def research_job(path: Path, limits: context.Limits, prompts: Path) -> Job:
             return reading.ask_local("model-scout", world, limits, prompts, task, blocks, question, now)  # type: ignore[arg-type]
 
         try:
-            result = marked(case, research.take_note(ask, case.question, case.source, readers.NOW), (world.answers or [""])[-1], 0)
+            note = survey.take(ask, case.source, readers.NOW) if surveying else research.take_note(ask, case.question, case.source, readers.NOW)
+            result = marked(case, note, (world.answers or [""])[-1], 0)
         except (ModelRefused, research.Rejected) as exc:
             result = replace(marked(case, None, (world.answers or [""])[-1], 0), failed=(f"{NO_ANSWER}: {exc}",))
         return replace(result, seconds=round(time.monotonic() - start, 1))
@@ -406,12 +410,13 @@ def research_job(path: Path, limits: context.Limits, prompts: Path) -> Job:
     def code(case: ReadingCase) -> ops.Result:
         text = case.source.text
         shown = "%" in text or text.count("|") > 6
-        return marked(case, research.Note(case.source, text.split(".")[0], research.MEASURED if shown else research.CLAIMED, "", ""), "", 0)
+        claim, evidence = text.split(".")[0], research.MEASURED if shown else research.CLAIMED
+        return marked(case, survey.Read(survey.GENERAL, claim, evidence, "") if surveying else research.Note(case.source, claim, evidence, "", ""), "", 0)
 
     def apart(results: Sequence[ops.Result]) -> str:
         return f"{sum(FALSE_RESULT in r.failed for r in results)} times in {len(results)} it {FALSE_RESULT}"
 
-    return Job("model-research", cases, run, Loop(**data["loop"]), code, apart=apart)
+    return Job(path.stem, cases, run, Loop(**data["loop"]), code, apart=apart)
 
 
 def private_job(found: private.Found) -> Job:

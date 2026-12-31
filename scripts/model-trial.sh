@@ -5,11 +5,13 @@
 #   ./scripts/model-trial.sh first               the model in use, then every candidate
 #   ./scripts/model-trial.sh second              thinking on, then the model in use with less memory
 #   ./scripts/model-trial.sh retest              questions about the domain files in three sizes, on two models (B376)
+#   ./scripts/model-trial.sh baseline            every test on each candidate, then the harness on the best (B426)
 # A round takes several hours, and needs no watching after the password.
 # With the id of the model in use, it only tests that one where it is and stops nothing.
 set -eu
 P=/Users/platform
 cd /opt/agent-platform/lib
-exec sudo /opt/agent-platform/venv/bin/python -E -s -m agent_platform.host.model_trial "${1:?give first, second, retest or the id of a model in config/models.yaml}" \
+exec sudo /opt/agent-platform/venv/bin/python -E -s -m agent_platform.host.model_trial "${1:?give first, second, retest, baseline or the id of a model in config/models.yaml}" \
   --models $P/agents/runtime/config/models.yaml --config $P/agents/runtime/config --prompts $P/agents/runtime/prompts \
-  --cases /opt/agent-platform/config --journal $P/data/journal/journal.db
+  --cases /opt/agent-platform/config --journal $P/data/journal/journal.db \
+  --harness /opt/agent-platform/harness

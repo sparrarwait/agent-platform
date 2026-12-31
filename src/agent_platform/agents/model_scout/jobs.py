@@ -1,7 +1,7 @@
-"""The model scout's weekly map, monthly report and monthly research (decisions B218, B423 and B424).
+"""The model scout's map, report and research, once a month (decisions B218, B423, B424 and B426).
 
-Every week code maps the local model field and sorts it into four groups (field.py), with no model asked.
-Once a month the Mac's own model also reads the pages of the untried models that might fit, each alone, and
+Once a month code maps the local model field and sorts it into four groups (field.py), with no model asked.
+The Mac's own model then reads the pages of the untried models that might fit, each alone, and
 suggests at most two for a trial, and one subject is looked into properly (research.py). All of it goes to
 the journal; the Mac makes a page of the map and the research, and the reporting app shows the report. Only
 the research asks Claude, once. It downloads no model and starts no trial.
@@ -24,20 +24,19 @@ from agent_platform import context
 from agent_platform.agents import reading
 from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block, ModelRefused, Models
-from agent_platform.agents.model_scout import field, research, sources
+from agent_platform.agents.model_scout import field, research, sources, survey
 from agent_platform.agents.model_scout.field import Copy, Original, Rules
 from agent_platform.agents.model_scout.sources import Family
 from agent_platform.agents.reading import checked, unfence
 from agent_platform.agents.web import SiteError
 
 NAME = "model-scout"
-REPORT, RESEARCH = "model_scout.report", "model_scout.research"
+REPORT, RESEARCH, SURVEY = "model_scout.report", "model_scout.research", "model_scout.survey"
 CLAUDE = "claude-sonnet"
 MEMORY = timedelta(days=1100)  # of the subjects already looked into
 ROWS, MAP = "model_scout.field", "model_scout.map"  # the models, in pieces, then the event that says the map is whole
 # The day after the architecture scout's, so they never share the model. launchd uses the same.
 RUN_DAY, RUN_HOUR_UK = 2, 10
-MAP_DAY = 2  # and the map every Wednesday, at the same hour. Monday is 0
 MOST_MODELS, MOST_TESTS, MOST_LINES = 2, 3, 30
 
 
@@ -52,6 +51,8 @@ class Config:
     licences: tuple[str, ...]
     not_for_us: frozenset[str]
     rules: Rules
+    survey_live: bool
+    survey_most: int
     research: research.Settings
 
 
@@ -88,12 +89,8 @@ def last_due(now: datetime) -> datetime:
     return reading.monthly(now, RUN_DAY, RUN_HOUR_UK)
 
 
-def map_due(now: datetime) -> datetime:
-    return reading.weekly(now, MAP_DAY, RUN_HOUR_UK)
-
-
 def load_config(path: Path) -> Config:
-    data = reading.settings(path, ("newest_days", "most_read", "licences", "not_for_us", "map", "research"), "model-scout.yaml", ConfigError)
+    data = reading.settings(path, ("newest_days", "most_read", "licences", "not_for_us", "map", "survey", "research"), "model-scout.yaml", ConfigError)
     for name, low, high in (("newest_days", 31, 400), ("most_read", 1, 20)):
         if type(data[name]) is not int or not low <= data[name] <= high:
             raise ConfigError(f"{name} must be {low} to {high}")
@@ -101,6 +98,10 @@ def load_config(path: Path) -> Config:
         if not isinstance(data[name], list) or not data[name] or not all(
                 isinstance(x, str) and re.fullmatch(r"[a-z0-9.-]{2,30}", x) for x in data[name]):
             raise ConfigError(f"{name} must be a list of lower-case words")
+    look = data["survey"]
+    if not isinstance(look, dict) or set(look) != {"live", "most_read"} or type(look["live"]) is not bool \
+            or type(look["most_read"]) is not int or not 1 <= look["most_read"] <= 100:
+        raise ConfigError("survey needs live, and most_read of 1 to 100")
     held = data["map"]
     if not isinstance(held, dict) or set(held) != set(Rules.__dataclass_fields__):
         raise ConfigError("map has the wrong keys")
@@ -115,7 +116,7 @@ def load_config(path: Path) -> Config:
     if type(held["most_models"]) is not int or not 10 <= held["most_models"] <= 150:
         raise ConfigError("most_models must be 10 to 150")
     return Config(data["newest_days"], data["most_read"], tuple(data["licences"]), frozenset(data["not_for_us"]),
-                  Rules(**{k: tuple(v) if isinstance(v, list) else v for k, v in held.items()}), research.settings(data["research"], ConfigError))
+                  Rules(**{k: tuple(v) if isinstance(v, list) else v for k, v in held.items()}), look["live"], look["most_read"], research.settings(data["research"], ConfigError))
 
 
 def known_models(path: Path) -> tuple[list[Known], str]:
@@ -141,18 +142,17 @@ class Scout:
 
     def run(self) -> None:
         now = self.clock()
-        month = not self.appliance.events(REPORT, last_due(now), 1)[0]
-        if not month and self.appliance.events(MAP, map_due(now), 1)[0]:
-            self.log("already done this week")
+        if self.appliance.events(REPORT, last_due(now), 1)[0]:
+            self.log("already done this month")
             return
-        # The report needs this week's sizes too, and a whole map is the simplest way to have them.
         found = self.map(now)
-        if month:  # the report comes last, because the Mac takes it to mean that the month's work is done
-            if self.config.research.live and not self.appliance.events(RESEARCH, last_due(now), 1)[0]:
-                self.look_into(found, now)
-            self.report(found, now)
+        if self.config.survey_live:
+            self.survey(found, now)
+        if self.config.research.live and not self.appliance.events(RESEARCH, last_due(now), 1)[0]:
+            self.look_into(found, now)
+        self.report(found, now)  # last, because the Mac takes it to mean that the month's work is done
 
-    # --- every week: the map, by code alone -----------------------------------------------------------
+    # --- the map, by code alone -----------------------------------------------------------
 
     def map(self, now: datetime) -> list[Found]:
         """Trouble with a list ends the run, and it is tried again in an hour. Trouble with one model leaves only that one out."""
@@ -206,8 +206,8 @@ class Scout:
         return found
 
     def _last_map(self, now: datetime) -> dict[str, str]:
-        """Last week's groups, not an earlier try from this week, so that a second run still shows what moved."""
-        due = map_due(now)
+        """Last month's groups, not an earlier try from this month, so that a second run still shows what moved."""
+        due = last_due(now)
         held = [e for e in self.appliance.events(MAP, now - field.YEAR, 50)[0] if datetime.fromisoformat(e["payload"]["run"]) < due]
         return max(held, key=lambda e: e["payload"]["run"])["payload"]["groups"] if held else {}
 
@@ -244,7 +244,7 @@ class Scout:
         verdict = field.sort_into(one.billions, copies, family, by_base, self.config.rules, sibling)
         return Found(one, copies, family, verdict[0], field.row(one, copies, made, family, verdict, seeds.get(one.name, [])))
 
-    # --- once a month: the report -----------------------------------------------------------------------
+    # --- the report -----------------------------------------------------------------------
 
     def report(self, found: Sequence[Found], now: datetime) -> None:
         problems: list[str] = []
@@ -290,6 +290,44 @@ class Scout:
         if f.original.licence not in self.config.licences:
             return "the licence"
         return "not new" if f.original.created < now - timedelta(days=self.config.newest_days) else ""
+
+    # --- every model read about, and put on a list ------------------------------------------------------
+
+    def survey(self, found: Sequence[Found], now: datetime) -> None:
+        """Pages read in the last half year aren't read again, so the first run is long and the rest are short.
+        What is read is written in tens, so a run that stops part way isn't wasted."""
+        held = {m["n"]: m for e in self.appliance.events(SURVEY, now - survey.AGAIN, 200)[0] for m in e["payload"]["models"]
+                if m["use"] and datetime.fromisoformat(m["at"]) > now - survey.AGAIN}
+        lists, waiting, done, problems = self.config.licences, [], [], 0
+        reads = 0
+
+        def write() -> None:
+            if waiting:
+                self.appliance.record(SURVEY, {"run": now.isoformat(), "models": list(waiting)})
+                done.extend(waiting)
+                waiting.clear()
+
+        # What fits today is read first, then the biggest: if there are too many, the least useful wait a month.
+        order = {field.SHOULD: 0, field.MIGHT: 1, field.RESIZE: 2, field.NEVER: 3}
+        for f in sorted(found, key=lambda f: (order[f.group], -f.original.billions)):
+            name, got = f.original.name, None
+            if name in held:
+                waiting.append(survey.again(held[name], f.row, lists))
+            else:
+                if survey.place(f.row, "", lists)[0] != survey.DISCOUNT and reads < self.config.survey_most:
+                    reads += 1
+                    try:
+                        text = research.telling(self.get(f"{sources.HUB}/{name}/raw/main/README.md"))
+                        got = survey.take(self._ask, research.Source("Model page", name, f"{sources.HUB}/{name}", f.original.created, text), now)
+                    except (SiteError, ModelRefused, research.Rejected):
+                        problems += 1
+                waiting.append(survey.entry(f.row, got, now, lists))
+            if len(waiting) == 10:
+                write()
+        write()
+        count = Counter(m["l"] for m in done)
+        self.log(f"{reads} pages read: {count[survey.TEST]} models to test now, {count[survey.COMPRESS]} to compress first, "
+                 f"{count[survey.DISCOUNT]} discounted, {problems} pages not understood")
 
     # --- and the research --------------------------------------------------------------------------------
 

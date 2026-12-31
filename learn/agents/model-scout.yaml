@@ -12,9 +12,9 @@ short:
 card: "2026-12-31"  # the threat card this was written from; read it again when the two dates differ
 reads: The page each model's maker wrote, which anyone can publish, and the names and file sizes of models and copies. Makers have a reason to praise their own model.
 worst: It suggests a poor model, or one that someone has tampered with, and you agree to a trial. It can't download or start a model, spend money, message you or read anything private.
-steps_heading: What it does each week, and once a month
+steps_heading: What it does each month
 steps:
-  - name: It maps the field, every Wednesday
+  - name: It maps the field, on the 2nd
     decision: B423
     text: It starts from the most popular open models and the ones in the registry, then finds the smaller copies other people have made of each.
   - name: Code sorts every model into four groups
@@ -40,7 +40,7 @@ decisions:
     otherwise: Claude would be paid to read brochures every month. A poor pick here costs one trial, and the tests would show it up.
   - id: B423
     question: How much of the field should it look at?
-    chose: All of it, sorted by code into four groups each week, with the models that will never fit shown too.
+    chose: All of it, sorted by code into four groups each month, with the models that will never fit shown too.
     gave_up: A short list. Most of the map is models you will never run, so the page has buttons to hide them.
     otherwise: It used to look at one publisher's copies up to 7 GB. Big models squeezed hard by other people were invisible, and some with 27 billion weights now come in under 9 GB.
   - id: B424
@@ -48,6 +48,21 @@ decisions:
     chose: One subject a month. The Mac's model reads each source alone and must quote any test result word for word. Claude is asked once at the end.
     gave_up: Speed and breadth. It reads 14 sources, not the whole web, and it stays off until the Mac's model passes its test cases.
     otherwise: A page that says "no loss of quality" would count the same as one that shows its test scores.
+  - id: B425
+    question: How do two scouts share what they find?
+    chose: The Mac's own code copies the AI scout's finds about models onto the local model map. Neither scout can reach the other.
+    gave_up: The model scout can't act on a lead by itself. You read it, or ask for it to be looked into.
+    otherwise: A web page that fooled one scout could pass its words on to the other.
+  - id: B426
+    question: What is a new model compared with?
+    chose: A baseline. The model in use and the ones you agree sit the same tests on the same settings, then the best two do the agents' real jobs in the harness.
+    gave_up: Several hours of the Mac's model, during which the agents wait.
+    otherwise: Scores from different days and memory limits would be set side by side, and the wrong model could look better.
+  - id: B427
+    question: Which models are worth testing, and which need shrinking first?
+    chose: Three lists. The Mac's model reads each maker's page and says what the model is for. Code then lists it as test now, compress first or discount.
+    gave_up: A quick answer. The first run reads every page, and it stays off until the Mac's model passes its test cases.
+    otherwise: Somebody would pick favourites by hand, and nothing would say why the others were left out.
 what_if:
   - q: A maker says its new model beats every other small model. What is that worth?
     a: A place on the list at most. Makers choose which results to publish. Only a trial on your own tests says how it would do your work.

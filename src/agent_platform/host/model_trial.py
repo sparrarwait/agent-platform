@@ -18,6 +18,7 @@ Instead of one id, a round runs several in turn, with the usual model back betwe
     second  the ops days with thinking on, for each of those, then the model in use with less memory set aside
     retest  questions about the nine domain files, shown in three sizes, on the model in use and one other
             (B280, B376). It keeps every reply, so running it again carries on, and a model already scored isn't run twice
+    baseline every test on the model in use and each candidate, then the harness on the best (B426, model_baseline.py)
 A run with other settings is scored under the model's name with the setting after it.
 Nothing here changes which model the agents use: that is a reviewed change to the playbook's settings.
 It needs root to stop and start the usual model's launchd job. The candidate and the tests run as the
@@ -58,7 +59,7 @@ UK = ZoneInfo("Europe/London")
 # A trial takes the usual model away, so it starts only when nothing that needs the model is due soon
 # (B219). The times of the Mac's own jobs are read from their installed launchd files, so a moved job
 # moves the trial's hours with it. The number is the hours each may keep the model.
-MODEL_JOBS = {"eval-ops": 1, "eval-readers": 1, "crazy-dave": 2, "architecture-scout": 2, "model-scout": 2}
+MODEL_JOBS = {"eval-ops": 1, "eval-readers": 1, "crazy-dave": 2, "architecture-scout": 2, "model-scout": 3}
 # Timed jobs that never ask a model. Every timed job is in one list or the other, and a test sees to it.
 OTHER_JOBS = frozenset({"attest", "backup", "chaos", "image-pins", "infrastructure", "investment-check", "loops", "patching",
                         "reporting-export", "reporting-facts", "secrets", "telemetry-day"})
@@ -73,7 +74,7 @@ SPARE_GB = 20
 # Where the deployed code is. The tests are started with `-m`, which finds it only from here: every
 # launchd job that runs one has this as its working directory.
 CODE = Path(__file__).resolve().parents[2]
-ROUNDS = ("first", "second")
+ROUNDS, BASELINE = ("first", "second"), "baseline"
 # The retest of 30 December 2026 (B376): the model in use and the one Gemma that passed the day before (B280).
 RETEST, RETEST_MODELS = "retest", ("gemma-4-12b",)
 RETEST_FOLDER = "retest-sizes"  # the first retest's answers stay in `retest`
@@ -81,12 +82,16 @@ NIGHTLY = ("eval-ops", "eval-readers")  # tests of the usual model: a retest run
 RETEST_QUIET = timedelta(hours=8)  # the slowest model may take longer than the usual hold on the alert
 TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
 SHARE_FLAG = "--gpu-memory-utilization"
-SCORED = ("PASS  scored ", " passed, p50 ", "wrong  ", "RETEST  ")  # the lines where a test gives its result
+SCORED = ("PASS  scored ", " passed, p50 ", "wrong  ", "RETEST  ", " every round; model alone ")  # the lines where a test gives its result
 WEIGHTS = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")  # a repository's name, never an option to the server
 
 
 class TrialError(Exception):
     """Fixed words for the person running it."""
+
+
+class NotStarted(TrialError):
+    """The model server gave up on this model, or took too long over it."""
 
 
 @dataclass(frozen=True)
@@ -117,7 +122,7 @@ def schedule(daemons: Path, news_config: Path) -> list[Slot]:
             Slot("the news digest", {"Weekday": (news.DAYS.index(weekly.run_day) + 1) % 7, "Hour": weekly.run_hour_uk, "Minute": 0}, 2)]
 
 
-def clash(slots: list[Slot], now: datetime) -> str | None:
+def clash(slots: list[Slot], now: datetime, needed: timedelta = NEEDED) -> str | None:
     """The job that a trial started now would run into, or that may still be running."""
     local = now.astimezone(UK)
     found = []
@@ -129,7 +134,7 @@ def clash(slots: list[Slot], now: datetime) -> str | None:
                     or when.get("Weekday", day.isoweekday()) % 7 != day.isoweekday() % 7:
                 continue
             start = day.replace(hour=when.get("Hour", 0), minute=when.get("Minute", 0), second=0, microsecond=0)
-            if start < local + NEEDED and start + timedelta(hours=slot.hours) > local:
+            if start < local + needed and start + timedelta(hours=slot.hours) > local:
                 found.append((start, slot))
     if not found:
         return None
@@ -175,7 +180,7 @@ def plan(path: Path, name: str, usual: str) -> list[Variant]:
             raise TrialError("the model in use isn't in the registry")
         chosen = [in_use[0], *(pick(path, m) for m in RETEST_MODELS)]
         return _named([Variant(m["id"], m["weights"], m["size_gb"]) for m in chosen])
-    if name not in ROUNDS:
+    if name not in (*ROUNDS, BASELINE):
         chosen = pick(path, name)
         if chosen["weights"] != usual and chosen["status"] != "candidate":
             raise TrialError("the registry and the Mac disagree about which model is in use")
@@ -185,7 +190,7 @@ def plan(path: Path, name: str, usual: str) -> list[Variant]:
     if not base:
         raise TrialError("the model in use isn't in the registry")
     models = base + [m for m in mac if m["status"] == "candidate" and m["weights"] != usual]
-    if name == "first":
+    if name in ("first", BASELINE):
         return _named([Variant(m["id"], m["weights"], m["size_gb"]) for m in models])
     return _named([*(Variant(m["id"], m["weights"], m["size_gb"], think=True) for m in models),
                    Variant(base[0]["id"], usual, base[0]["size_gb"], share=TRIM_SHARE)])
@@ -407,7 +412,7 @@ def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log:
         mac.say(f"Starting {command[2]} where the agents can't reach it.")
         if not _wait(mac, lambda: process.poll() is not None or mac.served(PORT) == command[2], START_WAIT) \
                 or process.poll() is not None:
-            raise TrialError(f"{command[2]} didn't start. The reason is at the end of {log}")
+            raise NotStarted(f"{command[2]} didn't start. The reason is at the end of {log}")
         for test in tests:
             ran += mac.run(test) == 0
         mac.measure(process.pid)
@@ -473,10 +478,13 @@ def run_variant(mac: Mac, variant: Variant, plist: dict[str, Any], args: argpars
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent_platform.host.model_trial", description=__doc__.splitlines()[0])
-    parser.add_argument("model", help="an id in the registry, a round (first or second), or retest")
+    parser.add_argument("model", help="an id in the registry, a round (first or second), retest, or baseline")
     for name in ("models", "config", "prompts", "cases", "journal"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--harness", type=Path, help="the folder with everything the harness reads, for a baseline")
     args = parser.parse_args(argv)
+    if args.model == BASELINE and not args.harness:
+        parser.error("a baseline needs --harness")
 
     def say(line: str) -> None:
         print(line, flush=True)
@@ -498,7 +506,7 @@ def main(argv: list[str] | None = None) -> int:
         out = Path(plist["WorkingDirectory"]) / RETEST_FOLDER if args.model == RETEST else None
         if out:
             slots, mac.quiet = [s for s in slots if s.name not in NIGHTLY], RETEST_QUIET
-        if due := clash(slots, datetime.now(UTC)):
+        if args.model != BASELINE and (due := clash(slots, datetime.now(UTC))):  # a baseline waits instead
             raise TrialError(f"not now: {due}")
         if wanted := {v.weights: v.size_gb for v in variants if v.weights != usual}:
             if shutil.disk_usage(plist["WorkingDirectory"]).free / 1e9 < sum(wanted.values()) + SPARE_GB:
@@ -507,7 +515,7 @@ def main(argv: list[str] | None = None) -> int:
             for weights, size in wanted.items():
                 say(f"Downloading {weights}, {size} GB, if it isn't here already. The usual model works on.")
                 if mac.run([python, "-c", "import sys, huggingface_hub; huggingface_hub.snapshot_download(sys.argv[1])", weights]):
-                    if not out:
+                    if not out and args.model != BASELINE:
                         raise TrialError("the download didn't finish. Nothing was changed")
                     told += [f"{v.label}: not scored, its download didn't finish" for v in variants if v.weights == weights]
                     variants = [v for v in variants if v.weights != weights]
@@ -515,6 +523,11 @@ def main(argv: list[str] | None = None) -> int:
         for sig in (signal.SIGTERM, signal.SIGHUP):
             signal.signal(sig, stop)
         good = not told
+        if args.model == BASELINE:
+            from agent_platform.host import model_baseline  # it uses this module
+
+            whole, lines = model_baseline.main_part(sys.modules[__name__], mac, variants, plist, args, slots, missing=list(told))
+            told, good, variants = [*told, *lines], whole, []
         for n, variant in enumerate(variants):
             done = out / variant.label / "result.txt" if out else None
             if done and done.exists():

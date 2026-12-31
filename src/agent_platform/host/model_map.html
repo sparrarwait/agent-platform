@@ -34,7 +34,9 @@ ul{margin:0 0 10px;padding-left:20px;max-width:68ch}li{margin:4px 0;overflow-wra
 <div class="pick" id="hide" role="group" aria-label="Hide models"><button data-h="tried" aria-pressed="false">Hide tried models</button><button data-h="never" aria-pressed="false">Hide models that are too big</button></div>
 <div id="zones" class="zones"></div>
 <section id="sel" aria-live="polite"><div id="net"></div><div id="det"></div></section>
+<section class="band" id="lists" hidden></section>
 <section class="band" id="study" hidden></section>
+<section class="band" id="leads" hidden></section>
 <section class="band"><h2>Start from a method</h2><p>Pick one to see which models it has been used on. Everything else fades.</p><div id="mp" class="pick"></div><p id="md" class="soft"></p>
 <h2>Start from who shrinks them</h2><p>These people and teams publish smaller copies of other people’s models. Pick one to see whose models they cover.</p><div id="sp" class="pick"></div></section>
 <section class="band"><h2>How the four groups are decided</h2><ul>
@@ -43,7 +45,7 @@ ul{margin:0 0 10px;padding-left:20px;max-width:68ch}li{margin:4px 0;overflow-wra
 <li><b>Needs resizing:</b> nothing usable is small enough yet, but someone is close or the sums say it could be done.</li>
 <li><b>Never fits:</b> too big for this Mac by any method we know of.</li></ul>
 <p>The 9 GB line is an estimate. Your local model may use 12 GB in total, and Gemma 4 12B needed about 3 GB on top of its download.</p>
-<h2>What to know</h2><p>Code makes this map every Wednesday from Hugging Face’s popular lists, the model registry and the copies made by a few people we follow. No AI sorts it. It reads up to 100 copies of each model and works out methods from their names, so some are missed. A model that fits may still be poor at your work. Only your own tests show that.</p></section>
+<h2>What to know</h2><p>Code makes this map on the 2nd of each month from Hugging Face’s popular lists, the model registry and the copies made by a few people we follow. No AI sorts it. It reads up to 100 copies of each model and works out methods from their names, so some are missed. A model that fits may still be poor at your work. Only your own tests show that.</p></section>
 </main><script type="application/json" id="data">__DATA__</script><script>
 const D=JSON.parse(document.getElementById("data").textContent);
 // What code wrote in the journal, in the shape the page reads.
@@ -73,16 +75,20 @@ function picks(){const b=(t,v,n)=>`<button data-t="${t}" data-v="${E(v)}" aria-p
 $('mp').innerHTML=D.methods.map(m=>b('m',m.k,m.n)).join('');$('sp').innerHTML=D.sh.map(s=>b('s',s,s)).join('');
 const x=f&&f.t=='m'&&M[f.v];$('md').innerHTML=x?`${E(x.d)} <a href="${x.u}" target="_blank" rel="noopener">Read more</a>`:''}
 function news(){const G=Object.fromEntries(Z.map(z=>[z[0],z[1]])),link=n=>by[n]?`<button class="to" data-m="${E(n)}">${E(nm(n))}</button>`:E(nm(n));
-$('sub').textContent=`${D.models.length} models, sorted by rule on ${day(D.made)}. Nothing here has been tested on this Mac unless it says so. B means billion weights.`+(D.problems?` ${D.problems} could not be read this week.`:'');
+$('sub').textContent=`${D.models.length} models, sorted by rule on ${day(D.made)}. Nothing here has been tested on this Mac unless it says so. B means billion weights.`+(D.problems?` ${D.problems} could not be read this time.`:'');
 const parts=[['Changed group',D.moved.map(([n,a,b])=>`${link(n)}: ${G[a]} before, ${G[b]} now`)],['New on the map',D.joined.map(link)],['Gone from the map',D.left.map(link)]].filter(p=>p[1].length);
-$('news').innerHTML='<h2>What moved this week</h2>'+(D.first?'<p>This is the first map, so there is nothing to compare it with yet.</p>':parts.length?`<div class="three">${parts.map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`:'<p>Nothing changed since the last map.</p>')}
+$('news').innerHTML='<h2>What moved since last month</h2>'+(D.first?'<p>This is the first map, so there is nothing to compare it with yet.</p>':parts.length?`<div class="three">${parts.map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`:'<p>Nothing changed since the last map.</p>')}
 function study(){const r=D.research;if(!r)return;const W={try:'Worth trying',watch:'Worth watching',drop:'Not worth more time'},T={measured:'Shows a test result',claimed:'A claim, with no result shown'};
 $('study').hidden=false;$('study').innerHTML=`<h2>This month’s research</h2><p class="soft">${day(r.made)}. ${r.read} sources read by the Mac’s own model, then judged once by Claude. Nothing is tried until you say so.</p>
 <h3>${E(r.question)}</h3><p>${E(r.answer)}</p><div class="three">${Object.keys(W).map(k=>[W[k],r.verdicts.filter(v=>v.do==k)]).filter(g=>g[1].length).map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(v=>`<li><b>${E(v.what)}.</b> ${E(v.why)} <span class="soft">(${v.from.map(E).join(', ')})</span></li>`).join('')}</ul></div>`).join('')}</div>
 ${r.unknown?`<p><b>What nobody has shown:</b> ${E(r.unknown)}</p>`:''}<details><summary>What it rests on</summary><ul>${r.sources.map(s=>`<li>${E(s.id)}: <a href="${/^https:\/\/(huggingface\.co|arxiv\.org)\//.test(s.u)?E(s.u):'#'}" target="_blank" rel="noopener">${E(s.t)}</a>. ${E(s.c)} <span class="soft">${T[s.e]}.${s.x?' It admits: '+E(s.x):''}</span></li>`).join('')}</ul></details>`}
+function lists(){if(!D.models.some(m=>m.on))return;const L=[['test','Test now','These run on this Mac as they are. The baseline tests them, once you agree which.'],['compress','Compress first','Worth having, but too big until somebody shrinks them.'],['discount','Discounted','Not worth more time, with the reason kept.']],W={measured:'Its maker shows scores.',claimed:'Its maker shows no scores.',nothing:'Its page says little about how good it is.'};
+$('lists').hidden=false;$('lists').innerHTML=`<h2>What to do with each model</h2><p>The Mac’s own model read each maker’s page, and code chose the list. Nothing is tested until you say so.</p>${L.map(([k,h,d])=>{const g=D.models.filter(m=>m.on&&m.on.l==k);return `<details${k=='test'?' open':''}><summary><b>${h}</b> (${g.length})</summary><p class="soft">${d}</p><ul>${g.map(m=>`<li><button class="to" data-m="${E(m.id)}">${E(nm(m.id))}</button>${m.tried?` <span class="soft">(${E(m.tried)})</span>`:''}. ${E(m.on.c)} ${E(m.on.why)} ${m.on.e?`<span class="soft">${W[m.on.e]}${m.on.x?' It admits: '+E(m.on.x):''}</span>`:''}</li>`).join('')}</ul></details>`}).join('')}`}
+function leads(){if(!D.leads.length)return;const V={add:'suggests adding it',replace:'suggests it replaces something',already:'says we already do this',not:'says it is not for us'};
+$('leads').hidden=false;$('leads').innerHTML=`<h2>Leads from the AI scout</h2><p>What the AI scout’s latest monthly look found about local models and training. Newest first, after anything Claude has judged.</p><ul>${D.leads.map(l=>`<li><a href="${E(l.u)}" target="_blank" rel="noopener">${E(l.t)}</a> <span class="soft">${E(l.k)}, ${day(l.d)}.</span>${l.v?` Claude ${V[l.v]}: ${E(l.why)}`:''}</li>`).join('')}</ul>`}
 function draw(){board();net(by[cur]);det(by[cur]);picks()}
 function go(e){const h=e.target.closest('[data-h]');if(h){const k=h.dataset.h;hid[k]=!hid[k];h.setAttribute('aria-pressed',hid[k]);h.classList.toggle('on',hid[k]);h.textContent=(hid[k]?'Show ':'Hide ')+(k=='tried'?'tried models':'models that are too big');$('zones').style.setProperty('--n',hid.never?3:4);if(!shown(by[cur]))cur=first();draw();return}const m=e.target.closest('[data-m]'),t=e.target.closest('[data-t]');if(m){cur=m.dataset.m;draw();$('sel').scrollIntoView({block:'nearest'})}
 else if(t){const{t:k,v}=t.dataset;if(k=='M')cur=v;else{f=f&&f.t==k&&f.v==v?null:{t:k,v};$('q').value=''}draw();if(k!='M')$('zones').scrollIntoView({block:'nearest'})}}
 document.addEventListener('click',go);document.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.closest('svg [data-t]')){e.preventDefault();go(e)}});
-$('q').addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase();f=v?{t:'q',v}:null;board();picks()});news();study();draw();
+$('q').addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase();f=v?{t:'q',v}:null;board();picks()});news();lists();study();leads();draw();
 </script></body></html>
