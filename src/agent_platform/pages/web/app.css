@@ -21,6 +21,9 @@ main { padding: calc(18px + env(safe-area-inset-top)) 16px calc(96px + env(safe-
 .list { list-style: none; margin: 0; padding: 2px 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
 .list li { display: flex; gap: 12px; padding: 13px 0; border-top: 1px solid #e3e5ea; }
 .list li:first-child { border-top: 0; }
+.list li .soft { margin-left: auto; text-align: right; }
+.list li.stack { display: block; }
+.list li.stack .soft { display: block; text-align: left; margin-top: 2px; }
 .list time { flex: none; width: 48px; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 700px) {
   main { margin-left: 220px; padding: 24px 28px 40px; }

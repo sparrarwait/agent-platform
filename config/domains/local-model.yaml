@@ -179,5 +179,5 @@ measures:
     arrives: present_over_time(platform_agent_eval_cases[3d])
   - {id: real-run-cases, protects: Correctness, runs: weekly, what: New test cases from real runs, of: [harness], loop: half, bar: Up to three a week, next: harness-tests}
   - {id: claude-to-mac, protects: Cost, runs: on request, what: Jobs that could move from Claude to the Mac, of: [local-model], loop: half, bar: A swap when the Mac's model passes the same test, next: local-first}
-  - {id: new-models, protects: Usefulness, runs: monthly, what: Whether a newer model does better, of: [model-scout, local-model], loop: half, bar: Tried when you say, next: model-trials}
+  - {id: new-models, protects: Usefulness, runs: monthly, what: Whether a newer model does better, of: [model-scout, local-model], loop: half, bar: Tried when you say, next: model-trials, waits: you}
   - {id: model-memory, protects: Room, runs: not yet, what: The model's memory against what it needs, of: [local-model], loop: open, bar: No bar set yet, next: model-memory}

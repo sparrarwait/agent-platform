@@ -40,6 +40,7 @@ from agent_platform.pages.digest import Digests
 from agent_platform.pages.mail import Mail
 from agent_platform.pages.roadmap import Refused, Roadmap, Stale
 from agent_platform.pages.signin import IDLE, SignIn, TooMany
+from agent_platform.pages.loops import Loops
 from agent_platform.pages.today import Today
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -337,14 +338,17 @@ class AppDoor(Door):
 
     routes = frozenset(APP_ROUTES)
 
-    def __init__(self, today: Today, site: Path, roadmap: Roadmap, digests: Digests, mail: Mail, sign_in: SignIn, **where: Any) -> None:
+    def __init__(self, today: Today, site: Path, roadmap: Roadmap, digests: Digests, mail: Mail, sign_in: SignIn,
+                 loops: Loops, **where: Any) -> None:
         self.today, self.roadmap, self.digests, self.mail, self.sign_in = today, roadmap, digests, mail, sign_in
+        self.loops = loops
         html = "text/html; charset=utf-8"
         home = (WEB / "app.html").read_text().replace("<!--nav-->\n", (WEB / "nav.html").read_text())
         self.pages = {"/": (home.encode(), html, PAGE_POLICY),
                       "/roadmap": (framed("roadmap.html", "roadmap").encode(), html, PAGE_POLICY),
                       "/digest": (framed("digest.html", "learn").encode(), html, PAGE_POLICY),
-                      "/mail": (framed("mail.html", "waiting").encode(), html, PAGE_POLICY)}
+                      "/mail": (framed("mail.html", "waiting").encode(), html, PAGE_POLICY),
+                      "/loops": (framed("loops.html", "learn").encode(), html, PAGE_POLICY)}
         learning = framed_learning((site / "learning.html").read_text())
         # This address takes orders, so no style is taken on trust: only the page's own block, by its fingerprint.
         sheets = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'"
@@ -353,6 +357,7 @@ class AppDoor(Door):
         self.pages["/learning"] = (learning.encode(), html, policy)
         for path, name, kind in (("/app.js", "app.js", "javascript"), ("/roadmap.js", "roadmap.js", "javascript"),
                                  ("/digest.js", "digest.js", "javascript"), ("/mail.js", "mail.js", "javascript"),
+                                 ("/loops.js", "loops.js", "javascript"),
                                  ("/app.css", "app.css", "css"), ("/nav.css", "nav.css", "css"),
                                  ("/roadmap.css", "roadmap.css", "css"), ("/style.css", "roadmap.css", "css")):
             self.pages[path] = ((WEB / name).read_bytes(), f"text/{kind}; charset=utf-8", PAGE_POLICY)
@@ -364,7 +369,7 @@ class AppDoor(Door):
                 body, kind, policy = self.pages[ask.path]
                 return ask.send(HTTPStatus.OK, body, kind, policy)
             read = {"/api/today": self.today.view, "/api/roadmap": self.roadmap.view, "/api/digest": self.digests.view,
-                    "/api/mail": lambda: {**self.mail.view(), "asks_password": True}}
+                    "/api/mail": lambda: {**self.mail.view(), "asks_password": True}, "/api/loops": self.loops.view}
             return ask.say(HTTPStatus.OK, read[ask.path]())
         data = order(ask, None)
         if data is None:
@@ -413,8 +418,9 @@ def main() -> None:
                       asks=Asks(args.state / "asks", args.analyses / "analyses.json"))
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
     mail = Mail(args.outbox, args.state / "mail-decisions", args.private)
-    today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]))
-    app = AppDoor(today, args.site, roadmap, digests, mail, SignIn(password))
+    loops = Loops(args.today / "loops.json")
+    today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]), loops=loops.card)
+    app = AppDoor(today, args.site, roadmap, digests, mail, SignIn(password), loops)
     for door in (HomeDoor(args.site), app, DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)

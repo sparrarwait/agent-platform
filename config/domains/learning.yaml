@@ -96,7 +96,7 @@ depends_on:
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
 # The loop check (host/loops.py) reads these every day.
 measures:
-  - {id: explainers, protects: Usefulness, runs: on request, what: What you can explain from memory, of: [learning-area], loop: half, bar: Every point covered, next: learning-explainers}
+  - {id: explainers, protects: Usefulness, runs: on request, what: What you can explain from memory, of: [learning-area], loop: half, bar: Every point covered, next: learning-explainers, waits: you}
   - {id: digest-ratings, protects: Usefulness, runs: weekly, what: What you think of the digest's stories, of: [news], loop: open, bar: Ratings are saved and nothing reads them yet, next: digest-scores}
 unmeasured:  # parts with nothing to measure, and why
   newsletter: Not built yet.

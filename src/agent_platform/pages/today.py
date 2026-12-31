@@ -28,8 +28,9 @@ def _words(name: str) -> str:
 
 
 class Today:
-    def __init__(self, path: Path, waiting: Callable[[], int], now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
-        self.path, self.waiting, self.now = path, waiting, now
+    def __init__(self, path: Path, waiting: Callable[[], int], now: Callable[[], datetime] = lambda: datetime.now(UTC),
+                 loops: Callable[[], dict[str, str]] | None = None) -> None:
+        self.path, self.waiting, self.now, self.loops = path, waiting, now, loops
 
     def _read(self, now: datetime) -> tuple[dict[str, Any], datetime | None]:
         try:
@@ -49,6 +50,8 @@ class Today:
                   "note": "Emails only, so far", "tone": "warn" if waiting else "plain", "go": "/mail"},
                  self._claude(found.get("claude")), self._fix(found.get("fix_due"), now, bool(found)),
                  self._backup(found.get("backup"), now)]
+        if self.loops:
+            cards.append(self.loops())
         events = found.get("events")
         lines = []
         for event in events or []:

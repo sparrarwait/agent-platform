@@ -11,12 +11,13 @@ import pytest
 
 from agent_platform import pages
 from agent_platform.appliance import killswitch, render
-from agent_platform.host import today_page
+from agent_platform.host import loops, today_page
 from agent_platform.journal import Journal
 from agent_platform.learning import build as learning
 from agent_platform.pages import server, signin
 from agent_platform.pages.digest import Digests
 from agent_platform.pages.roadmap import Roadmap
+from agent_platform.pages.loops import Loops
 from agent_platform.pages.today import Today
 
 NOW = datetime(2026, 12, 31, 13, 0, tzinfo=UTC)
@@ -103,7 +104,7 @@ def app(tmp_path):
     mail = Sent()
     door = server.AppDoor(Today(tmp_path / "status.json", lambda: 0), site, Roadmap(ITEMS, tmp_path / "roadmap.json"),
                           Digests(tmp_path / "digests.json", tmp_path / "ratings.json"), mail,
-                          signin.SignIn(tmp_path / "password.json"), address="127.0.0.1", bind=0)
+                          signin.SignIn(tmp_path / "password.json"), Loops(tmp_path / "loops.json"), address="127.0.0.1", bind=0)
     threading.Thread(target=door.serve_forever, daemon=True).start()
 
     def ask(path, data=None, **headers):
@@ -128,7 +129,7 @@ def test_every_page_is_in_the_apps_frame_and_needs_no_second_sign_in(app):
             status, headers, body = ask(path)
             assert status == 200, path
             assert "default-src 'none'" in headers["Content-Security-Policy"]
-    for path in ("/", "/roadmap", "/digest", "/mail", "/learning"):
+    for path in ("/", "/roadmap", "/digest", "/mail", "/learning", "/loops"):
         body = ask(path)[2]
         bar = body.split('class="app-nav"', 1)[1].split("</nav>", 1)[0]
         assert bar.count('aria-current="page"') == (0 if path == "/" else 1), path
@@ -138,7 +139,7 @@ def test_every_page_is_in_the_apps_frame_and_needs_no_second_sign_in(app):
 
 def test_no_page_of_the_app_takes_a_style_on_trust(app):
     ask, _ = app
-    for path in ("/", "/roadmap", "/digest", "/mail", "/learning"):
+    for path in ("/", "/roadmap", "/digest", "/mail", "/learning", "/loops"):
         _, headers, body = ask(path)
         assert "unsafe" not in headers["Content-Security-Policy"], path
         assert not re.search(r"\sstyle=[\"'$]", body), path
@@ -186,3 +187,42 @@ def test_the_page_never_asks_on_a_timer():
     assert "setInterval" not in script and "innerHTML" not in script
     assert script.count("read()") == 3  # the function, coming back to the app, and opening it
     assert 'addEventListener("click", read)' in script  # and Refresh
+
+
+def checked(tmp_path, began, checks=(), at=NOW):
+    measures = [{"id": "backups", "what": "The nightly copy", "protects": "Recovery", "runs": "nightly", "loop": "closed", "bar": "Copied"},
+                {"id": "models", "what": "Newer models", "protects": "Usefulness", "runs": "monthly", "loop": "half", "bar": "When you say",
+                 "waits": "you", "next": "not shown"}]
+    today_page.put(loops.page(measures, {"below": {}, "missing": {}, "open": {}, **began}, checks, at), tmp_path / "loops.json")
+    return Loops(tmp_path / "loops.json", now=lambda: NOW)
+
+
+def test_the_loops_page_shows_what_is_below_what_recovered_and_what_is_yours(tmp_path):
+    week, month = (NOW - timedelta(days=8)).date().isoformat(), (NOW - timedelta(days=40)).isoformat()
+    fixed = [((NOW - timedelta(days=3)).isoformat(), {"recovered": {"backups": 4, "gone": 1}}), (month, {"recovered": {"backups": 9}})]
+    held = checked(tmp_path, {"below": {"backups": week}}, fixed)
+    view = held.view()
+    assert view["below"] == [{"what": "The nightly copy", "days": 8, "late": True}]
+    assert [(f["what"], f["days"]) for f in view["recovered"]] == [("The nightly copy", 4)]  # not last month's, nor one no longer listed
+    assert view["yours"] == ["Newer models"] and view["counts"] == {"Closed": 1, "Half": 1, "Open": 0}
+    assert "not shown" not in json.dumps(view)
+    assert held.card()["value"] == "1 overdue" and held.card()["go"] == "/loops"
+    assert checked(tmp_path, {"below": {"backups": NOW.date().isoformat()}}).card()["value"] == "Acted on"
+
+
+def test_a_loop_check_that_is_old_or_missing_reads_as_unknown(tmp_path):
+    for held in (Loops(tmp_path / "none.json", now=lambda: NOW), checked(tmp_path, {}, at=NOW - timedelta(days=4))):
+        assert held.view() == {"fresh": False} and held.card()["value"] == "Unknown"
+    (tmp_path / "loops.json").write_text('{"written": "%s", "measures": "words"}' % NOW.isoformat())
+    assert Loops(tmp_path / "loops.json", now=lambda: NOW).view() == {"fresh": False}
+
+
+def test_today_has_the_loops_card(tmp_path):
+    held = checked(tmp_path, {})
+    view = Today(tmp_path / "none.json", lambda: 0, now=lambda: NOW, loops=held.card).view()
+    assert card(view, "Improvement loops")["value"] == "Acted on"
+
+
+def test_the_loops_page_never_asks_on_a_timer_and_writes_only_text():
+    script = (server.WEB / "loops.js").read_text()
+    assert "setInterval" not in script and "innerHTML" not in script and "POST" not in script

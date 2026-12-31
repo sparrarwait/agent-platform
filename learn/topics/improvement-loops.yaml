@@ -1,0 +1,88 @@
+id: improvement-loops
+order: 9
+name: How the platform gets better
+title: How the platform gets better
+what: Measuring something changes nothing by itself. This is how a figure turns into a change, and how we know whether anyone acted.
+about: [monitoring, agents, local-model, you]
+short:
+  - heading: Think of it as
+    text: A thermostat. It reads the temperature, compares it with the setting, turns the heating on and reads again. Take away any one of the four and you have a thermometer on the wall.
+  - heading: What goes wrong without it
+    text: Figures pile up that nobody reads. Your digest ratings were saved for a week before anyone noticed that nothing used them.
+  - heading: The idea to take away
+    text: A loop is closed only when a miss reaches someone, a change follows, and the same measure is taken again. Anything less is a record.
+steps:
+  - name: Measure against a bar
+    decision: B422
+    text: Each domain's file lists what it measures and the bar it has to clear. A figure with no bar can never miss, so it can never start a loop.
+  - name: Tell someone, at the right volume
+    decision: B99
+    text: A miss that can't wait goes to Telegram and repeats. The rest wait for the daily digest. A change that fails a check can't be merged at all, which is the loudest answer there is.
+  - name: Check that the figure still arrives
+    decision: B422
+    text: An alert on a figure that has stopped never fires, so silence would read as good news. Each closed measure names the figure that must keep arriving, and the daily check looks for it.
+  - name: Count the days nobody acted
+    decision: B422
+    text: Once a day, code with no AI counts how long each measure has been below its bar. Seven days puts it in the digest and on the Today screen as not acted on.
+  - name: Record the recovery
+    decision: B422
+    text: When a measure clears its bar again, the check keeps the day and how long it took. The loops page in the app shows the last 30 days of these.
+  - name: Keep your own decisions yours
+    decision: B422
+    text: Some loops wait for you on purpose, such as trying a new model. They are marked as yours and are never reported as neglected.
+  - name: Review the loops themselves
+    decision: B120
+    text: Once a month Claude goes through every measure against the repository and the month's record, until the process has earned trust. The daily check sees what is late. The review asks whether the right things are being measured.
+fails:
+  - part: A measure stays below its bar
+    then: After seven days it is listed as not acted on, in the digest and on Today.
+  - part: A figure stops arriving
+    then: After two days the digest says so, by name.
+  - part: The daily check doesn't run
+    then: After three days the digest says so, and the loops page shows nothing in place of old figures.
+  - part: A loop is never built
+    then: After a month the digest says it is measured and nothing closes it. Loops that are yours on purpose are left out.
+fails_note: The check can see that an alert stayed up and that a figure arrived. It can't see whether the bar was the right one, or whether the thing being measured still matters. That is what the monthly review is for.
+decisions:
+  - id: B422
+    question: Who notices when a measure is being ignored?
+    chose: A daily check with no AI, reading a list kept beside the facts in each domain's file.
+    gave_up: Judgement. Code can count days, and can't say whether a miss matters.
+    otherwise: A review by hand at set points let unread ratings and figures without targets build up for weeks.
+  - id: B99
+    question: Should every miss reach you at once?
+    chose: Only the urgent ones. The rest are kept for a daily digest.
+    gave_up: Hearing about small things on the day.
+    otherwise: A phone that buzzes for everything is silenced within a week, including for the alert that mattered.
+what_if:
+  - q: A measure is marked closed and has an alert. Is its loop working?
+    a: Not necessarily. The alert proves that a miss is noticed and told. Whether a change follows depends on someone reading it, which is why the days without a fix are counted.
+  - q: Every figure on a dashboard is green. What have you learned?
+    a: Less than it seems. A figure that has stopped arriving is not red either. Ask which of them were actually written today.
+  - q: The check says a loop has been open for a month. Should it be closed?
+    a: Either closed or dropped. If nobody would act on the figure whatever it said, measuring it is a cost with no return.
+  - q: Why does Claude review the loops monthly when a daily check already runs?
+    a: The daily check asks whether the listed loops are turning. The review asks whether the list is right, whether a bar is too easy and what isn't measured at all.
+deeper:
+  - heading: Fitness functions
+    text: The name comes from evolutionary architecture. A fitness function is a test, repeated, of something a system must stay good at. The Checks page lists the platform's. A loop is what happens after one fails.
+  - heading: Leading and lagging
+    text: A backup that failed last night is a lagging figure, as the harm has happened. A disk filling at a steady rate is a leading one, with time to act. Good bars are set on leading figures where one exists.
+  - heading: Why usefulness is the hardest loop
+    text: Safety can be measured by code. Whether a scout's find was worth your time can only be measured by asking you, and your attention is the scarcest thing the platform uses. So those loops ask for one press and feed the answer to the Mac's model as a test case.
+reading:
+  - title: Fitness function-driven development
+    by: Thoughtworks
+    url: https://www.thoughtworks.com/insights/articles/fitness-function-driven-development
+    minutes: 10
+    why: Where the idea of a fitness function for architecture is set out. Compare its examples with the Checks page.
+  - title: Monitoring distributed systems
+    by: Google, Site Reliability Engineering
+    url: https://sre.google/sre-book/monitoring-distributed-systems/
+    minutes: 20
+    why: The case for few, meaningful alerts that someone must act on. Read the part on symptoms and causes.
+words:
+  - {word: Feedback loop, means: "A result that is fed back to change what produced it."}
+  - {word: Bar, means: "The value a measure has to clear. Also called a threshold or a target."}
+  - {word: Fitness function, means: "A repeated test of something a system must stay good at."}
+  - {word: Lagging figure, means: "One that tells you after the harm is done."}

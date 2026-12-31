@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -17,7 +18,7 @@ MEASURES = loops.register(ROOT)
 ITEMS = {i["id"]: i for i in yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())["items"]}
 RULES = yaml.safe_load((ROOT / "mac/monitoring/rules/platform.yml").read_text())
 ALERTS = {r["alert"] for g in RULES["groups"] for r in g["rules"] if "alert" in r}
-KEYS = {"id", "what", "of", "loop", "bar", "alerts", "gate", "next", "arrives", "protects", "runs", "acts", "jobs"}
+KEYS = {"id", "what", "of", "loop", "bar", "alerts", "gate", "next", "arrives", "protects", "runs", "acts", "jobs", "waits"}
 PROTECTS = {"Correctness", "Cost", "Recovery", "Room", "Security", "Usefulness", "Visibility"}
 RUNS = {"every change", "all the time", "several times a day", "daily", "nightly", "weekly", "monthly", "on request",
         "not yet"}
@@ -64,6 +65,19 @@ def test_a_closed_loop_raises_an_alert_or_blocks_a_merge():
             assert m.get("alerts") or (ROOT / m.get("gate", "nothing")).is_file(), m["id"]
 
 
+def test_a_closed_measure_with_an_alert_says_which_figure_must_keep_arriving():
+    """An alert on a figure that has stopped never fires, so silence would read as good news."""
+    for m in MEASURES:
+        if m["loop"] == "closed" and m.get("alerts"):
+            assert m.get("arrives", "").startswith("present_over_time("), m["id"]
+
+
+def test_only_a_half_loop_can_wait_for_the_owner_on_purpose():
+    for m in MEASURES:
+        if "waits" in m:
+            assert m["waits"] == "you" and m["loop"] == "half", m["id"]
+
+
 def test_a_loop_that_is_not_closed_names_work_still_to_do():
     for m in MEASURES:
         if m["loop"] != "closed":
@@ -84,6 +98,7 @@ NOW = datetime(2027, 1, 10, 6, tzinfo=UTC)
 SOME = [
     {"id": "a", "what": "A", "of": [], "loop": "closed", "bar": "b", "alerts": ["Low"], "arrives": "a_figure"},
     {"id": "b", "what": "B", "of": [], "loop": "open", "bar": "b"},
+    {"id": "c", "what": "C", "of": [], "loop": "half", "bar": "b", "waits": "you"},
 ]
 
 
@@ -111,13 +126,31 @@ def test_the_days_count_runs_on_while_nothing_changes():
     assert days["platform_loop_days_below", "a"] == 7
 
 
+def test_a_recovery_is_kept_with_the_days_it_took():
+    below = loops.since({"below": ["a"], "missing": [], "open": []}, {}, date(2027, 1, 3))
+    clear = {"below": [], "missing": [], "open": []}
+    assert loops.recovered(clear, below, date(2027, 1, 8)) == {"a": 5}
+    assert loops.recovered({**clear, "below": ["a"]}, below, date(2027, 1, 8)) == {}
+    made = {(g.name, g.labels.get("measure")): g.value for g in loops.gauges(SOME, loops.since(clear, below, date(2027, 1, 8)), NOW, {"a": 5})}
+    assert made["platform_loop_recovered_days", "a"] == 5
+
+
 def test_a_check_is_kept_in_the_journal_and_left_for_grafana(tmp_path, capsys):
-    args = ["--root", str(ROOT), "--journal", str(tmp_path / "journal.db"), "--textfile-dir", str(tmp_path)]
+    args = ["--root", str(ROOT), "--journal", str(tmp_path / "journal.db"), "--textfile-dir", str(tmp_path),
+            "--page", str(tmp_path / "loops.json")]
     assert loops.main(args, prometheus(["BackupMissed"], True)) == 0
     with Journal(tmp_path / "journal.db") as journal:
         [event] = journal.events(kind=loops.KIND)
     assert list(event.payload["below"]) == ["backups"] and event.payload["measures"] == len(MEASURES)
+    assert event.payload["recovered"] == {}
     assert 'platform_loop_days_below{measure="backups"' in (tmp_path / "loops.prom").read_text()
+    assert loops.main(args, prometheus([], True)) == 0
+    with Journal(tmp_path / "journal.db") as journal:
+        assert list(journal.events(kind=loops.KIND))[-1].payload["recovered"] == {"backups": 0}
+    assert 'platform_loop_recovered_days{measure="backups"' in (tmp_path / "loops.prom").read_text()
+    shown = json.loads((tmp_path / "loops.json").read_text())
+    assert [f["id"] for f in shown["recovered"]] == ["backups"] and len(shown["measures"]) == len(MEASURES)
+    assert not any("below" in m for m in shown["measures"])
 
 
 def test_a_check_that_cannot_ask_records_nothing(tmp_path, capsys):
@@ -130,6 +163,7 @@ def test_a_check_that_cannot_ask_records_nothing(tmp_path, capsys):
 
 @pytest.mark.parametrize("measure", [m for m in MEASURES if "arrives" in m], ids=lambda m: m["id"])
 def test_a_figure_it_looks_for_is_one_something_writes(measure):
-    name = measure["arrives"].split("(")[1].split("[")[0]
-    written = [f for d in ("src", "mac") for f in (ROOT / d).rglob("*.py") if name in f.read_text()]
+    name = measure["arrives"].split("(")[1].split("[")[0].split("{")[0]
+    written = [f for d in ("src", "mac") for kind in ("*.py", "*.yml", "*.alloy") for f in (ROOT / d).rglob(kind)
+               if name in f.read_text()]
     assert written, f"nothing writes {name}"

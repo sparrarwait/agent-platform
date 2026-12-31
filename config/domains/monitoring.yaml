@@ -33,7 +33,7 @@ explains:
       - Measures the Mac, the gateway and the model, keeps the logs and draws the Grafana dashboards.
       - Sends urgent alerts at once and keeps the rest for a daily digest.
       - Counts what each job costs in time and memory, and the tokens the platform uses.
-      - Checks each day that what is measured is being acted on, and puts what isn't in the digest.
+      - Checks each day that what is measured is being acted on, and puts what isn't in the digest and on the app's loops page, with how long each fix took.
     does_not:
       - Fix anything.
       - Keep measurements or logs for more than 30 days.
@@ -115,10 +115,12 @@ depends_on:
 
 # What this domain measures, and what closes the loop on each (B422). `closed`: a miss raises an alert or
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
-# The loop check (host/loops.py) reads these every day.
+# `waits: you` on a half loop: the change is the owner's to make, on purpose, so it is never reported as left open.
+# A closed measure with an alert names the figure that must keep `arrives`-ing, or a figure that stops reads as
+# good news. The loop check (host/loops.py) reads these every day, and keeps how long each recovery took.
 measures:
-  - {id: mac-watched, protects: Visibility, runs: all the time, what: The Mac answering and being measured, of: [monitoring, telegram, watchman], loop: closed, bar: Heard from every five minutes and no measurement stops, alerts: [WatchmanSilent, WatchmanSettingChanged, WatchmanCheckMissing, TelemetryMissing, ScrapeTargetDown]}
-  - {id: mac-room, protects: Room, runs: all the time, what: "The Mac's disk and memory, and the kill switch", of: [monitoring], loop: closed, bar: "Room to spare, and you know when everything is stopped", alerts: [DiskNearlyFull, DiskFilling, MemoryPressure, KillSwitchEngaged, KillSwitchEngagedByOps]}
+  - {id: mac-watched, protects: Visibility, runs: all the time, what: The Mac answering and being measured, of: [monitoring, telegram, watchman], loop: closed, bar: Heard from every five minutes and no measurement stops, alerts: [WatchmanSilent, WatchmanSettingChanged, WatchmanCheckMissing, TelemetryMissing, ScrapeTargetDown], arrives: 'present_over_time(platform_heartbeat_last_success_timestamp_seconds[1d])'}
+  - {id: mac-room, protects: Room, runs: all the time, what: "The Mac's disk and memory, and the kill switch", of: [monitoring], loop: closed, bar: "Room to spare, and you know when everything is stopped", alerts: [DiskNearlyFull, DiskFilling, MemoryPressure, KillSwitchEngaged, KillSwitchEngagedByOps], arrives: 'present_over_time(node_filesystem_avail_bytes{job="mac"}[1d])'}
   - {id: job-cost, protects: Room, runs: nightly, what: "Time, processor and memory each job takes", of: [monitoring], loop: open, bar: No bar set yet, next: slowest-jobs, arrives: "present_over_time(platform_telemetry_day_last_success_timestamp_seconds[2d])"}
   - {id: ops-verdicts, protects: Correctness, runs: not yet, what: Whether ops judged an urgent alert correctly, of: [ops], loop: open, bar: No way to mark a verdict yet, next: useful-marks}
   - {id: loops-checked, protects: Visibility, runs: daily, what: This check of the loops themselves, of: [monitoring], loop: closed, bar: Run every day, alerts: [LoopCheckMissed], arrives: "present_over_time(platform_loop_check_last_success_timestamp_seconds[3d])"}
