@@ -58,7 +58,7 @@ def test_a_fault_no_test_notices_is_found(repo):
 
 
 def test_tests_that_already_fail_prove_nothing(repo):
-    with pytest.raises(SystemExit, match="before any fault"):
+    with pytest.raises(check.TestsFail, match="before any fault"):
         missed(repo, "    assert total(1, 2) == 4\n")
 
 

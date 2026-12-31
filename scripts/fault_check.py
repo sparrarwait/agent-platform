@@ -107,8 +107,13 @@ def changed_lines(diff: str) -> set[int]:
     return {n for start, count in HUNK.findall(diff) for n in range(int(start), int(start) + int(count or 1))}
 
 
+class TestsFail(Exception):
+    """A part's tests fail in the copy with no fault made, so they can't show anything."""
+
+
 def copy(to: Path) -> Path:
     shutil.copytree(ROOT, to, symlinks=True, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", ".tools"))
+    subprocess.run(["git", "init", "-q", str(to)], check=True)  # some tests ask git what it ignores
     return to
 
 
@@ -137,7 +142,7 @@ def try_all(found: list[Fault], parts: list[dict], seconds: float) -> tuple[list
         for part in {p["name"]: p for f in found if (p := part_for(f.path, parts))}.values():
             began, folder = time.monotonic(), folders.get()
             if not passes(folder, part["tests"], 300):
-                raise SystemExit(f"::error::{part['name']}: its tests fail before any fault is made")
+                raise TestsFail(f"{part['name']}: its tests fail in a copy before any fault is made")
             limits[part["name"]] = 30 + 5 * (time.monotonic() - began)
             folders.put(folder)
 
@@ -194,7 +199,11 @@ def main(argv: list[str] | None = None, today: date | None = None) -> int:
             lines = (set(range(1, len(text.splitlines()) + 1)) if given.all
                      else changed_lines(git("diff", "--no-renames", "-U0", given.base, "HEAD", "--", path)))
             found += faults(path, text, lines)
-    missed, tried = try_all(found, parts, config["seconds"])
+    try:
+        missed, tried = try_all(found, parts, config["seconds"])
+    except TestsFail as why:
+        print(f"::{'error' if blocks else 'warning'}::{why}")
+        return 1 if blocks else 0
     words = report(missed, tried, len(found), blocks)
     print(words)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
