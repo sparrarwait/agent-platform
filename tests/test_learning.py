@@ -266,6 +266,35 @@ def test_every_domain_file_has_a_page() -> None:
         assert {x["id"] for x in page["depends"]} <= set(pages), page["id"]
 
 
+PATHS = {d["id"]: d["path"] for d in DATA["domains"] if d["path"]}
+
+
+def test_the_way_through_a_domain_covers_its_pages_and_ideas():
+    """learn/domains/<id>.yaml: subjects in order, each with its pages, its ideas and something to watch."""
+    assert set(PATHS) == {f.stem for f in (ROOT / "learn/domains").glob("*.yaml")} >= {"local-model"}
+    ideas = {i["name"]: i for g in DATA["concepts"]["groups"] for i in g["ideas"]}
+    pages = {**DATA["pages"], **DATA["topics"], **DATA["agents"]}
+    homes = [(name, i) for name, path in PATHS.items() for s in path["subjects"] for i in s["ideas"]]
+    assert len({i for _, i in homes}) == len(homes), "an idea has one home"
+    for name, path in PATHS.items():
+        assert set(path) == {"id", "start", "subjects"} and path["id"] == name
+        for s in path["subjects"]:
+            assert set(s) == {"name", "what", "pages", "ideas", "watch"} and s["pages"] and s["watch"], s["name"]
+            assert set(s["pages"]) <= set(pages), s["name"]
+            for idea in s["ideas"]:
+                assert set(ideas[idea].get("pages", [])) & set(s["pages"]), f"no page of {s['name']!r} explains {idea!r}"
+                assert ideas[idea].get("domain", name) == name, idea
+            for w in s["watch"]:
+                assert set(w) == {"title", "by", "url", "minutes", "why"} and w["url"].startswith("https://")
+    [models] = [g for g in DATA["concepts"]["groups"] if g["name"] == "AI models"]
+    assert {i["name"] for i in models["ideas"]} <= {i for name, i in homes if name == "local-model"}
+
+
+def test_a_way_through_for_no_domain_is_refused():
+    with pytest.raises(ValueError, match="no domain"):
+        build.with_paths([{"id": "gateway"}], build.facts(REGISTRY))
+
+
 def headings(page):
     """Every heading, question and word a page teaches something under."""
     found = [x.get(key) for part in ("short", "inside", "steps", "decisions", "what_if", "deeper", "words")

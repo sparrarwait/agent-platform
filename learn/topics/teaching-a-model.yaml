@@ -1,0 +1,113 @@
+id: teaching-a-model
+order: 11
+name: Search, tools and training
+title: Giving a model more than it knows
+what: A model knows only what it learned in training. There are four ways to give it more, which are to tell it, to let it search, to give it tools or to train it further. This page explains each, and why the platform mostly uses the first.
+about: [local-model, agents, claude, gateway]
+explore:
+  heading: Pick a way to help
+  label: What you give it
+  headings: [How it works, When it suits, Here today]
+  options:
+    - name: A better question
+      cells: ["You put the facts, the rules and a few examples in front of the model each time you ask.", "Nearly always the first thing to try. It costs nothing to change and you can see exactly what the model saw.", "This is what the platform does. The Mac's model marking your explanations is shown its own past mistakes this way."]
+    - name: Search
+      cells: ["Something finds the few passages that matter and puts only those in the question. It is called RAG, for retrieval-augmented generation.", "When the answer is written down somewhere and there is too much to show at once.", "In tests only. Questions about a domain are answered from the few parts of its file that seem closest. The parts are matched by their words, not by meaning."]
+    - name: Tools
+      cells: ["The model is given a list of things it may ask for, such as reading a log. Code does them and hands back the result.", "When the facts change all the time, or the model has to look before it can answer.", "No agent here lets the model choose a tool. Code decides what to look up. An agent that picks from a fixed list of commands that only look is on the roadmap."]
+    - name: More training
+      cells: ["The model's own numbers are changed, using examples of the job done well.", "When a narrow job still fails after work on the question, and you have hundreds of checked examples.", "Not done, and agreed not to be for now."]
+short:
+  - heading: Think of it as
+    text: Helping a new colleague. You can brief them, give them the filing cabinet, give them a phone and a list of numbers, or send them on a course. The course is the slowest, and it won't tell them what happened this morning.
+  - heading: What goes wrong without it
+    text: You reach for training because it sounds like the serious answer, and spend weeks teaching a model something you could have put in the question.
+  - heading: The idea to take away
+    text: Search and tools give a model facts. Training gives it habits. Work out which one is missing before you choose.
+steps_heading: The order to try them in
+steps:
+  - name: Put it in the question
+    decision: B407
+    text: Clearer instructions and good examples come first. They can be changed in a minute and undone just as quickly.
+  - name: Show it less, better chosen
+    decision: B278
+    text: Given a whole domain file, the Mac's model got 11 of 20 questions right, and said it didn't know six that the file answers. Now it is shown one part at a time, chosen by the model and by code together.
+  - name: Cap whatever comes back
+    decision: B116
+    text: Anything looked up is cut to a set size, with a note saying how much was left out. One long log could otherwise fill the whole page.
+  - name: Write down the reason to train
+    decision: B407
+    text: Three things have to be true. The job still fails after work on its instructions, there are about 500 checked examples, and at least 100 more are held back to judge the result.
+fails:
+  - part: Search finds the wrong passage
+    then: The model answers from it anyway, and sounds just as sure. So searching has to be tested apart from answering.
+  - part: A page or a log carries hidden orders
+    then: More reading means more ways in. That is why the gateway, and not the model, decides what an agent can reach.
+  - part: The model is trained on the test
+    then: It scores well and has learned nothing useful. Test cases are never used for training here.
+  - part: The training examples hold mistakes
+    then: The model learns those as well. They are hard to find afterwards, because no single file holds the wrong rule.
+fails_note: Each way of giving a model more also gives it a new way to be wrong. Add one at a time, and test before and after.
+decisions:
+  - id: B407
+    question: Should the platform train a model of its own?
+    chose: Not for now. A light tune is considered only for one narrow job that keeps failing, once there are enough checked examples.
+    gave_up: The chance of a small model that is unusually good at one job, and the learning that comes from trying.
+    otherwise: It would need most of the memory set aside for models, and there would be nothing left to judge it by if the test cases were used up.
+  - id: B278
+    question: How much of a file should the model be shown at once?
+    chose: One part at a time, until one of them answers the question.
+    gave_up: Speed. Several short questions take longer than one.
+    otherwise: The answer is somewhere on the page and the model misses it, which looks the same as the answer not being there.
+what_if:
+  - q: You want a model that knows today's share price. Would you train it?
+    a: No. The price would be wrong tomorrow. Facts that change belong in the question, put there by code that has just looked them up.
+  - q: The model knows the answer, but keeps writing it in the wrong style. What helps?
+    a: Show it two or three good examples first. If it still drifts after that, and the job matters, style is the sort of habit that training can teach.
+  - q: A search for "car insurance" misses a page about "motor cover". What would fix that?
+    a: Searching by meaning. Each passage is turned into a list of numbers, and passages that mean similar things get similar numbers. Matching by words can't see that those two are the same subject.
+  - q: Why not give an agent a terminal and let it work things out?
+    a: It could do almost anything, including what a hidden order asks for. A fixed list of tested commands gives most of the benefit, and you can say in advance what the worst case is.
+  - q: Claude does a job well. Can its answers be used to teach the Mac's model?
+    a: Not by training on them. Anthropic's terms restrict using Claude's answers to train another model, and the platform's own rule is not to train a competing one. Your own checked answers can be used.
+deeper:
+  - heading: Searching by meaning, with embeddings
+    text: An embedding is a list of numbers that stands for the meaning of a piece of text. A small model makes one for each passage. To search, you make one for the question and look for the nearest. It finds different words for the same thing. It can also bring back something that is only loosely related, so many systems use word matching as well.
+  - heading: RAG, or looking it up first
+    text: Retrieval-augmented generation means search first, then answer from what was found. The model doesn't learn anything. It is an open-book exam. The hard part is usually the finding, not the answering. Our files are small enough that matching by words has done so far.
+  - heading: Fine-tuning, and why LoRA is the light way
+    text: Fine-tuning carries on a model's training with your own examples. Doing it in full changes billions of numbers. LoRA leaves those alone and trains a small add-on that nudges them, so it needs far less memory and can be taken off again. One study of 17 narrow jobs found that about 50 examples were enough for it to beat putting examples in the question. We ask for more, because some have to be kept back to test it.
+  - heading: Other ways to train
+    text: Distillation has a small model learn from a large one's answers. Preference training shows it pairs of answers and says which is better. Reinforcement learning lets it try many times and rewards what works, so it needs a marker that is always right and a great many attempts.
+  - heading: Tools, and models that pick commands
+    text: The model never runs anything itself. It writes a request in a fixed form, and code decides whether to carry it out. A long list of tools confuses a small model, so some systems show only a line about each and open the details when one is chosen. In one study, adding a second level of menus didn't help.
+  - heading: Agents that choose their own steps
+    text: In a simple loop, the model picks an action, sees the result and picks again until it says it is done. It suits work where nobody can list the steps beforehand, such as fixing a fault in a program. It is also harder to test, because no two runs are the same. Here code sets the steps, and the model answers one question at each.
+reading:
+  - title: RAG, fine-tuning or prompt engineering
+    by: IBM
+    url: https://www.ibm.com/think/topics/rag-vs-fine-tuning-vs-prompt-engineering
+    minutes: 6
+    why: Start here. The three choices side by side, in plain words.
+  - title: "Embeddings: what they are and why they matter"
+    by: Simon Willison
+    url: https://simonwillison.net/2023/Oct/23/embeddings/
+    minutes: 20
+    why: Searching by meaning, with pictures and real examples. Skip the commands.
+  - title: Retrieval-augmented generation
+    by: Wikipedia
+    url: https://en.wikipedia.org/wiki/Retrieval-augmented_generation
+    minutes: 10
+    why: The steps in order, and what still goes wrong.
+  - title: LoRA
+    by: Hugging Face
+    url: https://huggingface.co/docs/peft/main/en/conceptual_guides/lora
+    minutes: 6
+    why: Why a small add-on is enough. The first half is the part to read.
+words:
+  - {word: RAG, means: "Retrieval-augmented generation. Find the right passage first, then answer from it."}
+  - {word: Embedding, means: "A list of numbers that stands for what a piece of text means."}
+  - {word: Fine-tuning, means: "Training a finished model a little further on your own examples."}
+  - {word: LoRA, means: "A light way to fine-tune, which trains a small add-on and leaves the model alone."}
+  - {word: Tool, means: "Something a model may ask code to do for it."}
+  - {word: Reinforcement learning, means: "Learning from many attempts, each given a mark."}

@@ -1,0 +1,96 @@
+# The way through one domain (B327): its subjects in the order to take them, each with its pages, ideas and
+# things to watch. The reading comes from the pages themselves, so it is listed once. An idea named here
+# has this domain as its home, and a subject's pages must explain it.
+id: local-model
+start: Seven subjects, each building on the one before. Take one at a time. Read its page, answer the questions at the end of it, then watch or read further if you want more.
+subjects:
+  - name: What a local model is
+    what: A program that predicts the next words, running on your own Mac instead of in somebody's data centre.
+    pages: [local-model]
+    ideas: [Language model, Local and hosted models, Model serving]
+    watch:
+      - title: Large language models explained briefly
+        by: 3Blue1Brown
+        url: https://www.youtube.com/watch?v=LPZh9BOjkQs
+        minutes: 8
+        why: The clearest short picture of what a model is doing when it answers.
+      - title: Intro to large language models
+        by: Andrej Karpathy
+        url: https://www.youtube.com/watch?v=zjkBMFhNj_g
+        minutes: 60
+        why: The best single hour on the subject. It covers what is in a model's file, how one is trained and how it can be attacked.
+  - name: What a model can take in
+    what: It reads a limited amount at once, and does worse as the page fills up.
+    pages: [model-sees]
+    ideas: [Tokens, Context window, Context engineering, Context rot, Caching]
+    watch:
+      - title: Why more context makes your agent dumber, and what to do about it
+        by: Nupur Sharma, Qodo
+        url: https://ai.engineer/talks/EcqMYoIV57A-why-more-context-makes-your-agent-dumber
+        minutes: 26
+        why: The same lesson from a company that reviews code for a living. Some of the examples are for programmers.
+  - name: Which models could run here
+    what: How to read a model's name, tell whether it fits and know who made it.
+    pages: [choosing-a-local-model, model-scout]
+    ideas: [Mixture of experts, Will a model fit, Model families and who makes them, Model file formats, Comparing models]
+    watch:
+      - title: A visual guide to mixture of experts
+        by: Maarten Grootendorst
+        url: https://www.youtube.com/watch?v=sOPDGQjFcuM
+        minutes: 20
+        why: Why a model can be quick for its size and still not fit. Drawn step by step.
+  - name: Making a model smaller
+    what: Four ways to shrink a model, what each one loses and how you would notice.
+    pages: [squeezing-a-model]
+    ideas: [Quantisation, Pruning, Distillation, Tensor networks, Squeezing below 4 bits, Draft models (speculative decoding)]
+    watch:
+      - title: Explore large language models on Apple silicon with MLX
+        by: Apple
+        url: https://developer.apple.com/videos/play/wwdc2025/298
+        minutes: 8
+        why: Watch from 8:42 to 17:02, which is squeezing a model and then tuning it on a Mac. It is made for programmers, so follow the idea and let the code go by.
+  - name: Agents and the harness
+    what: The code around a model that makes its answers safe to use.
+    pages: [agents, harness]
+    ideas: [Agents, "Code first, model second", Harness, "Job rules: trigger, check, tries, handover", Structured answers, How sure a model is, Trajectory, Trajectory monitoring]
+    watch:
+      - title: How we build effective agents
+        by: Barry Zhang, Anthropic
+        url: https://ai.engineer/talks/D7_ipDqhtwk-effective-ai-agents
+        minutes: 15
+        why: When an agent is worth building, and why to keep it simple.
+      - title: What if the harness mattered more than the model?
+        by: Aditya Bhargava, Etsy
+        url: https://ai.engineer/talks/2e9ANoOEn28-what-if-harness-mattered-more-than-model
+        minutes: 32
+        why: Asks our own question, which is how far a better harness can take a local model.
+      - title: "Ensure AI agents work: evaluation frameworks"
+        by: Aparna Dhinakaran, Arize
+        url: https://ai.engineer/talks/OC04sP_QgTI-ensure-ai-agents-work-evaluation-frameworks
+        minutes: 15
+        why: Checking the path an agent took, as well as where it ended up.
+  - name: Knowing whether it is any good
+    what: Tests with known answers, who marks them and how many you need.
+    pages: [how-good, harness]
+    ideas: [Test cases (evals), Marking by code, "Marking by a stronger model, sampled by you", How big a test needs to be]
+    watch:
+      - title: How to construct domain-specific LLM evaluation systems
+        by: Hamel Husain and Emil Sedgh
+        url: https://ai.engineer/talks/eLXF0VojuSs-construct-domain-specific-llm-evaluation-systems
+        minutes: 19
+        why: A real product that stopped improving until its makers wrote tests for it.
+  - name: Search, tools and training
+    what: How to give a model more than it learned, and why training comes last.
+    pages: [teaching-a-model]
+    ideas: [Searching by meaning (embeddings and RAG), Tools and command agents, Agents that choose their own steps, Fine-tuning (LoRA), Distillation and other training methods]
+    watch:
+      - title: Layering every technique in RAG, one query at a time
+        by: David Karam, Pi Labs
+        url: https://ai.engineer/talks/w9u11ioHGA0-layering-every-technique-in-rag-one-query
+        minutes: 20
+        why: Start simple, look at which questions fail, and add only what fixes them. The speaker promises plain English.
+      - title: "From 46% to 90%: fine-tuning tiny LLMs for on-device agents"
+        by: Cormac Brick, Google
+        url: https://ai.engineer/talks/-TiET_K-E_g-from-46-90-fine-tuning-tiny-llms
+        minutes: 21
+        why: What training does for a very small model with one narrow job.
