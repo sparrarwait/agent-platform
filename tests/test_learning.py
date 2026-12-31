@@ -308,3 +308,7 @@ def test_each_check_says_what_a_failure_does():
     assert fails["No secret anywhere in the history"] == "Nothing merges"
     assert fails["Memory limits against what is used"] == "Nothing yet"
     assert fails["What you can explain from memory"] == "Waits for you"
+    assert fails["Whether the tests notice faults in risky code"] == "Advice for now"
+    blocks = yaml.safe_load((ROOT / "config/fault-check.yaml").read_text())["blocks_from"]
+    [acts] = [c["acts"] for c in held["items"] if c["what"] == "Whether the tests notice faults in risky code"]
+    assert f"{blocks.day} {blocks:%B %Y}" in acts

@@ -243,7 +243,9 @@ def if_it_fails(measure: dict[str, Any], tiers: dict[str, str]) -> str:
     if said:
         words = " or ".join(said)
         return words[0].upper() + words[1:]
-    return "Waits for you" if measure["loop"] == "half" else "Nothing yet"
+    if measure["loop"] != "half":
+        return "Nothing yet"
+    return "Advice for now" if measure["runs"] == "every change" else "Waits for you"
 
 
 def checks() -> dict[str, Any]:

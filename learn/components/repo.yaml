@@ -11,7 +11,7 @@ inside:
     text: The agents, the gateway's rules, the dashboards, Oracle's setup and the words on this page.
   - name: The tests
     role: The building inspector
-    text: Run on every proposed change. A change that breaks a rule can't be merged.
+    text: Run on every proposed change. A change that breaks a rule can't be merged. For risky code the inspector is tested too, by breaking the code on purpose and seeing whether a test notices.
   - name: The decision log
     role: Why it is like this
     text: Each decision, the reasons for it and the options turned down. Each one is linked to a test that shows it is being kept.
@@ -42,6 +42,11 @@ decisions:
     chose: Yes.
     gave_up: Clicking a button to change them.
     otherwise: They were first set by hand, and two of them were wrong. Nobody could see that until they were written down.
+  - id: B428
+    question: Who tests the tests?
+    chose: Code does. It makes small deliberate faults in risky code that has changed, and lists any that no test notices.
+    gave_up: A few minutes on some changes.
+    otherwise: A test can run a line without checking what it does. Our tests ran every line of the account check and still missed 7 of 24 faults in it.
 what_if:
   - q: The Mac is destroyed. What do you need to build another?
     a: The code from GitHub, the secrets from the Vault, the journal from the backups and a few hours. Anything else you find yourself needing is something that should have been in one of the three.
