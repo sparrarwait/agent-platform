@@ -293,7 +293,8 @@
    "verdict": "accept",
    "reason": "The sandpit's page check speaks plain HTTP because the Mac's own page doors are plain HTTP. The request goes from a throwaway container to the gateway, inside a sealed virtual machine, and carries nothing secret.",
    "findings": {
-    "AaLIhUf50n1qnogBDxr7": "shell:S5332 scripts/sandpit.sh:132"
+    "AaLIhUf50n1qnogBDxr7": "shell:S5332 scripts/sandpit.sh:132",
+    "AaLIrl-enrVe8YlHDSUO": "shell:S5332 scripts/sandpit.sh:132"
    }
   }
  ]
