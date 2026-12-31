@@ -51,7 +51,7 @@ explains:
       - Back up, copy data to Oracle, fetch secrets and prices, and check the Mac, all at set times.
     does_not:
       - Use any AI.
-    if_it_fails: What the job keeps up to date goes stale until it runs again.
+    if_it_fails: What the job keeps up to date goes stale until it runs again. A job that goes quiet for twice its longest usual gap, or takes twice as long as usual, is named in the daily digest.
     code: [mac/ansible/roles/backup, mac/ansible/roles/reporting, mac/ansible/roles/analytics, src/agent_platform/host]
   - id: backups
     name: Backups
