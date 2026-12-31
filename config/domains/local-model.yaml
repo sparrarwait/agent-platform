@@ -180,4 +180,5 @@ measures:
   - {id: real-run-cases, protects: Correctness, runs: weekly, what: New test cases from real runs, of: [harness], loop: half, bar: Up to three a week, next: harness-tests}
   - {id: claude-to-mac, protects: Cost, runs: on request, what: Jobs that could move from Claude to the Mac, of: [local-model], loop: half, bar: A swap when the Mac's model passes the same test, next: local-first}
   - {id: new-models, protects: Usefulness, runs: monthly, what: Whether a newer model does better, of: [model-scout, local-model], loop: half, bar: Tried when you say, next: model-trials, waits: you}
-  - {id: model-memory, protects: Room, runs: not yet, what: The model's memory against what it needs, of: [local-model], loop: open, bar: No bar set yet, next: model-memory}
+  - {id: model-memory, protects: Room, runs: all the time, what: "The model's memory against its ceiling", of: [local-model], loop: closed, bar: Its highest in a week is between 60% and 90% of the ceiling, alerts: [ModelMemoryOutsideItsBand], arrives: 'present_over_time(platform_gpu_memory_bytes[7d])'}
+  - {id: local-share, protects: Cost, runs: all the time, what: "The Mac's share of the tokens the platform uses", of: [local-model], loop: closed, bar: No more than five points lower than a month before, alerts: [LocalShareFell], arrives: 'present_over_time(platform:tokens:30d[1d])'}

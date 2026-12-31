@@ -303,3 +303,12 @@ def test_inhibitions_name_real_rules():
         for matcher in inhibit["source_matchers"] + inhibit["target_matchers"]:
             value = matcher.split("=", 1)[1].lstrip("~").strip('"')
             assert any(re.fullmatch(value, n) for n in names), matcher
+
+
+def test_the_models_ceiling_in_the_rules_is_the_share_the_mac_gives_it():
+    """The band alert (B422) measures against the ceiling, so the two must not drift apart (B419)."""
+    settings = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
+    ceiling = int(settings["local_model_gpu_memory_utilization"] * settings["total_memory_gb"] * 1024 ** 3)
+    rules = yaml.safe_load((RULES_DIR / "platform.yml").read_text())
+    [record] = [r for g in rules["groups"] for r in g["rules"] if r.get("record") == "platform:local_model_memory_ceiling_bytes"]
+    assert record["expr"] == f"vector({ceiling})"

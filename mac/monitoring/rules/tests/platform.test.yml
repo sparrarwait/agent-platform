@@ -640,3 +640,136 @@ tests:
       - eval_time: 5m
         alertname: LoopStillOpen
         exp_alerts: []
+
+  - name: memory outside its bar and a slow job reach the digest
+    interval: 1m
+    input_series:
+      - series: 'platform_gpu_memory_bytes'
+        values: '12000000000x3000'
+      - series: 'platform_container_memory_bytes{container="news"}'
+        values: '230000000x3000'
+      - series: 'platform_container_memory_limit_bytes{container="news"}'
+        values: '268435456x3000'
+      - series: 'platform_container_memory_bytes{container="roomy"}'
+        values: '100000000x3000'
+      - series: 'platform_container_memory_limit_bytes{container="roomy"}'
+        values: '1073741824x3000'
+      - series: 'platform_container_memory_bytes{container="unlimited"}'
+        values: '900000000x3000'
+      - series: 'platform_container_memory_limit_bytes{container="unlimited"}'
+        values: '0x3000'
+      - series: 'platform_job_day_longest_seconds{task="backup"}'
+        values: '200x3000'
+      - series: 'platform_job_usual_longest_seconds{task="backup"}'
+        values: '50x3000'
+      - series: 'platform_job_day_longest_seconds{task="heartbeat"}'
+        values: '9x3000'
+      - series: 'platform_job_usual_longest_seconds{task="heartbeat"}'
+        values: '2x3000'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ModelMemoryOutsideItsBand
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: ModelMemoryOutsideItsBand
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422}
+            exp_annotations:
+              summary: "The local model's memory is outside its band"
+              description: Its highest in the last week was 93.13% of its ceiling, and the band is 60% to 90%. Above the band it is close to running out. Below it the ceiling can come down. Ask Claude to look at the ceiling.
+      - eval_time: 2h
+        alertname: ContainerMemoryNearLimit
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422, container: news}
+            exp_annotations:
+              summary: The news container is close to its memory limit
+              description: Its highest in the last 14 days was 85.68% of its limit. Ask Claude to raise the limit or find what grew.
+      - eval_time: 2h
+        alertname: ContainerLimitsLoose
+        exp_alerts: []
+      - eval_time: 26h
+        alertname: ContainerLimitsLoose
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422}
+            exp_annotations:
+              summary: The containers' memory limits are far above what they use
+              description: Together the limits are 4.067 times the most the containers held in the last 14 days, and the bar is twice. Ask Claude to set each limit from what is used.
+      - eval_time: 5m
+        alertname: JobSlow
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422, task: backup}
+            exp_annotations:
+              summary: The backup job took twice as long as usual
+              description: Its longest run yesterday took 3m 20s. Ask Claude what changed.
+
+  - name: a model that holds little is told apart from one that is not loaded
+    interval: 1m
+    input_series:
+      - series: 'platform_gpu_memory_bytes'
+        values: '0x200'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: ModelMemoryOutsideItsBand
+        exp_alerts: []
+
+  - name: a job that goes quiet is reported, and all of them are not when the summary stops
+    interval: 1m
+    input_series:
+      - series: 'platform_job_last_ok_timestamp_seconds{task="backup"}'
+        values: '0x9500'
+      - series: 'platform_job_usual_gap_seconds{task="backup"}'
+        values: '86400x9500'
+      - series: 'platform_job_last_ok_timestamp_seconds{task="news-digest"}'
+        values: '0x9500'
+      - series: 'platform_job_usual_gap_seconds{task="news-digest"}'
+        values: '604800x9500'
+      - series: 'platform_telemetry_day_last_success_timestamp_seconds'
+        values: '0x2879 172800x6600'
+    alert_rule_test:
+      - eval_time: 40h
+        alertname: JobNotRunning
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: JobNotRunning
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422, task: backup}
+            exp_annotations:
+              summary: backup has stopped running
+              description: It last ended well 3d 0h 0m 0s ago, more than twice its longest usual gap. Its own log in /var/log/agent-platform/ says why.
+      - eval_time: 150h
+        alertname: JobNotRunning
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422, task: telemetry-day}
+            exp_annotations:
+              summary: telemetry-day has stopped running
+              description: It last ended well 4d 6h 0m 0s ago, more than twice its longest usual gap. Its own log in /var/log/agent-platform/ says why.
+
+  - name: an alert that fires on most days is itself reported
+    interval: 1h
+    input_series:
+      - series: 'ALERTS{alertstate="firing", alertname="MemoryPressure", tier="digest"}'
+        values: '1x400'
+      - series: 'ALERTS{alertstate="firing", alertname="Watchdog", tier="heartbeat"}'
+        values: '1x400'
+      - series: 'ALERTS{alertstate="firing", alertname="DiskFilling", tier="digest"}'
+        values: '1x100'
+    alert_rule_test:
+      - eval_time: 8d
+        alertname: AlertKeepsFiring
+        exp_alerts: []
+      - eval_time: 12d
+        alertname: AlertKeepsFiring
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422, which: MemoryPressure}
+            exp_annotations:
+              summary: MemoryPressure has fired on 13 of the last 30 days
+              description: An alert that fires this often is either a fault nobody has fixed or a bar set in the wrong place. Ask Claude to fix the cause or move the bar.
+          # Two alerts that fire when a figure has never been seen do so in this test, which gives them none.
+          - exp_labels: {tier: digest, decision: B422, which: PricesNeverFetched}
+            exp_annotations:
+              summary: PricesNeverFetched has fired on 12 of the last 30 days
+              description: An alert that fires this often is either a fault nobody has fixed or a bar set in the wrong place. Ask Claude to fix the cause or move the bar.
+          - exp_labels: {tier: digest, decision: B422, which: SecuritySweepMissed}
+            exp_annotations:
+              summary: SecuritySweepMissed has fired on 12 of the last 30 days
+              description: An alert that fires this often is either a fault nobody has fixed or a bar set in the wrong place. Ask Claude to fix the cause or move the bar.
