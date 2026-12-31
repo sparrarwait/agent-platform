@@ -168,7 +168,7 @@ Plain code first, then the local model, then Claude. A job moves only on a test 
 | B424 | Once a month one subject is to be looked into properly, with one question to Claude. Built and switched off. |
 | B425 | The map's page lists what the AI scout found about models, copied by the Mac's own code. |
 | B426 | One command tests every agreed model, puts the best two through the harness, and saves the scores as the baseline. |
-| B427 | Each model on the map is to be read about and put on a list, test now, compress first or discount. Built and switched off. |
+| B427 | Each model on the map is read about and put on a list, test now, compress first or discount. |
 
 ### 12. Measure first, and optimise only what a measurement shows
 

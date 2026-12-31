@@ -28,7 +28,7 @@ from typing import Any
 
 import yaml
 
-from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, SURVEY, last_due
+from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, SURVEY, finished, last_due
 from agent_platform.appliance import killswitch
 from agent_platform.host import architecture_scout, one_run, runs, scout_page
 from agent_platform.host.scout_page import PageError
@@ -92,12 +92,13 @@ def page(journal: Journal, event: Event, models: Path) -> str:
 
 
 def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int], show: Callable[[Event], None],
-          now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> tuple[int, str]:
+          now: Callable[[], datetime] = lambda: datetime.now(UTC), *, listing: bool = False) -> tuple[int, str]:
     """Run whatever is due, and build the page. Returns the exit code and a line for the log."""
     def missing() -> list[str]:
         at = now()
-        return [what for what, kind in (("map", MAP), ("report", REPORT))
-                if not one_run.written(journal, kind, SCOUT, last_due(at))]
+        out = [] if one_run.written(journal, MAP, SCOUT, last_due(at)) else ["map"]
+        report = one_run.written(journal, REPORT, SCOUT, last_due(at))
+        return out if report and finished(report.payload, listing) else [*out, "report"]
 
     code = ""
     if missing():
@@ -126,10 +127,11 @@ def main(argv: list[str] | None = None) -> int:
     if registry.load(args.registry).get(NAME) is None:
         print(f"{stamp} {NAME} is switched off, so nothing was read", flush=True)
         return 0
+    settings = yaml.safe_load((args.agents_dir / "runtime/config/model-scout.yaml").read_text())
     with Journal(args.journal) as journal:
         code, line = check(journal, lambda: killswitch.is_engaged(args.killswitch),
                            lambda: start_container(args.docker_compose, args.agents_dir, NAME, TIMEOUT),
-                           lambda event: scout_page.put(page(journal, event, args.models), args.page))
+                           lambda event: scout_page.put(page(journal, event, args.models), args.page), listing=settings["survey"]["live"])
     print(f"{stamp} {line}", flush=True)
     return code
 
