@@ -6,7 +6,7 @@
 "use strict";
 
 const OLD_AFTER = 300; // seconds, as on the Mac
-const PAGES = ["today", "waiting", "areas", "roadmap", "learn"];
+const PAGES = ["today", "areas", "learn"]; // the others are pages of their own
 const $ = (id) => document.getElementById(id);
 let goesOld;
 
@@ -19,7 +19,7 @@ function make(tag, text, className) {
 
 function card(held) {
   const element = make(held.go ? "a" : "div", undefined, `card ${held.tone}`);
-  if (held.go) element.href = `#${held.go}`;
+  if (held.go) element.href = held.go;
   element.append(make("span", held.title), make("strong", held.value), make("span", held.note));
   return element;
 }
@@ -45,7 +45,6 @@ function draw(view) {
   $("events").hidden = false;
   $("count").textContent = view.waiting;
   $("count").hidden = !view.waiting;
-  $("waiting-says").textContent = view.waiting === 1 ? "1 email is waiting for your yes or no." : view.waiting ? `${view.waiting} emails are waiting for your yes or no.` : "No email is waiting. Other things that need you are not counted here yet.";
   clearTimeout(goesOld);
   if (view.fresh) {
     $("asof").textContent = `${view.day}, as of ${view.as_of}.`;
@@ -67,10 +66,9 @@ async function read() {
 
 function show() {
   const page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "today";
-  for (const name of PAGES) {
-    $(name).hidden = name !== page;
-    const link = document.querySelector(`nav > a[href="#${name}"]`);
-    if (name === page) link.setAttribute("aria-current", "page");
+  for (const name of PAGES) $(name).hidden = name !== page;
+  for (const link of document.querySelectorAll(".app-nav > a")) {
+    if (link.dataset.place === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   window.scrollTo(0, 0);

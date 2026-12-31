@@ -16,7 +16,7 @@ steps_heading: What happens to an email
 steps:
   - name: The page records your yes
     decision: B347
-    text: The yes names the exact draft by its fingerprint. The page holds no sign-in and can send nothing. Oracle's test notice skips this step (B349).
+    text: The yes names the exact draft by its fingerprint. The page holds no sign-in and can send nothing.
   - name: A job on the Mac starts the gate
     decision: B345
     text: It does nothing while the kill switch is on.
@@ -34,14 +34,14 @@ decisions:
     otherwise: Whatever an agent had just read could steer what it sent.
   - id: B347
     question: Who says an email goes?
-    chose: You, for each one, on a signed-in page that shows every word. Oracle's test notice was later let go by itself.
+    chose: You, for each one, on a signed-in page that shows every word. Oracle's test notice went by itself for one day, and no longer does.
     gave_up: Other email that goes by itself while you are away.
     otherwise: Words nobody had read would reach outsiders in your name, and can't be called back.
-  - id: B349
+  - id: B430
     question: Does Oracle's test notice need your Send?
-    chose: No. It goes by itself, because its words are fixed and code fills the form. One to Oracle in 30 days.
-    gave_up: A last look at your details and the dates before they go.
-    otherwise: A notice could sit unsent while you were away, and testing would slip.
+    chose: Yes, like every email, on the sign-off page in the one app, with your password again.
+    gave_up: It going by itself while you are away.
+    otherwise: An email with your details would leave with nobody having read it.
 what_if:
   - q: A web page an agent read asks for an email to be sent. What happens?
     a: Nothing. No agent can write a draft or a yes, and the gate has no model to persuade.

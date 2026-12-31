@@ -19,7 +19,7 @@ owns:
   decisions: [
       B4, B5, B6, B12, B20, B21, B23, B27, B28, B30, B34, B40, B42, B46, B56, B58, B61, B80, B83, B84,
       B97, B155, B156, B157, B165, B166, B175, B185, B186, B187, B188, B231, B258, B310, B311,
-      B312, B345, B346, B347, B349, B419, B420]
+      B312, B345, B346, B347, B419, B420, B430]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B26: Which kinds of network address may appear in the public code
@@ -28,6 +28,7 @@ owns:
       B105: Which strength of key each part uses
     detail:
       B348: How the Oracle test notice is filled in without publishing your details
+      B349: The day Oracle's notice could go without your Send, since replaced
       B235: What the nightly flaw check looks at, and with which tools
       B236: Which flaws reach your phone, and when the 14 days start
       B237: How a flaw that doesn't matter here is set aside for a while
@@ -184,7 +185,8 @@ today:
   B345: The platform sends email only through the mail gate, and only the types, accounts and addresses on a reviewed list.
   B346: The mail gate reaches Gmail and Microsoft only on their sending services, and its sign-ins stay on the Mac.
   B347: You approve every email on a signed-in page on the Mac, unless its type goes by itself.
-  B349: Oracle's test notice goes without your Send, at most one to Oracle in 30 days.
+  B349: For one day Oracle's test notice could go without your Send. Replaced by B430.
+  B430: Oracle's test notice waits for your Send again, on the sign-off page in the app.
   B348: Oracle's test notice is filled in with your details as it is sent, and nothing else may carry a file.
   B370: The Mac checks the Azure account each day, and you are messaged if anything appears or it could be charged.
   B355: The reporting app shows how far each security standard is met, and what is missing.

@@ -45,7 +45,8 @@ risks:
       Only a type whose words are fixed by a form may be marked so, and only this one is. To go back to a press
       of Send once the one app has a sign-off page.
     review: "2027-01-11"
-    state: open
+    state: closed
+    closed: "2026-12-31. The one app has the sign-off page, so the notice waits for Send again (B430)."
   - id: R4
     name: A description of the platform is held in a ServiceNow instance the owner does not control
     bends: [P9]

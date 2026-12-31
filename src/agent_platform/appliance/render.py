@@ -458,7 +458,7 @@ def pages_listener(name: str, port: int, allowed: tuple[tuple[str, str], ...]) -
 
 def front_door_listener(address: str) -> dict[str, Any]:
     """The one address, with the sign-in in front (B365). Authelia says who is signed in, for every
-    request but its own pages. Behind it, so far, is the one app (B380), which takes no orders.
+    request but its own pages. Behind it is the one app (B380).
     """
     check = {
         "name": "envoy.filters.http.ext_authz",
@@ -482,7 +482,10 @@ def front_door_listener(address: str) -> dict[str, Any]:
         {"match": {"path_separated_prefix": "/authelia"}, "route": {"cluster": "authelia", "timeout": "30s"},
          "typed_per_filter_config": own},
         # The pages answer only to their own name.
-        *({"match": {"path": path, "headers": [{"name": ":method", "string_match": {"exact": method}}]},
+        # An order is passed on only if the browser says it came from the app's own address.
+        *({"match": {"path": path, "headers": [{"name": ":method", "string_match": {"exact": method}},
+                                               *([{"name": "origin", "string_match": {"exact": f"https://{address}"}}]
+                                                 if method == "POST" else [])]},
            "route": {"cluster": "pages_app", "timeout": "15s", "host_rewrite_literal": f"localhost:{pages.APP_PORT}"}}
           for method, path in pages.APP_ROUTES),
     ]

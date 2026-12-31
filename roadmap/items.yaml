@@ -196,8 +196,9 @@ items:
   - id: one-app
     kind: new
     name: One app for the platform
-    decisions: [B380, B381, B382]
-    state: Today screen built, more to come
+    decisions: [B380, B381, B382, B430]
+    partly: true
+    state: Your four pages are in the app
     what: Every page in one app for iPad and iPhone, with a first screen of what matters today.
     needs: [one-sign-in]
   - id: context-recheck

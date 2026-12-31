@@ -9,11 +9,16 @@ function make(tag, text) {
   return node;
 }
 
+// In the one app the sign-in is the app's, and sending asks for the password again (B381).
+const framed = () => document.body.classList.contains("framed");
+const OUT = "You’ve been signed out. Reload this page to sign in.";
+
 async function call(path, body) {
   const options = body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   };
   const response = await fetch(path, options);
+  if (framed() && (response.redirected || response.status === 401)) return { status: 401, data: { error: OUT } };
   const data = await response.json().catch(() => ({}));
   return { status: response.status, data };
 }
@@ -51,13 +56,29 @@ function card(draft, view) {
     box.append(make("p", "You've decided. The Mac is acting on it."));
     return box;
   }
+  const password = make("input");
+  if (view.asks_password) {
+    const label = make("label", "Your password, to send");
+    password.type = "password";
+    password.autocomplete = "current-password";
+    label.append(password);
+    box.append(label);
+  }
   for (const [say, label] of [["send", "Send"], ["reject", "Reject"]]) {
     const button = make("button", label);
     button.type = "button";
     button.disabled = say === "send" && (!view.ready || Boolean(draft.problem));
     button.addEventListener("click", async () => {
       button.disabled = true;
-      const answer = await call("/api/decide", { id: draft.id, sha256: draft.sha256, say });
+      const asked = { id: draft.id, sha256: draft.sha256, say };
+      if (say === "send" && view.asks_password) asked.password = password.value;
+      const answer = await call("/api/decide", asked);
+      if (answer.status === 403) { // a wrong password: keep the draft on the screen and try again
+        $("message").textContent = answer.data.error;
+        password.value = "";
+        button.disabled = false;
+        return;
+      }
       if (answer.status === 200) {
         $("message").textContent = say === "send" ? "Approved. Look again in a minute." : "Rejected.";
         draw(answer.data);
@@ -84,6 +105,10 @@ async function load() {
   if (answer.status === 200) {
     show(true);
     draw(answer.data);
+    return;
+  }
+  if (framed()) {
+    $("message").textContent = answer.data.error || "That didn’t work. Reload this page.";
     return;
   }
   show(false);
