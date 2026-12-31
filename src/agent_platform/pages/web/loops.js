@@ -59,4 +59,4 @@ async function read() {
 }
 
 $("refresh").addEventListener("click", read);
-read();
+void read(); // it catches its own failures and says so on the page
