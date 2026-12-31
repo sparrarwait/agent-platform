@@ -12,13 +12,13 @@ A figure that can't be read is left out as null, and the page says it is unknown
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
 import sys
 import tempfile
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,7 +30,7 @@ from agent_platform.host import chaos, runs
 from agent_platform.journal import Event, Journal
 
 UK = ZoneInfo("Europe/London")
-PROMETHEUS = "http://127.0.0.1:9090"
+PROMETHEUS = ("127.0.0.1", 9090)  # published on the Mac only
 AGENT, SYSTEM = "spiffe://platform/agent/", "spiffe://platform/system/"
 FIGURES = {
     "claude": "sum(platform:claude_spend_usd:30d)",
@@ -52,8 +52,15 @@ EVENTS: dict[str, tuple[str, str]] = {
 
 
 def ask(path: str) -> Any:
-    with urllib.request.urlopen(PROMETHEUS + path, timeout=5) as answer:  # noqa: S310 (a fixed local address)
+    connection = http.client.HTTPConnection(*PROMETHEUS, timeout=5)
+    try:
+        connection.request("GET", path)
+        answer = connection.getresponse()
+        if answer.status != 200:
+            raise OSError(f"Prometheus said {answer.status}")
         data = json.loads(answer.read(2_000_000))
+    finally:
+        connection.close()
     if data["status"] != "success":
         raise ValueError("Prometheus refused the question")
     return data["data"]
@@ -63,7 +70,7 @@ def figure(query: str, fetch: Callable[[str], Any]) -> float | None:
     try:
         found = fetch("/api/v1/query?" + urllib.parse.urlencode({"query": query}))["result"]
         value = float(found[0]["value"][1])
-    except (OSError, ValueError, KeyError, TypeError, IndexError):
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError):
         return None
     return value if value == value and abs(value) != float("inf") else None
 
@@ -72,7 +79,7 @@ def alerts(fetch: Callable[[str], Any]) -> list[str] | None:
     """The names of what is firing, from our own rules. None: couldn't ask, which isn't the same as none."""
     try:
         firing = {a["labels"]["alertname"] for a in fetch("/api/v1/alerts")["alerts"] if a["state"] == "firing"}
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
         return None
     firing.discard("Watchdog")  # always firing, to prove alerting works (B142)
     return sorted(name for name in firing if re.fullmatch(r"[A-Za-z0-9_]{1,80}", name))
