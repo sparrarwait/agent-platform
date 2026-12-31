@@ -301,6 +301,12 @@ def test_code_looks_for_the_score_in_the_page(score, found):
     assert got.evidence == (research.MEASURED if found else research.CLAIMED)
 
 
+@pytest.mark.parametrize("answer", [{"claim": "It scores 99.9 on everything there is."}, {"claim": "Chat."}, {"claim": None}, {"use": "general"}])
+def test_an_answer_the_page_does_not_bear_out_is_refused(answer):
+    with pytest.raises(research.Rejected):
+        page_of(SOURCE.text, answer, use="general")
+
+
 def test_the_page_shows_the_lists(tmp_path, study):
     survey_run(study)
     with Journal(tmp_path / "j.db") as journal:
