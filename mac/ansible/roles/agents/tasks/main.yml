@@ -253,8 +253,8 @@
     path: "{{ deploy_root }}/harness/roadmap"
     state: directory
     owner: root
-    group: wheel
-    mode: "0755"
+    group: staff # the platform user's own group, as the trial runs it with no other
+    mode: "0750"
   become: true
 
 - name: What the harness reads
@@ -262,8 +262,9 @@
     src: "{{ playbook_dir }}/../../{{ item.src }}"
     dest: "{{ deploy_root }}/harness/{{ item.dest }}"
     owner: root
-    group: wheel
-    mode: u=rwX,go=rX
+    group: staff
+    mode: u=rw,g=r,o=
+    directory_mode: "0750"
   loop:
     - { src: config, dest: ./ }
     - { src: prompts, dest: ./ }

@@ -32,8 +32,8 @@ FINALISTS = 2
 KEPT = timedelta(days=7)
 NEEDED = {TESTS: timedelta(hours=2), HARNESS: timedelta(hours=4)}  # clear of the agents' jobs; the harness is three rounds
 WAIT, LONGEST_WAIT = 600, timedelta(hours=18)  # seconds between looks, and how long before it gives up
-_ALONE = re.compile(r"(\d+)/(\d+) passed, p50 ([\d.]+)s")
-_AGENTS = re.compile(r"(\d+) of (\d+)")
+_ALONE = re.compile(r"(\d{1,6})/(\d{1,6}) passed, p50 ([\d.]{1,9})s")
+_AGENTS = re.compile(r"(\d{1,6}) of (\d{1,6})")
 _JOB = re.compile(r"^(PASS|not yet)  ([\w-]+): ([\d, ]+) of (\d+) \(needs")
 
 
