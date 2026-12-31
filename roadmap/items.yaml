@@ -114,8 +114,8 @@ items:
     needs: [model-field-map]
   - id: bigger-machine
     kind: new
-    name: A bigger machine for squeezing models
-    what: The local model map shows what a Mac with 64 GB or 128 GB of memory would open up that this one can't do. Nothing is priced, rented or bought.
+    name: Rent a cloud machine to squeeze bigger models
+    what: A Linux machine with one 96 GB Nvidia card, by the hour, would hold a 30 billion weight model as published. The local model map says why. The squeezed copy comes back to the Mac for testing. Nothing is priced or rented.
     parked: It costs money, so it is priced only when you ask.
   - id: harness-ops
     kind: improve

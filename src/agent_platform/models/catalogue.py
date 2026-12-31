@@ -24,7 +24,7 @@ MODEL = {"id", "name", "runs", "maker", "licence", "size_gb", "weights", "status
 TEST = {"id", "name", "from", "use", "what", "origin", "gap", "decision", "source"}
 JOB = {"agent", "job", "by", "judgement", "test"}
 APPROACH = {"id", "name", "what", "applies", "status", "source", "checked"}
-MACHINE = {"id", "name", "why", "opens", "limit"}
+MACHINE = {"id", "name", "why", "opens", "limit", "source", "checked"}
 APPROACH_STATUSES = ("to try", "tried", "watching", "blocked")
 _ID = re.compile(r"[a-z0-9][a-z0-9.-]{0,39}")
 MEETS, NOT_YET, NO_MODEL = "Keeps to it", "Not yet", "Uses no model"
@@ -103,6 +103,9 @@ def load(path: Path = DEFAULT_PATH) -> Catalogue:
             raise CatalogueError(f"{a['id']}: status or checked is wrong")
     for m in machines:
         _text(m, ("name", "why", "opens", "limit"), m["id"])
+        _link(m, m["id"])
+        if type(m["checked"]) is not date:
+            raise CatalogueError(f"{m['id']}: checked must be a date")
     return Catalogue(models, tests, jobs, approaches, machines)
 
 

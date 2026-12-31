@@ -471,18 +471,21 @@ approaches:
     source: https://arxiv.org/html/2402.15319v2
     checked: 2026-12-31
 
-# What a bigger machine would open up for squeezing models, shown on the local model map. For later: none is being
-# bought or rented, and none is priced here. Memory is what decides it. A model of 30 billion weights is about
-# 60 GB as published, or 32 GB at 8 bits, and a Mac's graphics chip can use roughly three quarters of its memory.
-# These are sums, not tests.
+# What sort of machine to rent for squeezing models, shown on the local model map. For later: nothing is rented, and
+# nothing is priced here. The memory on the graphics card decides it: a model of 30 billion weights is about 60 GB as
+# published. The squeezed copy comes back to the Mac to be tested. These are sums and makers' pages, not tests.
 machines:
-  - id: mac-64
-    name: "A Mac with 64 GB of memory"
-    why: "It would hold an 8-bit copy of a model of up to about 40 billion weights, to tune a smaller copy against."
-    opens: "Tuning Muse Glimmer 1.5 30B and Qwen3.8 27B to our own target size. They could also run at 4 to 8 bits, with much less squeezing."
-    limit: "The published 16-bit originals at that size."
-  - id: mac-128
-    name: "A Mac with 128 GB of memory"
-    why: "It would hold a 30 billion weight model exactly as published, so a squeezed copy can be compared with the real thing."
-    opens: "Every method on our list except ternary, at 30 billion weights. Models of about 100 billion weights could run at 4 bits."
-    limit: "Ternary weights still need the maker's own training."
+  - id: one-96gb-card
+    name: "The one to look at: a cloud machine with one 96 GB Nvidia card, rented by the hour"
+    why: "The card holds a 30 billion weight model exactly as published, about 60 GB, with room to tune a small copy beside it. Example: Amazon's g7e.4xlarge, offered in London, with 128 GB of ordinary memory and a 1.9 TB disk."
+    opens: "Every method on our list except ternary, at 30 billion weights. The tool planned for the Mac, mlx-lm, runs on a library that also has a version for Nvidia cards."
+    limit: "Ternary weights still need the maker's own training. The tool hasn't been tried on such a card, and Amazon would be a new account."
+    source: https://aws.amazon.com/ec2/instance-types/g7e/
+    checked: 2026-12-31
+  - id: oracle-single-card
+    name: "Not worth it: Oracle's machine with one 24 GB card"
+    why: "Our Oracle account is already there, but 24 GB is little more than the Mac can give a model with the agents stopped."
+    opens: "Little that the Mac can't try. Oracle lists its 80 GB and 96 GB cards only as whole machines of eight."
+    limit: "A 30 billion weight model as published, or at 8 bits."
+    source: https://www.oracle.com/cloud/compute/gpu/pricing
+    checked: 2026-12-31
