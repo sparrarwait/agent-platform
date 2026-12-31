@@ -98,12 +98,14 @@ about:
   alloy: Carries logs and measurements to where they are kept.
   grafana: Draws the dashboards.
   pages: Shows you the roadmap, home, learning, digest and mail pages.
+  authelia: Checks it is you, with Face ID and then a password, before the one address shows anything.
 
 stacks:
   appliance: The gateway
   agents: The agents
   monitoring: Monitoring
   pages: Your pages
+  front-door: The sign-in
 
 # The section on containers.
 ideas:
@@ -114,7 +116,7 @@ ideas:
   - heading: Which version runs
     text: Each image is named by its version and by a fingerprint of its exact contents. A version label can be moved to different contents by whoever publishes it, and a fingerprint can't. A newer version arrives only as a change you can see on GitHub.
   - heading: Starting them together
-    text: A compose file lists the containers that belong together, with their folders, networks and limits. There is one for the gateway, one for the agents, one for monitoring and one for your pages.
+    text: A compose file lists the containers that belong together, with their folders, networks and limits. There is one for the gateway, one for the agents, one for monitoring, one for your pages and one for the sign-in.
   - heading: Networks are the walls
     text: A container can talk only to what shares a network with it. The agents share theirs with the gateway's guard and nothing else, and that network has no way out. That is why an agent can't get round the gateway even if it wanted to.
   - heading: What a box doesn't do

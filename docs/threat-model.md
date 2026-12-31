@@ -111,6 +111,7 @@ Both questions came from the old project, which had no Mac. The answers are B156
 | The `platform` account is a single point of failure (B83) | Splitting it would mean several accounts that all have to trust each other | It isn't an administrator, nobody signs in to it, and agents can't reach it |
 | Any program on the Mac can use the route to Trading 212 | Tailscale's rules work per device | It reaches one demo site and is useless without the key |
 | Any program on the Mac can open the home and learning pages, and try to sign in to the roadmap or the digest | They answer on the Mac itself, and a browser can't prove which program it is | The pages hold nothing secret. The roadmap and the digest need a password and slow down guesses. One can change only its own list, the other only your ratings (B232, B240, B241) |
+| Someone on the private network, with one of the owner's devices or a stolen sign-in, reaches the one address (B365) | It is a way in from another device, which the pages did not have | The network lets only the owner's devices reach it. It asks for a passkey or password and then the other, locks after three wrong tries, and signs out after 15 minutes unused. Behind it, so far, is one page that takes no orders, and it can't approve an install |
 | One Mac on Wi-Fi with no backup power (B15, B57) | A stop costs time, not money | The watchman says so within 5 minutes |
 
 ## Open items

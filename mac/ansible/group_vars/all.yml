@@ -30,6 +30,7 @@ field_map_path: /Users/Shared/AI field map/AI field map.html
 #   report_host: ...    (the host in `tofu output -raw reporting_apex_url`, from infra/oci)
 # The Mac's own web pages (B240). Under data/, which the containers' VM can already see.
 pages_dir: "{{ platform_home }}/data/pages"
+front_door_dir: "{{ platform_home }}/data/front-door" # the one sign-in (B365)
 homebrew_prefix: /opt/homebrew
 python_bin: "{{ homebrew_prefix }}/bin/python3.12"
 # What root runs by itself: Apple's Python, which only root can change. Homebrew's belongs to the admin.

@@ -52,6 +52,7 @@ components:
   local-model-server: {name: Local model server, part: local-model, host: mac, description: Serves the local model.}
   scheduled-jobs: {name: Scheduled jobs, part: jobs, host: mac, description: "Plain programs for backups, copies and checks, with no AI in them."}
   pages: {name: Platform web pages, part: you, host: mac, description: The pages the owner reads and approves from.}
+  authelia: {name: Sign-in service, part: you, host: mac, description: "Checks who is asking before the one web address shows anything."}
   watchman-service: {name: Watchman, part: watchman, host: watchman, description: Raises the alarm if the main host goes quiet.}
   reporting-app: {name: Reporting app, part: reporting, host: database, description: Reports built from a nightly copy of the journal.}
 

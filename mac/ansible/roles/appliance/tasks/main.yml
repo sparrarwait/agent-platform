@@ -163,6 +163,20 @@
       {{ (appliance_inputs.results | rejectattr('stat.exists') | map(attribute='item') | list)
          + ([] if watchman_tailnet_ip is defined else ['watchman_tailnet_ip in host_vars']) }}
 
+# The one sign-in's door exists once scripts/sign-in-setup.sh has written the address (B365).
+- name: Look for the sign-in's address
+  ansible.builtin.stat:
+    path: "{{ front_door_dir }}/address"
+  register: front_door_named
+  become: true
+
+- name: Read it
+  ansible.builtin.slurp:
+    src: "{{ front_door_dir }}/address"
+  register: front_door_read
+  become: true
+  when: front_door_named.stat.exists
+
 - name: Render Envoy, OPA and LiteLLM config from the registry
   ansible.builtin.command:
     argv:
@@ -176,6 +190,8 @@
       - "{{ watchman_tailnet_ip }}"
       - --registry
       - "{{ deploy_root }}/config/agents.json"
+      - --app-address
+      - "{{ front_door_read.content | default('') | b64decode | trim }}"
     chdir: "{{ deploy_root }}/lib"
   changed_when: true
   become: true

@@ -106,6 +106,23 @@ scripts:
   undo: Yes, by setting another.
   admin: true
   never_by_model: true
+- id: sign-in-setup
+  command: scripts/sign-in-setup.sh
+  file: scripts/sign-in-setup.sh
+  group: Mac, run by hand
+  does: Sets the password for the one sign-in, and records the Mac's address for it.
+  risk: high
+  undo: Yes, by setting another.
+  admin: true
+  never_by_model: true
+- id: front-door
+  command: python -m agent_platform.pages.front_door --dir <folder> --address <name>
+  file: src/agent_platform/pages/front_door.py
+  group: Run by another script
+  does: Writes the one sign-in's password hash, keys and address. scripts/sign-in-setup.sh runs it.
+  risk: high
+  undo: Yes, by setting another.
+  never_by_model: true
 - id: chaos-now
   command: scripts/chaos-test.sh
   file: scripts/chaos-test.sh
