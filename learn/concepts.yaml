@@ -69,7 +69,7 @@ groups:
       - {name: "Context engineering", means: "Choosing what a model is told for each job.", pages: [model-sees], papers: ["anthropic-context", "2510.04618", "2603.11513", "2512.01420"]}
       - {name: "Context rot", means: "Answers getting worse as the page fills with things that don't matter.", pages: [model-sees], papers: ["chroma-rot", "2611.07778", "2404.06654"]}
       - {name: "Caching", means: "Not paying twice for the same opening words.", pages: [model-sees]}
-      - {name: "Quantisation", means: "Squeezing a model to use less memory.", pages: [squeezing-a-model, local-model], papers: ["2505.20276"]}
+      - {name: "Quantisation", means: "Squeezing a model to use less memory.", pages: [squeezing-a-model, local-model], papers: ["2505.20276", "2402.15319"]}
       - {name: "Pruning", means: "Making a model smaller by removing the numbers that do least.", pages: [squeezing-a-model], papers: ["2306.11695"]}
       - {name: "Distillation", means: "Training a small model to imitate a large one.", pages: [squeezing-a-model], papers: ["1503.02531"]}
       - {name: "Tensor networks", means: "Rewriting a model's large grids of numbers as chains of small ones.", pages: [squeezing-a-model], papers: ["2401.14109"]}
