@@ -98,6 +98,9 @@ def test_tests_that_name_a_decision_name_a_real_one():
     lambda d: d.pop("tests"),
     lambda d: d["approaches"][0].update(status="maybe"),
     lambda d: d["approaches"][0].update(source=None),
+    lambda d: d.pop("machines"),
+    lambda d: d["machines"][0].update(opens=""),
+    lambda d: d["machines"][0].update(checked="soon"),
 ])
 def test_a_mistake_in_the_registry_is_refused(tmp_path, change):
     data = yaml.safe_load(catalogue.DEFAULT_PATH.read_text())

@@ -24,6 +24,7 @@ MODEL = {"id", "name", "runs", "maker", "licence", "size_gb", "weights", "status
 TEST = {"id", "name", "from", "use", "what", "origin", "gap", "decision", "source"}
 JOB = {"agent", "job", "by", "judgement", "test"}
 APPROACH = {"id", "name", "what", "applies", "status", "source", "checked"}
+MACHINE = {"id", "name", "why", "opens", "limit", "source", "checked"}
 APPROACH_STATUSES = ("to try", "tried", "watching", "blocked")
 _ID = re.compile(r"[a-z0-9][a-z0-9.-]{0,39}")
 MEETS, NOT_YET, NO_MODEL = "Keeps to it", "Not yet", "Uses no model"
@@ -39,6 +40,7 @@ class Catalogue:
     tests: list[dict[str, Any]]
     jobs: list[dict[str, Any]]
     approaches: list[dict[str, Any]]
+    machines: list[dict[str, Any]]
 
 
 def _text(entry: dict[str, Any], names: tuple[str, ...], where: str) -> None:
@@ -61,11 +63,11 @@ def _link(entry: dict[str, Any], where: str) -> None:
 
 def load(path: Path = DEFAULT_PATH) -> Catalogue:
     data = yaml.safe_load(path.read_text())
-    if not isinstance(data, dict) or set(data) != {"version", "models", "tests", "jobs", "approaches"} or data["version"] != 1:
-        raise CatalogueError("needs version 1, models, tests, jobs and approaches")
+    if not isinstance(data, dict) or set(data) != {"version", "models", "tests", "jobs", "approaches", "machines"} or data["version"] != 1:
+        raise CatalogueError("needs version 1, models, tests, jobs, approaches and machines")
     models, tests, jobs = _entries(data, "models", MODEL), _entries(data, "tests", TEST), _entries(data, "jobs", JOB)
-    approaches = _entries(data, "approaches", APPROACH)
-    for name, held in (("models", models), ("tests", tests), ("approaches", approaches)):
+    approaches, machines = _entries(data, "approaches", APPROACH), _entries(data, "machines", MACHINE)
+    for name, held in (("models", models), ("tests", tests), ("approaches", approaches), ("machines", machines)):
         ids = [e["id"] for e in held]
         if not all(isinstance(i, str) and _ID.fullmatch(i) for i in ids) or len(set(ids)) != len(ids):
             raise CatalogueError(f"{name}: every id must be short, lower-case and used once")
@@ -99,7 +101,12 @@ def load(path: Path = DEFAULT_PATH) -> Catalogue:
         _link(a, a["id"])
         if a["status"] not in APPROACH_STATUSES or type(a["checked"]) is not date:
             raise CatalogueError(f"{a['id']}: status or checked is wrong")
-    return Catalogue(models, tests, jobs, approaches)
+    for m in machines:
+        _text(m, ("name", "why", "opens", "limit"), m["id"])
+        _link(m, m["id"])
+        if type(m["checked"]) is not date:
+            raise CatalogueError(f"{m['id']}: checked must be a date")
+    return Catalogue(models, tests, jobs, approaches, machines)
 
 
 def check_agents(catalogue: Catalogue, registry: Registry) -> None:

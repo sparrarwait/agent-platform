@@ -84,6 +84,7 @@ def page(journal: Journal, event: Event, models: Path) -> str:
 
     return scout_page.fill(TEMPLATE, {
         "research": looked_into(journal), "leads": architecture_scout.about(journal, LEADS, MOST_LEADS),
+        "machines": [{**m, "checked": m["checked"].isoformat()} for m in yaml.safe_load(models.read_text())["machines"]],
         "made": scout_page.uk_date(run["run"]), "first": run["first"], "problems": len(run["problems"]),
         "joined": run["joined"], "left": run["left"], "moved": run["moved"],
         "models": [{**{k: r[k] for k in ("n", "b", "g", "why", "ch", "fam", "lic", "at", "base", "seen", "cs", "sh", "ms", "arx", "reg")},
