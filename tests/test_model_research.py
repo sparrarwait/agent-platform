@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 import yaml
-from test_model_scout import CONFIG, NOW, ROOT, FakeWeb, world, written_to  # noqa: F401
+from test_model_scout import CONFIG, NOW, ROOT, FakeWeb, entry_of, rows, world, written_to  # noqa: F401
 
 from agent_platform import context
 from agent_platform.agents.appliance import ApplianceError
-from agent_platform.agents.model_scout import field, jobs, research
+from agent_platform.agents.model_scout import field, jobs, research, survey
 from agent_platform.agents.web import SiteError
 from agent_platform.host import architecture_scout as ai
 from agent_platform.host import model_scout as host
@@ -226,3 +226,60 @@ def test_the_ai_scouts_finds_about_models_reach_the_page_as_leads(tmp_path, stud
         assert found[1]["u"].startswith("https://") and len(ai.about(journal, host.LEADS, 2)) == 2
         page = host.page(journal, host.newest(journal), ROOT / "config/models.yaml")
         assert "It is half the size." in page and page.count("</script>") == 2 and "javascript:alert" not in page
+
+
+# --- the survey (B427) ----------------------------------------------------------------------------------------
+
+READ = {"use": "general", "claim": "It is for chat and scores 74.5 on its maker's test.", "evidence": "measured", "quote": "| 2-bit | 74.5 |", "catch": ""}
+
+
+def survey_run(study, **read):
+    study.said["What is this model for"] = json.dumps(READ | read)
+    jobs.Scout(study, study.web, replace(CONFIG, survey_live=True), context.load(), ROOT / "prompts", study.known, "Qwen3 8B, 4.6 GB.",
+               clock=lambda: study.now, log=lambda _: None).run()
+    return {m["n"]: m for e in study.kinds(jobs.SURVEY) for m in e["models"]}
+
+
+def pages_read(study):
+    return sum("What is this model for" in b["messages"][1]["content"] for b in study.bodies)
+
+
+def test_the_survey_is_off_until_the_macs_model_passes_its_cases(study):
+    assert CONFIG.survey_live is False
+    look(study)
+    assert not study.kinds(jobs.SURVEY) and not pages_read(study)
+
+
+def test_every_model_on_the_map_ends_on_one_list_and_a_page_is_read_once_in_half_a_year(study):
+    study.web.add(entry_of("maker/Nova-2-700B", 700))
+    placed = survey_run(study)
+    assert set(placed) == set(rows(study)) and placed["maker/Nova-2-700B"]["l"] == survey.DISCOUNT
+    assert placed["maker/Nova-2-4B"]["l"] == survey.TEST and placed["maker/Nova-2-4B"]["e"] == "measured"
+    first = pages_read(study)
+    assert first == len(placed) - 1, "one too big to matter isn't read"
+    study.now = NOW + timedelta(days=31)
+    survey_run(study)
+    assert pages_read(study) == first
+
+
+@pytest.mark.parametrize(("group", "licence", "use", "where"), [
+    (field.SHOULD, "mit", "general", "test"), (field.MIGHT, "mit", "", "test"), (field.RESIZE, "mit", "general", "compress"),
+    (field.NEVER, "mit", "general", "discount"), (field.SHOULD, "other", "general", "discount"), (field.RESIZE, "mit", "special", "discount")])
+def test_code_chooses_the_list_from_facts(group, licence, use, where):
+    found, why = survey.place({"g": group, "lic": licence, "why": "Its size."}, use, CONFIG.licences)
+    assert found == where and why
+
+
+def test_a_page_the_model_cannot_read_leaves_the_model_on_the_list_its_size_gives_it(study):
+    placed = survey_run(study, use="best of all")
+    assert placed["maker/Nova-2-4B"]["l"] == survey.TEST and placed["maker/Nova-2-4B"]["use"] == ""
+
+
+def test_the_page_shows_the_lists(tmp_path, study):
+    survey_run(study)
+    with Journal(tmp_path / "j.db") as journal:
+        written_to(journal, study)
+        assert '"on": {' not in host.page(journal, host.newest(journal), ROOT / "config/models.yaml")
+        for made in study.kinds(jobs.SURVEY):
+            journal.append(host.SCOUT, jobs.SURVEY, made)
+        assert '"on": {"l": "test"' in host.page(journal, host.newest(journal), ROOT / "config/models.yaml")

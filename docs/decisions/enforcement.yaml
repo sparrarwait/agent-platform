@@ -1761,3 +1761,11 @@ B426:
     - test_model_baseline.py::test_the_harness_runs_from_what_the_playbook_copies
     - test_model_scout.py::test_launchd_and_the_container_agree_on_when_it_runs
   review: The first baseline can only be made on the Mac, after an install.
+B427:
+  state: built
+  tests:
+    - test_model_research.py::test_the_survey_is_off_until_the_macs_model_passes_its_cases
+    - test_model_research.py::test_every_model_on_the_map_ends_on_one_list_and_a_page_is_read_once_in_half_a_year
+    - test_model_research.py::test_code_chooses_the_list_from_facts
+    - test_model_research.py::test_a_page_the_model_cannot_read_leaves_the_model_on_the_list_its_size_gives_it
+  review: It is off until the Mac's model passes the model-survey cases.

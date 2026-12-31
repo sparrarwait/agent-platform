@@ -28,7 +28,7 @@ from typing import Any
 
 import yaml
 
-from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, last_due
+from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, SURVEY, last_due
 from agent_platform.appliance import killswitch
 from agent_platform.host import architecture_scout, one_run, runs, scout_page
 from agent_platform.host.scout_page import PageError
@@ -38,7 +38,7 @@ from agent_platform.journal import Event, Journal
 from agent_platform.models import compare
 
 SCOUT = f"spiffe://platform/agent/{NAME}"
-TIMEOUT = 5400  # about 500 pages at three seconds each, then up to 12 read by the model
+TIMEOUT = 9000  # about 600 pages at three seconds each, and up to 106 read by the model
 LEADS, MOST_LEADS = ("local", "training"), 10  # the AI scout's areas that are about models, and how many of its finds to show
 TEMPLATE = Path(__file__).with_name("model_map.html")
 
@@ -58,6 +58,12 @@ def looked_into(journal: Journal) -> dict[str, Any] | None:
             "verdicts": [{"do": v["do"], "what": v["what"], "why": v["why"], "from": v["from"]} for v in r["verdicts"]]}
 
 
+def lists(journal: Journal) -> dict[str, dict[str, Any]]:
+    """Where the newest survey put each model, and why. Empty until there has been one."""
+    events = [e.payload for e in journal.events(kind=SURVEY) if e.actor == SCOUT]
+    return {m["n"]: m for e in events if e["run"] == events[-1]["run"] for m in e["models"]}
+
+
 def tried(journal: Journal, models: Path) -> dict[str, str]:
     """Which models in the registry have been used or tested on the Mac, from its own scores and never from a page."""
     scored = {e.payload.get("model") for e in journal.events(kind=compare.KIND) if e.actor == compare.ACTOR}
@@ -67,7 +73,7 @@ def tried(journal: Journal, models: Path) -> dict[str, str]:
 
 
 def page(journal: Journal, event: Event, models: Path) -> str:
-    run, held = event.payload, tried(journal, models)
+    run, held, placed = event.payload, tried(journal, models), lists(journal)
     rows = scout_page.rows(journal, SCOUT, ROWS, "models", run["run"])
     if len(rows) != run["count"]:
         raise PageError(f"{len(rows)} of {run['count']} models are in the journal")
@@ -81,7 +87,7 @@ def page(journal: Journal, event: Event, models: Path) -> str:
         "made": scout_page.uk_date(run["run"]), "first": run["first"], "problems": len(run["problems"]),
         "joined": run["joined"], "left": run["left"], "moved": run["moved"],
         "models": [{**{k: r[k] for k in ("n", "b", "g", "why", "ch", "fam", "lic", "at", "base", "seen", "cs", "sh", "ms", "arx", "reg")},
-                    "tried": label(r)} for r in rows]})
+                    "tried": label(r), **({"on": {k: placed[r["n"]][k] for k in ("l", "why", "c", "e", "x")}} if r["n"] in placed else {})} for r in rows]})
 
 
 def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int], show: Callable[[Event], None],
