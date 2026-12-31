@@ -18,6 +18,7 @@ header{border-bottom:3px solid var(--rule)}
 nav{display:flex;flex-wrap:wrap;gap:4px 24px}
 nav a{padding:14px 0 11px;color:var(--ink);text-decoration:none;font-weight:600;border-bottom:4px solid transparent}
 nav a[aria-current]{border-color:var(--red)}
+.trouble{position:sticky;top:0;z-index:2;max-width:1240px;background:var(--bg);padding-top:12px;padding-bottom:12px;font-weight:700;color:var(--red)}
 main{padding-bottom:72px}
 h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:28px 0 10px}
 h2{font-size:27px;line-height:1.15;font-weight:800;margin:52px 0 8px;letter-spacing:-.01em}
@@ -91,13 +92,14 @@ blockquote{margin:14px 0;padding:16px 20px;background:var(--bg);border:2px solid
 .picks label{display:flex;gap:12px;align-items:center;min-height:44px;font-size:17px;font-weight:600;cursor:pointer}.picks input{width:22px;height:22px;flex:none;accent-color:var(--blue)}.picks .tag{margin-left:auto}
 .fill{height:22px;border:2px solid var(--rule);border-radius:4px;background:var(--bg);margin:10px 0 12px;overflow:hidden}.fill i{display:block;height:100%;background:var(--green)}.fill .over{background:var(--red)}
 [hidden]{display:none!important}
-@media(max-width:900px){.board,.three{grid-template-columns:minmax(0,1fr)}.panel{min-height:0;order:-1}.pick{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){#nav{flex-wrap:nowrap;gap:0 22px;overflow-x:auto;scrollbar-width:none}#nav::-webkit-scrollbar{display:none}#nav a{flex:none;white-space:nowrap}.board,.three{grid-template-columns:minmax(0,1fr)}.panel{min-height:0;order:-1}.pick{grid-template-columns:minmax(0,1fr)}.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.dial{grid-template-columns:auto minmax(0,1fr) auto}.dial b{grid-column:1/-1}.steps li{padding-left:36px}.row{grid-template-columns:minmax(0,1fr)}.gates,.chain{grid-template-columns:minmax(0,1fr)}.gates li{border-top:0;border-left:8px solid var(--hair);padding:0 0 20px 26px}.gates li::before{top:0;left:-18px}
 .rules thead{display:none}.rules tr{display:block;padding:10px 0;border-bottom:1px solid var(--hair)}.rules td,.rules th{display:block;border:0;padding:3px 0}.rules td::before{content:attr(data-l) ": ";font-weight:700}}
 </style>
 </head>
 <body>
 <header><nav class="wrap" id="nav" aria-label="Pages"></nav></header>
+<p class="wrap trouble" id="trouble" role="status" hidden></p>
 <main class="wrap" id="main"></main>
 <script id="content" type="application/json">__CONTENT__</script>
 <script>
@@ -113,9 +115,20 @@ const W=p=>p.wide?430:150,H=p=>p.wide?48:p.zone==='you'?52:60;
 const state=ids=>ids.map(i=>`${i} (${D.states[i].toLowerCase()})`).join(', ');
 const topics=Object.values(D.topics),agents=Object.values(D.agents),views=Object.values(D.views),pages={...D.pages,...D.topics,...D.agents,...D.views};
 let journey=null,step=0,chosen=null;
-// Your marks stay in this browser. They are kept by the question's own words, so a question that is rewritten starts again.
-let marks={};try{marks=JSON.parse(localStorage.getItem('learn-marks'))||{}}catch{}
-const keep=()=>{try{localStorage.setItem('learn-marks',JSON.stringify(marks))}catch{}};
+// Marks are kept by the question's own words, so a question that is rewritten starts again. In the app they are kept on the
+// Mac, so every device agrees. The copy of this page outside the app can't reach the Mac's file, so it keeps its own in the browser.
+let marks={},trouble='';const shared=window.sharedMarks;
+if(!shared)try{marks=JSON.parse(localStorage.getItem('learn-marks'))||{}}catch{}
+async function ask(order){
+  try{const got=await shared(order);marks=got.marks;trouble=got.broken?'The file of your marks is damaged. Ask Claude to look at it.':''}
+  catch(e){trouble=`${order?'That mark wasn’t saved.':'Your marks couldn’t be read from the Mac.'} ${e.message}.`}
+}
+// One mark (said is null to take it back), or no question at all to clear them.
+async function keep(question,said){
+  if(shared)return ask({question,said});
+  if(question===null)marks={};else if(said)marks[question]=said;else delete marks[question];
+  try{localStorage.setItem('learn-marks',JSON.stringify(marks))}catch{}
+}
 const order=D.map.parts.filter(p=>p.id!=='you').concat(parts.you),every=[...views,...topics,...agents,...order],key=(g,x)=>g.id+'|'+x.q;
 const tally=g=>{const m=g.what_if.map(x=>marks[key(g,x)]);return{right:m.filter(x=>x==='right').length,wrong:m.filter(x=>x==='wrong').length,all:m.length}};
 const score=g=>{const t=tally(g);return t.right+t.wrong?`${t.right} of ${t.all} right${t.wrong?`, ${t.wrong} to revisit`:''}`:`${t.all} questions`};
@@ -197,11 +210,16 @@ ${g.deeper?`<h2>Go deeper</h2>${folds(g.deeper,'heading','text')}
   for(const i of['who','what','when'])$(i).onchange=run;
   if(S.callers.some(c=>c.id==='news'))$('who').value='news';$('what').value='unlisted';run();
 }
+// Puts the marks as they now stand on the questions that are showing, without closing any.
+function showMarks(){
+  document.querySelectorAll('.mark').forEach(m=>{const now=marks[m.dataset.q];
+    m.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',now===x.dataset.m));
+    m.closest('details').querySelector('[data-b]').innerHTML=badge(now)});
+  $('trouble').textContent=trouble;$('trouble').hidden=!trouble;
+}
 function marking(box,after){
-  box.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const q=b.parentNode.dataset.q;
-    if(marks[q]===b.dataset.m)delete marks[q];else marks[q]=b.dataset.m;keep();
-    b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',marks[q]===x.dataset.m));
-    b.closest('details').querySelector('[data-b]').innerHTML=badge(marks[q]);after()};
+  box.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;const q=b.parentNode.dataset.q;
+    await keep(q,marks[q]===b.dataset.m?null:b.dataset.m);showMarks();after()};
 }
 function chain(){
   const start=['ops wrote the daily digest','news wrote the weekly digest','execution checked the account','ops sent a note'];
@@ -330,9 +348,9 @@ function questionsPage(){
   $('main').innerHTML=`<h1>How you are doing</h1><p class="lead">${right+wrong.length?`You have marked ${right+wrong.length} of ${all.length} questions, and got ${right} right.`:`There are ${all.length} questions, a few on every page. None is marked yet.`}</p>
 <h2>To revisit</h2>${wrong.length?`<div class="rows" id="quiz">${wrong.map(o=>`<details><summary>${md(o.x.q)} <span class="tag">${esc(o.p.name)}</span><span data-b></span></summary><p>${md(o.x.a)}</p><p><a href="#${o.p.id}">Read the page again</a></p>${mount(o.k)}</details>`).join('')}</div>`:'<p>Nothing. Questions you mark as wrong are listed here until you mark them right.</p>'}
 <h2>Page by page</h2><div class="rows">${every.map(p=>`<div class="row"><h3>${link(p)}</h3><p>${score(pages[p.id])}</p></div>`).join('')}</div>
-<p class="small" data-css="margin-top:20px">Your marks are kept in this browser only.</p>${right+wrong.length?'<p><button id="clear">Clear all my marks</button></p>':''}`;
+<p class="small" data-css="margin-top:20px">${shared?'Your marks are kept on your Mac, so your iPhone, iPad and Mac show the same ones.':'On this copy of the page your marks are kept in this browser only. In the app they are the same on every device.'}</p>${right+wrong.length?'<p><button id="clear">Clear all my marks</button></p>':''}`;
   if($('quiz'))marking($('quiz'),()=>{});
-  if($('clear'))$('clear').onclick=e=>{if(e.target.dataset.sure){marks={};keep();draw()}else{e.target.dataset.sure=1;e.target.textContent='Press again to clear them'}}};
+  if($('clear'))$('clear').onclick=async e=>{if(e.target.dataset.sure){await keep(null,null);draw();showMarks()}else{e.target.dataset.sure=1;e.target.textContent='Press again to clear them'}}};
   draw();
 }
 const explainOn=id=>D.explainers.filter(e=>e.pages.includes(id)).map(e=>`<p class="near" data-css="margin-top:40px"><a href="http://localhost:8300/#explain=${encodeURIComponent(e.id)}">Explain “${esc(e.name)}” from memory</a> and have it marked (in the roadmap app, on your Mac)</p>`).join(''); // nosemgrep
@@ -340,9 +358,15 @@ const commentOn=id=>pages[id]||parts[id]||id==='map'||id.startsWith('domain-')?`
 function route(){
   const id=location.hash.slice(1),g=D.views[id]?null:pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage,concepts:conceptsPage,domains:domainsPage,checks:checksPage,...Object.fromEntries(D.domains.map(d=>[domainHref(d),()=>domainPage(d)])),...Object.fromEntries(views.map(v=>[v.id,()=>viewPage(v)]))}[id];
   $('nav').innerHTML=[['domains','By domain'],['map','The map'],['components','Components'],['concepts','Every idea'],['checks','Checks'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:D.domains.filter(d=>domainHref(d)===id).map(d=>[id,d.name]))].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
+  const here=$('nav').querySelector('[aria-current]');if(here)$('nav').scrollLeft=here.offsetLeft-($('nav').clientWidth-here.offsetWidth)/2;
   journey=chosen=null;g?componentPage(g):own?own():mapPage();$('main').insertAdjacentHTML('beforeend',(g?explainOn(id):'')+commentOn(g||own?id:'map'));scrollTo(0,0);
 }
-addEventListener('hashchange',route);route();
+addEventListener('hashchange',route);
+if(shared){
+  ask().then(()=>{route();showMarks()});
+  // Coming back to the app may follow marking on another device. It is asked only then, never on a timer.
+  document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){await ask();showMarks();const g=pages[location.hash.slice(1)];if($('score')&&g)$('score').textContent=score(g)}});
+}else route();
 }
 </script>
 </body>

@@ -16,8 +16,9 @@ from agent_platform.journal import Journal
 from agent_platform.learning import build as learning
 from agent_platform.pages import server, signin
 from agent_platform.pages.digest import Digests
-from agent_platform.pages.roadmap import Roadmap
+from agent_platform.pages.roadmap import Refused, Roadmap
 from agent_platform.pages.loops import Loops
+from agent_platform.pages.questions import QuestionMarks
 from agent_platform.pages.today import Today
 
 NOW = datetime(2026, 12, 31, 13, 0, tzinfo=UTC)
@@ -77,6 +78,7 @@ def test_an_old_or_missing_file_reads_as_unknown(tmp_path):
 
 ADDRESS = "hub.example.ts.net"
 ITEMS = [{"id": "one", "name": "One thing", "what": "What it is.", "kind": "new", "decisions": []}]
+QUESTION = learning.comment_on(learning.content())["questions"][0]
 ORDER = {"Origin": f"https://{ADDRESS}", "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json"}
 
 
@@ -104,7 +106,8 @@ def app(tmp_path):
     mail = Sent()
     door = server.AppDoor(Today(tmp_path / "status.json", lambda: 0), site, Roadmap(ITEMS, tmp_path / "roadmap.json"),
                           Digests(tmp_path / "digests.json", tmp_path / "ratings.json"), mail,
-                          signin.SignIn(tmp_path / "password.json"), Loops(tmp_path / "loops.json"), address="127.0.0.1", bind=0)
+                          signin.SignIn(tmp_path / "password.json"), Loops(tmp_path / "loops.json"),
+                          QuestionMarks(tmp_path / "marks.json", [QUESTION]), address="127.0.0.1", bind=0)
     threading.Thread(target=door.serve_forever, daemon=True).start()
 
     def ask(path, data=None, **headers):
@@ -168,7 +171,7 @@ def test_envoy_passes_an_order_only_from_the_apps_address():
     listener = render.front_door_listener(ADDRESS)
     routes = listener["filter_chains"][0]["filters"][1]["typed_config"]["route_config"]["virtual_hosts"][0]["routes"]
     orders = [r for r in routes if r["match"].get("headers", [{}])[0].get("string_match", {}).get("exact") == "POST"]
-    assert len(orders) == 3
+    assert len(orders) == 4
     assert all(r["match"]["headers"][1] == {"name": "origin", "string_match": {"exact": f"https://{ADDRESS}"}} for r in orders)
 
 
@@ -226,3 +229,41 @@ def test_today_has_the_loops_card(tmp_path):
 def test_the_loops_page_never_asks_on_a_timer_and_writes_only_text():
     script = (server.WEB / "loops.js").read_text()
     assert "setInterval" not in script and "innerHTML" not in script and "POST" not in script
+
+
+def test_a_mark_made_on_one_device_is_there_on_the_next(app, tmp_path):
+    ask, _ = app
+    assert json.loads(ask("/api/marks")[2]) == {"broken": False, "marks": {}}
+    assert json.loads(ask("/api/marks", {"question": QUESTION, "said": "wrong"})[2])["marks"] == {QUESTION: "wrong"}
+    assert json.loads(ask("/api/marks")[2])["marks"] == {QUESTION: "wrong"}
+    again = QuestionMarks(tmp_path / "marks.json", [QUESTION])  # the service starts again
+    assert again.view()["marks"] == {QUESTION: "wrong"}
+    assert QuestionMarks(tmp_path / "marks.json", ["rewritten"]).view()["marks"] == {}
+    assert json.loads(ask("/api/marks", {"question": QUESTION, "said": None})[2])["marks"] == {}
+
+
+def test_only_a_mark_on_a_real_question_is_kept(app, tmp_path):
+    ask, _ = app
+    for wrong in ({"question": "made up", "said": "right"}, {"question": QUESTION, "said": "maybe"}, {"question": [QUESTION], "said": "right"},
+                  {"question": None, "said": "right"}, {"question": QUESTION}, {"question": QUESTION, "said": "right", "note": "words"}):
+        assert ask("/api/marks", wrong)[0] == 400, wrong
+    assert ask("/api/marks", {"question": QUESTION, "said": "right"}, Origin=None)[0] == 403
+    assert not (tmp_path / "marks.json").exists()
+
+
+def test_a_damaged_file_of_marks_is_left_alone(tmp_path):
+    file = tmp_path / "marks.json"
+    for damaged in ("{", '{"version": 1, "marks": {"q": {"said": "maybe"}}}', '{"version": 1, "marks": []}'):
+        file.write_text(damaged)
+        marks = QuestionMarks(file, ["q"])
+        assert marks.view() == {"broken": True, "marks": {}}
+        with pytest.raises(Refused):
+            marks.mark({"question": "q", "said": "right"})
+        assert file.read_text() == damaged
+
+
+def test_the_app_and_the_page_name_a_question_the_same_way():
+    data = learning.content()
+    assert "key=(g,x)=>g.id+'|'+x.q" in learning.page(data)
+    questions = learning.comment_on(data)["questions"]
+    assert len(set(questions)) == len(questions) > 100

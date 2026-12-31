@@ -262,14 +262,17 @@ def checks() -> dict[str, Any]:
 
 
 def comment_on(data: dict[str, Any]) -> dict[str, Any]:
-    """What the roadmap app needs to take a comment: the pages' names and the list of ideas (B328)."""
+    """What the app needs to take a comment or a mark: the pages' names, the ideas and the questions (B328)."""
     pages = {key: part["name"] for key, part in ((p["id"], p) for p in data["map"]["parts"])}
     for group in ("topics", "agents", "views"):
         pages |= {key: page.get("name") or page.get("title") for key, page in data[group].items()}
     pages |= {f"domain-{d['id']}": f"{d['name']} (domain)" for d in data["domains"]}
     ideas = [{"id": f"idea-{n}", "name": i["name"], "what": i["means"]}
              for n, i in enumerate(i for g in data["concepts"]["groups"] for i in g["ideas"])]
-    return {"pages": {"map": "The learning area as a whole", **pages}, "ideas": ideas,
+    # As learn/page.html names a question: its page, then its own words.
+    questions = [f"{page['id']}|{x['q']}" for group in ("pages", "topics", "agents", "views")
+                 for page in data[group].values() for x in page["what_if"]]
+    return {"pages": {"map": "The learning area as a whole", **pages}, "ideas": ideas, "questions": questions,
             "explainers": [{key: e[key] for key in ("id", "name", "ask", "points")} for e in explainer_files(facts(registry_mod.load()))]}
 
 
