@@ -95,6 +95,15 @@ def test_a_share_the_twin_no_longer_holds_is_sold_whole(journal, change):
         ("AAA_US_EQ", "SELL", "10.5")]
 
 
+def test_a_stop_from_the_tax_check_means_no_plan(journal):
+    """B98. Here the tax thresholds are for a year that has ended."""
+    clean(journal)
+    old = RULES | {"valid_to": NOW.date() - timedelta(days=1)}
+    with pytest.raises(practice.PracticeError, match="tax check"):
+        practice.write_plan(journal, twin(), NAMES, lambda wanted: CLOSES, lambda: (RATE, DAY), NOW, old, MOST)
+    assert not list(journal.events(kind=practice.PLAN))
+
+
 def test_there_is_no_catching_up_on_old_purchases(journal):
     """A share the twin holds and the account doesn't was missed. Buying it late is another trade."""
     clean(journal)

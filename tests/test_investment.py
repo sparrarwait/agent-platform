@@ -547,6 +547,7 @@ def test_partial_fills_open_at_a_reconciliation_are_counted_once(journal):
     venue._positions, venue._cash = {"VUSA_EQ": D(2)}, D("840.00")
     rec = reconcile(journal, venue, guard, run_id="r3")
     assert rec.account.positions == {"VUSA_EQ": D(2)} and clean_streak(journal, "backtest") == 3
+    assert rec.cash_unexplained_in == 0, "the half paid for before r2 is not counted again"
 
 
 # --- B131: a journal entry for every run -----------------------------------------------
