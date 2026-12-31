@@ -30,6 +30,13 @@ from agent_platform.pages.roadmap import Refused
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = mail_rules.load(ROOT / "config/mail.yaml")
+
+
+def _unasked_rules():
+    """The rules as they were under B349. No type is marked so now (B430), and the guards still hold if one is."""
+    data = yaml.safe_load((ROOT / "config/mail.yaml").read_text())
+    data["types"]["oracle-test-notice"]["unasked"] = True
+    return mail_rules.parse(data)
 ORACLE = "security_test_notification_grp@oracle.com"
 ME = "someone@example.org"
 
@@ -438,12 +445,17 @@ def test_the_filled_form_is_attached_to_both_kinds_of_send(keys):
     assert json.loads(seen[1])["message"]["attachments"][0]["contentBytes"] == "JVBERg=="
 
 
+def test_nothing_goes_without_a_yes():
+    """B430. A type marked to go unasked would be a change to config/mail.yaml, and this fails on it."""
+    assert not [name for name, kind in RULES.types.items() if kind.unasked]
+
+
 def test_oracles_notice_goes_without_a_yes_and_nothing_else_does(desk, journal, keys, private):
     desk.private = private
-    other = host.draft(desk.outbox, RULES, "platform-test", "owner", "Hi", "Testing.")
+    other = host.draft(desk.outbox, _unasked_rules(), "platform-test", "owner", "Hi", "Testing.")
     notice_draft(desk, private)
     delivered = []
-    host.work(desk, RULES, journal, lambda: False, gate_run(desk, journal, keys, lambda *a: delivered.append(a), private))
+    host.work(desk, _unasked_rules(), journal, lambda: False, gate_run(desk, journal, keys, lambda *a: delivered.append(a), private))
     assert len(delivered) == 1
     assert [p.stem for p in (desk.outbox / "drafts").glob("*.json")] == [other]
 
@@ -451,17 +463,17 @@ def test_oracles_notice_goes_without_a_yes_and_nothing_else_does(desk, journal, 
 def test_a_no_to_oracles_notice_is_kept_although_it_needs_no_yes(desk, journal, private):
     desk.private = private
     notice_draft(desk, private)
-    desk.status(RULES, True)
+    desk.status(_unasked_rules(), True)
     page = Mail(desk.outbox, desk.decisions, private)
     shown = page.view()["drafts"][0]
     page.decide({"id": shown["id"], "sha256": shown["sha256"], "say": "reject"})
-    assert host.work(desk, RULES, journal, lambda: False, never) == (0, "1 rejected")
+    assert host.work(desk, _unasked_rules(), journal, lambda: False, never) == (0, "1 rejected")
 
 
 def test_the_notice_still_waits_for_the_kill_switch(desk, journal, private):
     desk.private = private
     notice_draft(desk, private)
-    assert "waits" in host.work(desk, RULES, journal, lambda: True, never)[1]
+    assert "waits" in host.work(desk, _unasked_rules(), journal, lambda: True, never)[1]
 
 
 def test_a_second_notice_to_oracle_within_30_days_waits_for_you(desk, journal, keys, private):
@@ -469,7 +481,7 @@ def test_a_second_notice_to_oracle_within_30_days_waits_for_you(desk, journal, k
     delivered = []
     for _ in range(2):
         notice_draft(desk, private)
-        host.work(desk, RULES, journal, lambda: False, gate_run(desk, journal, keys, lambda *a: delivered.append(a), private))
+        host.work(desk, _unasked_rules(), journal, lambda: False, gate_run(desk, journal, keys, lambda *a: delivered.append(a), private))
     assert len(delivered) == 1
     assert len(list((desk.outbox / "drafts").glob("*.json"))) == 1
 

@@ -1,6 +1,7 @@
 """The one app's Today screen (B380): picked by code, and never calls an unknown thing fine."""
 
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -12,7 +13,10 @@ from agent_platform import pages
 from agent_platform.appliance import killswitch, render
 from agent_platform.host import today_page
 from agent_platform.journal import Journal
-from agent_platform.pages import server
+from agent_platform.learning import build as learning
+from agent_platform.pages import server, signin
+from agent_platform.pages.digest import Digests
+from agent_platform.pages.roadmap import Roadmap
 from agent_platform.pages.today import Today
 
 NOW = datetime(2026, 12, 31, 13, 0, tzinfo=UTC)
@@ -70,21 +74,101 @@ def test_an_old_or_missing_file_reads_as_unknown(tmp_path):
         assert {card(view, t)["value"] for t in ("Kill switch", "Alerts", "Security fixes", "Last backup")} == {"Unknown"}
 
 
-def test_the_app_shows_things_and_takes_no_order(tmp_path):
-    door = server.AppDoor(Today(tmp_path / "status.json", lambda: 2), address="127.0.0.1", bind=0)
+ADDRESS = "hub.example.ts.net"
+ITEMS = [{"id": "one", "name": "One thing", "what": "What it is.", "kind": "new", "decisions": []}]
+ORDER = {"Origin": f"https://{ADDRESS}", "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json"}
+
+
+class Sent:
+    """Stands in for the mail page's work, so the test can see what reached it."""
+
+    def __init__(self):
+        self.decided = []
+
+    def view(self):
+        return {"ready": True, "types": {}, "drafts": [], "done": []}
+
+    def decide(self, data):
+        self.decided.append(data)
+        return self.view()
+
+
+@pytest.fixture
+def app(tmp_path):
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "learning.html").write_text(learning.page(learning.content()))
+    (tmp_path / "digests.json").write_text('{"editions": []}')
+    (tmp_path / "password.json").write_text(signin.make("a long enough password"))
+    mail = Sent()
+    door = server.AppDoor(Today(tmp_path / "status.json", lambda: 0), site, Roadmap(ITEMS, tmp_path / "roadmap.json"),
+                          Digests(tmp_path / "digests.json", tmp_path / "ratings.json"), mail,
+                          signin.SignIn(tmp_path / "password.json"), address="127.0.0.1", bind=0)
     threading.Thread(target=door.serve_forever, daemon=True).start()
-    base, host = f"http://127.0.0.1:{door.server_address[1]}", {"Host": f"localhost:{pages.APP_PORT}"}
-    try:
-        for path in ("/", "/app.js", "/app.css", "/api/today"):
-            with urllib.request.urlopen(urllib.request.Request(base + path, headers=host), timeout=5) as answer:
-                assert "script-src 'self'" in answer.headers["Content-Security-Policy"] or path == "/api/today"
-        for method, path in (("POST", "/api/today"), ("GET", "/api/mail"), ("GET", "/learning")):
-            with pytest.raises(urllib.error.HTTPError) as refused:
-                urllib.request.urlopen(urllib.request.Request(base + path, headers=host, method=method), timeout=5)
-            assert refused.value.code == 404
-    finally:
-        door.shutdown()
-    assert all(method == "GET" for method, _ in pages.APP_ROUTES)
+
+    def ask(path, data=None, **headers):
+        sent = {"Host": f"localhost:{pages.APP_PORT}", **({**ORDER, **headers} if data is not None else headers)}
+        request = urllib.request.Request(f"http://127.0.0.1:{door.server_address[1]}{path}",
+                                         None if data is None else json.dumps(data).encode(),
+                                         {k: v for k, v in sent.items() if v is not None})
+        try:
+            with urllib.request.urlopen(request, timeout=5) as answer:
+                return answer.status, answer.headers, answer.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, e.read().decode()
+
+    yield ask, mail
+    door.shutdown()
+
+
+def test_every_page_is_in_the_apps_frame_and_needs_no_second_sign_in(app):
+    ask, _ = app
+    for method, path in pages.APP_ROUTES:
+        if method == "GET":
+            status, headers, body = ask(path)
+            assert status == 200, path
+            assert "default-src 'none'" in headers["Content-Security-Policy"]
+    for path in ("/", "/roadmap", "/digest", "/mail", "/learning"):
+        body = ask(path)[2]
+        bar = body.split('class="app-nav"', 1)[1].split("</nav>", 1)[0]
+        assert bar.count('aria-current="page"') == (0 if path == "/" else 1), path
+        assert "localhost:8301/\">Platform home" not in body and "http://localhost:8300/#" not in body, path
+    assert ask("/api/sign-in", {"password": "x"})[0] == 404
+
+
+def test_no_page_of_the_app_takes_a_style_on_trust(app):
+    ask, _ = app
+    for path in ("/", "/roadmap", "/digest", "/mail", "/learning"):
+        _, headers, body = ask(path)
+        assert "unsafe" not in headers["Content-Security-Policy"], path
+        assert not re.search(r"\sstyle=[\"'$]", body), path
+
+
+def test_an_order_must_come_from_the_apps_own_page(app):
+    ask, _ = app
+    add = {"do": "add", "rev": 0, "name": "An idea", "what": "What it is", "kind": "new", "before": None, "epic": ""}
+    for wrong in ({"Sec-Fetch-Site": None}, {"Sec-Fetch-Site": "cross-site"}, {"Origin": None}, {"Origin": "http://localhost:8304"},
+                  {"Content-Type": "text/plain"}):
+        assert ask("/api/change", add, **wrong)[0] == 403, wrong
+    assert ask("/api/change", add)[0] == 200
+
+
+def test_sending_from_the_app_asks_for_the_password_again(app):
+    ask, mail = app
+    draft = {"id": "d1", "sha256": "0" * 64, "say": "send"}
+    assert ask("/api/decide", draft)[0] == ask("/api/decide", {**draft, "password": "wrong"})[0] == 403
+    assert not mail.decided
+    assert ask("/api/decide", {**draft, "password": "a long enough password"})[0] == 200
+    assert ask("/api/decide", {**draft, "say": "reject"})[0] == 200  # saying no needs none
+    assert mail.decided == [draft, {**draft, "say": "reject"}]
+
+
+def test_envoy_passes_an_order_only_from_the_apps_address():
+    listener = render.front_door_listener(ADDRESS)
+    routes = listener["filter_chains"][0]["filters"][1]["typed_config"]["route_config"]["virtual_hosts"][0]["routes"]
+    orders = [r for r in routes if r["match"].get("headers", [{}])[0].get("string_match", {}).get("exact") == "POST"]
+    assert len(orders) == 3
+    assert all(r["match"]["headers"][1] == {"name": "origin", "string_match": {"exact": f"https://{ADDRESS}"}} for r in orders)
 
 
 def test_the_app_is_only_behind_the_sign_in(tmp_path):

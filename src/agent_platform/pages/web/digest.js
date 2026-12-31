@@ -10,9 +10,15 @@ const day = at => new Date(at).toLocaleDateString('en-GB', {day: 'numeric', mont
 
 let V = null, shown = null, busy = false, timer;
 
+// In the one app the sign-in is the app's. A sign-in page coming back is not an answer.
+const framed = () => document.body.classList.contains('framed');
+const signedOut = a => framed() && (a.redirected || a.status === 401);
+const OUT = 'You’ve been signed out. Copy anything you’ve typed, then reload to sign in.';
+
 async function ask(path, data) {
   const answer = await fetch(path, data === undefined ? {} : {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+  if (signedOut(answer)) return {ok: false, status: 0, got: {error: OUT}};
   const got = await answer.json().catch(() => ({error: 'The page didn’t answer properly. Try again.'}));
   return {ok: answer.ok, status: answer.status, got};
 }
@@ -32,6 +38,7 @@ async function load() {
 }
 
 function signIn(got) {
+  if (framed()) { $('wait').hidden = false; $('wait').textContent = got.error; return; }
   $('wait').hidden = $('app').hidden = $('tools').hidden = true;
   $('enter').hidden = false;
   $('how').textContent = got.ready === false

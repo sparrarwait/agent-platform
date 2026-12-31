@@ -46,7 +46,7 @@ class Today:
         waiting = self.waiting()
         cards = [self._kill(found.get("kill")), self._alerts(found.get("alerts")),
                  {"title": "Waiting for you", "value": f"{waiting} email{'' if waiting == 1 else 's'}" if waiting else "Nothing",
-                  "note": "Emails only, so far", "tone": "warn" if waiting else "plain", "go": "waiting"},
+                  "note": "Emails only, so far", "tone": "warn" if waiting else "plain", "go": "/mail"},
                  self._claude(found.get("claude")), self._fix(found.get("fix_due"), now, bool(found)),
                  self._backup(found.get("backup"), now)]
         events = found.get("events")

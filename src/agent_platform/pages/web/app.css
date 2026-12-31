@@ -1,4 +1,4 @@
-/* The one app (B380). A bar along the bottom on a phone, a column at the side on anything wider. */
+/* The one app's own screens (B380). The bar of places is in nav.css. */
 :root { --ink: #111; --soft: #4c515a; --line: #d5d8de; --back: #f4f5f7; --blue: #0a4fd6; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--back); color: var(--ink); font: 16px/1.4 "Avenir Next", system-ui, sans-serif; }
@@ -22,18 +22,7 @@ main { padding: calc(18px + env(safe-area-inset-top)) 16px calc(96px + env(safe-
 .list li { display: flex; gap: 12px; padding: 13px 0; border-top: 1px solid #e3e5ea; }
 .list li:first-child { border-top: 0; }
 .list time { flex: none; width: 48px; font-weight: 700; font-variant-numeric: tabular-nums; }
-nav { position: fixed; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding: 4px 4px calc(6px + env(safe-area-inset-bottom)); }
-nav .name, nav .signed, nav .long { display: none; }
-nav > a { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; font-weight: 700; font-size: 13px; color: #3f434b; text-decoration: none; }
-nav > a[aria-current] { background: #dfe9ff; color: #083a9c; }
-.badge { background: #c4160f; color: #fff; border-radius: 99px; font-size: 12px; min-width: 20px; padding: 1px 6px; text-align: center; }
 @media (min-width: 700px) {
-  nav { right: auto; top: 0; width: 220px; flex-direction: column; gap: 4px; border-top: 0; border-right: 1px solid var(--line); padding: 20px 12px; }
-  nav .name { display: block; font-weight: 800; font-size: 20px; margin: 0; padding: 0 14px 14px; }
-  nav .signed { display: block; margin: auto 0 0; padding: 0 14px; color: var(--soft); font-size: 14px; }
-  nav .long { display: inline; }
-  nav .short, .small-only { display: none; }
-  nav > a { flex: none; justify-content: space-between; padding: 0 14px; font-size: 16px; }
   main { margin-left: 220px; padding: 24px 28px 40px; }
   .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

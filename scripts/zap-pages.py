@@ -96,6 +96,9 @@ SENDS: dict[tuple[int, str], list[dict[str, Any]]] = {
     # The draft's own fingerprint, so the example is accepted. Nothing here could send it.
     (MAIL_PORT, "/api/decide"): [{"id": MAIL_ID, "sha256": hashlib.sha256(json.dumps(DRAFT).encode()).hexdigest(), "say": "reject"}],
 }
+# The app takes the same orders (B380), and asks for the password again to send.
+SENDS.update({(APP_PORT, path): SENDS[port, path] for port, path in
+              ((ROADMAP_PORT, "/api/change"), (DIGEST_PORT, "/api/rate"), (MAIL_PORT, "/api/decide"))})
 # Signing out would end ZAP's own session, and it would then attack only the "sign in first" answer.
 LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out"), (MAIL_PORT, "/api/sign-out")}
 
@@ -152,9 +155,11 @@ def requests(cookies: dict[int, str]) -> list[dict[str, Any]]:
             if method == "GET":
                 out.append({**base, "headers": cookie})
                 continue
+            # The app is only reached over HTTPS through the front door, and takes an order only as from its own page.
+            origin = [f"Origin: https://localhost:{port}", "Sec-Fetch-Site: same-origin"] if port == APP_PORT else [
+                f"Origin: http://localhost:{port}"]
             for body in SENDS[port, path]:  # a KeyError here means: add an example for the new address
-                out.append({**base, "data": json.dumps(body), "headers": [
-                    *cookie, f"Origin: http://localhost:{port}", "Content-Type: application/json"]})
+                out.append({**base, "data": json.dumps(body), "headers": [*cookie, *origin, "Content-Type: application/json"]})
     return out
 
 

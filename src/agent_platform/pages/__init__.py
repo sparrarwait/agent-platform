@@ -24,7 +24,29 @@ ROADMAP_ROUTES = (
     ("POST", "/api/change"),
 )
 HOME_ROUTES = (("GET", "/"), ("GET", "/learning"))
-APP_ROUTES = (("GET", "/"), ("GET", "/app.js"), ("GET", "/app.css"), ("GET", "/api/today"))  # nothing takes an order
+APP_ROUTES = (
+    ("GET", "/"),
+    ("GET", "/app.js"),
+    ("GET", "/app.css"),
+    ("GET", "/nav.css"),
+    ("GET", "/api/today"),
+    # The pages that have addresses of their own on the Mac, inside the app's frame.
+    ("GET", "/roadmap"),
+    ("GET", "/roadmap.js"),
+    ("GET", "/roadmap.css"),
+    ("GET", "/api/roadmap"),
+    ("POST", "/api/change"),
+    ("GET", "/digest"),
+    ("GET", "/digest.js"),
+    ("GET", "/style.css"),
+    ("GET", "/api/digest"),
+    ("POST", "/api/rate"),
+    ("GET", "/mail"),
+    ("GET", "/mail.js"),
+    ("GET", "/api/mail"),
+    ("POST", "/api/decide"),
+    ("GET", "/learning"),
+)
 DIGEST_ROUTES = (
     ("GET", "/"),
     ("GET", "/digest.js"),
