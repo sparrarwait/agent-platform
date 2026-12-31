@@ -526,7 +526,7 @@ machines:
     source: https://www.oracle.com/cloud/compute/gpu/pricing
     checked: 2026-12-31
 
-# What to do with each model on the map (B431). Claude read the makers' pages and sorted them, and code only shows it.
+# What to do with each model on the map (B432). Claude read the makers' pages and sorted them, and code only shows it.
 # A model too big to matter needs no line: the map discounts it by size. One that is new, or whose size group has
 # changed since, waits for Claude again. The scores behind these reasons are the makers' own unless a line says so.
 # list:    test      in the next baseline, once Chris agrees it

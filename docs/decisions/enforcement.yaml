@@ -1668,6 +1668,9 @@ B377:
 B400:
   state: planned
   review: The quiet hours report isn't built yet. Until then, a pull request that puts work on the watchman is checked for new internet access and lowest priority.
+B431:
+  state: planned
+  review: Not built yet. When it is, add tests that a question reaches only that scout's context, that nothing goes to Claude without a press, and that the file holds no private details and marks strangers' words.
 B385:
   state: planned
   review: Not built yet. When it is, test that each suggestion shows under its domain, that Explore adds one idea to the roadmap and Not now hides it, and that the page showing strangers' words cannot give the roadmap any other order.
@@ -1765,7 +1768,7 @@ B427:
   state: built
   tests:
     - test_model_research.py::test_claudes_lists_are_shown_and_a_new_or_changed_model_waits_for_claude
-  review: Replaced by B431.
+  review: Replaced by B432.
 B428:
   state: built
   tests:
@@ -1777,14 +1780,14 @@ B429:
   state: built
   tests:
     - test_model_research.py::test_claudes_lists_are_shown_and_a_new_or_changed_model_waits_for_claude
-  review: Replaced by B431.
+  review: Replaced by B432.
 B430:
   state: built
   tests:
     - test_mailgate.py::test_nothing_goes_without_a_yes
     - test_app.py::test_sending_from_the_app_asks_for_the_password_again
   review: The first Oracle notice after this waits on the sign-off page until Send is pressed.
-B431:
+B432:
   state: built
   tests:
     - test_model_research.py::test_claudes_lists_are_shown_and_a_new_or_changed_model_waits_for_claude

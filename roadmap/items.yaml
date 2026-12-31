@@ -115,7 +115,7 @@ items:
     kind: improve
     name: A map of every local model, checked monthly
     state: Under way
-    decisions: [B423, B424, B425, B426, B427, B429, B431]
+    decisions: [B423, B424, B425, B426, B427, B429, B432]
     partly: true
     what: Once a month the model scout sorts the whole field by what fits the Mac, and lists the AI scout's finds about models. Claude has put every model on a list, test now, later, compress first or discount. Next is the baseline run of the seven Chris agreed, then Claude judging what is new each month. One researched subject a month, for up to $1 of Claude, is built and not live.
   - id: compression-lab
@@ -430,6 +430,20 @@ items:
     name: Every scout's suggestions in one place
     state: Agreed, built with the one app
     what: Each domain shows what its scouts suggest, and a press adds one to the roadmap as an idea to explore.
+  - id: scout-ask
+    decisions: [B431]
+    kind: new
+    name: Ask a scout about its work
+    state: Agreed, after the one app
+    what: Each scout has a page with its job and a box to ask in. Code answers first, then the Mac's model once it passes a test, and Claude by a file you paste.
+    needs: [scout-suggestions]
+  - id: scout-apprentice
+    decisions: [B431]
+    kind: improve
+    name: Try the Mac's model as the AI scout
+    state: Agreed, not started
+    what: The Mac's model says which new finds are worth Claude's time, is tested on about 60 marked finds, and takes over only if it proves itself and you agree.
+    needs: [scout-suggestions]
   - id: licence
     kind: safe
     name: Open the code under the freest licence

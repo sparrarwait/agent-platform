@@ -60,7 +60,7 @@ def looked_into(journal: Journal) -> dict[str, Any] | None:
 
 
 def lists(rows: list[dict[str, Any]], models: Path) -> dict[str, dict[str, Any]]:
-    """What Claude decided about each model (B431), in its order. Size alone discounts one that never fits. One that is
+    """What Claude decided about each model (B432), in its order. Size alone discounts one that never fits. One that is
     new, or has changed size group since it was sorted, waits for Claude."""
     sorted_ = {m["model"]: (i, m) for i, m in enumerate(yaml.safe_load(models.read_text())["lists"])}
     out = {}

@@ -141,7 +141,7 @@ build.
 | 7 Supporting agents | `news`, the weekly digest | B165, B166, B167, B168, B169 | built |
 | | `crazy-dave`, the strategy hunter | B200 to B203 | built |
 | | `architecture-scout`, the map of the field | B210 to B214 | built |
-| | The model registry, its tests, `model-scout` and model trials | B215 to B219, B423, B424, B425, B426, B427, B429, B431 | built |
+| | The model registry, its tests, `model-scout` and model trials | B215 to B219, B423, B424, B425, B426, B427, B429, B432 | built |
 | | `analyst`, behind the roadmap's Analyse button | B268, B269 | built |
 | | `newsletter`, more SRE agents | none agreed yet | planned |
 | 8 The loop | Fitness functions, optimise, recurse | | not started |

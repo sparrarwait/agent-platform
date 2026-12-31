@@ -228,7 +228,7 @@ def test_the_ai_scouts_finds_about_models_reach_the_page_as_leads(tmp_path, stud
         assert "It is half the size." in page and page.count("</script>") == 2 and "javascript:alert" not in page
 
 
-# --- the lists (B431) -----------------------------------------------------------------------------------------
+# --- the lists (B432) -----------------------------------------------------------------------------------------
 
 def test_claudes_lists_are_shown_and_a_new_or_changed_model_waits_for_claude(tmp_path):
     held = tmp_path / "models.yaml"
