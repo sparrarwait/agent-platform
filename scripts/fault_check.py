@@ -7,7 +7,7 @@ no test notices points to a missing test. No model is used.
 The faults: a comparison turned round (`<` for `>=`, `==` for `!=`, `in` for `not in`), `and` for `or`,
 an `if` that never happens, a missing `not`, and `+` for `-` or `*` for `/`.
 
-    python scripts/fault_check.py [--base HEAD^1]
+    python scripts/fault_check.py   # what the last commit, or GitHub's trial merge, changed
     python scripts/fault_check.py --all src/agent_platform/journal.py   # every line of these files
 """
 
@@ -181,7 +181,6 @@ def report(missed: list[Fault], tried: int, total: int, blocks: bool) -> str:
 
 def main(argv: list[str] | None = None, today: date | None = None) -> int:
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    args.add_argument("--base", default="HEAD^1")
     args.add_argument("--all", nargs="+", metavar="FILE", help="every line of these files, as advice")
     given = args.parse_args(argv)
     config = yaml.safe_load((ROOT / CONFIG).read_text())
@@ -191,13 +190,13 @@ def main(argv: list[str] | None = None, today: date | None = None) -> int:
     def git(*words: str) -> str:
         return subprocess.run(["git", *words], cwd=ROOT, check=True, capture_output=True, text=True).stdout
 
-    paths = given.all or git("diff", "--no-renames", "--diff-filter=AM", "--name-only", given.base, "HEAD").splitlines()
+    paths = given.all or git("diff", "--no-renames", "--diff-filter=AM", "--name-only", "HEAD^1", "HEAD").splitlines()
     found: list[Fault] = []
     for path in paths:
         if part_for(path, parts):
             text = (ROOT / path).read_text()
             lines = (set(range(1, len(text.splitlines()) + 1)) if given.all
-                     else changed_lines(git("diff", "--no-renames", "-U0", given.base, "HEAD", "--", path)))
+                     else changed_lines(git("diff", "--no-renames", "-U0", "HEAD^1", "HEAD", "--", path)))
             found += faults(path, text, lines)
     try:
         missed, tried = try_all(found, parts, config["seconds"])
