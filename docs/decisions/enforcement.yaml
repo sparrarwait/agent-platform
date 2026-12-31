@@ -1668,6 +1668,9 @@ B377:
 B400:
   state: planned
   review: The quiet hours report isn't built yet. Until then, a pull request that puts work on the watchman is checked for new internet access and lowest priority.
+B431:
+  state: planned
+  review: Not built yet. When it is, add tests that a question reaches only that scout's context, that nothing goes to Claude without a press, and that the file holds no private details and marks strangers' words.
 B385:
   state: planned
   review: Not built yet. When it is, test that each suggestion shows under its domain, that Explore adds one idea to the roadmap and Not now hides it, and that the page showing strangers' words cannot give the roadmap any other order.

@@ -14,7 +14,7 @@ owns:
   agents: [analyst, architecture-scout]
   roadmap: [useful-marks, change-measures, context-recheck,
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
-      licence, servicenow, install-approve, scout-suggestions, one-app, principles-gate, fault-check, fault-gaps]
+      licence, servicenow, install-approve, scout-suggestions, scout-ask, scout-apprentice, one-app, principles-gate, fault-check, fault-gaps]
   decisions: [
       B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269, B415, B428]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
@@ -31,6 +31,7 @@ owns:
     unbuilt:
       B126: How to tell whether an improvement improved anything
       B385: Where every scout's suggestions will show, and how one reaches the roadmap
+      B431: How you will ask a scout about its work, and when Claude comes in
       B233: What the roadmap app may ask Claude, and why it never starts a build
       B234: How your answers in the roadmap app teach us about the Mac's model
       B290: Approving an install from your phone, with Face ID and a password
@@ -151,6 +152,7 @@ today:
   B382: The app is to draw the reports itself from the Mac's figures. Not built yet.
   B320: An install waits for a timed job only when starting over it could matter.
   B415: An install waits for GitHub's tests after your password, so you can leave it running.
+  B431: "You can ask a scout about its own work: code answers first, then the Mac's model, and Claude by a file you paste. Not built yet."
   B385: Scout suggestions are to show by domain in one app, with a press to add one to your roadmap. Not built yet.
   B416: The principles are thirteen, written once in one file, and the README's list is made from it.
   B417: Only an architecture decision gets a row in the record, under one principle. Smaller choices go in the change log.
