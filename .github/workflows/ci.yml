@@ -41,7 +41,7 @@ jobs:
       # Advice until the date in config/fault-check.yaml, and then a fault that no test notices fails this job.
       - name: Check the tests notice faults in risky code
         if: github.event_name == 'pull_request'
-        run: python scripts/fault_check.py --base HEAD^1
+        run: python scripts/fault_check.py --all src/agent_platform/appliance/killswitch.py src/agent_platform/journal.py src/agent_platform/investment/orderguard.py src/agent_platform/identity/ca.py src/agent_platform/tax_check.py src/agent_platform/agents/mailgate/rules.py src/agent_platform/investment/strategy.py
       - name: Compliance summary
         if: always()
         run: PYTHONPATH=src python -m agent_platform.compliance --summary >> "$GITHUB_STEP_SUMMARY"
