@@ -77,7 +77,7 @@ function show() {
 }
 
 window.addEventListener("hashchange", show);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) read(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) void read(); });
 $("refresh").addEventListener("click", read);
 show();
-read();
+void read();

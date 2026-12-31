@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
+import math
 import os
 import re
 import sys
@@ -72,7 +73,7 @@ def figure(query: str, fetch: Callable[[str], Any]) -> float | None:
         value = float(found[0]["value"][1])
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError):
         return None
-    return value if value == value and abs(value) != float("inf") else None
+    return value if math.isfinite(value) else None
 
 
 def alerts(fetch: Callable[[str], Any]) -> list[str] | None:
