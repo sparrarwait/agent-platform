@@ -251,6 +251,12 @@ items:
     name: A sandpit to try things in
     built: true
     what: A sealed second copy of the gateway and agents on the Mac, to try things in. The installer tries each version there first.
+  - id: sandpit-switch
+    kind: new
+    name: Start and stop the sandpit from the app
+    state: Asked for, not designed
+    what: An area in the one app with a start and a stop for your sandpit, and whether it is running. The app sends no command. A job on the Mac would see the request and run only those two. It needs a decision first, because the sandpit runs from your own account and the pages have no way to it.
+    needs: [one-app, sandpit]
   - id: security-sweep
     kind: safe
     name: Regular security sweeps that can't be skipped
