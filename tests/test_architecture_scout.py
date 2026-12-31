@@ -31,6 +31,7 @@ from agent_platform.agents.news import sources as blogs
 from agent_platform.agents.web import SiteError
 from agent_platform.home import build
 from agent_platform.host import architecture_scout as host
+from agent_platform.host import scout_page
 from agent_platform.identity.registry import load
 from agent_platform.journal import Journal
 
@@ -501,7 +502,7 @@ def test_a_model_that_is_down_stops_the_run(world):
 
 def test_every_piece_fits_one_journal_event():
     rows = [{"n": n, "x": "é" * 200} for n in range(200)]
-    groups = jobs.pieces(rows)
+    groups = reading.pieces(rows)
     assert [r for g in groups for r in g] == rows and len(groups) > 1
     assert all(len(json.dumps(g)) < 30_000 for g in groups)
 
@@ -572,8 +573,8 @@ def test_a_map_with_a_piece_missing_is_not_shown(tmp_path):
 
 def test_the_page_is_replaced_whole(tmp_path):
     path = tmp_path / "AI field map.html"
-    host.put("one", path)
-    host.put("two", path)
+    scout_page.put("one", path)
+    scout_page.put("two", path)
     assert path.read_text() == "two" and list(tmp_path.iterdir()) == [path]
 
 

@@ -1,19 +1,39 @@
-# The model scout (decision B218). It reads what is new, code applies the limits below, and the Mac's
-# own model suggests at most two models for a trial. Chris approves each trial.
+# The model scout (decisions B218 and B423). Every week code maps the local model field and sorts it by the
+# limits under `map`. Once a month the Mac's own model reads about the untried ones that might fit and suggests
+# at most two for a trial. Chris approves each trial.
 version: 1
 
-# Whose copies of open models to look at. Our model software runs models in the form this group makes.
-publisher: mlx-community
+# The monthly report.
 newest_days: 120        # a model older than this isn't news
 most_read: 12           # models whose own page is read each month, the most talked about first
-
-# Sizes in GB, as downloaded. The model in use is 4.6. Above 7, a model and its working memory no
-# longer fit in the half of the Mac's memory that B53 allows. Below 1.5 it is too small for our work.
-smallest_gb: 1.5
-largest_gb: 7
-
 # Licences that let us use a model for anything, as Hugging Face writes them.
 licences: [apache-2.0, mit]
 
-# Words in a name that mean it was made for something else.
-not_for_us: [coder, code, math, ocr, vl, audio, tts, asr, speech, image, embed, embedding, reranker, guard, base, draft, translate, medical, d3, uncensored, heretic, abliterated]
+# Words in a name that mean it was made for something else. These stay off the map too.
+not_for_us: [coder, code, math, ocr, vl, audio, tts, asr, speech, image, flux, embed, embedding, reranker, guard, base, draft, translate, medical, d3, uncensored, heretic, abliterated]
+
+map:
+  # Sizes in GB, as downloaded. The local model may use 12 GB in all (B419), and Gemma 4 12B held about 3 GB
+  # more than its download, so 9 is an estimate until each model is tried.
+  fits_gb: 9
+  tight_gb: 10.5
+  near_gb: 14             # someone has it this small already, so a little more might do it
+  fewest_bits: 2          # a weight, on average: about the least that has been made to work
+  normal_bits: 4
+  smallest_billions: 1.5  # weights. Smaller is too small for our work
+  most_models: 120
+
+  # People whose squeezed copies are looked at by name, because the site's own links miss some of them.
+  follow: [prism-ml, ISTA-DASLab, unsloth]
+
+  # What our model software reads as GGUF, from its docs/gguf.md on 31 December 2026.
+  gguf_families: [Qwen2.5, Qwen3, Qwen3.5, Qwen3.6, Qwen3.8, Llama 3, Mistral-7B, Gemma 3, Gemma 4, Muse Glimmer, Inkling 2 Mini]
+  gguf_not: ["*gemma-4-26b-a4b*", "unsloth/inkling-2-mini*", "ggml-org/inkling-2-mini*"]
+  gguf_types: [IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, Q8_0]
+
+  # Copies whose own pages say more than their size does.
+  cannot_use:
+    "prism-ml/Bonsai-*": our model software lists only the newer Bonsai 2 and 2.5
+    "prism-ml/Ternary-Bonsai-27B-*": our model software lists only the newer Bonsai 2 and 2.5
+    "*LayerFit-TCQ-MLX-1.75bit": its makers measured 12.6 GB in use on a longer prompt, over our limit
+    "*LookAtMyQuant*": it needs software of its own

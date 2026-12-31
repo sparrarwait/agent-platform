@@ -1726,3 +1726,13 @@ B422:
     - test_loops.py::test_a_loop_that_is_not_closed_names_work_still_to_do
     - test_loops.py::test_the_days_count_runs_on_while_nothing_changes
   review: The check reads the Mac's own figures, so what it finds can only be seen on the Mac, from the night after the install.
+B423:
+  state: built
+  tests:
+    - test_model_scout.py::test_a_big_model_squeezed_by_somebody_else_is_found
+    - test_model_scout.py::test_code_sorts_every_model_into_one_of_four_groups
+    - test_model_scout.py::test_the_next_map_says_what_moved
+    - test_model_scout.py::test_a_size_is_the_whole_download_and_never_a_helper_file
+    - test_model_scout.py::test_launchd_and_the_container_agree_on_when_it_runs
+    - test_model_scout.py::test_the_page_can_send_nothing_and_a_name_cannot_break_out_of_it
+  review: The first map can only be seen on the Mac, within two hours of the install.

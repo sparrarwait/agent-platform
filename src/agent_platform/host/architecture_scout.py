@@ -20,21 +20,18 @@ send nothing anywhere: its own rules (CSP) forbid every request, and allow only 
 from __future__ import annotations
 
 import argparse
-import base64
-import hashlib
-import json
 import re
 import sys
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from agent_platform.agents.architecture_scout import people
 from agent_platform.agents.architecture_scout.jobs import NAME, PEOPLE, REPORT, WORKS, Config, last_due, load_config
 from agent_platform.appliance import killswitch
-from agent_platform.host import one_run, runs
+from agent_platform.host import one_run, runs, scout_page
+from agent_platform.host.scout_page import UK, PageError
 from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Event, Journal
@@ -44,20 +41,11 @@ TIMEOUT = 10_800  # about 400 pages at three seconds each, and 60 things read on
 TEMPLATE = Path(__file__).with_name("field_map.html")
 KINDS = {people.CIRCLE: "AI Engineer or Latent Space", people.CITED: "cited by people on the map",
          people.REVIEWED: "a paper at a conference where experts review the work", people.OWN: "their own blog"}
-UK = ZoneInfo("Europe/London")
-
-
-class PageError(Exception):
-    """The journal's pieces don't make a whole map."""
 
 
 def newest(journal: Journal) -> Event | None:
     written = [e for e in journal.events(kind=REPORT) if e.actor == SCOUT]
     return written[-1] if written else None
-
-
-def _pieces(journal: Journal, kind: str, name: str, run: str) -> list[dict[str, Any]]:
-    return [row for e in journal.events(kind=kind) if e.actor == SCOUT and e.payload.get("run") == run for row in e.payload[name]]
 
 
 def _safe(url: str) -> str:
@@ -68,7 +56,7 @@ def _safe(url: str) -> str:
 def page(journal: Journal, report: Event, config: Config) -> str:
     r = report.payload
     made = datetime.fromisoformat(r["run"]).astimezone(UK).date()
-    held, works = _pieces(journal, PEOPLE, "people", r["run"]), _pieces(journal, WORKS, "works", r["run"])
+    held, works = scout_page.rows(journal, SCOUT, PEOPLE, "people", r["run"]), scout_page.rows(journal, SCOUT, WORKS, "works", r["run"])
     if (len(held), len(works)) != (r["people"], r["works"]):
         raise PageError(f"{len(held)} of {r['people']} people and {len(works)} of {r['works']} works are in the journal")
     data = {
@@ -82,20 +70,7 @@ def page(journal: Journal, report: Event, config: Config) -> str:
         "recs": [{**s, "url": _safe(s["url"])} for s in r["suggestions"]],
         **{k: r[k] for k in ("read", "notes", "joined", "left", "first", "check")}, "problems": len(r["problems"]),
     }
-    # "<" is the only way out of a script block.
-    embedded = json.dumps(data, ensure_ascii=True).replace("<", "\\u003c")
-    template = TEMPLATE.read_text()
-    script = template.partition("<script>")[2].partition("</script>")[0]  # our own file, with one such tag
-    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-    csp = f"default-src 'none'; script-src 'sha256-{digest}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
-    return template.replace("__CSP__", csp).replace("__DATA__", embedded)
-
-
-def put(text: str, path: Path) -> None:
-    """All of the page or none of it. Who may read it is decided by its folder, which the playbook makes (B212)."""
-    new = path.with_name(".field-map.new")
-    new.write_text(text, encoding="utf-8")
-    new.replace(path)
+    return scout_page.fill(TEMPLATE, data)
 
 
 def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int], show: Callable[[Event], None],
@@ -136,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     with Journal(args.journal) as journal:
         code, line = check(journal, lambda: killswitch.is_engaged(args.killswitch),
                            lambda: start_container(args.docker_compose, args.agents_dir, NAME, TIMEOUT),
-                           lambda event: put(page(journal, event, config), args.page))
+                           lambda event: scout_page.put(page(journal, event, config), args.page))
     print(f"{stamp} {line}", flush=True)
     return code
 

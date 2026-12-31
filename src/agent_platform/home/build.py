@@ -69,6 +69,10 @@ def grafana(uid: str, link: dict[str, Any]) -> str:
     return f"{GRAFANA}/d/{uid}" + (f"?{urlencode(query)}" if query else "")
 
 
+# Pages that are files on the Mac, by the setting that says where.
+FILES = {"learning": "learning_page_path", "field-map": "field_map_path", "model-map": "model_map_path"}
+
+
 def address(link: dict[str, Any], report_host: str | None, hosted: bool = False) -> str | None:
     """Where a link goes, or None if there is nowhere to send it: see `section`."""
     to = link["to"]
@@ -79,11 +83,11 @@ def address(link: dict[str, Any], report_host: str | None, hosted: bool = False)
         return grafana(rest, link)
     if kind == "local":
         return f"http://localhost:{rest}"
-    if hosted and to in ("learning", "field-map"):
+    if hosted and to in FILES:
         return "/learning" if to == "learning" else None
-    if to in ("learning", "field-map"):  # in or under the same folder, so the address needs no more than this
+    if to in FILES:  # in or under the same folder, so the address needs no more than this
         mac = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
-        page = Path(mac["learning_page_path" if to == "learning" else "field_map_path"])
+        page = Path(mac[FILES[to]])
         return quote(str(page.relative_to(Path(mac["home_page_path"]).parent)))
     if kind == "repo":
         target = ROOT / rest
@@ -104,8 +108,8 @@ def section(title: str, note: str, shown: list[tuple[dict[str, Any], str | None]
         if url else
         f'<li><p><b>{escape(link["name"])}</b><span>{escape(link["what"])} It is a file: open the Shared folder in Finder, '
         f"then AI field map.</span></p></li>"
-        for link, url in shown if url or link["to"] == "field-map")
-    if any(url is None and link["to"] != "field-map" for link, url in shown):
+        for link, url in shown if url or link["to"] in FILES)
+    if any(url is None and link["to"] not in FILES for link, url in shown):
         note = "These links are missing, because report_host isn't set in the Mac's own settings file, " \
                "mac/ansible/host_vars/localhost.yml."
     return (f"<section><h2>{escape(title)}</h2>" + (f'<p class="note">{escape(note)}</p>' if note else "")

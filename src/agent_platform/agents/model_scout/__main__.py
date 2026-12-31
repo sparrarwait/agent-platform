@@ -1,6 +1,6 @@
-"""`python -m agent_platform.agents.model_scout`: look for new models, record the report, stop (B218).
+"""`python -m agent_platform.agents.model_scout`: map the field, and once a month report on it, then stop (B218, B423).
 
-Started once a month by agent_platform.host.model_scout.
+Started every Wednesday and on the 2nd by agent_platform.host.model_scout.
 """
 
 from __future__ import annotations

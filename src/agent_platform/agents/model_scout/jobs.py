@@ -1,9 +1,9 @@
-"""The model scout's monthly run (decision B218).
+"""The model scout's weekly map and monthly report (decisions B218 and B423).
 
-Read what is new; let code drop every model that is too big, unsupported, under the wrong licence or
-already in the registry; have the Mac's own model read each remaining maker's page alone, then suggest
-at most two for a trial; and write one report to the journal, which the reporting app shows. It uses no
-Claude, downloads no model and starts no trial.
+Every week code maps the local model field and sorts it into four groups (field.py), with no model asked.
+Once a month the Mac's own model also reads the pages of the untried models that might fit, each alone, and
+suggests at most two for a trial. Both go to the journal; the Mac makes a page of the map, and the reporting
+app shows the report. It uses no Claude, downloads no model and starts no trial.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,15 +23,18 @@ from agent_platform import context
 from agent_platform.agents import reading
 from agent_platform.agents.appliance import Appliance, ApplianceError
 from agent_platform.agents.model import Block, ModelRefused
-from agent_platform.agents.model_scout import sources
-from agent_platform.agents.model_scout.sources import Family, Listed
+from agent_platform.agents.model_scout import field, sources
+from agent_platform.agents.model_scout.field import Copy, Original, Rules
+from agent_platform.agents.model_scout.sources import Family
 from agent_platform.agents.reading import checked, unfence
 from agent_platform.agents.web import SiteError
 
 NAME = "model-scout"
 REPORT = "model_scout.report"
+ROWS, MAP = "model_scout.field", "model_scout.map"  # the models, in pieces, then the event that says the map is whole
 # The day after the architecture scout's, so they never share the model. launchd uses the same.
 RUN_DAY, RUN_HOUR_UK = 2, 10
+MAP_DAY = 2  # and the map every Wednesday, at the same hour. Monday is 0
 MOST_MODELS, MOST_TESTS, MOST_LINES = 2, 3, 30
 
 
@@ -41,21 +44,39 @@ class ConfigError(ValueError):
 
 @dataclass(frozen=True)
 class Config:
-    publisher: str
     newest_days: int
     most_read: int
-    smallest_gb: float
-    largest_gb: float
     licences: tuple[str, ...]
     not_for_us: frozenset[str]
+    rules: Rules
+
+
+@dataclass(frozen=True)
+class Known:
+    """A model on the Mac that the registry already has (B216)."""
+
+    id: str
+    weights: str
+    source: str
 
 
 @dataclass(frozen=True)
 class Candidate:
-    model: Listed
-    family: Family
-    size_gb: float
+    original: Original
+    copy: Copy
+    family: Family | None
     about: str  # what its maker says, in the local model's words, or ""
+
+
+@dataclass(frozen=True)
+class Found:
+    """One model on the map."""
+
+    original: Original
+    copies: tuple[Copy, ...]
+    family: Family | None
+    group: str
+    row: dict[str, Any]
 
 
 def last_due(now: datetime) -> datetime:
@@ -63,28 +84,41 @@ def last_due(now: datetime) -> datetime:
     return reading.monthly(now, RUN_DAY, RUN_HOUR_UK)
 
 
+def map_due(now: datetime) -> datetime:
+    return reading.weekly(now, MAP_DAY, RUN_HOUR_UK)
+
+
 def load_config(path: Path) -> Config:
-    data = reading.settings(path, Config.__dataclass_fields__, "model-scout.yaml", ConfigError)
-    if not isinstance(data["publisher"], str) or not re.fullmatch(r"[A-Za-z0-9-]{2,40}", data["publisher"]):
-        raise ConfigError("publisher must be one name")
+    data = reading.settings(path, ("newest_days", "most_read", "licences", "not_for_us", "map"), "model-scout.yaml", ConfigError)
     for name, low, high in (("newest_days", 31, 400), ("most_read", 1, 20)):
         if type(data[name]) is not int or not low <= data[name] <= high:
             raise ConfigError(f"{name} must be {low} to {high}")
-    if not 0 < data["smallest_gb"] < data["largest_gb"] <= 12:
-        raise ConfigError("the sizes must rise, to 12 GB at most")
     for name in ("licences", "not_for_us"):
         if not isinstance(data[name], list) or not data[name] or not all(
                 isinstance(x, str) and re.fullmatch(r"[a-z0-9.-]{2,30}", x) for x in data[name]):
             raise ConfigError(f"{name} must be a list of lower-case words")
-    return Config(data["publisher"], data["newest_days"], data["most_read"], float(data["smallest_gb"]),
-                  float(data["largest_gb"]), tuple(data["licences"]), frozenset(data["not_for_us"]))
+    held = data["map"]
+    if not isinstance(held, dict) or set(held) != set(Rules.__dataclass_fields__):
+        raise ConfigError("map has the wrong keys")
+    lists = {k: v for k, v in held.items() if isinstance(v, list)}
+    if set(lists) != {"follow", "gguf_families", "gguf_not", "gguf_types"} or not all(isinstance(x, str) and x for v in lists.values() for x in v):
+        raise ConfigError("follow and the gguf settings must be lists of names")
+    if not isinstance(held["cannot_use"], dict) or not all(isinstance(x, str) and x for kv in held["cannot_use"].items() for x in kv):
+        raise ConfigError("cannot_use must give a reason for each copy")
+    numbers = [held[k] for k in ("fits_gb", "tight_gb", "near_gb", "fewest_bits", "normal_bits", "smallest_billions")]
+    if not all(type(n) in (int, float) and n > 0 for n in numbers) or not held["fits_gb"] <= held["tight_gb"] <= held["near_gb"] <= 32:
+        raise ConfigError("the sizes must rise, to 32 GB at most")
+    if type(held["most_models"]) is not int or not 10 <= held["most_models"] <= 150:
+        raise ConfigError("most_models must be 10 to 150")
+    return Config(data["newest_days"], data["most_read"], tuple(data["licences"]), frozenset(data["not_for_us"]),
+                  Rules(**{k: tuple(v) if isinstance(v, list) else v for k, v in held.items()}))
 
 
-def known_models(path: Path) -> tuple[set[str], str]:
-    """From the registry (B216): every model already considered, and a line about the one in use on the Mac."""
-    models = yaml.safe_load(path.read_text())["models"]
-    [using] = [m for m in models if m["runs"] == "mac" and m["status"] == "in use"]
-    return {m["weights"].lower() for m in models if m["weights"]}, f"{using['name']}, {using['size_gb']} GB, by {using['maker']}."
+def known_models(path: Path) -> tuple[list[Known], str]:
+    """From the registry (B216): every Mac model already considered, and a line about the one in use."""
+    models = [m for m in yaml.safe_load(path.read_text())["models"] if m["runs"] == "mac"]
+    [using] = [m for m in models if m["status"] == "in use"]
+    return [Known(m["id"], m["weights"] or "", m["source"]) for m in models], f"{using['name']}, {using['size_gb']} GB, by {using['maker']}."
 
 
 @dataclass
@@ -94,19 +128,119 @@ class Scout:
     config: Config
     limits: context.Limits
     prompts: Path
-    known: set[str]
+    known: Sequence[Known]
     using: str
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     log: Callable[[str], None] = lambda line: print(line, flush=True)
 
     def run(self) -> None:
         now = self.clock()
-        due = last_due(now)
-        if self.appliance.events(REPORT, due, 1)[0]:
-            self.log("already done this month")
+        month = not self.appliance.events(REPORT, last_due(now), 1)[0]
+        if not month and self.appliance.events(MAP, map_due(now), 1)[0]:
+            self.log("already done this week")
             return
+        # The report needs this week's sizes too, and a whole map is the simplest way to have them.
+        found = self.map(now)
+        if month:
+            self.report(found, now)
+
+    # --- every week: the map, by code alone -----------------------------------------------------------
+
+    def map(self, now: datetime) -> list[Found]:
+        """Trouble with a list ends the run, and it is tried again in an hour. Trouble with one model leaves only that one out."""
         problems: list[str] = []
-        candidates, dropped = self.models(now, problems)
+        before = self._last_map(now)
+        families = sources.families(self.get)
+        entries = {e["id"]: e for e in field.popular(self.get)}
+        follow = field.followed(self.get, self.config.rules.follow)
+        seeds = self._seeds(problems)
+        unread: list[str] = []
+        read: list[tuple[Original, list[dict[str, Any]], tuple[Copy, ...], Family | None, bool]] = []
+        for name in dict.fromkeys([*seeds, *entries, *follow, *before]):
+            if len(read) == self.config.rules.most_models:
+                break
+            if f"{name}-it" in entries or f"{name}-Instruct" in entries:
+                continue  # the one tuned to follow instructions is the one to try
+            try:
+                one = field.original(entries.get(name) or field.one(self.get, name))
+                if one is None or not self._wanted(one, now, name in seeds):
+                    continue
+                made = {e["id"]: e for e in [*follow.get(name, []), *field.copies_of(self.get, name)]}
+                if name not in seeds and len({n.split("/")[0] for n in made}) < field.JOIN:
+                    continue
+                family, by_base = sources.family_of(name, families), False
+                if not family and one.base:
+                    family = sources.family_of(one.base, families)
+                    by_base = family is not None
+                sizes = [field.sized(self.get, e, family, self.config.rules, one.billions)
+                         for e in field.worth_sizing(list(made.values()), self.config.rules.follow, one.billions, self.config.rules)]
+            except SiteError as exc:
+                unread.append(name)
+                problems.append(str(exc))
+                continue
+            read.append((one, list(made.values()), tuple(c for c in sizes if c), family, by_base))
+        if len(unread) > max(3, len(read) // 5):
+            raise SiteError(f"huggingface.co: {len(unread)} models could not be read, so there is no map")
+        for name, ids in list(seeds.items()):  # some copies don't say what they were made from
+            for one, *_ in read:
+                if one.name != name and one.name.split("/")[1].lower() == field.plain(name):
+                    seeds[one.name] = [*seeds.get(one.name, []), *ids]
+        found = [self._sorted(r, read, seeds) for r in read]
+        groups = {f.original.name: f.group for f in found}
+        run = now.isoformat()
+        for group in reading.pieces([f.row for f in found]):
+            self.appliance.record(ROWS, {"run": run, "models": group})
+        changed = field.moves(before, groups, unread) if before else {"joined": [], "left": [], "moved": []}
+        self.appliance.record(MAP, {"run": run, "count": len(found), "groups": groups, "first": not before,
+                                    **{k: v[:40] for k, v in changed.items()}, "problems": [p[:200] for p in problems[:20]]})
+        self.log(f"{len(found)} models on the map, {len(changed['moved'])} moved, {len(changed['joined'])} joined, "
+                 f"{len(changed['left'])} left, {len(problems)} problems")
+        return found
+
+    def _last_map(self, now: datetime) -> dict[str, str]:
+        """Last week's groups, not an earlier try from this week, so that a second run still shows what moved."""
+        due = map_due(now)
+        held = [e for e in self.appliance.events(MAP, now - field.YEAR, 50)[0] if datetime.fromisoformat(e["payload"]["run"]) < due]
+        return max(held, key=lambda e: e["payload"]["run"])["payload"]["groups"] if held else {}
+
+    def _seeds(self, problems: list[str]) -> dict[str, list[str]]:
+        """The originals of the models in the registry, each with its registry ids."""
+        seeds: dict[str, list[str]] = {}
+        for known in self.known:
+            name = known.weights
+            if not name:
+                link = re.fullmatch(rf"{re.escape(sources.HUB)}/({sources.REPO.pattern})", known.source)
+                name = link[1] if link else ""
+            if not name:
+                continue
+            try:
+                entry = field.one(self.get, name)
+            except SiteError as exc:
+                problems.append(str(exc))
+                continue
+            seeds.setdefault(field.made_from(entry) or name, []).append(known.id)
+        return seeds
+
+    def _wanted(self, one: Original, now: datetime, seed: bool) -> bool:
+        words = set(re.split(r"[-_./]", one.name.split("/", 1)[1].lower()))
+        return seed or (one.created >= now - field.YEAR and one.billions >= self.config.rules.smallest_billions
+                        and not self.config.not_for_us & words)
+
+    def _sorted(self, read: tuple[Original, list[dict[str, Any]], tuple[Copy, ...], Family | None, bool],
+                everything: Sequence[tuple[Original, list[dict[str, Any]], tuple[Copy, ...], Family | None, bool]],
+                seeds: dict[str, list[str]]) -> Found:
+        one, made, copies, family, by_base = read
+        # A model tuned from another of the same size can be squeezed the same way.
+        sibling = min((c.size_gb for o, _, held, _, _ in everything if o.name == one.base and abs(o.billions - one.billions) < 1
+                       for c in held), default=None)
+        verdict = field.sort_into(one.billions, copies, family, by_base, self.config.rules, sibling)
+        return Found(one, copies, family, verdict[0], field.row(one, copies, made, family, verdict, seeds.get(one.name, [])))
+
+    # --- once a month: the report -----------------------------------------------------------------------
+
+    def report(self, found: Sequence[Found], now: datetime) -> None:
+        problems: list[str] = []
+        candidates, dropped = self.models(found, now, problems)
         picks = self.pick_models(candidates, now, problems)
         try:
             lines = sources.new_tests(self.get, now - timedelta(days=self.config.newest_days))[:MOST_LINES]
@@ -115,65 +249,39 @@ class Scout:
             problems.append(str(exc))
         tests = self.pick_tests(lines, now, problems)
         self.appliance.record(REPORT, {
-            "candidates": [{"model": c.model.weights, "size_gb": c.size_gb, "licence": c.model.licence,
-                            "family": c.family.name, "experimental": c.family.experimental, "about": c.about,
-                            "created": c.model.created.date().isoformat(), "downloads": c.model.downloads,
-                            "url": f"{sources.HUB}/{c.model.weights}", "picked": c.model.weights in picks,
-                            "why": picks.get(c.model.weights, "")} for c in candidates],
+            "candidates": [{"model": c.copy.name, "size_gb": c.copy.size_gb, "licence": c.original.licence,
+                            "family": c.family.name if c.family else "", "experimental": not c.family or c.family.experimental, "about": c.about,
+                            "created": c.original.created.date().isoformat(), "downloads": c.original.downloads,
+                            "url": f"{sources.HUB}/{c.copy.name}", "picked": c.copy.name in picks,
+                            "why": picks.get(c.copy.name, "")} for c in candidates],
             "tests": [{"line": line, "picked": line in tests} for line in lines],
             "dropped": dict(dropped), "problems": [p[:200] for p in problems[:20]]})
         self.log(f"{len(candidates)} models passed the checks, {len(picks)} suggested for a trial, "
                  f"{len(tests)} tests worth a look, {len(problems)} problems")
 
-    # --- what code decides ---------------------------------------------------------------------------
-
-    def models(self, now: datetime, problems: list[str]) -> tuple[list[Candidate], Counter[str]]:
-        """Neither list has a substitute, so trouble with either ends the run and it is tried again in an hour."""
-        families = sources.families(self.get)
-        found, dropped, kept = sources.listed(self.get, self.config.publisher), Counter[str](), []
-        for model in found:
-            family = sources.family_of(model.weights, families)
-            if reason := self._unfit(model, family, now):
+    def models(self, found: Sequence[Found], now: datetime, problems: list[str]) -> tuple[list[Candidate], Counter[str]]:
+        """The models on the map worth reading about, and how many were passed over and why."""
+        out: list[Candidate] = []
+        dropped: Counter[str] = Counter()
+        for f in found:
+            if reason := self._unfit(f, now) or ("not read, too many this month" if len(out) == self.config.most_read else ""):
                 dropped[reason] += 1
-            else:
-                kept.append((model, family))
-        out, seen = [], set()
-        for model, family in kept:
-            # Several copies of one original: the first listed is the one people use.
-            original = model.made_from.lower() or model.weights.lower()
-            if original in seen:
-                dropped["another copy of the same model"] += 1
                 continue
-            if len(out) == self.config.most_read:
-                dropped["not read, too many this month"] += 1
-                continue
-            try:
-                size = sources.size_gb(self.get, model.weights)
-            except SiteError as exc:
-                problems.append(str(exc))
-                continue
-            if size is None or not self.config.smallest_gb <= size <= self.config.largest_gb:
-                dropped["the wrong size" if size else "needs a signature"] += 1
-                continue
-            seen.add(original)
-            assert family is not None  # _unfit saw to it
-            out.append(Candidate(model, family, size, self.read_card(model, now, problems)))
+            copy = min((c for c in f.copies if not c.trouble), key=lambda c: (abs((c.bits or 0) - self.config.rules.normal_bits)
+                       if c.size_gb <= self.config.rules.fits_gb else 99, c.size_gb))
+            out.append(Candidate(f.original, copy, f.family, self.read_card(f.original, now, problems)))
         return out, dropped
 
-    def _unfit(self, model: Listed, family: Family | None, now: datetime) -> str:
-        if model.weights.lower() in self.known:
+    def _unfit(self, f: Found, now: datetime) -> str:
+        if f.row["reg"]:
             return "already in the registry"
-        if model.created < now - timedelta(days=self.config.newest_days):
-            return "not new"
-        if model.licence not in self.config.licences:
+        if f.group not in (field.SHOULD, field.MIGHT):
+            return "too big today"
+        if not f.family:
+            return "not supported by our model software"
+        if f.original.licence not in self.config.licences:
             return "the licence"
-        if self.config.not_for_us & set(re.split(r"[-_./]", model.weights.split("/", 1)[1].lower())):
-            return "made for something else"
-        # Billions of numbers, at half a byte each: no need to ask for the size of something far too big.
-        billions = [float(n) for n in re.findall(r"(?<![a-z\d.])(\d++(?:\.\d++)?)b(?![a-z\d])", model.weights.lower())]
-        if billions and max(billions) / 2 > self.config.largest_gb:
-            return "the wrong size"
-        return "" if family else "not supported by our model software"
+        return "not new" if f.original.created < now - timedelta(days=self.config.newest_days) else ""
 
     # --- what the Mac's own model does ---------------------------------------------------------------
 
@@ -188,15 +296,15 @@ class Scout:
                 raise cause from exc
             raise
 
-    def read_card(self, model: Listed, now: datetime, problems: list[str]) -> str:
+    def read_card(self, model: Original, now: datetime, problems: list[str]) -> str:
         try:
-            page = sources.card(self.get, model)
+            page = sources.card(self.get, model.name)
             if len(page) < 80:
                 return ""
-            answer = self._ask("card", [Block(f"The page about {model.made_from or model.weights}", model.created, page)],
+            answer = self._ask("card", [Block(f"The page about {model.name}", model.created, page)],
                                "What does its maker say about it?", now)
         except (SiteError, ModelRefused) as exc:
-            problems.append(f"{model.weights}: {exc}")
+            problems.append(f"{model.name}: {exc}")
             return ""
         return checked(answer, page)
 
@@ -206,8 +314,8 @@ class Scout:
             return {}
         ids = {f"M{n}": c for n, c in enumerate(candidates, 1)}
         blocks = [Block("In use now", now, self.using)]
-        blocks += [Block(f"{key}: {c.model.weights.split('/', 1)[1]}", c.model.created,
-                         f"{c.size_gb} GB. {'Early support in our software. ' if c.family.experimental else ''}"
+        blocks += [Block(f"{key}: {c.copy.name.split('/', 1)[1]}", c.original.created,
+                         f"{c.copy.size_gb} GB. {'Early support in our software. ' if not c.family or c.family.experimental else ''}"
                          f"{c.about or 'Its maker gave no usable description.'}") for key, c in ids.items()]
         try:
             chosen = _choices(self._ask("models", blocks, "Which are worth a trial? Answer with the JSON object only.", now))
@@ -217,7 +325,7 @@ class Scout:
                         or not isinstance(choice["why"], str):
                     raise ModelRefused("a choice in the wrong form")
                 c = ids[choice["id"]]
-                picks[c.model.weights] = checked(choice["why"], f"{self.using} {c.model.weights} {c.size_gb} {c.about}")
+                picks[c.copy.name] = checked(choice["why"], f"{self.using} {c.copy.name} {c.copy.size_gb} {c.about}")
             if len(picks) > MOST_MODELS:
                 raise ModelRefused(f"more than {MOST_MODELS} choices")
         except ModelRefused as exc:

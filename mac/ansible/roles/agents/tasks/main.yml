@@ -79,7 +79,7 @@
     mode: "0600"  # only the platform account reads it: the gate, and the Mac's mail job
   become: true
 
-- name: Create the folder for the architecture scout's map (B212)
+- name: Create the folder for the two scouts' maps (B212, B423)
   ansible.builtin.file:
     path: "{{ field_map_path | dirname }}"
     state: directory

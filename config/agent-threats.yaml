@@ -561,17 +561,17 @@ agents:
     before_live: []
 
   model-scout:
-    reviewed: 2026-12-23
+    reviewed: 2026-12-31
     access:
       egress: [huggingface.co, raw.githubusercontent.com]
       services: [journal-own]
       claude_budget_usd_month: 0
       broker: false
     untrusted_input: >-
-      The page each model's maker wrote, which anyone with an account can publish, and two public lists.
-      Makers have a reason to praise their own model.
+      The page each model's maker wrote, which anyone with an account can publish, and the names, tags and
+      file sizes of models and copies. Makers have a reason to praise their own model.
     worst_case: >-
-      It suggests a poor or tampered model and Chris approves a trial. It can't download or start a
+      It suggests a poor or tampered model, or the map puts one in the wrong group, and Chris approves a trial. It can't download or start a
       model, spend money, send a message or read anything private.
     risks:
       ASI01:
@@ -585,8 +585,8 @@ agents:
         accepted: A page can still talk its own model onto the list of two. A trial would show it up.
       ASI02:
         defence: >-
-          The model has no tools. Code asks two fixed hosts, about 40 pages a month, and follows no
-          redirect; Envoy and OPA allow only those hosts.
+          The model has no tools. Code asks two fixed hosts, about 450 pages a week at three seconds each, and
+          follows no redirect; Envoy and OPA allow only those hosts.
         tests:
           - test_model_scout.py::test_it_can_read_two_sites_and_write_its_own_journal_and_nothing_more
           - test_news_agent.py::test_any_other_address_is_refused_before_a_connection
@@ -609,15 +609,19 @@ agents:
           - test_runtime_requirements.py::test_every_pin_carries_hashes
         accepted: The local model's weights aren't pinned to a revision or hash.
       ASI05:
-        defence: Pages and answers are parsed, never run.
+        defence: Pages and answers are parsed, never run. The map's page can load and send nothing, and runs only its
+          own script.
         tests:
           - test_model_scout.py::test_a_page_that_makes_no_sense_is_the_sites_trouble
+          - test_model_scout.py::test_the_page_can_send_nothing_and_a_name_cannot_break_out_of_it
           - test_model_scout.py::test_a_malformed_choice_suggests_nothing
       ASI06:
         defence: >-
-          Every run starts from nothing but the reviewed registry in config/models.yaml.
+          Every run starts from the reviewed registry in config/models.yaml and the names on its own last map,
+          which only say what to look at again. Every group is worked out afresh.
         tests:
           - test_model_scout.py::test_a_model_in_the_registry_is_not_offered_again
+          - test_model_scout.py::test_the_next_map_says_what_moved
       ASI07:
         defence: >-
           It talks to no other agent and no agent reads its report. Its words are kept out of the log
@@ -628,10 +632,12 @@ agents:
           - test_platformd.py::test_an_agent_can_only_write_its_own_kinds
       ASI08:
         defence: >-
-          One run a month, at most 12 pages read by the model, and it stops when the model is down or the
-          kill switch is on. Nothing depends on it.
+          One map a week of at most 120 models, by code, and one report a month with at most 12 pages read by
+          the model. It stops when the model is down or the kill switch is on. Nothing depends on it.
         tests:
           - test_model_scout.py::test_a_busy_month_is_held_to_its_limit
+          - test_model_scout.py::test_a_full_map_fits_the_journal
+          - test_model_scout.py::test_one_unreadable_model_is_left_out_and_many_stop_the_run
           - test_model_scout.py::test_the_kill_switch_or_a_missing_model_stops_the_run
       ASI09:
         defence: >-

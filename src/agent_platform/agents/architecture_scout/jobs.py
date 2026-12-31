@@ -8,7 +8,6 @@ those into the page Chris reads. Nothing here changes the platform or asks for a
 
 from __future__ import annotations
 
-import json
 import re
 import time
 from collections import Counter
@@ -41,7 +40,6 @@ TRIES, PAUSE = 3, 60.0  # with Claude, and the seconds between
 UNANSWERED = 3  # local calls in a row without an answer before the run gives up
 MOST_JUDGED = 12
 MOST_WORKS = 5  # shown for each person
-MOST_BYTES = 28_000  # in one journal event: platformd takes 32,768 with the rest of the request
 OWN_BLOGS = {"Simon Willison"}  # feeds that are one person's
 
 
@@ -302,7 +300,7 @@ class Scout:
             place(post)
         run = report["run"]
         for kind, name, rows in ((PEOPLE, "people", held), (WORKS, "works", works)):
-            for group in pieces(rows):
+            for group in reading.pieces(rows):
                 self.appliance.record(kind, {"run": run, name: group})
         self.appliance.record(REPORT, {**report, "people": len(held), "works": len(works)})
 
@@ -322,17 +320,3 @@ def evidence(fresh: Sequence[Item], matches: Sequence[Match], suggestions: Seque
 
 def origin(item: Item) -> str:
     return {"Paper": "OpenAlex", "Talk": "AI Engineer", "Release": "GitHub"}.get(item.kind, item.source)
-
-
-def pieces(rows: Sequence[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    """In order, each small enough for one journal event."""
-    groups: list[list[dict[str, Any]]] = [[]]
-    size = 0
-    for row in rows:
-        length = len(json.dumps(row)) + 2
-        if groups[-1] and size + length > MOST_BYTES:
-            groups.append([])
-            size = 0
-        groups[-1].append(row)
-        size += length
-    return groups

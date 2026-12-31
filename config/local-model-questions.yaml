@@ -20,6 +20,6 @@ questions:
   - {id: l15, question: "How many new models will the scout suggest in a month?", parts: [does-model-scout], expect: "At most two."}
   - {id: l16, question: "Can the scout download a model itself?", parts: [not-model-scout], expect: "No."}
   - {id: l17, question: "If the scout can't read a website, does anything else stop?", parts: [fails-model-scout], expect: "No."}
-  - {id: l18, question: "Where does the code for the scout live?", parts: [code-model-scout], expect: "src/agent_platform/agents/model_scout and config/model-scout.yaml."}
+  - {id: l18, question: "Where does the code for the scout live?", parts: [code-model-scout], expect: "src/agent_platform/agents/model_scout, src/agent_platform/host/model_map.html and config/model-scout.yaml."}
   - {id: l19, question: "Who makes the judgement calls?", parts: [principle-B215, decision-B215], expect: "Claude, and only a few."}
   - {id: l20, question: "What needs to be in place for the model to run at all?", parts: [depends-infrastructure-data], expect: "The Mac, and the install that sets it up."}

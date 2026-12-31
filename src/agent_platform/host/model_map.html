@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="__CSP__"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local model map</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#f3f4f6);--soft:light-dark(#50545c,#b3b9c4);--hair:light-dark(#d5d8de,#2c323c);--pale:light-dark(#f3f6fb,#171c25);--blue:light-dark(#0a5cff,#7aa7ff);--red:light-dark(#c4161c,#ff8a8a);--on:light-dark(#fff,#0e1116)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1280px;margin:0 auto;padding:0 max(16px,3vw) 56px}
+header{padding:24px 0 14px;display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:end}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:0 0 6px}
+h2{font-size:25px;line-height:1.15;font-weight:800;margin:0 0 8px}h3{font-size:19px;line-height:1.2;font-weight:800;margin:0 0 4px}
+p{margin:0 0 10px;max-width:68ch}.soft{color:var(--soft);font-size:15px}a{color:var(--blue)}button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input{width:min(100%,300px);height:44px;padding:0 12px;border:1px solid var(--soft);border-radius:6px;background:var(--bg);font-size:16px;display:block}
+.zones{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:20px;border-top:3px solid var(--ink);padding-top:14px}
+.zones p{font-size:15px;color:var(--soft);min-height:66px}
+.m{display:flex;justify-content:space-between;gap:8px;width:100%;min-height:44px;align-items:center;text-align:left;background:none;border:0;border-top:1px solid var(--hair);padding:7px 6px;cursor:pointer;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.m span:last-child{color:var(--soft);white-space:nowrap;font-size:14px}.m:hover b{text-decoration:underline}.m b{font-weight:600}
+.m em{font-style:normal;font-size:13px;color:var(--red);font-weight:700;margin-left:6px;white-space:nowrap}
+.m.on{background:var(--blue);color:var(--on)}.m.on *{color:var(--on)!important}.m.dim{opacity:.3}
+#sel{margin-top:28px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;background:var(--pale);border-radius:10px;padding:20px;scroll-margin-top:10px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--ink);font-size:14px}svg g[role]{cursor:pointer}svg g[role]:hover text{text-decoration:underline}svg .h{font-size:13px;fill:var(--soft)}svg line{stroke:var(--soft);stroke-opacity:.5}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}.pick button{min-height:44px;border:1px solid var(--soft);background:none;border-radius:6px;padding:6px 12px;font-size:15px;cursor:pointer}.pick button.on{background:var(--blue);border-color:var(--blue);color:var(--on)}
+.band{border-top:3px solid var(--ink);margin-top:36px;padding-top:18px}.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 36px}
+ul{margin:0 0 10px;padding-left:20px;max-width:68ch}li{margin:4px 0;overflow-wrap:anywhere}
+@media(max-width:900px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}#sel{grid-template-columns:minmax(0,1fr)}}
+.lk{display:none}@media(max-width:560px){svg{display:none}.lk{display:block}#net{order:2}.zones{grid-template-columns:minmax(0,1fr)}.zones p{min-height:0}#sel{padding:14px}}
+.to{background:none;border:0;padding:0;min-height:24px;color:var(--blue);text-decoration:underline;cursor:pointer;text-align:left}#news{margin-bottom:18px}
+</style></head><body><main>
+<header><div><h1>Local model map</h1><p class="soft" id="sub">This page needs JavaScript to draw the map.</p></div>
+<div><label for="q" class="soft">Find a model or maker</label><input id="q" type="search" autocomplete="off"></div></header>
+<section id="news"></section>
+<div class="pick" id="hide" role="group" aria-label="Hide models"><button data-h="tried" aria-pressed="false">Hide tried models</button><button data-h="never" aria-pressed="false">Hide models that are too big</button></div>
+<div id="zones" class="zones"></div>
+<section id="sel" aria-live="polite"><div id="net"></div><div id="det"></div></section>
+<section class="band"><h2>Start from a method</h2><p>Pick one to see which models it has been used on. Everything else fades.</p><div id="mp" class="pick"></div><p id="md" class="soft"></p>
+<h2>Start from who shrinks them</h2><p>These people and teams publish smaller copies of other people’s models. Pick one to see whose models they cover.</p><div id="sp" class="pick"></div></section>
+<section class="band"><h2>How the four groups are decided</h2><ul>
+<li><b>Should work:</b> a normal 4-bit copy is 9 GB or less, and our model software fully supports the family.</li>
+<li><b>Might work:</b> a copy of up to 10.5 GB exists, but it is squeezed hard, a tight fit, or not fully supported.</li>
+<li><b>Needs resizing:</b> nothing usable is small enough yet, but someone is close or the sums say it could be done.</li>
+<li><b>Never fits:</b> too big for this Mac by any method we know of.</li></ul>
+<p>The 9 GB line is an estimate. Your local model may use 12 GB in total, and Gemma 4 12B needed about 3 GB on top of its download.</p>
+<h2>What to know</h2><p>Code makes this map every Wednesday from Hugging Face’s popular lists, the model registry and the copies made by a few people we follow. No AI sorts it. It reads up to 100 copies of each model and works out methods from their names, so some are missed. A model that fits may still be poor at your work. Only your own tests show that.</p></section>
+</main><script type="application/json" id="data">__DATA__</script><script>
+const D=JSON.parse(document.getElementById("data").textContent);
+// What code wrote in the journal, in the shape the page reads.
+D.models=D.models.map(m=>({...m,id:m.n,z:m.g,mv:m.ch,new:m.at,copies:m.seen,cs:m.cs.map(([n,gb,,note])=>({n,gb,note}))}));
+D.methods=[{"k": "ternary", "n": "Three-value weights", "d": "Every weight becomes -1, 0 or 1. The model is tuned to cope. Smallest useful copies found.", "u": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit"}, {"k": "onebit", "n": "One-bit weights", "d": "Every weight becomes one of two values. Smaller still, and loses more.", "u": "https://huggingface.co/prism-ml/Bonsai-27B-mlx-1bit"}, {"k": "mixed", "n": "Mixed precision, layer by layer", "d": "Measures which layers matter, keeps those at more bits and squeezes the rest.", "u": "https://arxiv.org/abs/2604.18556"}, {"k": "groups", "n": "Packing weights in groups", "d": "Codes weights together instead of one at a time, which keeps more at the same size. Usually needs its own software.", "u": "https://arxiv.org/abs/2402.15319"}, {"k": "rotate", "n": "Rotate, then round", "d": "Mixes the weights before rounding, so no single large one spoils its group.", "u": "https://arxiv.org/abs/2504.19874"}, {"k": "pruned", "n": "Some experts removed", "d": "Drops the parts of the model that sample text rarely uses, so there is less to store.", "u": "https://arxiv.org/abs/2510.13999"}, {"k": "aware", "n": "Trained to be small", "d": "The model is trained knowing it will be rounded, so it loses less.", "u": "https://arxiv.org/abs/2607.02770"}, {"k": "calib", "n": "Rounding guided by sample text", "d": "Uses sample text to choose which weights to round most carefully.", "u": "https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/LEARNED_QUANTS.md"}];
+const cover={};D.models.forEach(m=>m.sh.forEach(s=>{if(s!=m.id.split('/')[0])cover[s]=(cover[s]||0)+1}));
+D.sh=Object.keys(cover).sort((a,b)=>cover[b]-cover[a]).slice(0,20);
+const day=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),month=new Date(new Date(D.made)-31*864e5).toISOString().slice(0,10);
+const $=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const Z=[['should','Should work','Fits at normal quality, and our software supports it.'],['might','Might work','Fits, with a doubt about support or quality.'],['resize','Needs resizing','Too big today, but close enough to shrink.'],['never','Never fits','Too big for this Mac by any method we know of.']];
+const nm=id=>id.split('/')[1],mk=id=>id.split('/')[0],by=Object.fromEntries(D.models.map(m=>[m.id,m])),M=Object.fromEntries(D.methods.map(m=>[m.k,m]));
+let hid={tried:false,never:false};const shown=m=>!(hid.tried&&m.tried)&&!(hid.never&&m.z=='never');
+const first=()=>(D.models.find(m=>m.z=='might'&&m.reg.length&&shown(m))||D.models.find(m=>m.z=='might'&&shown(m))||D.models.find(shown)||D.models[0]).id;
+let f=null,cur=first();
+const hit=m=>!f||(f.t=='m'?m.ms.includes(f.v):f.t=='s'?m.sh.includes(f.v):f.t=='k'?mk(m.id)==f.v:m.id.toLowerCase().includes(f.v));
+function board(){$('zones').innerHTML=Z.filter(z=>!(hid.never&&z[0]=='never')).map(([k,n,d])=>{const L=D.models.filter(m=>m.z==k&&shown(m));return `<section><h2>${n} <span class="soft">${f?L.filter(hit).length+' of ':''}${L.length}</span></h2><p>${d}</p>${L.map(m=>`<button class="m${m.id==cur?' on':hit(m)?'':' dim'}" data-m="${E(m.id)}"><span><b>${E(nm(m.id))}</b>${m.tried?`<em>${m.tried.startsWith('In')?'In use':'Tried'}</em>`:m.new>=month?'<em>New</em>':''}</span><span>${m.b}B</span></button>`).join('')}</section>`}).join('')}
+function net(m){const rel=D.models.filter(x=>shown(x)&&x.id!=m.id&&(x.base==m.id||m.base==x.id||mk(x.id)==mk(m.id))).slice(0,6);
+const L=[['Made by',[[mk(m.id),'k',mk(m.id)]]],['Related models',rel.map(x=>[nm(x.id),'M',x.id])]],s=D.sh.filter(x=>m.sh.includes(x)).slice(0,7),R=[['Shrunk with',m.ms.map(k=>[M[k].n,'m',k])],['Shrunk by',s.map(x=>[x,'s',x])]];
+const lay=c=>{let y=16,o=[];c.forEach(([h,it])=>{if(!it.length)return;o.push([y,h]);y+=24;it.forEach(i=>{o.push([y,null,i]);y+=30});y+=12});return[o,y]};
+const[a,ha]=lay(L),[b,hb]=lay(R),H=Math.max(ha,hb,150),cy=H/2,cut=(t,n)=>t.length>n?t.slice(0,n-1)+'…':t;
+const side=(o,x,an,lx,h)=>o.map(([y,t,i])=>{const Y=y+(H-h)/2;return t?`<text class="h" x="${x}" y="${Y+4}" text-anchor="${an}">${t}</text>`:`<line x1="${lx}" y1="${Y}" x2="300" y2="${cy}"/><g role="button" tabindex="0" data-t="${i[1]}" data-v="${E(i[2])}"><rect x="${an=='start'?0:385}" y="${Y-14}" width="215" height="28" fill="transparent"/><circle cx="${lx}" cy="${Y}" r="4" fill="var(--blue)"/><text x="${x}" y="${Y+5}" text-anchor="${an}">${E(cut(i[0],27))}</text></g>`}).join('');
+$('net').innerHTML=`<svg viewBox="0 0 600 ${H}" role="group" aria-label="What ${E(nm(m.id))} is linked to">${side(a,0,'start',205,ha)}${side(b,600,'end',385,hb)}<circle cx="300" cy="${cy}" r="${10+Math.min(24,Math.sqrt(m.b)*2)}" fill="var(--ink)"/></svg><div class="lk">${[...L,...R].filter(x=>x[1].length).map(([h,it])=>`<h3>${h}</h3><div class="pick">${it.map(i=>`<button data-t="${i[1]}" data-v="${E(i[2])}">${E(i[0])}</button>`).join('')}</div>`).join('')}</div><p class="soft">Pick anything here to follow it.</p>`}
+function det(m){const z=Z.find(z=>z[0]==m.z);$('det').innerHTML=`<h2>${E(nm(m.id))}</h2><p><b>${z[1]}.</b> ${E(m.why)}</p>${m.z=='should'&&m.tried?'':`<p><b>${m.z=='should'?'Next step':'What would change that'}:</b> ${E(m.mv)}</p>`}${m.tried?`<p><b>${E(m.tried)}.</b></p>`:''}${/apache|mit/.test(m.lic)?'':'<p><b>Check the licence:</b> it isn’t one of the two the scout accepts today.</p>'}
+${m.cs.length?`<h3>Smallest copies found</h3><ul>${m.cs.map(c=>`<li><a href="https://huggingface.co/${E(c.n)}" target="_blank" rel="noopener">${E(c.n)}</a>, ${c.gb} GB${c.note?` <span class="soft">(${E(c.note)})</span>`:''}</li>`).join('')}</ul>`:''}
+<p class="soft">${m.b} billion weights. ${m.copies>=100?'At least 100':m.copies} copies found. Added to Hugging Face on ${day(m.new)}. <a href="https://huggingface.co/${E(m.id)}" target="_blank" rel="noopener">Model page</a>${m.arx.map(a=>`, <a href="https://arxiv.org/abs/${E(a)}" target="_blank" rel="noopener">paper ${E(a)}</a>`).join('')}</p>`}
+function picks(){const b=(t,v,n)=>`<button data-t="${t}" data-v="${E(v)}" aria-pressed="${!!(f&&f.t==t&&f.v==v)}" class="${f&&f.t==t&&f.v==v?'on':''}">${E(n)} (${D.models.filter(m=>shown(m)&&(t=='m'?m.ms:m.sh).includes(v)).length})</button>`;
+$('mp').innerHTML=D.methods.map(m=>b('m',m.k,m.n)).join('');$('sp').innerHTML=D.sh.map(s=>b('s',s,s)).join('');
+const x=f&&f.t=='m'&&M[f.v];$('md').innerHTML=x?`${E(x.d)} <a href="${x.u}" target="_blank" rel="noopener">Read more</a>`:''}
+function news(){const G=Object.fromEntries(Z.map(z=>[z[0],z[1]])),link=n=>by[n]?`<button class="to" data-m="${E(n)}">${E(nm(n))}</button>`:E(nm(n));
+$('sub').textContent=`${D.models.length} models, sorted by rule on ${day(D.made)}. Nothing here has been tested on this Mac unless it says so. B means billion weights.`+(D.problems?` ${D.problems} could not be read this week.`:'');
+const parts=[['Changed group',D.moved.map(([n,a,b])=>`${link(n)}: ${G[a]} before, ${G[b]} now`)],['New on the map',D.joined.map(link)],['Gone from the map',D.left.map(link)]].filter(p=>p[1].length);
+$('news').innerHTML='<h2>What moved this week</h2>'+(D.first?'<p>This is the first map, so there is nothing to compare it with yet.</p>':parts.length?`<div class="three">${parts.map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`:'<p>Nothing changed since the last map.</p>')}
+function draw(){board();net(by[cur]);det(by[cur]);picks()}
+function go(e){const h=e.target.closest('[data-h]');if(h){const k=h.dataset.h;hid[k]=!hid[k];h.setAttribute('aria-pressed',hid[k]);h.classList.toggle('on',hid[k]);h.textContent=(hid[k]?'Show ':'Hide ')+(k=='tried'?'tried models':'models that are too big');$('zones').style.setProperty('--n',hid.never?3:4);if(!shown(by[cur]))cur=first();draw();return}const m=e.target.closest('[data-m]'),t=e.target.closest('[data-t]');if(m){cur=m.dataset.m;draw();$('sel').scrollIntoView({block:'nearest'})}
+else if(t){const{t:k,v}=t.dataset;if(k=='M')cur=v;else{f=f&&f.t==k&&f.v==v?null:{t:k,v};$('q').value=''}draw();if(k!='M')$('zones').scrollIntoView({block:'nearest'})}}
+document.addEventListener('click',go);document.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.closest('svg [data-t]')){e.preventDefault();go(e)}});
+$('q').addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase();f=v?{t:'q',v}:null;board();picks()});news();draw();
+</script></body></html>
