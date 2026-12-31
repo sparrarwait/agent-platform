@@ -19,7 +19,7 @@ owns:
       model-30b, model-field-map]
   decisions: [
       B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,
-      B216, B217, B218, B219, B280, B423, B424]
+      B216, B217, B218, B219, B280, B423, B424, B425]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B52: Where the software that runs the local model is downloaded from
@@ -130,6 +130,7 @@ today:
   B218: Once a month model-scout reads about the untried models that fit, and only suggests.
   B423: Every week code maps the whole local model field and sorts it into four groups.
   B424: Once a month one subject is to be looked into properly, with one question to Claude. Built and switched off.
+  B425: The map's page lists what the AI scout found about models, copied by the Mac's own code.
   B219: A new model is tried one at a time with your yes, on a door no agent can reach.
   B261: The ops agent lets the model think before it answers.
   B267: A job or a model passes if it is right seven times in eight in each of three rounds, until a job has 100 cases.

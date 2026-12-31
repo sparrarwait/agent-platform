@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -48,9 +48,21 @@ def newest(journal: Journal) -> Event | None:
     return written[-1] if written else None
 
 
-def _safe(url: str) -> str:
+def safe(url: str) -> str:
     """Every link on the page comes through here. Anything that isn't a plain https address is left out."""
     return url if re.fullmatch(r"https://[A-Za-z0-9.-]+(?:/[^\s\"'<>\\]*)?", url) else "https://openalex.org/"
+
+
+def about(journal: Journal, areas: Collection[str], most: int) -> list[dict[str, str]]:
+    """What the newest map holds in these areas, for another scout's page: what Claude judged first, then the newest."""
+    report = newest(journal)
+    if report is None:
+        return []
+    judged = {s["url"]: s for s in report.payload["suggestions"] if s["area"] in areas}
+    works = {w["u"]: w for w in scout_page.rows(journal, SCOUT, WORKS, "works", report.payload["run"]) if w["a"] in areas or w["u"] in judged}
+    found = [{"t": w["t"], "u": safe(u), "k": w["k"], "d": w["d"], "v": judged.get(u, {}).get("verdict", ""), "why": judged.get(u, {}).get("why", "")}
+             for u, w in works.items()]
+    return sorted(sorted(found, key=lambda f: f["d"], reverse=True), key=lambda f: not f["v"])[:most]
 
 
 def page(journal: Journal, report: Event, config: Config) -> str:
@@ -66,8 +78,8 @@ def page(journal: Journal, report: Event, config: Config) -> str:
         "people": [{"n": p["n"], "o": p["o"], "a": p["a"], "s": p["s"], "w": p["w"], "d": p["d"], "sc": p["sc"], "cb": p["c"], "new": p["new"],
                     "age": (made - date.fromisoformat(p["d"])).days, "eng": int(not p["i"]),
                     "pt": {k.capitalize(): v for k, v in p["pt"].items()}} for p in held],
-        "works": [{**w, "u": _safe(w["u"])} for w in works],
-        "recs": [{**s, "url": _safe(s["url"])} for s in r["suggestions"]],
+        "works": [{**w, "u": safe(w["u"])} for w in works],
+        "recs": [{**s, "url": safe(s["url"])} for s in r["suggestions"]],
         **{k: r[k] for k in ("read", "notes", "joined", "left", "first", "check")}, "problems": len(r["problems"]),
     }
     return scout_page.fill(TEMPLATE, data)

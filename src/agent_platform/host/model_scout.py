@@ -30,7 +30,7 @@ import yaml
 
 from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, last_due, map_due
 from agent_platform.appliance import killswitch
-from agent_platform.host import one_run, runs, scout_page
+from agent_platform.host import architecture_scout, one_run, runs, scout_page
 from agent_platform.host.scout_page import PageError
 from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
@@ -39,6 +39,7 @@ from agent_platform.models import compare
 
 SCOUT = f"spiffe://platform/agent/{NAME}"
 TIMEOUT = 5400  # about 500 pages at three seconds each, then up to 12 read by the model
+LEADS, MOST_LEADS = ("local", "training"), 10  # the AI scout's areas that are about models, and how many of its finds to show
 TEMPLATE = Path(__file__).with_name("model_map.html")
 
 
@@ -76,7 +77,7 @@ def page(journal: Journal, event: Event, models: Path) -> str:
         return "In use" if "In use" in labels else "Tried" if labels else ""
 
     return scout_page.fill(TEMPLATE, {
-        "research": looked_into(journal),
+        "research": looked_into(journal), "leads": architecture_scout.about(journal, LEADS, MOST_LEADS),
         "made": scout_page.uk_date(run["run"]), "first": run["first"], "problems": len(run["problems"]),
         "joined": run["joined"], "left": run["left"], "moved": run["moved"],
         "models": [{**{k: r[k] for k in ("n", "b", "g", "why", "ch", "fam", "lic", "at", "base", "seen", "cs", "sh", "ms", "arx", "reg")},

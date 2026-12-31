@@ -1746,3 +1746,9 @@ B424:
     - test_model_research.py::test_the_owners_subjects_come_first_then_what_moved_most
     - test_harness.py::test_the_research_cases_catch_a_claim_taken_for_a_result
   review: It is off until the Mac's model passes the model-research cases.
+B425:
+  state: built
+  tests:
+    - test_model_research.py::test_the_ai_scouts_finds_about_models_reach_the_page_as_leads
+    - test_architecture_scout.py::test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them
+  review: The first leads can only be seen on the Mac, after an install.

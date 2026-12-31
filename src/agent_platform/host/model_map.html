@@ -35,6 +35,7 @@ ul{margin:0 0 10px;padding-left:20px;max-width:68ch}li{margin:4px 0;overflow-wra
 <div id="zones" class="zones"></div>
 <section id="sel" aria-live="polite"><div id="net"></div><div id="det"></div></section>
 <section class="band" id="study" hidden></section>
+<section class="band" id="leads" hidden></section>
 <section class="band"><h2>Start from a method</h2><p>Pick one to see which models it has been used on. Everything else fades.</p><div id="mp" class="pick"></div><p id="md" class="soft"></p>
 <h2>Start from who shrinks them</h2><p>These people and teams publish smaller copies of other people’s models. Pick one to see whose models they cover.</p><div id="sp" class="pick"></div></section>
 <section class="band"><h2>How the four groups are decided</h2><ul>
@@ -80,9 +81,11 @@ function study(){const r=D.research;if(!r)return;const W={try:'Worth trying',wat
 $('study').hidden=false;$('study').innerHTML=`<h2>This month’s research</h2><p class="soft">${day(r.made)}. ${r.read} sources read by the Mac’s own model, then judged once by Claude. Nothing is tried until you say so.</p>
 <h3>${E(r.question)}</h3><p>${E(r.answer)}</p><div class="three">${Object.keys(W).map(k=>[W[k],r.verdicts.filter(v=>v.do==k)]).filter(g=>g[1].length).map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(v=>`<li><b>${E(v.what)}.</b> ${E(v.why)} <span class="soft">(${v.from.map(E).join(', ')})</span></li>`).join('')}</ul></div>`).join('')}</div>
 ${r.unknown?`<p><b>What nobody has shown:</b> ${E(r.unknown)}</p>`:''}<details><summary>What it rests on</summary><ul>${r.sources.map(s=>`<li>${E(s.id)}: <a href="${/^https:\/\/(huggingface\.co|arxiv\.org)\//.test(s.u)?E(s.u):'#'}" target="_blank" rel="noopener">${E(s.t)}</a>. ${E(s.c)} <span class="soft">${T[s.e]}.${s.x?' It admits: '+E(s.x):''}</span></li>`).join('')}</ul></details>`}
+function leads(){if(!D.leads.length)return;const V={add:'suggests adding it',replace:'suggests it replaces something',already:'says we already do this',not:'says it is not for us'};
+$('leads').hidden=false;$('leads').innerHTML=`<h2>Leads from the AI scout</h2><p>What the AI scout’s latest monthly look found about local models and training. Newest first, after anything Claude has judged.</p><ul>${D.leads.map(l=>`<li><a href="${E(l.u)}" target="_blank" rel="noopener">${E(l.t)}</a> <span class="soft">${E(l.k)}, ${day(l.d)}.</span>${l.v?` Claude ${V[l.v]}: ${E(l.why)}`:''}</li>`).join('')}</ul>`}
 function draw(){board();net(by[cur]);det(by[cur]);picks()}
 function go(e){const h=e.target.closest('[data-h]');if(h){const k=h.dataset.h;hid[k]=!hid[k];h.setAttribute('aria-pressed',hid[k]);h.classList.toggle('on',hid[k]);h.textContent=(hid[k]?'Show ':'Hide ')+(k=='tried'?'tried models':'models that are too big');$('zones').style.setProperty('--n',hid.never?3:4);if(!shown(by[cur]))cur=first();draw();return}const m=e.target.closest('[data-m]'),t=e.target.closest('[data-t]');if(m){cur=m.dataset.m;draw();$('sel').scrollIntoView({block:'nearest'})}
 else if(t){const{t:k,v}=t.dataset;if(k=='M')cur=v;else{f=f&&f.t==k&&f.v==v?null:{t:k,v};$('q').value=''}draw();if(k!='M')$('zones').scrollIntoView({block:'nearest'})}}
 document.addEventListener('click',go);document.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.closest('svg [data-t]')){e.preventDefault();go(e)}});
-$('q').addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase();f=v?{t:'q',v}:null;board();picks()});news();study();draw();
+$('q').addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase();f=v?{t:'q',v}:null;board();picks()});news();study();leads();draw();
 </script></body></html>

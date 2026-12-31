@@ -16,6 +16,7 @@ from agent_platform import context
 from agent_platform.agents.appliance import ApplianceError
 from agent_platform.agents.model_scout import field, jobs, research
 from agent_platform.agents.web import SiteError
+from agent_platform.host import architecture_scout as ai
 from agent_platform.host import model_scout as host
 from agent_platform.identity.registry import load
 from agent_platform.journal import Journal
@@ -204,3 +205,24 @@ def test_the_page_shows_the_newest_research_that_was_answered(tmp_path, study):
         journal.append(host.SCOUT, jobs.RESEARCH, made | {"answer": "", "question": "Unanswered?"})
         page = host.page(journal, host.newest(journal), models)
         assert "Can Nova be made smaller?" in page and "Unanswered?" not in page
+
+
+def test_the_ai_scouts_finds_about_models_reach_the_page_as_leads(tmp_path, study):
+    """Carried by the Mac's own code, so neither agent can reach the other."""
+    def work(title, area, day, url=None):
+        return {"k": "Paper", "t": title, "u": url or f"https://arxiv.org/abs/{day}", "d": f"2026-12-{day}", "a": area, "x": "", "o": "", "p": []}
+    works = [work("Old rounding", "local", "01"), work("New </script>", "training", "20", "javascript:alert(1)"), work("Agents", "design", "21"), work("Judged", "local", "02")]
+    look(study)
+    with Journal(tmp_path / "j.db") as journal:
+        written_to(journal, study)
+        assert ai.about(journal, host.LEADS, 10) == []
+        journal.append(ai.SCOUT, ai.WORKS, {"run": "r1", "works": [work("Last month", "local", "03")]})
+        journal.append(ai.SCOUT, ai.WORKS, {"run": "r2", "works": works})
+        journal.append(host.SCOUT, ai.WORKS, {"run": "r2", "works": [work("Forged", "local", "30")]})
+        journal.append(ai.SCOUT, ai.REPORT, {"run": "r2", "suggestions": [
+            {"url": works[3]["u"], "area": "local", "verdict": "add", "why": "It is half the size."}, {"url": works[2]["u"], "area": "design", "verdict": "add", "why": "x"}]})
+        found = ai.about(journal, host.LEADS, 10)
+        assert [(f["t"], f["v"]) for f in found] == [("Judged", "add"), ("New </script>", ""), ("Old rounding", "")]
+        assert found[1]["u"].startswith("https://") and len(ai.about(journal, host.LEADS, 2)) == 2
+        page = host.page(journal, host.newest(journal), ROOT / "config/models.yaml")
+        assert "It is half the size." in page and page.count("</script>") == 2 and "javascript:alert" not in page

@@ -48,6 +48,11 @@ decisions:
     chose: One subject a month. The Mac's model reads each source alone and must quote any test result word for word. Claude is asked once at the end.
     gave_up: Speed and breadth. It reads 14 sources, not the whole web, and it stays off until the Mac's model passes its test cases.
     otherwise: A page that says "no loss of quality" would count the same as one that shows its test scores.
+  - id: B425
+    question: How do two scouts share what they find?
+    chose: The Mac's own code copies the AI scout's finds about models onto the local model map. Neither scout can reach the other.
+    gave_up: The model scout can't act on a lead by itself. You read it, or ask for it to be looked into.
+    otherwise: A web page that fooled one scout could pass its words on to the other.
 what_if:
   - q: A maker says its new model beats every other small model. What is that worth?
     a: A place on the list at most. Makers choose which results to publish. Only a trial on your own tests says how it would do your work.
