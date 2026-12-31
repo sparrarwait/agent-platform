@@ -10,7 +10,7 @@
     group: staff
     mode: "{{ item.mode }}"
   loop:
-    - { path: "", mode: "0755" }
+    - { path: "", mode: "0750" }
     - { path: /secrets, mode: "0700" } # the password's hash and three keys
     - { path: /state, mode: "0700" } # your passkeys, and the one-time code for adding one
   become: true
@@ -21,7 +21,7 @@
     dest: "{{ front_door_dir }}/{{ item }}"
     owner: "{{ platform_user }}"
     group: staff
-    mode: "0644"
+    mode: "0640" # the sign-in runs as this account, and nothing else needs them
   loop: [compose.yaml, configuration.yml]
   register: front_door_files
   become: true
@@ -66,3 +66,4 @@
           'FRONT_DOOR_SHA': front_door_config.results | map(attribute='stat.checksum') | join | hash('sha256')}) }}
       changed_when: true
       become: true
+      become_user: "{{ platform_user }}"
