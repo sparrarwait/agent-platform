@@ -33,7 +33,7 @@ explains:
       - Measures the Mac, the gateway and the model, keeps the logs and draws the Grafana dashboards.
       - Sends urgent alerts at once and keeps the rest for a daily digest.
       - Counts what each job costs in time and memory, and the tokens the platform uses.
-      - Checks each day that what is measured is being acted on, and puts what isn't in the digest.
+      - Checks each day that what is measured is being acted on, and puts what isn't in the digest and on the app's loops page, with how long each fix took.
     does_not:
       - Fix anything.
       - Keep measurements or logs for more than 30 days.
