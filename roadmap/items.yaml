@@ -103,7 +103,7 @@ items:
     kind: improve
     name: A map of every local model, checked monthly
     state: Under way
-    decisions: [B423, B424, B425, B426, B427, B428]
+    decisions: [B423, B424, B425, B426, B427, B429]
     partly: true
     what: Once a month the model scout sorts the whole field by what fits the Mac, and lists the AI scout's finds about models. Built and not yet live are reading about each model and listing it as test now, compress first or discount; a baseline run of the ones you agree; and one researched subject a month, for up to $1 of Claude.
   - id: compression-lab

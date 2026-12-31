@@ -63,7 +63,7 @@ decisions:
     chose: Three lists. The Mac's model reads each maker's page and says what the model is for. Code then lists it as test now, compress first or discount.
     gave_up: A quick answer. The first run reads every page, and it stays off until the Mac's model passes its test cases.
     otherwise: Somebody would pick favourites by hand, and nothing would say why the others were left out.
-  - id: B428
+  - id: B429
     question: Can a maker's page talk its model onto a list?
     chose: Two small questions. The model says in one sentence what the page is about. Then, without the page, it says whether that is general or special work. Code checks that any score is really in the page.
     gave_up: One more short question for each page.

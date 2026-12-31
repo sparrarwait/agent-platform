@@ -3,7 +3,7 @@
 Code has already sorted the field by size and software (field.py). The Mac's own model now reads the page of each
 model that isn't simply too big, alone, and says what it is for and where any score is. Asked apart, and without
 the page, it says whether that is general or special work. Code looks for the score and decides the list, so a page
-can't talk its model onto one (B428):
+can't talk its model onto one (B429):
 
 - test now: it runs on this Mac as it is.
 - compress first: worth having, and too big until somebody shrinks it.
