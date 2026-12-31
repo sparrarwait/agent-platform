@@ -73,7 +73,7 @@ models:
     size_gb: 5.2
     weights: mlx-community/gemma-4-e4b-it-4bit
     status: candidate
-    why: Chris agreed to a trial on 26 December (B270). About the size of the model in use, under an open licence, and our model software supports its family. Not tested yet.
+    why: Chris agreed to a trial on 26 December (B270). About the size of the model in use, under an open licence, and our model software supports its family. Tested on 28 December and not chosen.
     source: https://ai.google.dev/gemma/docs/core
     checked: 2026-12-26
 

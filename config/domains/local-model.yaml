@@ -16,7 +16,7 @@ owns:
   roadmap: [
       model-trials, harness-ops, model-gemma, harness, harness-tests, local-first, command-read,
       command-approve, local-front-door, build-tasks, email-summary, compression-lab,
-      model-30b]
+      model-30b, model-field-map]
   decisions: [
       B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,
       B216, B217, B218, B219, B280]
@@ -91,6 +91,7 @@ explains:
       - Once a month, reads what is new and suggests at most two models and three tests to try.
     does_not:
       - Download, start or change a model. It has no Claude budget.
+      - See copies from more than one publisher, or over 7 GB. So it misses big models squeezed to 2 or 3 bits.
     if_it_fails: Nothing else stops. The model in use stays, and a site it can't read is counted in its log.
     code: [src/agent_platform/agents/model_scout, config/model-scout.yaml]
 
@@ -121,7 +122,7 @@ today:
   B173: At most three real runs a week become new cases.
   B174: Claude is re-tested on an alert case only when something has changed, for about a penny a case.
   B215: Local models read and sort, code scores, and Claude only judges. You approve each job that moves.
-  B216: One file lists every model considered and every test, and scores come only from real runs.
+  B216: One file lists every model considered, every test and the ways of squeezing a big model still to try. Scores come only from real runs.
   B217: Models sit three general tests, and each agent that uses one has its own.
   B218: model-scout looks once a month and only suggests.
   B219: A new model is tried one at a time with your yes, on a door no agent can reach.

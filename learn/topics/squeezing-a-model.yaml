@@ -76,6 +76,10 @@ what_if:
 deeper:
   - heading: 1. Quantisation, or fewer bits for each number
     text: The cheapest method, and the only one the platform uses. The plain kind rounds every weight the same way and takes minutes. Better kinds look at sample text first. They round the weights that matter least more roughly, or adjust the rest to make up for the rounding. Their names are GPTQ, AWQ and, on a Mac, DWQ. All of them run after training, on the finished model.
+  - heading: Going below 4 bits
+    text: Newer methods get a big model down to 2 or 3 bits a weight, and they work in different ways. Three-value weights keep only -1, 0 or 1, and tune the model to cope. Mixed precision measures which layers matter and keeps those at more bits. Rotating first spreads out the few very large weights, so that none spoils the rounding of its neighbours. Packing stores a group of weights as one code, which keeps more but usually needs its own software. Some makers also train a model knowing that it will be rounded. The model registry lists which of these are still to be tried here.
+  - heading: Faster is a different thing from smaller
+    text: A draft model is a tiny model that guesses the next few words for a big one, which then checks them all at once. The answer is the same and arrives sooner. It takes extra memory, so it helps only when there is some to spare.
   - heading: 2. Pruning, or removing numbers
     text: Many weights are close to zero and do little. Pruning sets them to exactly zero. Removing scattered weights saves little unless the software can skip zeros, and most can't. Removing whole rows, or whole layers, makes a model that is truly smaller and faster, and loses more, so it is usually tuned again afterwards.
   - heading: 3. Distillation, or training a smaller model to imitate a larger one
@@ -129,6 +133,11 @@ reading:
     url: https://arxiv.org/abs/2401.14109
     minutes: 20
     why: The tensor network method, from the company that sells it. Read sections 1 and 2 for how it works, and treat the results as the authors' claims.
+  - title: "GSQ: highly accurate low-precision scalar quantization for LLMs"
+    by: Alireza Dadgarnia and others
+    url: https://arxiv.org/abs/2604.18556
+    minutes: 10
+    why: One of the newer ways to reach 2 or 3 bits. Read the abstract and introduction, and treat the results as the authors' claims.
   - title: LLM Compressor
     by: The vLLM project
     url: https://github.com/vllm-project/llm-compressor
@@ -148,4 +157,7 @@ words:
   - {word: Distillation, means: "Training a small model to imitate a large one. The large one is called the teacher."}
   - {word: Low-rank factorisation, means: "Rewriting one large grid of numbers as smaller grids multiplied together."}
   - {word: Tensor network, means: "A chain of small grids that together stand in for one very large one."}
+  - {word: Ternary, means: "Each weight is -1, 0 or 1."}
+  - {word: Mixed precision, means: "Keeping the layers that matter most at more bits than the rest."}
+  - {word: Draft model, means: "A tiny model that guesses ahead for a big one, to save time and not memory."}
   - {word: Post-training, means: "Done to a finished model, without training it again."}

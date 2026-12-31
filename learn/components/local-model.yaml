@@ -26,7 +26,7 @@ fails_note: The last row is the hard one. A program that crashes is easy to noti
 decisions:
   - id: B216
     question: How do you know this is the right model?
-    chose: A registry of every model considered, with scores taken from the journal. It shows that only one local model has been tried so far.
+    chose: A registry of every model considered, with scores taken from the journal. Several local models have been tried since, and none has yet done well enough to take over.
     gave_up: A tidy answer. The registry shows gaps as well as results.
     otherwise: The first model that worked would stay for ever, and nobody would remember why it was chosen.
   - id: B11

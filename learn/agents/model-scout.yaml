@@ -35,6 +35,11 @@ decisions:
     chose: An agent on the Mac that has no Claude budget at all.
     gave_up: Claude's better judgement of which two to pick.
     otherwise: Claude would be paid to read brochures every month. A poor pick here costs one trial, and the tests would show it up.
+  - id: B216
+    question: What does it miss?
+    chose: To look at one publisher's 4-bit copies between 1.5 and 7 GB, and check them against the registry.
+    gave_up: Big models squeezed hard by other people. Some with 27 billion weights now come in under 9 GB, and it can't see them.
+    otherwise: Looking at every publisher means sorting far more copies, many of them poor. A map of the whole field, sorted by code, is agreed and not built yet.
 what_if:
   - q: A maker says its new model beats every other small model. What is that worth?
     a: A place on the list at most. Makers choose which results to publish. Only a trial on your own tests says how it would do your work.
