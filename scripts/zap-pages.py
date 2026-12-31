@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,8 @@ import yaml
 from agent_platform.home import build as home
 from agent_platform.learning import build as learning
 from agent_platform.pages import (
+    APP_PORT,
+    APP_ROUTES,
     DIGEST_PORT,
     DOORS,
     HOME_PORT,
@@ -38,6 +41,8 @@ from agent_platform.pages import (
 from agent_platform.pages.grouping import grouped
 
 ROOT = Path(__file__).resolve().parents[1]
+# The one app has no address on the Mac, but its pages are attacked like the others (B247).
+ATTACKED = {**DOORS, "app": (APP_PORT, APP_ROUTES)}
 PAGES = yaml.safe_load((ROOT / "mac/pages/compose.yaml").read_text())["services"]["pages"]
 # zaproxy/zap-stable 2.17.1. Dependabot can't see it here, so bump it by hand.
 ZAP = "zaproxy/zap-stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c"
@@ -53,7 +58,7 @@ ACCEPTED = {
     ("6-5", ROADMAP_PORT, "verdict", "change"):
         "ZAP tries the last word of the address, /api/change, as a file name. \"change\" is also a review's verdict.",
     # Plain HTTP on purpose: it never leaves the Mac (B240). ZAP raises this on some machines and not others.
-    **{("10106", port, "", ""): "The pages are plain HTTP inside one Mac." for port, _ in DOORS.values()},
+    **{("10106", port, "", ""): "The pages are plain HTTP inside one Mac." for port, _ in ATTACKED.values()},
 }
 
 # ZAP sends a sum between two marks and looks for the answer between two marks. A page that lists what was
@@ -138,7 +143,7 @@ def docker(*args: str, check: bool = True, timeout: int = 300) -> str:
 
 def requests(cookies: dict[int, str]) -> list[dict[str, Any]]:
     out = []
-    for port, routes in DOORS.values():
+    for port, routes in ATTACKED.values():
         for method, path in routes:
             if (port, path) in LEFT_OUT:
                 continue
@@ -154,8 +159,8 @@ def requests(cookies: dict[int, str]) -> list[dict[str, Any]]:
 
 
 def plan(cookies: dict[int, str]) -> dict[str, Any]:
-    context = {"name": "pages", "urls": [f"http://localhost:{port}/" for port, _ in DOORS.values()],
-               "includePaths": [f"http://localhost:{port}/.*" for port, _ in DOORS.values()],
+    context = {"name": "pages", "urls": [f"http://localhost:{port}/" for port, _ in ATTACKED.values()],
+               "includePaths": [f"http://localhost:{port}/.*" for port, _ in ATTACKED.values()],
                "excludePaths": [f"http://localhost:{port}{path}" for port, path in sorted(LEFT_OUT)]}
     return {
         "env": {"contexts": [context], "parameters": {"failOnError": True, "failOnWarning": False, "progressToStdout": True}},
@@ -191,7 +196,7 @@ def judge(report: dict[str, Any]) -> tuple[list[str], list[str]]:
 
 def fill(tmp: Path) -> None:
     """The folders the playbook would make on the Mac."""
-    for folder in ("runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest", "analyses", "outbox", "outbox/drafts", "zap"):
+    for folder in ("runtime/lib/agent_platform", "runtime/site", "sign-in", "state", "digest", "analyses", "outbox", "outbox/drafts", "today", "zap"):
         (tmp / folder).mkdir(parents=True)
     lib = tmp / "runtime/lib/agent_platform"
     shutil.copy(ROOT / "src/agent_platform/__init__.py", lib)
@@ -205,6 +210,8 @@ def fill(tmp: Path) -> None:
     (tmp / "digest/digests.json").write_text(json.dumps({"editions": [EDITION]}))
     (tmp / "outbox/drafts" / f"{MAIL_ID}.json").write_text(json.dumps(DRAFT))
     (tmp / "outbox/status.json").write_text(json.dumps(MAIL_STATUS))
+    now = datetime.now(UTC).isoformat()
+    (tmp / "today/status.json").write_text(json.dumps({"written": now, "kill": "off", "alerts": [], "events": []}))
     for path in tmp.rglob("*"):
         path.chmod(0o755 if path.is_dir() else 0o644)
     for folder in (tmp / "state", tmp / "zap"):
@@ -228,7 +235,7 @@ def run(tmp: Path, tag: str) -> list[str]:
            *(a for k, v in PAGES["environment"].items() for a in ("-e", f"{k}={v}")), "-w", "/pages",
            "-v", f"{tmp}/runtime:/pages:ro", "-v", f"{tmp}/sign-in:/sign-in:ro", "-v", f"{tmp}/state:/state",
            "-v", f"{tmp}/digest:/digest:ro", "-v", f"{tmp}/analyses:/analyses:ro",
-           "-v", f"{tmp}/outbox:/outbox:ro", PAGES["image"], command[0], "-s", "-c", START, *command[module + 1:])
+           "-v", f"{tmp}/outbox:/outbox:ro", "-v", f"{tmp}/today:/today:ro", PAGES["image"], command[0], "-s", "-c", START, *command[module + 1:])
     for _ in range(40):
         if "ready" in docker("logs", tag, check=False):
             break
@@ -249,7 +256,7 @@ def run(tmp: Path, tag: str) -> list[str]:
     report = json.loads(file.read_text())
     bad, rest = judge(report)
     seen = {int(site["@port"]) for site in report["site"]}
-    if seen != {port for port, _ in DOORS.values()}:
+    if seen != {port for port, _ in ATTACKED.values()}:
         bad.append(f"ZAP reached only {sorted(seen)}")
     # A session that ended, or a restart, means that some of the attacks hit nothing.
     paths = {ROADMAP_PORT: "/api/roadmap", DIGEST_PORT: "/api/digest", MAIL_PORT: "/api/mail"}

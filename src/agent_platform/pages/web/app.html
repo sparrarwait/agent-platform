@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Platform">
+<title>Platform</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<nav aria-label="Sections">
+<p class="name">Platform</p>
+<a href="#today">Today</a>
+<a href="#waiting"><span class="long">Waiting for you</span><span class="short">Waiting</span><span class="badge" id="count" hidden></span></a>
+<a href="#areas">Areas</a>
+<a href="#roadmap">Roadmap</a>
+<a href="#learn">Learn</a>
+<p class="signed">Signed in. Signs out after 15 minutes unused.<br><a href="/authelia/logout">Sign out</a></p>
+</nav>
+<main>
+<section id="today">
+<header><h1>Today</h1><button type="button" id="refresh">Refresh</button></header>
+<p class="soft" id="asof" role="status">Reading from the Mac…</p>
+<div class="cards" id="cards"></div>
+<h2>Today’s events</h2>
+<ul class="list" id="events"></ul>
+<p class="soft small-only"><a href="/authelia/logout">Sign out</a></p>
+</section>
+<section id="waiting" hidden>
+<h1>Waiting for you</h1>
+<p id="waiting-says">Reading from the Mac…</p>
+<p class="soft">Reading and sending them moves into the app in step 4. Until then, use the email page on the Mac.</p>
+</section>
+<section id="areas" hidden><h1>Areas</h1><p>Not in the app yet. Area pages come in step 5.</p></section>
+<section id="roadmap" hidden><h1>Roadmap</h1><p>Not in the app yet. It moves here in step 4. Until then, use the roadmap page on the Mac.</p></section>
+<section id="learn" hidden><h1>Learn</h1><p>Not in the app yet. The learning pages move here in step 4.</p></section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -73,7 +73,7 @@ def build_pages(repo: Path, out: Path) -> None:
     (runtime / "learning.json").write_text(_page(repo, "agent_platform.learning.build", "--comments"))
     (runtime / "site" / "learning.html").write_text(_page(repo, "agent_platform.learning.build", "--out", "-"))
     (runtime / "site" / "home.html").write_text(_page(repo, "agent_platform.home.build", "--hosted", "--report-host", "", "--out", "-"))
-    for folder in ("state", "sign-in", "digest", "analyses", "outbox/drafts"):
+    for folder in ("state", "sign-in", "digest", "today", "analyses", "outbox/drafts"):
         (pages / folder).mkdir(parents=True, exist_ok=True)
     (out / "notice").mkdir(exist_ok=True)  # where the live side keeps your details. Empty here
     (pages / "sign-in" / "password.json").write_text(signin.make(secrets.token_urlsafe(24)))  # nobody is told it
