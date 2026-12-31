@@ -12,7 +12,7 @@ principles:
 owns:
   parts: [you, repo]
   agents: [analyst, architecture-scout]
-  roadmap: [useful-marks, change-measures,
+  roadmap: [useful-marks, change-measures, context-recheck,
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
       licence, servicenow, install-approve, scout-suggestions, one-app, principles-gate]
   decisions: [
