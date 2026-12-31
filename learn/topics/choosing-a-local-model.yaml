@@ -1,0 +1,124 @@
+id: choosing-a-local-model
+order: 8
+name: Which models could run here
+title: Which models could run on this Mac
+what: Hundreds of open models are published and only some would ever fit. This page explains how to read a model's name, how to tell whether it fits, and who makes the ones worth knowing.
+about: [local-model, agents, websites, journal]
+explore:
+  heading: Pick a family
+  label: Who makes it
+  headings: [What it is, Would it fit, Where it stands here]
+  options:
+    - name: Qwen, from Alibaba
+      cells: ["The widest range of open models, from under 1 billion weights to over 2 trillion. Many other makers build theirs on top of a Qwen.", "Up to 9 billion weights fits easily at 4 bits. The 27 billion ones fit only at about 2 bits.", "Qwen3 8B is in use. Qwen3.5 4B and 9B were tried and scored about the same, holding more than twice the memory."]
+    - name: Gemma, from Google
+      cells: ["Five sizes in Gemma 4: E2B, E4B, 12B, 26B and 31B. The E means effective, because part of the model is a lookup table that costs little to use.", "E2B, E4B and 12B fit at 4 bits. 31B fits only at about 2 bits.", "E4B and 12B were tried and not chosen. 12B read and sorted better than the model in use, did far worse at the ops job and ran at about half the speed."]
+    - name: Muse Glimmer, from Meta
+      cells: ["A 30 billion weight model made for long tasks and tools, meant to run on people's own machines.", "Not at 4 bits. Copies at about 2.5 bits are 10 to 11 GB, which is tight.", "Being watched. Nothing has been downloaded."]
+    - name: gpt-oss, from OpenAI
+      cells: ["A 21 billion weight model that uses 3.6 billion for each word, so it is quick for its size. It was trained to be stored in 4 bits.", "Not quite. The smallest copies we found are about 10 GB.", "Turned down for its size."]
+    - name: Bonsai, from PrismML
+      cells: ["Not a new model. It is Qwen with every weight cut to one of three values and tuned to cope.", "Probably. The 27 billion weight version is an 8.6 GB download, and there are much smaller ones.", "The first big model on the list to try. Our model software calls its support experimental."]
+    - name: LFM, from Liquid AI
+      cells: ["Small, quick models built differently from most. One has 8 billion weights and uses 1.5 billion for each word.", "Yes. That one is about 5 GB at 4 bits.", "Being watched. It has a licence of its own, which needs reading first."]
+    - name: Granite, from IBM
+      cells: ["Made for business tasks and following instructions.", "Yes. The 8 billion weight version is about 5 GB at 4 bits.", "Being watched. Our model software doesn't list the current version."]
+short:
+  - heading: Think of it as
+    text: Buying a van for a narrow lane. The brochure sells the engine. You start with the width, then ask whether your garage can service it, and only then take it for a drive.
+  - heading: What goes wrong without it
+    text: You download the model with the best headline score, and it won't load, crowds out everything else or turns out to be worse at your work than the one you had.
+  - heading: The idea to take away
+    text: Fitting, loading and being good are three separate questions. The first is arithmetic, the second is in the software's list, and only your own tests answer the third.
+steps:
+  - name: Read the name
+    decision: B216
+    text: Take Qwen3.6-35B-A3B-4bit. The family is Qwen3.6. It has 35 billion weights. A3B means only 3 billion are active for each word. It is stored at 4 bits. "Instruct" or "it" in a name means it was tuned to follow instructions.
+  - name: Do the sum
+    decision: B53
+    text: Billions of weights times bits, divided by eight, gives the size in GB. So 8 billion at 4 bits is about 4 GB, and real files run a little over. Then leave room for the working space each question needs. Gemma 4 12B held about 3 GB more than its download.
+  - name: Compare it with the ceiling
+    decision: B53
+    text: The model may use 12 GB in all. So a download of up to about 9 GB is a sensible limit, which is an estimate until each model is tried.
+  - name: Check the software can load it
+    decision: B11
+    text: Our model software publishes a list of the families it runs, and marks some as experimental. A model that isn't on it may still load, but nobody has promised that.
+  - name: Check the licence
+    decision: B218
+    text: Open to download doesn't mean free for any use. The scout accepts Apache 2.0 and MIT, which let you use a model for anything.
+  - name: Try it on your own work
+    decision: B219
+    text: One at a time, with your yes, on a door no agent can reach. Code marks the answers.
+fails:
+  - part: The download fits and the model doesn't
+    then: Working space grows with the length of the question. A model that is fine on one line can pass the ceiling on a long document, so a trial has to include long ones.
+  - part: Only part of the model is active, so it looks small
+    then: A3B in a name makes a model fast, not small. All 35 billion weights still have to sit in memory.
+  - part: The smallest copy is the wrong sort of file
+    then: The file may be for other software, or be a helper that only guesses ahead for a larger model. Its size looks wonderful and it can't do the job.
+  - part: The score was for the full-size model
+    then: Makers publish results for the model before it was squeezed. A copy cut to 2 bits is a different model until it has been tested.
+fails_note: Each of these looks like good news at first. A surprisingly small file is a reason to check, not to celebrate.
+decisions:
+  - id: B53
+    question: How big a model should the Mac be allowed to run?
+    chose: One at a time, within 12 GB.
+    gave_up: Two models side by side, or one large one with the agents squeezed.
+    otherwise: A bigger ceiling would open up more models, and leave less for everything else on the Mac.
+  - id: B218
+    question: Who keeps up with what is published?
+    chose: An agent on the Mac that looks once a month and only suggests.
+    gave_up: Seeing everything. It looks at one publisher's 4-bit copies up to 7 GB, so it misses big models squeezed hard, such as Bonsai.
+    otherwise: You would rely on posts and headlines, which show what is popular and not what fits.
+  - id: B216
+    question: Where is it written down?
+    chose: One list of every model considered, with the reason each was tried, watched or turned down. It also lists the ways of squeezing a big model that are still to be tried.
+    gave_up: A short list. Models that were turned down stay on it.
+    otherwise: The same model would be looked at again every few months by someone who had forgotten why it was dropped.
+what_if:
+  - q: A new model has 27 billion weights. Could it run here?
+    a: At 4 bits it is over 13 GB before any working space, so no. At about 2 bits it is 7 to 9 GB, so perhaps. Then ask who made that copy, whether our software loads it, and what it lost.
+  - q: One model has 35 billion weights with 3 billion active. Another has 9 billion, all active. Which is easier to run?
+    a: The 9 billion one fits. The other would answer faster if it fitted, because it does less work for each word, but it needs nearly four times the memory.
+  - q: A model is 80% of the size and scores the same on your tests. Do you swap?
+    a: Probably, if it is also as fast. Between equal scores, the quicker model that uses less wins. Check what it holds in memory while answering, not only the size of its file.
+  - q: Would two small models, each good at one thing, beat one larger one?
+    a: They might, if the jobs are different enough to test separately. Only one is loaded at a time today, so swapping takes time, and each needs its own tests.
+deeper:
+  - heading: All at once, or a few experts at a time
+    text: In an ordinary model every weight is used for every word. It is called dense. In a mixture of experts the model is split into many small parts, and only a few are chosen for each word. You get much of the knowledge of a big model at the speed of a small one. The cost is memory, because the chosen parts change with every word and so all of them must be loaded.
+  - heading: MLX and GGUF, the two kinds of file
+    text: MLX is Apple's format, made for the graphics chip in a Mac. GGUF comes from a project called llama.cpp and runs almost anywhere. Our model software reads MLX, and reads GGUF for some families and some kinds of squeezing. The same model in the two formats can differ in size and quality.
+  - heading: Who does the squeezing
+    text: Mostly not the model's maker. Groups such as mlx-community, Unsloth and LM Studio publish smaller copies within days. Research groups such as ISTA publish fewer, with test results. A copy is only as good as whoever made it, so the registry records the exact one.
+  - heading: Four groups worth sorting into
+    text: Should work, where a normal 4-bit copy fits and the software supports it. Might work, where it fits with a doubt about support or quality. Needs resizing, where nobody has made it small enough yet. Never fits. Models move between them as methods and software improve, so the sorting has to be repeated.
+reading:
+  - title: Mixture of experts explained
+    by: Hugging Face
+    url: https://huggingface.co/blog/moe
+    minutes: 25
+    why: How a few experts are chosen for each word. The first third is enough.
+  - title: Mixture of experts
+    by: Wikipedia
+    url: https://en.wikipedia.org/wiki/Mixture_of_experts
+    minutes: 10
+    why: The same idea more briefly, with where it came from.
+  - title: GGUF
+    by: Hugging Face
+    url: https://huggingface.co/docs/hub/gguf
+    minutes: 5
+    why: What is in one of these files, and what the letters and numbers in their names mean.
+  - title: Supported models
+    by: The vllm-metal project
+    url: https://github.com/vllm-project/vllm-metal/blob/main/docs/supported_models.md
+    minutes: 5
+    why: The list our model software keeps. Look for a tick, which means supported, or a blue circle, which means experimental.
+words:
+  - {word: Open weights, means: "A model whose numbers you can download and run yourself."}
+  - {word: Dense, means: "Every weight is used for every word."}
+  - {word: Mixture of experts, means: "Only some of the model is used for each word. All of it must still be in memory."}
+  - {word: Active weights, means: "The ones used for a single word. A3B in a name means 3 billion."}
+  - {word: MLX, means: "Apple's format for models that run on a Mac's graphics chip."}
+  - {word: GGUF, means: "A common format for squeezed models that runs on most machines."}
+  - {word: Working space, means: "Memory a model needs while answering, on top of its weights. It grows with the length of the question."}

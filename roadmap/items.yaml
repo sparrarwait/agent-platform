@@ -104,6 +104,11 @@ items:
     name: Test a big model squeezed to fit
     state: Option
     what: Try Ternary Bonsai 2.5 27B (8.6 GB) on the Mac against the model in use, then Muse Glimmer 1.5 30B at about 2.5 bits (11 GB, a tight fit under the 12 GB of B419). The model server's version on the Mac is unchecked. Nothing is downloaded until you ask.
+  - id: model-field-map
+    kind: improve
+    name: A map of every local model, checked weekly
+    state: Agreed, not built
+    what: The model scout will sort the whole field into should work, might work, needs resizing and never fits, check it each week, and research one subject a month with up to $1 of Claude. Until then it looks at one publisher's copies up to 7 GB.
   - id: harness-ops
     kind: improve
     name: A harness for the ops agent

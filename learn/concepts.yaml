@@ -73,6 +73,12 @@ groups:
       - {name: "Pruning", means: "Making a model smaller by removing the numbers that do least.", pages: [squeezing-a-model], papers: ["2306.11695"]}
       - {name: "Distillation", means: "Training a small model to imitate a large one.", pages: [squeezing-a-model], papers: ["1503.02531"]}
       - {name: "Tensor networks", means: "Rewriting a model's large grids of numbers as chains of small ones.", pages: [squeezing-a-model], papers: ["2401.14109"]}
+      - {name: "Squeezing below 4 bits", means: "Three-value weights, mixed precision, rotating and packing, which let a big model fit.", pages: [squeezing-a-model], papers: ["2604.18556", "2504.19874", "2402.15319"]}
+      - {name: "Draft models (speculative decoding)", means: "A tiny model guesses ahead and the big one checks, which saves time and not memory.", pages: [squeezing-a-model]}
+      - {name: "Mixture of experts", means: "Only part of the model works on each word, but all of it must be in memory.", pages: [choosing-a-local-model]}
+      - {name: "Will a model fit", means: "Weights times bits, plus working space, against the memory it may use.", pages: [choosing-a-local-model]}
+      - {name: "Model families and who makes them", means: "Qwen, Gemma, Muse Glimmer and the rest, and where each stands here.", pages: [choosing-a-local-model]}
+      - {name: "Model file formats", means: "MLX for Macs, GGUF for almost anything.", pages: [choosing-a-local-model]}
       - {name: "Model serving", means: "The program that loads a model and answers requests.", pages: [local-model, components], papers: ["2609.19169"]}
       - {name: "Structured answers", means: "Making a model reply in a fixed shape that code can read."}
       - {name: "How sure a model is", means: "Using the model's own odds to reject weak answers.", papers: ["2605.18796"]}
