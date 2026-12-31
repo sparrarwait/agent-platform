@@ -234,6 +234,14 @@ def domains() -> list[dict[str, Any]]:
     return found
 
 
+def with_paths(found: list[dict[str, Any]], values: dict[str, str]) -> list[dict[str, Any]]:
+    """Adds the way through a domain (learn/domains/) to those that have one: its subjects, in order."""
+    paths = load("domains", values)
+    if unknown := set(paths) - {d["id"] for d in found}:
+        raise ValueError(f"learn/domains/ has a file for no domain: {sorted(unknown)}")
+    return [{**d, "path": paths.get(d["id"])} for d in found]
+
+
 def if_it_fails(measure: dict[str, Any], tiers: dict[str, str]) -> str:
     """What a miss does, worked out from the merge gate or the alerts' tiers, so it can't go stale."""
     if "gate" in measure:
@@ -341,7 +349,7 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "pages": load("components", values),
         "topics": topics(values),
         "agents": agent_pages(values),
-        "domains": fill(domains(), values),
+        "domains": with_paths(fill(domains(), values), values),
         "views": load("views", values),
         # The topics only. Their points stay out of this page, or it would give the answers away.
         "explainers": [{"id": e["id"], "name": e["name"], "pages": sorted({p["page"] for p in e["points"]})}

@@ -249,7 +249,7 @@ items:
     name: A learning page for each domain
     decisions: [B327]
     built: true
-    what: Each of the nine domains has a page made from its own file, with its ideas, decisions and roadmap.
+    what: Each of the nine domains has a page made from its own file, with its ideas, decisions and roadmap. The local model one is also a way through its subjects, with videos. The other eight can follow.
     needs: [learning-components]
   - id: learning-comments
     kind: new

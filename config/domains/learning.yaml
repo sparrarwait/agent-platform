@@ -29,6 +29,7 @@ explains:
     does:
       - Gives a map of the platform and a page for each part, always in the same order.
       - Has a page for each domain, made from that domain's own file.
+      - Takes you through the local model domain in seven subjects, each with its pages, its ideas and what to watch and read. The other eight domains don't have this yet.
       - Has topic pages for ideas that cross several parts, a page for each switched-on agent, a list of every idea with its research, and a view of the components.
       - Is one file on your Mac that you open in Safari, and the Mac's web service shows the same page.
       - Keeps your marks on its questions on the Mac, so the app shows the same ones on your iPhone, iPad and Mac.

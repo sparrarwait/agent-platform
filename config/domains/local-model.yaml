@@ -19,7 +19,8 @@ owns:
       model-30b, model-field-map]
   decisions: [
       B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,
-      B216, B217, B218, B219, B280, B423, B424, B425, B426, B432]
+      B216, B217, B218, B219, B267, B274, B275, B276, B277, B278, B279, B280, B407, B423, B424, B425,
+      B426, B432]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B427: The first way of putting models on lists, by the Mac's model, since replaced
@@ -27,19 +28,11 @@ owns:
       B52: Where the software that runs the local model is downloaded from
     detail:
       B261: Why the ops agent lets the local model think before it answers
-      B267: How a job and a model are judged good enough on the Mac
       B270: The big test that decides which local model studies your ideas
       B271: The trial of one domain on your own ideas, to see what a model adds to plain code
       B273: Whether the Mac's model can answer questions from one domain's file
-      B274: One harness for every test, and why the Mac's model no longer judges ideas
-      B275: When Claude's answers can be used as tests without you approving each one
-      B276: Who marks written answers, and what a job is judged on
-      B277: What every job states about when it starts, stops and asks you
-      B278: The same question test, asking about one part of the file at a time
-      B279: The broken rule and finding checks, asked in small pieces
       B376: The test of how much of a domain's file to show the model at once
       B377: How a question about a domain reaches the Mac's model
-      B407: When training or tuning a model of our own would be considered
 
 # What is true about the domain, in plain words. A part is something the domain owns, or a piece of it
 # that has no entry of its own on the learning map (the harness).

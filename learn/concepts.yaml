@@ -80,32 +80,32 @@ groups:
       - {name: "Model families and who makes them", means: "Qwen, Gemma, Muse Glimmer and the rest, and where each stands here.", pages: [choosing-a-local-model]}
       - {name: "Model file formats", means: "MLX for Macs, GGUF for almost anything.", pages: [choosing-a-local-model]}
       - {name: "Model serving", means: "The program that loads a model and answers requests.", pages: [local-model, components], papers: ["2609.19169"]}
-      - {name: "Structured answers", means: "Making a model reply in a fixed shape that code can read."}
-      - {name: "How sure a model is", means: "Using the model's own odds to reject weak answers.", papers: ["2605.18796"]}
-      - {name: "Searching by meaning (embeddings and RAG)", means: "Finding the right text to give a model."}
-      - {name: "Fine-tuning (LoRA)", means: "Training a model further on your own examples.", papers: ["2612.05231"]}
-      - {name: "Distillation and other training methods", means: "Making a small model learn from a large one, or from marks.", papers: ["2506.02153"]}
+      - {name: "Structured answers", means: "Making a model reply in a fixed shape that code can read.", pages: [harness]}
+      - {name: "How sure a model is", means: "Using the model's own odds to reject weak answers.", pages: [harness], papers: ["2605.18796"]}
+      - {name: "Searching by meaning (embeddings and RAG)", means: "Finding the right text to give a model.", pages: [teaching-a-model]}
+      - {name: "Fine-tuning (LoRA)", means: "Training a model further on your own examples.", pages: [teaching-a-model], papers: ["2612.05231"]}
+      - {name: "Distillation and other training methods", means: "Making a small model learn from a large one, or from marks.", pages: [teaching-a-model], papers: ["2506.02153"]}
   - name: "Agents and harnesses"
     what: "Programs that use models to do a job."
     ideas:
       - {name: "Agents", means: "A program with one job that asks a model when judgement is needed.", pages: [agents], papers: ["anthropic-evals"]}
       - {name: "Levels of permission", means: "How far each agent may act without you.", pages: [agents, trading212]}
       - {name: "Human in the loop", means: "A person approving what matters.", pages: [you]}
-      - {name: "Code first, model second", means: "Code does what has one right answer; a model does the rest.", pages: [how-good, news], papers: ["2608.11403"]}
-      - {name: "Harness", means: "The checks and steps around a model that make its answers usable.", brief: [how-good, analyst], papers: ["2612.27703", "2612.02442", "2602.11988"]}
-      - {name: "Job rules: trigger, check, tries, handover", means: "What each job states about when it starts, stops and asks you."}
-      - {name: "Trajectory", means: "The path an agent took to reach its answer.", brief: [how-good], papers: ["2505.00212", "2505.08638", "2611.23281"]}
-      - {name: "Trajectory monitoring", means: "Judging the path on real runs, not only the answer.", papers: ["2609.00038", "2605.29893", "2611.13254", "2509.23586", "2610.12375", "2606.15579", "otel-genai", "agentevals"]}
-      - {name: "Tools and command agents", means: "Letting a model pick actions from a fixed, tested list.", papers: ["2609.35692", "2607.17598"]}
-      - {name: "Agents that choose their own steps", means: "Loops where the model decides what to do next."}
+      - {name: "Code first, model second", means: "Code does what has one right answer; a model does the rest.", pages: [how-good, news, harness], papers: ["2608.11403"]}
+      - {name: "Harness", means: "The checks and steps around a model that make its answers usable.", pages: [harness], papers: ["2612.27703", "2612.02442", "2602.11988"]}
+      - {name: "Job rules: trigger, check, tries, handover", means: "What each job states about when it starts, stops and asks you.", pages: [harness]}
+      - {name: "Trajectory", means: "The path an agent took to reach its answer.", pages: [harness], papers: ["2505.00212", "2505.08638", "2611.23281"]}
+      - {name: "Trajectory monitoring", means: "Judging the path on real runs, not only the answer.", pages: [harness], papers: ["2609.00038", "2605.29893", "2611.13254", "2509.23586", "2610.12375", "2606.15579", "otel-genai", "agentevals"]}
+      - {name: "Tools and command agents", means: "Letting a model pick actions from a fixed, tested list.", pages: [teaching-a-model], papers: ["2609.35692", "2607.17598"]}
+      - {name: "Agents that choose their own steps", means: "Loops where the model decides what to do next.", pages: [teaching-a-model]}
       - {name: "Memory between runs", means: "What an agent remembers, and where it is kept.", pages: [journal, model-sees], papers: ["2606.13174"]}
   - name: "Testing AI"
     what: "How we know whether to trust an answer."
     ideas:
       - {name: "Test cases (evals)", means: "Fixed questions with known good answers.", pages: [how-good, local-model], papers: ["anthropic-evals", "2311.07911", "2601.22025"]}
       - {name: "Marking by code", means: "A program deciding pass or fail.", pages: [how-good]}
-      - {name: "Marking by a stronger model, sampled by you", means: "Claude marks written answers and you check some."}
-      - {name: "How big a test needs to be", means: "A small test can't tell two close models apart.", papers: ["2411.00640"]}
+      - {name: "Marking by a stronger model, sampled by you", means: "Claude marks written answers and you check some.", pages: [harness]}
+      - {name: "How big a test needs to be", means: "A small test can't tell two close models apart.", pages: [harness], papers: ["2411.00640"]}
       - {name: "Comparing models", means: "Choosing a model by its results, speed and size.", pages: [model-scout], brief: [how-good], papers: ["2612.05231", "2610.26020"]}
       - {name: "Test every change", means: "Stopping a change that makes things worse.", pages: [how-good, change-reaches-mac]}
   - name: "Running it"

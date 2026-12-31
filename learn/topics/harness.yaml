@@ -1,0 +1,121 @@
+id: harness
+order: 10
+name: The harness around a model
+title: The harness around a model
+what: A small model is useful when ordinary code does everything around it. That code is called a harness. This page covers what it does, how it handles doubt, and how you would know which step of a run went wrong.
+about: [agents, local-model, claude, journal, jobs]
+short:
+  - heading: Think of it as
+    text: The climbing kit, not the climber. A rope doesn't make anyone stronger. It decides which routes are safe to try, and turns most falls into a short drop.
+  - heading: What goes wrong without it
+    text: The model's words go straight into use. A confident wrong answer looks the same as a right one, and a job that is stuck keeps going round.
+  - heading: The idea to take away
+    text: Give code every step that has one right answer. What is left for the model is small, and small questions are the ones it gets right.
+steps_heading: How one job is run and judged
+steps:
+  - name: State the job's rules first
+    decision: B277
+    text: Every job says what starts it, how its work is checked, how many tries it gets and when it hands over to you. A job that leaves one out is refused.
+  - name: Break the question up
+    decision: B279
+    text: One narrow question at a time. Asked to check an idea against every rule at once, the Mac's model named a broken rule for most ideas that broke none. So it is asked about one rule at a time.
+  - name: Ask for proof with the answer
+    decision: B279
+    text: When it says a rule is broken, it has to quote the words that break it. Code looks for those words in the idea, and a yes without them doesn't count.
+  - name: Let it say it doesn't know
+    decision: B278
+    text: Not knowing is an allowed answer, and is counted apart from a wrong one. If it isn't allowed, a model fills the gap with something that sounds right.
+  - name: Run the same cases three ways
+    decision: B274
+    text: No AI, the Mac's model and Claude, side by side on the same cases. If plain code does as well as the model, the job doesn't need a model.
+  - name: Repeat it before believing it
+    decision: B267
+    text: Three rounds, and at least seven in eight right in every one. A model's score moves by a case or two when nothing has changed.
+  - name: Keep the path as well as the answer
+    decision: B340
+    text: Each run of an agent leaves a list of its steps, how long each took and what went wrong. It holds none of the text, and nothing judges it yet.
+fails:
+  - part: The answer comes back in the wrong shape
+    then: Code expects a fixed form and refuses anything else. The run carries on without that answer. It is never guessed at or patched up.
+  - part: The model sounds sure and is wrong
+    then: The quote it has to give may not be there, which catches some of these. The rest show up only in the tests.
+  - part: The job goes round and round
+    then: It has a set number of tries. When they are used up it stops, and the next step is yours.
+  - part: The answer is right and the way there was not
+    then: A test that marks only the answer passes it. The list of steps is the only place it would show, and today someone has to look.
+fails_note: A harness catches the mistakes somebody thought of. It makes a small model dependable at a narrow job, and doesn't make it clever.
+decisions:
+  - id: B274
+    question: Can the Mac's model judge whether an idea is new?
+    chose: No. That job went to Claude. Plain code matched 16 of 20 of your own ideas, the Mac's model 14 and Claude 17.
+    gave_up: Doing it at no cost, on the Mac.
+    otherwise: Always answering "new" would have scored 14 as well, so the model was adding nothing while appearing to work.
+  - id: B277
+    question: What must a job say before it may run?
+    chose: What starts it, how it is checked, how many tries it gets and when it asks you.
+    gave_up: Speed in setting up a new job.
+    otherwise: An agent with no stopping rule can call half-done work finished, or carry on spending.
+  - id: B276
+    question: Who marks an answer that has no single right form?
+    chose: Claude, against a short checklist, with you checking a sample. Code still marks anything with a fixed answer.
+    gave_up: A free, perfectly repeatable score for written work.
+    otherwise: Code passed drafted objectives that missed the point, because it could only check their form.
+  - id: B275
+    question: Do you have to approve every test answer that Claude writes?
+    chose: No. You check a random one in ten, and the batch is used only if you agree with nine in ten of those.
+    gave_up: Certainty about each answer.
+    otherwise: A handful of cases a week is too few to test a model properly.
+  - id: B267
+    question: How good is good enough?
+    chose: Seven in eight right in each of three rounds, until a job has 100 cases.
+    gave_up: Quick results. Three rounds take three times as long.
+    otherwise: One lucky run would be enough to trust a model with a job.
+what_if:
+  - q: A model gets 7 out of 10 on a new test. How good is it?
+    a: You can hardly say. With ten questions, its real rate could be anywhere from about 40% to 90%. With 70 out of 100 it is roughly 60% to 78%. So a small test can show that a model is hopeless, but not which of two close models is better.
+  - q: You ask the same model five times and it gives the same answer each time. Is it right?
+    a: Not necessarily. It has the same blind spot each time. Research on small models found that taking the commonest answer made many hard questions worse. Agreement with something independent, such as a quote or a figure, is worth more.
+  - q: A stronger model arrives. Do you keep the harness?
+    a: Keep the checks and the limits, and test whether the rest still helps. Studies suggest that step-by-step guidance helps weak models and can hold strong ones back.
+  - q: An agent's answer was right, but it asked for the same log nine times. Does that matter?
+    a: Yes. It cost time, and it could have used up its tries on another day. You would only see it in the list of steps, because the answer looks fine.
+deeper:
+  - heading: Answers that code can read
+    text: Code can't act on a paragraph. So the prompt asks for a fixed form, usually JSON, which is a list of named fields. Code then checks that every field is there and holds something allowed. Some model software can force the form while the answer is being written. We don't use that, and a forced form would still not make the content true.
+  - heading: How sure is it, really?
+    text: A model picks each word by its odds, and those odds can be read. It is tempting to use them as a measure of confidence. In one study, small models gave very high odds even to answers that contradicted what they usually said. Another found the odds useful once they had been corrected against answers already known to be right or wrong. We don't have those, so we use quotes, checks and "I don't know" instead.
+  - heading: When a stronger model does the marking
+    text: Claude can judge whether an explanation makes sense, which code can't. The risk is that nobody marks the marker. So it works from a checklist, one point at a time, and you check a sample. Your own explanations are marked this way today. Marking other written work is agreed and not built.
+  - heading: How big a test needs to be
+    text: The uncertainty shrinks slowly. Four times as many questions only halves it. Comparing two models on the same questions, one by one, tells you more than comparing their totals. That is why 100 cases is the aim for each job.
+  - heading: The trajectory, or the path an agent took
+    text: A trajectory is every step between the question and the answer. Marking only the answer misses a run that guessed well or broke a rule on the way. When researchers read 95 failed runs, half of the faults had entered in the first fifth of the run.
+  - heading: Watching trajectories
+    text: The platform records the path of every run that uses a model. The next steps would be code that compares each run with its job's rules, then a weekly count of the time spent for each useful run. Neither is agreed. Having a small model judge paths isn't planned, because even strong models are poor at it. In one study the best method picked out the step that caused a failure 14% of the time.
+reading:
+  - title: Building effective agents
+    by: Anthropic
+    url: https://www.anthropic.com/engineering/building-effective-agents
+    minutes: 15
+    why: Start here. The case for the simplest thing that works, with the common patterns drawn out.
+  - title: I think "agent" may finally have a widely enough agreed upon definition
+    by: Simon Willison
+    url: https://simonwillison.net/2025/Sep/18/agents/
+    minutes: 6
+    why: What people mean by the word, and why it took so long to agree.
+  - title: "trajectory-judge: what outcome-only judges miss"
+    by: Hadi Mohammadi
+    url: https://arxiv.org/abs/2609.00038
+    minutes: 5
+    why: Read the summary only. It shows a judge that sees just the answer missing what went wrong on the way.
+  - title: Adding error bars to evals
+    by: Evan Miller
+    url: https://arxiv.org/abs/2411.00640
+    minutes: 5
+    why: Read the summary, then the first two pages if you want the sums behind test size.
+words:
+  - {word: Harness, means: "The code around a model that prepares its questions, checks its answers and decides what happens next."}
+  - {word: Structured answer, means: "A reply in a fixed form that code can check field by field."}
+  - {word: Confidence, means: "How likely a model says its answer is, which isn't how likely it is to be right."}
+  - {word: Trajectory, means: "Every step an agent took on the way to its answer."}
+  - {word: Handover, means: "The point where a job stops trying and asks a person."}
