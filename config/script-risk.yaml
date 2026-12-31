@@ -512,7 +512,7 @@ scripts:
   command: python -m agent_platform.host.model_scout
   file: src/agent_platform/host/model_scout.py
   group: Mac, jobs that already run by themselves
-  does: Starts the monthly model report. It does nothing if already done.
+  does: Starts the weekly map of local models and the monthly report. It does nothing if already done.
   risk: low
   undo: The report stays in the journal.
 - id: update-module

@@ -19,7 +19,7 @@ owns:
       model-30b, model-field-map]
   decisions: [
       B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,
-      B216, B217, B218, B219, B280]
+      B216, B217, B218, B219, B280, B423]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B52: Where the software that runs the local model is downloaded from
@@ -86,14 +86,17 @@ explains:
     code: [src/agent_platform/evals, scripts/harness.sh, scripts/ops-eval.sh, scripts/model-trial.sh]
   - id: model-scout
     name: model-scout, which looks for a better model
-    what: Looks once a month for newer small models that fit on the Mac, and for new tests, and suggests at most two models to try.
+    what: Maps the local model field each week and sorts it by what fits the Mac, and once a month suggests at most two models to try.
     does:
+      - Every Wednesday, sorts up to 120 models into should work, might work, needs resizing and never fits, and says what moved. Code does it, with no AI.
+      - Finds the smaller copies other people make of each model, whoever they are, and adds up their real download sizes.
       - Once a month, reads what is new and suggests at most two models and three tests to try.
     does_not:
       - Download, start or change a model. It has no Claude budget.
-      - See copies from more than one publisher, or over 7 GB. So it misses big models squeezed to 2 or 3 bits.
+      - Test anything. A model that fits may still be poor at the work, and only a trial shows that.
+      - Research one subject in depth each month yet. That is agreed and not built.
     if_it_fails: Nothing else stops. The model in use stays, and a site it can't read is counted in its log.
-    code: [src/agent_platform/agents/model_scout, config/model-scout.yaml]
+    code: [src/agent_platform/agents/model_scout, src/agent_platform/host/model_map.html, config/model-scout.yaml]
 
 # Code that no part above names, so that a change to it still asks whether this file holds (B375).
 other_code:
@@ -124,7 +127,8 @@ today:
   B215: Local models read and sort, code scores, and Claude only judges. You approve each job that moves.
   B216: One file lists every model considered, every test and the ways of squeezing a big model still to try. Scores come only from real runs.
   B217: Models sit three general tests, and each agent that uses one has its own.
-  B218: model-scout looks once a month and only suggests.
+  B218: Once a month model-scout reads about the untried models that fit, and only suggests.
+  B423: Every week code maps the whole local model field and sorts it into four groups.
   B219: A new model is tried one at a time with your yes, on a door no agent can reach.
   B261: The ops agent lets the model think before it answers.
   B267: A job or a model passes if it is right seven times in eight in each of three rounds, until a job has 100 cases.

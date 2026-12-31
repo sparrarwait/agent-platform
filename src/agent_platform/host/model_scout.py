@@ -1,48 +1,118 @@
-"""The model scout's monthly run, from the Mac's side (decision B218).
+"""The model scout's runs, from the Mac's side (decisions B218 and B423).
 
-launchd starts this at 10:00 on the 2nd of the month, and at boot in case that was missed. It
-starts the agent's container for one run, so the agent takes no memory and holds no certificate for
-the rest of the month, then looks in the journal for this month's report:
+launchd starts this at 10:00 every Wednesday and on the 2nd of the month, and at boot in case one was
+missed. It starts the agent's container for one run, so the agent takes no memory and holds no
+certificate the rest of the time, then looks in the journal for what was due and builds the page of the map:
 
-- `model-scout` is switched off in the registry (B165), or the report is written: nothing to do.
-- The kill switch is on, or the run wrote no report: look again in an hour.
+- `model-scout` is switched off in the registry (B165): nothing to do.
+- This week's map and this month's report are written: only build the page again.
+- The kill switch is on, or something due wasn't written: look again in an hour.
 
 "Again in an hour" is exit code 1, which launchd retries (model-scout.plist.j2).
 
+The agent never touches the page. What it wrote came from a public site, so the page can send nothing
+anywhere: its own rules (CSP) forbid every request, and allow only the script in it.
+
     python -m agent_platform.host.model_scout --registry ... --journal ... --killswitch ... \\
-        --agents-dir ... --docker-compose ...
+        --agents-dir ... --models ... --page ... --docker-compose ...
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
-from agent_platform.agents.model_scout.jobs import NAME, REPORT, last_due
-from agent_platform.host import one_run, runs
+import yaml
+
+from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, ROWS, last_due, map_due
+from agent_platform.appliance import killswitch
+from agent_platform.host import one_run, runs, scout_page
+from agent_platform.host.scout_page import PageError
+from agent_platform.identity import registry
 from agent_platform.investment.daily import start_container
 from agent_platform.journal import Event, Journal
+from agent_platform.models import compare
 
 SCOUT = f"spiffe://platform/agent/{NAME}"
-TIMEOUT = 3600  # it reads up to 12 pages, one at a time
+TIMEOUT = 5400  # about 500 pages at three seconds each, then up to 12 read by the model
+TEMPLATE = Path(__file__).with_name("model_map.html")
 
 
-def this_months(journal: Journal, now: datetime) -> Event | None:
-    return one_run.written(journal, REPORT, SCOUT, last_due(now))
+def newest(journal: Journal) -> Event | None:
+    written = [e for e in journal.events(kind=MAP) if e.actor == SCOUT]
+    return written[-1] if written else None
 
 
-def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int],
+def tried(journal: Journal, models: Path) -> dict[str, str]:
+    """Which models in the registry have been used or tested on the Mac, from its own scores and never from a page."""
+    scored = {e.payload.get("model") for e in journal.events(kind=compare.KIND) if e.actor == compare.ACTOR}
+    said = {"in use": "In use", "tried": "Tried"}
+    return {m["id"]: said.get(m["status"], "Tried") for m in yaml.safe_load(models.read_text())["models"]
+            if m["runs"] == "mac" and (m["status"] in said or m["weights"] in scored)}
+
+
+def page(journal: Journal, event: Event, models: Path) -> str:
+    run, held = event.payload, tried(journal, models)
+    rows = scout_page.rows(journal, SCOUT, ROWS, "models", run["run"])
+    if len(rows) != run["count"]:
+        raise PageError(f"{len(rows)} of {run['count']} models are in the journal")
+
+    def label(row: dict[str, Any]) -> str:
+        labels = {held[i] for i in row["reg"] if i in held}
+        return "In use" if "In use" in labels else "Tried" if labels else ""
+
+    return scout_page.fill(TEMPLATE, {
+        "made": scout_page.uk_date(run["run"]), "first": run["first"], "problems": len(run["problems"]),
+        "joined": run["joined"], "left": run["left"], "moved": run["moved"],
+        "models": [{**{k: r[k] for k in ("n", "b", "g", "why", "ch", "fam", "lic", "at", "base", "seen", "cs", "sh", "ms", "arx", "reg")},
+                    "tried": label(r)} for r in rows]})
+
+
+def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int], show: Callable[[Event], None],
           now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> tuple[int, str]:
-    """Run this month's look if it is due. Returns the exit code and a line for the log."""
-    return one_run.check(lambda: this_months(journal, now()), engaged, start,
-                         lambda e: f"{len(e.payload['candidates'])} models passed the checks, "
-                                   f"{sum(c['picked'] for c in e.payload['candidates'])} suggested for a trial",
-                         "already done this month", "no report was written")
+    """Run whatever is due, and build the page. Returns the exit code and a line for the log."""
+    def missing() -> list[str]:
+        at = now()
+        return [what for what, kind, due in (("map", MAP, map_due(at)), ("report", REPORT, last_due(at)))
+                if not one_run.written(journal, kind, SCOUT, due)]
+
+    code = ""
+    if missing():
+        if engaged():
+            return 1, "the kill switch is on, so nothing was started"
+        code = one_run.outcome(start)
+    late, event = missing(), newest(journal)
+    if event:  # a map is worth showing even when the report failed
+        try:
+            show(event)
+        except (OSError, PageError, KeyError, TypeError, ValueError) as exc:
+            return 1, f"FAILED  the page couldn't be built: {type(exc).__name__}: {exc}"
+    if late or not event:
+        return 1, f"FAILED  no {' or '.join(late)} was written ({code})"
+    done = f"{event.payload['count']} models on the map, {len(event.payload['moved'])} moved"
+    return 0, f"{done}, and the page is built" if code else "nothing is due, so only the page was built again"
 
 
 def main(argv: list[str] | None = None) -> int:
-    return one_run.main(argv, NAME, "agent_platform.host.model_scout", __doc__.splitlines()[0], check, start_container, TIMEOUT)
+    parser = argparse.ArgumentParser(prog="agent_platform.host.model_scout", description=__doc__.splitlines()[0])
+    for name in ("registry", "journal", "killswitch", "agents-dir", "models", "page"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--docker-compose", default="docker-compose")
+    args = parser.parse_args(argv)
+    stamp = datetime.now(UTC).isoformat(timespec="seconds")
+    if registry.load(args.registry).get(NAME) is None:
+        print(f"{stamp} {NAME} is switched off, so nothing was read", flush=True)
+        return 0
+    with Journal(args.journal) as journal:
+        code, line = check(journal, lambda: killswitch.is_engaged(args.killswitch),
+                           lambda: start_container(args.docker_compose, args.agents_dir, NAME, TIMEOUT),
+                           lambda event: scout_page.put(page(journal, event, args.models), args.page))
+    print(f"{stamp} {line}", flush=True)
+    return code
 
 
 if __name__ == "__main__":

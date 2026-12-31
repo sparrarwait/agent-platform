@@ -137,8 +137,8 @@ agents:
     area: platform
     permission_level: 0
     description: >-
-      Looks once a month for newer small models that fit on the Mac, and for new tests, and suggests at
-      most two models for a trial. Chris approves each trial; it can't download or start a model.
+      Maps the local model field each week, sorted by code into what fits the Mac and what doesn't. Once a
+      month it suggests at most two models for a trial, and looks for new tests. Chris approves each trial; it can't download or start a model.
     egress: [huggingface.co, raw.githubusercontent.com]
     claude_budget_usd_month: 0
     broker: false

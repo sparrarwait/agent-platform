@@ -2,7 +2,7 @@
 
 Made from `config/principles.yaml`, `config/risks.yaml` and the domain files by `python -m agent_platform.principles --write`. Do not edit it by hand.
 
-These 66 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
+These 67 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
 
 ## Safety
 
@@ -164,6 +164,7 @@ Plain code first, then the local model, then Claude. A job moves only on a test 
 | B215 | Local models read and sort, code scores, and Claude only judges. You approve each job that moves. |
 | B274 | Judging a whole idea went to Claude, and there is one harness for every job. |
 | B421 | Claude checks each explanation you write until the Mac's model, which learns from those checks, marks well enough alone. |
+| B423 | Every week code maps the whole local model field and sorts it into four groups. |
 
 ### 12. Measure first, and optimise only what a measurement shows
 

@@ -4,22 +4,25 @@ title: model-scout, the one that looks for a better model
 about: [websites, local-model, journal]
 short:
   - heading: Think of it as
-    text: An assistant who reads every new car brochure, crosses out the ones that don't fit your garage, and leaves two on your desk.
+    text: An assistant who keeps a wall chart of every car on sale, sorted by whether it fits your garage, and leaves two brochures on your desk each month.
   - heading: What goes wrong without it
     text: Small models improve every few months. You would keep the first one that worked, or spend evenings reading claims about the others.
   - heading: The idea to take away
     text: Finding a model and trusting a model are separate jobs. This agent only finds. The tests decide.
-card: "2026-12-23"  # the threat card this was written from; read it again when the two dates differ
-reads: The page each model's maker wrote, which anyone can publish, and two public lists. Makers have a reason to praise their own model.
+card: "2026-12-31"  # the threat card this was written from; read it again when the two dates differ
+reads: The page each model's maker wrote, which anyone can publish, and the names and file sizes of models and copies. Makers have a reason to praise their own model.
 worst: It suggests a poor model, or one that someone has tampered with, and you agree to a trial. It can't download or start a model, spend money, message you or read anything private.
-steps_heading: What it does once a month
+steps_heading: What it does each week, and once a month
 steps:
-  - name: It collects what is new
+  - name: It maps the field, every Wednesday
+    decision: B423
+    text: It starts from the most popular open models and the ones in the registry, then finds the smaller copies other people have made of each.
+  - name: Code sorts every model into four groups
+    decision: B423
+    text: Should work, might work, needs resizing, or never fits. It goes by the real download size and by what our model software says it can run. No AI is asked. A page shows the map and what moved.
+  - name: Once a month, code crosses out what isn't worth reading about
     decision: B218
-    text: It reads a public list of open models, the list of those our model software can run, and a public log of new tests.
-  - name: Code crosses out what can't be used
-    decision: B218
-    text: Too big, too small, too old, the wrong licence, made for something else, or already in the registry. These are facts, so no model is asked.
+    text: Too big, too old, the wrong licence, not supported, or already in the registry.
   - name: The local model reads the rest
     decision: B218
     text: Each maker's page alone, 12 at most. Then it suggests up to two models, with its reasons, and up to three tests worth a look.
@@ -35,11 +38,11 @@ decisions:
     chose: An agent on the Mac that has no Claude budget at all.
     gave_up: Claude's better judgement of which two to pick.
     otherwise: Claude would be paid to read brochures every month. A poor pick here costs one trial, and the tests would show it up.
-  - id: B216
-    question: What does it miss?
-    chose: To look at one publisher's 4-bit copies between 1.5 and 7 GB, and check them against the registry.
-    gave_up: Big models squeezed hard by other people. Some with 27 billion weights now come in under 9 GB, and it can't see them.
-    otherwise: Looking at every publisher means sorting far more copies, many of them poor. A map of the whole field, sorted by code, is agreed and not built yet.
+  - id: B423
+    question: How much of the field should it look at?
+    chose: All of it, sorted by code into four groups each week, with the models that will never fit shown too.
+    gave_up: A short list. Most of the map is models you will never run, so the page has buttons to hide them.
+    otherwise: It used to look at one publisher's copies up to 7 GB. Big models squeezed hard by other people were invisible, and some with 27 billion weights now come in under 9 GB.
 what_if:
   - q: A maker says its new model beats every other small model. What is that worth?
     a: A place on the list at most. Makers choose which results to publish. Only a trial on your own tests says how it would do your work.

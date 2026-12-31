@@ -107,8 +107,10 @@ items:
   - id: model-field-map
     kind: improve
     name: A map of every local model, checked weekly
-    state: Agreed, not built
-    what: The model scout will sort the whole field into should work, might work, needs resizing and never fits, check it each week, and research one subject a month with up to $1 of Claude. Until then it looks at one publisher's copies up to 7 GB.
+    state: Under way
+    decisions: [B423]
+    partly: true
+    what: The model scout sorts the whole field into should work, might work, needs resizing and never fits each week. Still to come are researching one subject a month with up to $1 of Claude, and taking leads from the AI scout.
   - id: harness-ops
     kind: improve
     name: A harness for the ops agent

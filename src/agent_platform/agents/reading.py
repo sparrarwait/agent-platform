@@ -6,6 +6,7 @@ those as arguments and holds none of its own, so one agent's can't reach another
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -55,6 +56,23 @@ def monthly(now: datetime, day: int, hour: int) -> datetime:
     local = now.astimezone(UK)
     at = local.replace(day=day, hour=hour, minute=0, second=0, microsecond=0)
     return at if at <= local else (at.replace(day=1) - timedelta(days=1)).replace(day=day)
+
+
+MOST_BYTES = 28_000  # in one journal event: platformd takes 32,768 with the rest of the request
+
+
+def pieces(rows: Sequence[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """In order, each small enough for one journal event."""
+    groups: list[list[dict[str, Any]]] = [[]]
+    size = 0
+    for row in rows:
+        length = len(json.dumps(row)) + 2
+        if groups[-1] and size + length > MOST_BYTES:
+            groups.append([])
+            size = 0
+        groups[-1].append(row)
+        size += length
+    return groups
 
 
 # --- the Mac's own model ----------------------------------------------------------------------------

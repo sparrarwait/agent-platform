@@ -73,7 +73,7 @@ jobs:
     items:
       - {job: crazy-dave, name: Crazy Dave, when: Saturdays, text: Starts the strategy hunter.}
       - {job: architecture-scout, name: Architecture scout, when: The 1st of the month, text: Starts the scout.}
-      - {job: model-scout, name: Model scout, when: The 2nd of the month, text: Starts the model scout.}
+      - {job: model-scout, name: Model scout, when: Wednesdays and the 2nd, text: Starts the model scout.}
       - {job: create-root-key, name: Make the root key, when: Once, text: "Made the key in the security chip, on setup day."}
 
 containers_intro: A container is a sealed box for one program. It brings its own files and libraries, sees only what it is given, and can be thrown away and started again exactly as before. These are all of them, read from the files that start them.

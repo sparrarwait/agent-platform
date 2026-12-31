@@ -11,6 +11,7 @@
 #   repo:<path>              a file or folder in this repository
 #   learning                 the learning area on the Mac (B181)
 #   field-map                the architecture scout's map on the Mac (B212)
+#   model-map                the model scout's map on the Mac (B423)
 #   https://...              anything else
 # `agent` names the agent whose work the link shows. It is hidden while that agent is off.
 
@@ -67,6 +68,10 @@ sections:
         what: Who matters in this field, and up to three suggested changes to the platform. Made on the 1st of the month.
         to: field-map
         agent: architecture-scout
+      - name: Local model map
+        what: Every local model worth knowing, sorted by whether it fits this Mac, and what moved. Made on Wednesdays.
+        to: model-map
+        agent: model-scout
 
   - title: Reporting
     note: Results up to last night. Sign in as reader, with the password saved in Bitwarden as oci-reporting-app.
@@ -79,7 +84,7 @@ sections:
       - {name: Agents, what: "Every agent, what it does and how much it is allowed to do.", to: "report:AGENTS"}
       - {name: Models, what: "Every AI model considered, how each scored, where the tests came from, and which jobs go to Claude.", to: "report:MODELS"}
       - {name: Compliance, what: "How far each NIST, NCSC and UK security standard is met, what is missing and why, and what only you can check.", to: "report:COMPLIANCE"}
-      - {name: Model suggestions, what: "Newer small models model-scout suggests trying, and everything else that passed its checks. Looked at monthly.", to: "report:MODELS", agent: model-scout}
+      - {name: Model suggestions, what: "Newer models model-scout suggests trying, and everything else that passed its checks. Looked at monthly.", to: "report:MODELS", agent: model-scout}
 
   - title: Monitoring
     note: Live, from this Mac. Sign in to Grafana as admin.

@@ -59,7 +59,7 @@ def test_every_link_is_shown_and_leads_somewhere_safe():
     assert len(urls) == len(shown) + 1  # the incident plan is at the top as well
     mac = yaml.safe_load((ROOT / "mac/ansible/group_vars/all.yml").read_text())
     beside = Path(mac["home_page_path"]).parent
-    files = {str(Path(mac[p]).relative_to(beside)).replace(" ", "%20") for p in ("learning_page_path", "field_map_path")}
+    files = {str(Path(mac[p]).relative_to(beside)).replace(" ", "%20") for p in build.FILES.values()}
     for url in urls:
         assert url.startswith(("https://", "http://localhost:")) or url in files
     assert f"https://{HOST}/ords/r/reporting/report/overview" in urls
