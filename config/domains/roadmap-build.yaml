@@ -166,9 +166,16 @@ depends_on:
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
 # The loop check (host/loops.py) reads these every day.
 measures:
-  - {id: merge-checks, what: "Tests and checks on every change", of: [repo], loop: closed, bar: Nothing merges until they pass, gate: .github/workflows/ci.yml}
-  - {id: speed-ups, what: Whether a change meant to speed something up did, of: [repo], loop: open, bar: No before and after figure yet, next: change-measures}
-  - {id: comment-suggestions, what: Whether a suggestion on your comment was useful, of: [analyst], loop: open, bar: No way to say yet, next: useful-marks}
-  - {id: scout-finds, what: Whether a scout's suggestion was worth having, of: [architecture-scout], loop: open, bar: No way to say yet, next: scout-suggestions}
+  - {id: merge-tests, protects: Correctness, runs: every change, what: "Our tests, and that the domain files and roadmap still hold", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/ci.yml, jobs: [test]}
+  - {id: merge-infra, protects: Correctness, runs: every change, what: "The Oracle code is well formed, and the reporting app matches its source", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/ci.yml, jobs: [infra]}
+  - {id: merge-secrets, protects: Security, runs: every change, what: "No secret anywhere in the history", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [secrets]}
+  - {id: merge-workflows, protects: Security, runs: every change, what: "The GitHub build files are safe", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [workflows]}
+  - {id: merge-code, protects: Security, runs: every change, what: "Unsafe patterns in our code", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [sast]}
+  - {id: merge-codeql, protects: Security, runs: every change, what: "Ways our code could be attacked", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/codeql.yml, jobs: [analyse]}
+  - {id: merge-flaws, protects: Security, runs: every change, what: "No new known flaw or unsafe setting", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [dependencies, config]}
+  - {id: merge-pages, protects: Security, runs: every change, what: "Attacks on our own web pages", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [pages]}
+  - {id: speed-ups, protects: Usefulness, runs: not yet, what: Whether a change meant to speed something up did, of: [repo], loop: open, bar: No before and after figure yet, next: change-measures}
+  - {id: comment-suggestions, protects: Usefulness, runs: not yet, what: Whether a suggestion on your comment was useful, of: [analyst], loop: open, bar: No way to say yet, next: useful-marks}
+  - {id: scout-finds, protects: Usefulness, runs: not yet, what: Whether a scout's suggestion was worth having, of: [architecture-scout], loop: open, bar: No way to say yet, next: scout-suggestions}
 unmeasured:  # parts with nothing to measure, and why
   you: The platform doesn't measure you.

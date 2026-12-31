@@ -133,8 +133,8 @@ depends_on:
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
 # The loop check (host/loops.py) reads these every day.
 measures:
-  - {id: broker-match, what: Our books against Trading 212's, of: [trading212], loop: closed, bar: Matches every day, alerts: [DemoCheckNotClean]}
-  - {id: paper-results, what: How the paper portfolios do, of: [execution], loop: half, bar: Judged by you once there is enough history, next: gate-practice, alerts: [PaperPortfoliosNeedALook]}
-  - {id: strategy-finds, what: Whether a strategy idea found was worth having, of: [crazy-dave], loop: open, bar: No way to say yet, next: useful-marks}
+  - {id: broker-match, protects: Correctness, runs: daily, what: Our books against Trading 212's, of: [trading212], loop: closed, bar: Matches every day, alerts: [DemoCheckNotClean]}
+  - {id: paper-results, protects: Usefulness, runs: daily, what: How the paper portfolios do, of: [execution], loop: half, bar: Judged by you once there is enough history, next: gate-practice, alerts: [PaperPortfoliosNeedALook]}
+  - {id: strategy-finds, protects: Usefulness, runs: weekly, what: Whether a strategy idea found was worth having, of: [crazy-dave], loop: open, bar: No way to say yet, next: useful-marks}
 unmeasured:  # parts with nothing to measure, and why
   research: Not built yet.

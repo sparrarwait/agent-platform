@@ -62,4 +62,4 @@ depends_on:
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
 # The loop check (host/loops.py) reads these every day.
 measures:
-  - {id: spare-room, what: Memory limits against what is used, of: [capacity], loop: open, bar: No limit checked against use yet, next: container-memory}
+  - {id: spare-room, protects: Room, runs: not yet, what: Memory limits against what is used, of: [capacity], loop: open, bar: No limit checked against use yet, next: container-memory}
