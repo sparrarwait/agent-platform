@@ -103,8 +103,13 @@ def faults(path: str, text: str, lines: set[int]) -> list[Fault]:
     return out
 
 
-def changed_lines(diff: str) -> set[int]:
-    return {n for start, count in HUNK.findall(diff) for n in range(int(start), int(start) + int(count or 1))}
+def changed_lines(diff: str) -> dict[str, set[int]]:
+    """The lines each file gained or had altered."""
+    out = {}
+    for one in re.split(r"^diff --git .*\n", diff, flags=re.M)[1:]:
+        if name := re.search(r"^\+\+\+ b/(.+?)\t?$", one, re.M):
+            out[name[1]] = {n for start, count in HUNK.findall(one) for n in range(int(start), int(start) + int(count or 1))}
+    return out
 
 
 class TestsFail(Exception):
@@ -187,17 +192,13 @@ def main(argv: list[str] | None = None, today: date | None = None) -> int:
     parts = config["parts"]
     blocks = not given.all and (today or datetime.now(UTC).date()) >= config["blocks_from"]
 
-    def git(*words: str) -> str:
-        return subprocess.run(["git", *words], cwd=ROOT, check=True, capture_output=True, text=True).stdout
-
-    paths = given.all or git("diff", "--no-renames", "--diff-filter=AM", "--name-only", "HEAD^1", "HEAD").splitlines()
-    found: list[Fault] = []
-    for path in paths:
-        if part_for(path, parts):
-            text = (ROOT / path).read_text()
-            lines = (set(range(1, len(text.splitlines()) + 1)) if given.all
-                     else changed_lines(git("diff", "--no-renames", "-U0", "HEAD^1", "HEAD", "--", path)))
-            found += faults(path, text, lines)
+    if given.all:
+        changed = {path: set(range(1, len((ROOT / path).read_text().splitlines()) + 1)) for path in given.all}
+    else:
+        changed = changed_lines(subprocess.run(["git", "diff", "--no-renames", "-U0", "HEAD^1", "HEAD"],
+                                               cwd=ROOT, check=True, capture_output=True, text=True).stdout)
+    found = [f for path, lines in changed.items() if part_for(path, parts)
+             for f in faults(path, (ROOT / path).read_text(), lines)]
     try:
         missed, tried = try_all(found, parts, config["seconds"])
     except TestsFail as why:

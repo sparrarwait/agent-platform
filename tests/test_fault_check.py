@@ -40,6 +40,7 @@ def repo(tmp_path, monkeypatch):
     return root
 
 
+DIFF = "diff --git a/src/agent_platform/journal.py b/src/agent_platform/journal.py\n+++ b/src/agent_platform/journal.py\n@@ -1 +1 @@\n+a\n"
 PARTS = [{"name": "Gate", "code": ["src/gate.py"], "tests": ["test_gate.py"]}]
 
 
@@ -79,15 +80,16 @@ def test_what_counts_as_a_fault(line, faults):
 
 
 def test_only_added_and_altered_lines_are_tried():
-    diff = "@@ -3 +3 @@ def a\n-x\n+y\n@@ -10,0 +11,2 @@\n+a\n+b\n@@ -20,4 +22,0 @@\n-gone\n"
-    assert check.changed_lines(diff) == {3, 11, 12}
+    diff = "diff --git a/x.py b/x.py\n--- a/x.py\n+++ b/x.py\n@@ -3 +3 @@ def a\n-x\n+y\n@@ -10,0 +11,2 @@\n+a\n+b\n@@ -20,4 +22,0 @@\n-gone\n"
+    gone = "diff --git a/y.py b/y.py\n--- a/y.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
+    assert check.changed_lines(diff + gone) == {"x.py": {3, 11, 12}}
 
 
 def test_it_advises_until_its_date_and_then_blocks(monkeypatch, capsys, tmp_path):
     fault = check.Fault("src/agent_platform/journal.py", 1, "a", "b", "")
     monkeypatch.setattr(check, "faults", lambda *_: [fault])
     monkeypatch.setattr(check, "try_all", lambda *_: ([fault], 1))
-    monkeypatch.setattr(check.subprocess, "run", lambda *a, **k: type("Done", (), {"stdout": "src/agent_platform/journal.py\n"}))
+    monkeypatch.setattr(check.subprocess, "run", lambda *a, **k: type("Done", (), {"stdout": DIFF}))
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary"))
     day = CONFIG["blocks_from"]
     assert check.main([], today=day - dt.timedelta(days=1)) == 0
