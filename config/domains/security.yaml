@@ -142,7 +142,7 @@ today:
   B58: The watchman has no remote login. It is rebuilt from its setup file.
   B59: The Mac made its own key for Oracle, and the private half never leaves it.
   B61: The Mac can read only the secrets it has been given by name.
-  B80: The Mac fetches secrets at start-up and daily, and puts each where only its user can read it.
+  B80: The Mac fetches secrets at start-up, daily and at each install, and puts each where only its user can read it.
   B81: The platform's own code runs from a copy only root can change, with every package pinned.
   B83: The program that issues certificates checks the sealed key is the expected one.
   B84: The gateway starts only when everything it needs is there, and with the kill switch on at first.
