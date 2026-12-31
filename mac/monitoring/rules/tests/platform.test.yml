@@ -256,6 +256,26 @@ tests:
               summary: Claude spend over 75% of the $5 cap
               description: Claude spend counted by LiteLLM over 30 days has passed $3.75 of the $5 monthly cap (B50). The amount is on the Appliance and spend dashboard.
 
+  - name: one failed Claude call is a digest item, and a failed local call is not
+    interval: 1m
+    input_series:
+      # LiteLLM has no series until the first failure, so it appears already holding 1.
+      - series: 'litellm_proxy_failed_requests_metric_total{job="litellm", requested_model="claude-sonnet"}'
+        values: '_x10 1+0x50'
+      - series: 'litellm_proxy_failed_requests_metric_total{job="litellm", requested_model="local"}'
+        values: '_x10 3+0x50'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ClaudeCallsFailing
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: ClaudeCallsFailing
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B99}
+            exp_annotations:
+              summary: Claude calls are failing
+              description: The gateway could not complete at least one Claude call in the last day, and the local model carries on without it. The usual causes are the key, the credit or a spending limit. LiteLLM's log in the appliance says which.
+
   - name: a series that first appears holding a call's cost counts in full
     interval: 1m
     input_series:
