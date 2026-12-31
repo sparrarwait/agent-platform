@@ -22,3 +22,4 @@ Add new lines at the end.
 | 2026-12-30 | The one sign-in (B365) signs out after 15 minutes unused, not the 30 proposed, and after 12 hours at most. The owner chose the 15. Not built yet | Roadmap and build | 308 |
 | 2026-12-30 | You can explain bound identity and inline appliances from memory in the roadmap app. Built before the one app, not with it | Learning | 310 |
 | 2026-12-31 | The one sign-in (B365) is built with Authelia and switched off: one address on the Mac's Tailscale name, with the home page behind it. It needs a network rule for port 443, which the owner applies | Security | 317 |
+| 2026-12-31 | Each measure (B422) also says what it protects and when it runs, each job that can stop a merge is a measure of its own, and the learning area lists them all as fitness functions on a Checks page. The owner asked for the list and no new agent | Monitoring | 326 |
