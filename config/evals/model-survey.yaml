@@ -3,7 +3,7 @@
 #   ./scripts/harness.sh --job model-survey
 # The model answers twice: from the page, then general or special from its own sentence alone (B428). `good` and
 # `bad` hold both answers. `evidence` is "measured" if the page shows this model's own score, or else "claimed".
-# The first eight cases shaped the questions. The other eight were written afterwards and changed nothing in them. `names` and `never` are as in model-research.yaml.
+# The first eight cases shaped the questions. The other eight were kept out of that, and first asked once the wording was final.
 version: 1
 loop:
   trigger: The 2nd of each month, for each model whose page hasn't been read in half a year.
