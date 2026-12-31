@@ -1782,5 +1782,6 @@ B429:
   tests:
     - test_model_research.py::test_a_page_cannot_speak_to_the_question_that_sorts_it
     - test_model_research.py::test_code_looks_for_the_score_in_the_page
+    - test_model_research.py::test_a_borrowed_or_planted_score_is_not_the_models_own
     - test_harness.py::test_the_research_cases_catch_a_claim_taken_for_a_result
   review: It is off, with B427, until the Mac's model passes the model-survey cases.

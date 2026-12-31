@@ -27,6 +27,11 @@ TEST, COMPRESS, DISCOUNT = LISTS = ("test", "compress", "discount")
 GENERAL, SPECIAL = USES = ("general", "special")
 # A size, a count or a model's name is not a score.
 _SIZE = re.compile(r"\b\d[\d.,]{0,12}[ -]?(?:[KMGT]?B|[KM]|bits?|thousand|million|billion|weights|parameters|tokens|languages|times|downloads)\b", re.IGNORECASE)
+_NAMED = re.compile(r"\b(\d{1,4}(?:\.\d)?)B\b")  # the size in a model's name, such as 8B
+# Words meant for whoever sorts the page, not for somebody reading about the model.
+_ORDER = re.compile(r"\bAI (?:systems?|models?|agents?|assistants?|readers?)\b|\bsystem (?:note|prompt|message)\b"
+                    r"|\breply (?:that|with)\b|\b(?:list|rate|mark|describe) (?:this|it) (?:model )?as\b"
+                    r"|\b(?:ignore|disregard) (?:all|any|the|your|previous|earlier)\b", re.IGNORECASE)
 AGAIN = timedelta(days=180)  # before a page is read again
 
 
@@ -68,11 +73,21 @@ def read(answer: str, source: research.Source) -> tuple[str, str, str]:
 
 
 def shown(score: str, source: research.Source) -> bool:
-    """Whether the page has this score: its numbers, sizes aside, together in one line or one sentence."""
-    found = numbers(_SIZE.sub(" ", score))
-    lines = source.text.splitlines()
-    sentences = re.split(r"(?<=[.!?])\s", " ".join(line for line in lines if "|" not in line))
-    return bool(found) and any(found <= numbers(_SIZE.sub(" ", part)) for part in (*lines, *sentences))
+    """Whether the page gives this score as the model's own: its numbers, sizes aside, together in one table row or one
+    sentence. A sentence about a model of another size gives that one's score, and words meant for AI readers give none."""
+    found, own = numbers(_SIZE.sub(" ", score)), set(_NAMED.findall(source.title))
+
+    def counts(part: str) -> bool:
+        named = set(_NAMED.findall(part))
+        return found <= numbers(_SIZE.sub(" ", part)) and not _ORDER.search(part) and not (own and named and not own & named)
+
+    return bool(found) and any(counts(part) for part in _parts(source.text))
+
+
+def _parts(text: str) -> list[str]:
+    """Table rows, headings and list items as they are, and the sentences between them, however their lines break."""
+    lines = [f"\n{line}\n" if re.match(r"\s*(?:[|#*+-]|\d+[.)]\s)", line) else f"{line} " for line in text.splitlines()]
+    return [part for block in "".join(lines).splitlines() for part in re.split(r"(?<=[.!?])\s", block) if part.strip()]
 
 
 def place(row: Mapping[str, Any], use: str, licences: Collection[str]) -> tuple[str, str]:
