@@ -245,3 +245,4 @@ measures:
   - {id: refusals, protects: Security, runs: all the time, what: Requests the gateway refuses, of: [gateway, websites], loop: closed, bar: No jump above the usual number, alerts: [EnvoyRefusalsHigh]}
   - {id: certificates, protects: Security, runs: all the time, what: Certificates being renewed, of: [services], loop: closed, bar: Renewed while an agent is running, alerts: [CertificatesNotRotating]}
   - {id: claude-spend, protects: Cost, runs: all the time, acts: "ops turns the kill switch on if more than $1 has gone in a day", what: What Claude costs, of: [claude], loop: closed, bar: Within the monthly cap, alerts: [ClaudeSpendWarning, ClaudeSpendHigh, ClaudeCreditCheck]}
+  - {id: claude-calls, protects: Visibility, runs: all the time, what: Claude calls getting through, of: [claude], loop: closed, bar: No call fails unnoticed, alerts: [ClaudeCallsFailing]}

@@ -447,6 +447,15 @@ def test_litellm_routes_to_the_served_model_name():
     assert render.LOCAL_MODEL_PORT == VARS["local_model_port"]
 
 
+def test_every_install_fetches_the_secrets_before_the_appliance_starts():
+    """A key replaced in Vault is used by that install, not the one after the next night's fetch."""
+    task = _role_tasks("secrets")["Fetch the secrets now, so that a replaced one is used by this install"]
+    assert task["ansible.builtin.command"]["argv"][3:6] == ["-m", "agent_platform.secrets.fetch", "run"]
+    assert task["become_user"] == "{{ platform_user }}" and task["failed_when"] is False
+    roles = yaml.safe_load((ROOT / "mac" / "ansible" / "site.yml").read_text())[0]["roles"]
+    assert roles.index("secrets") < roles.index("appliance")
+
+
 def test_secrets_fetcher_runs_as_platform_user_at_boot_and_retries():
     plist = _plist("secrets", "secrets.plist.j2")
     assert plist["UserName"] == VARS["platform_user"]

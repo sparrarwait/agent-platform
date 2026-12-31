@@ -286,6 +286,30 @@ groups:
             Claude spend counted by LiteLLM over 30 days has passed $3.75 of the $5
             monthly cap (B50). The amount is on the Appliance and spend dashboard.
 
+      - alert: ClaudeCallsFailing
+        # Any Claude call the gateway could not complete: a key that is wrong or expired, no
+        # credit, Anthropic's limit or our own, or Anthropic being down. The local model carries
+        # on, so nothing else would say. Counted over a day, so the next digest still names it.
+        # As for spend, a series that has only just appeared counts for the value it started with.
+        expr: |
+          sum(
+            increase(litellm_proxy_failed_requests_metric_total{requested_model=~"claude-.*"}[24h])
+            + (
+              (min_over_time(litellm_proxy_failed_requests_metric_total{requested_model=~"claude-.*"}[24h])
+                unless last_over_time(litellm_proxy_failed_requests_metric_total{requested_model=~"claude-.*"}[1h] offset 24h))
+              or 0 * min_over_time(litellm_proxy_failed_requests_metric_total{requested_model=~"claude-.*"}[24h])
+            )
+          ) > 0
+        labels:
+          tier: digest
+          decision: B99
+        annotations:
+          summary: Claude calls are failing
+          description: >-
+            The gateway could not complete at least one Claude call in the last day, and the
+            local model carries on without it. The usual causes are the key, the credit or a
+            spending limit. LiteLLM's log in the appliance says which.
+
       # --- identity (B6, B122) ---------------------------------------------------------------
       - alert: CertificatesNotRotating
         # Certificates last 60 minutes and are renewed every 20, so a newest certificate

@@ -74,7 +74,7 @@ Working copies exist only where a job needs them, and agents never see them.
 | Decision | What it says |
 |---|---|
 | B5 | Oracle's vault holds the master copy of every secret the platform uses. |
-| B80 | The Mac fetches secrets at start-up and daily, and puts each where only its user can read it. |
+| B80 | The Mac fetches secrets at start-up, daily and at each install, and puts each where only its user can read it. |
 
 Accepted against this principle:
 
