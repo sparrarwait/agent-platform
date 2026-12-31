@@ -356,6 +356,13 @@ scripts:
   does: Puts finished digests where their page reads them.
   risk: low
   undo: Yes, the next run replaces it.
+- id: today-page
+  command: python -m agent_platform.host.today_page
+  file: src/agent_platform/host/today_page.py
+  group: Mac, jobs that already run by themselves
+  does: Writes what the app's Today screen shows, from the kill switch, the journal and Prometheus.
+  risk: low
+  undo: Yes, the next run replaces it.
 - id: mailgate
   command: python -m agent_platform.host.mailgate
   file: src/agent_platform/host/mailgate.py

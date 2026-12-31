@@ -19,6 +19,7 @@
     - { path: analyses, mode: "0700" } # its latest answers, for the page to show
     - { path: analyses-kept, mode: "0700" } # every question and answer. No container can see it
     - { path: digest, mode: "0700" } # finished digests, for the page to show
+    - { path: today, mode: "0700" } # what the app's Today screen shows (B380)
     - { path: outbox, mode: "0700" } # email drafts and what became of them (B347)
     - { path: outbox/drafts, mode: "0700" }
     - { path: state/mail-decisions, mode: "0700" } # your yes or no to each draft
@@ -107,6 +108,14 @@
   vars:
     daemon_name: digest-page
     daemon_template: "{{ playbook_dir }}/roles/pages/templates/digest-page.plist.j2"
+
+- name: Write what the app's Today screen shows, each minute (B380)
+  ansible.builtin.include_role:
+    name: common
+    tasks_from: launch_daemon
+  vars:
+    daemon_name: today-page
+    daemon_template: "{{ playbook_dir }}/roles/pages/templates/today-page.plist.j2"
 
 # In this role, because it needs the folders above. It starts the agent, which the agents role installed.
 - name: Take the page's questions to the analyst agent, and its answers back (B269)

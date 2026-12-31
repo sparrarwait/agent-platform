@@ -14,7 +14,7 @@ import yaml
 from agent_platform import merge_check as m
 from agent_platform.host import patching, update
 from agent_platform.host.patching import CheckError
-from agent_platform.pages import DOORS, HOME_PORT, ROADMAP_PORT
+from agent_platform.pages import APP_PORT, APP_ROUTES, DOORS, HOME_PORT, ROADMAP_PORT
 
 ROOT = Path(__file__).resolve().parent.parent
 TODAY = date(2026, 12, 24)
@@ -190,7 +190,7 @@ def zap():
 
 def test_zap_is_sent_to_every_address_of_every_page(zap):
     asked = {(r["method"], r["url"]) for r in zap.requests({8300: "roadmap=x", 8302: "digest=x", 8303: "mail=x"})}
-    every = {(method, f"http://localhost:{port}{path}") for port, routes in DOORS.values() for method, path in routes}
+    every = {(method, f"http://localhost:{port}{path}") for port, routes in (*DOORS.values(), (APP_PORT, APP_ROUTES)) for method, path in routes}
     assert every - asked == {("POST", f"http://localhost:{port}{path}") for port, path in zap.LEFT_OUT}
     assert all(r["responseCode"] == 200 for r in zap.requests({}))
 

@@ -12,6 +12,7 @@ HOME_PORT = 8301
 DIGEST_PORT = 8302
 MAIL_PORT = 8303
 FRONT_DOOR_PORT = 8310  # the one sign-in (B365)
+APP_PORT = 8304  # the one app (B380). Reached only through the sign-in: it has no address of its own
 APP_ADDRESS = re.compile(r"[a-z0-9][a-z0-9-]*\.[a-z0-9-]+\.ts\.net")  # the Mac's Tailscale name
 ROADMAP_ROUTES = (
     ("GET", "/"),
@@ -23,6 +24,7 @@ ROADMAP_ROUTES = (
     ("POST", "/api/change"),
 )
 HOME_ROUTES = (("GET", "/"), ("GET", "/learning"))
+APP_ROUTES = (("GET", "/"), ("GET", "/app.js"), ("GET", "/app.css"), ("GET", "/api/today"))  # nothing takes an order
 DIGEST_ROUTES = (
     ("GET", "/"),
     ("GET", "/digest.js"),

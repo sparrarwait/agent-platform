@@ -179,13 +179,13 @@ items:
     kind: new
     name: One sign-in for the platform
     decisions: [B365]
-    state: Built, switched off
+    state: Working since 31 December
     what: One address and one sign-in, with Face ID and a password, for the pages the Mac serves, from the Mac, iPhone or iPad. Oracle keeps its own.
   - id: one-app
     kind: new
     name: One app for the platform
     decisions: [B380, B381, B382]
-    state: Agreed, not built
+    state: Today screen built, more to come
     what: Every page in one app for iPad and iPhone, with a first screen of what matters today.
     needs: [one-sign-in]
   - id: context-recheck

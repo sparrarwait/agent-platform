@@ -4,7 +4,7 @@
         --analyses DIR --learning FILE --outbox DIR --private DIR
 
 It runs in a container of its own that only Envoy can reach, and Envoy publishes it on 127.0.0.1.
-It has four doors. A browser treats each port as a separate site, so a page behind one can't read or
+It has five doors. A browser treats each port as a separate site, so a page behind one can't read or
 change what is behind the other:
 
 - 8300, the roadmap. It needs a sign-in, and takes orders only from its own page.
@@ -12,6 +12,7 @@ change what is behind the other:
 - 8302, the weekly digest. It has a sign-in of its own, because it shows words from other people's
   sites, and all it can do is save a rating (B241).
 - 8303, email waiting for your yes. A sign-in of its own, and all it can do is record a yes or no (B347).
+- 8304, the one app (B380). It only shows things, and is reached only through the sign-in on 8310.
 
 It uses only Python's standard library, and never fetches anything.
 """
@@ -32,13 +33,14 @@ from pathlib import Path
 from typing import Any
 
 from agent_platform.pages import (
-    DIGEST_PORT, DIGEST_ROUTES, HOME_PORT, HOME_ROUTES, MAIL_PORT, MAIL_ROUTES, ROADMAP_PORT, ROADMAP_ROUTES,
+    APP_PORT, APP_ROUTES, DIGEST_PORT, DIGEST_ROUTES, HOME_PORT, HOME_ROUTES, MAIL_PORT, MAIL_ROUTES, ROADMAP_PORT, ROADMAP_ROUTES,
 )
 from agent_platform.pages.asks import Asks
 from agent_platform.pages.digest import Digests
 from agent_platform.pages.mail import Mail
 from agent_platform.pages.roadmap import Refused, Roadmap, Stale
 from agent_platform.pages.signin import IDLE, SignIn, TooMany
+from agent_platform.pages.today import Today
 
 WEB = Path(__file__).resolve().parent / "web"
 MOST_BODY = 32_768
@@ -154,6 +156,24 @@ class HomeDoor(Door):
     def handle_page(self, ask: Handler) -> None:
         body, policy = self.pages[ask.path]
         ask.send(HTTPStatus.OK, body, "text/html; charset=utf-8", policy)
+
+
+class AppDoor(Door):
+    """The one app (B380). It only shows things. The sign-in in front of it is the front door's (B365)."""
+
+    routes = frozenset(APP_ROUTES)
+    files = {"/": ("app.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css")}
+
+    def __init__(self, today: Today, **where: Any) -> None:
+        self.today = today
+        self.loaded = {path: ((WEB / name).read_bytes(), f"{kind}; charset=utf-8") for path, (name, kind) in self.files.items()}
+        super().__init__(APP_PORT, **where)
+
+    def handle_page(self, ask: Handler) -> None:
+        if ask.path in self.loaded:
+            body, kind = self.loaded[ask.path]
+            return ask.send(HTTPStatus.OK, body, kind, PAGE_POLICY)
+        return ask.say(HTTPStatus.OK, self.today.view())
 
 
 class SignedInDoor(Door):
@@ -306,6 +326,7 @@ def main() -> None:
     parser.add_argument("--analyses", type=Path, required=True, help="where the answers about Chris's ideas are")
     parser.add_argument("--learning", type=Path, required=True, help="the learning pages and ideas, as JSON")
     parser.add_argument("--outbox", type=Path, required=True, help="where email drafts wait")
+    parser.add_argument("--today", type=Path, required=True, help="where the Mac writes what the Today screen shows")
     parser.add_argument("--private", type=Path, help="your details and the blank form for the Oracle notice")
     args = parser.parse_args()
     password = args.sign_in / "password.json"
@@ -317,7 +338,8 @@ def main() -> None:
                       asks=Asks(args.state / "asks", args.analyses / "analyses.json"))
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
     mail = Mail(args.outbox, args.state / "mail-decisions", args.private)
-    for door in (HomeDoor(args.site), DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
+    today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]))
+    for door in (HomeDoor(args.site), AppDoor(today), DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)
     RoadmapDoor(roadmap, SignIn(password)).serve_forever()
