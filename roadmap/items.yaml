@@ -99,6 +99,11 @@ items:
     name: Squeeze a small model yourself
     state: Option
     what: With the agents stopped, make three squeezed copies of a small open model on the Mac and run the model tests on each. For learning. Nothing the agents use changes.
+  - id: model-30b
+    kind: improve
+    name: Test a 30 billion weight model
+    state: Option
+    what: Try Meta's smallest Muse Glimmer 30B (17 GB) on the Mac against the model in use. It is above the 12 GB the local model may use today (B419), so the test needs more memory freed for it. Whether the Mac's model server can load it is unchecked. Nothing is downloaded until you ask.
   - id: harness-ops
     kind: improve
     name: A harness for the ops agent
