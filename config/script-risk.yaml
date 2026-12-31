@@ -798,6 +798,13 @@ scripts:
   does: Checks a pull request looked again at each domain file whose code it changes.
   risk: none
   undo: nothing to undo
+- id: fault-check
+  command: python scripts/fault_check.py
+  file: scripts/fault_check.py
+  group: Tests and builders (from a copy of the code)
+  does: Makes small deliberate faults in a copy of the risky code and lists those no test notices.
+  risk: none
+  undo: nothing to undo
 - id: roadmap-check
   command: python scripts/roadmap_check.py
   file: scripts/roadmap_check.py
