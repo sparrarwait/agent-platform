@@ -243,9 +243,9 @@ def test_a_draft_from_the_command_line(desk, capsys, monkeypatch):
     assert code == 1 and "isn't listed" in said
 
 
-def test_the_notice_from_the_command_line_says_it_goes_by_itself(desk, capsys):
+def test_the_notice_from_the_command_line_waits_on_the_mail_page(desk, capsys):
     code, said = write(desk, capsys, "oracle-test-notice", "owner")
-    assert code == 0 and "without your Send" in said
+    assert code == 0 and "on the mail page" in said and "without your Send" not in said
     assert "nmap" in json.loads(waiting(desk)[0].read_text())["body"], "the notice's own words"
     code, said = write(desk, capsys, "oracle-test-notice", "owner", "2027-01-19")
     assert code == 1 and "Monday" in said, "for a form, the last word is the start date"
