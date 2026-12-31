@@ -15,7 +15,7 @@ owns:
   agents: [model-scout]
   roadmap: [
       model-trials, harness-ops, model-gemma, harness, harness-tests, local-first, command-read,
-      command-approve, local-front-door, build-tasks, email-summary, compression-lab,
+      command-approve, local-front-door, build-tasks, email-summary, compression-lab, bigger-machine,
       model-30b, model-field-map]
   decisions: [
       B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,

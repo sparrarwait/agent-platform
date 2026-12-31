@@ -94,11 +94,6 @@ items:
     state: Under way
     partly: true
     what: Test newer models against today's, one at a time. Other new builds wait for this. The model's reserved memory (B53) is trimmed as part of it.
-  - id: compression-lab
-    kind: new
-    name: Squeeze a small model yourself
-    state: Option
-    what: With the agents stopped, make three squeezed copies of a small open model on the Mac and run the model tests on each. For learning. Nothing the agents use changes.
   - id: model-30b
     kind: improve
     name: Test a big model squeezed to fit
@@ -111,6 +106,17 @@ items:
     decisions: [B423, B424, B425, B426, B427]
     partly: true
     what: Once a month the model scout sorts the whole field by what fits the Mac, and lists the AI scout's finds about models. Built and not yet live are reading about each model and listing it as test now, compress first or discount; a baseline run of the ones you agree; and one researched subject a month, for up to $1 of Claude.
+  - id: compression-lab
+    kind: new
+    name: A test rig for squeezing models
+    state: Agreed, not built
+    what: Take a model from the scout's compress first list, squeeze it in several ways on the Mac, and put each copy through the baseline tests. Qwen3 8B goes first, to prove the rig, then Muse Glimmer 1.5 30B. Every result goes back to the scout and the learning area.
+    needs: [model-field-map]
+  - id: bigger-machine
+    kind: new
+    name: A bigger machine for squeezing models
+    what: The local model map shows what a Mac with 64 GB or 128 GB of memory would open up that this one can't do. Nothing is priced, rented or bought.
+    parked: It costs money, so it is priced only when you ask.
   - id: harness-ops
     kind: improve
     name: A harness for the ops agent

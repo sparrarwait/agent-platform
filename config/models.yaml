@@ -470,3 +470,19 @@ approaches:
     status: watching
     source: https://arxiv.org/html/2402.15319v2
     checked: 2026-12-31
+
+# What a bigger machine would open up for squeezing models, shown on the local model map. For later: none is being
+# bought or rented, and none is priced here. Memory is what decides it. A model of 30 billion weights is about
+# 60 GB as published, or 32 GB at 8 bits, and a Mac's graphics chip can use roughly three quarters of its memory.
+# These are sums, not tests.
+machines:
+  - id: mac-64
+    name: "A Mac with 64 GB of memory"
+    why: "It would hold an 8-bit copy of a model of up to about 40 billion weights, to tune a smaller copy against."
+    opens: "Tuning Muse Glimmer 1.5 30B and Qwen3.8 27B to our own target size. They could also run at 4 to 8 bits, with much less squeezing."
+    limit: "The published 16-bit originals at that size."
+  - id: mac-128
+    name: "A Mac with 128 GB of memory"
+    why: "It would hold a 30 billion weight model exactly as published, so a squeezed copy can be compared with the real thing."
+    opens: "Every method on our list except ternary, at 30 billion weights. Models of about 100 billion weights could run at 4 bits."
+    limit: "Ternary weights still need the maker's own training."
