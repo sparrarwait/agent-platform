@@ -23,6 +23,8 @@ USES = ("using", "planned", "not yet")
 MODEL = {"id", "name", "runs", "maker", "licence", "size_gb", "weights", "status", "why", "source", "checked"}
 TEST = {"id", "name", "from", "use", "what", "origin", "gap", "decision", "source"}
 JOB = {"agent", "job", "by", "judgement", "test"}
+APPROACH = {"id", "name", "what", "applies", "status", "source", "checked"}
+APPROACH_STATUSES = ("to try", "tried", "watching", "blocked")
 _ID = re.compile(r"[a-z0-9][a-z0-9.-]{0,39}")
 MEETS, NOT_YET, NO_MODEL = "Keeps to it", "Not yet", "Uses no model"
 
@@ -36,6 +38,7 @@ class Catalogue:
     models: list[dict[str, Any]]
     tests: list[dict[str, Any]]
     jobs: list[dict[str, Any]]
+    approaches: list[dict[str, Any]]
 
 
 def _text(entry: dict[str, Any], names: tuple[str, ...], where: str) -> None:
@@ -58,10 +61,11 @@ def _link(entry: dict[str, Any], where: str) -> None:
 
 def load(path: Path = DEFAULT_PATH) -> Catalogue:
     data = yaml.safe_load(path.read_text())
-    if not isinstance(data, dict) or set(data) != {"version", "models", "tests", "jobs"} or data["version"] != 1:
-        raise CatalogueError("needs version 1, models, tests and jobs")
+    if not isinstance(data, dict) or set(data) != {"version", "models", "tests", "jobs", "approaches"} or data["version"] != 1:
+        raise CatalogueError("needs version 1, models, tests, jobs and approaches")
     models, tests, jobs = _entries(data, "models", MODEL), _entries(data, "tests", TEST), _entries(data, "jobs", JOB)
-    for name, held in (("models", models), ("tests", tests)):
+    approaches = _entries(data, "approaches", APPROACH)
+    for name, held in (("models", models), ("tests", tests), ("approaches", approaches)):
         ids = [e["id"] for e in held]
         if not all(isinstance(i, str) and _ID.fullmatch(i) for i in ids) or len(set(ids)) != len(ids):
             raise CatalogueError(f"{name}: every id must be short, lower-case and used once")
@@ -90,7 +94,12 @@ def load(path: Path = DEFAULT_PATH) -> Catalogue:
             raise CatalogueError(f"{where}: only a job for Claude names a judgement")
         if j["test"] is not None and j["test"] not in known:
             raise CatalogueError(f"{where}: no such test as {j['test']}")
-    return Catalogue(models, tests, jobs)
+    for a in approaches:
+        _text(a, ("name", "what", "applies"), a["id"])
+        _link(a, a["id"])
+        if a["status"] not in APPROACH_STATUSES or type(a["checked"]) is not date:
+            raise CatalogueError(f"{a['id']}: status or checked is wrong")
+    return Catalogue(models, tests, jobs, approaches)
 
 
 def check_agents(catalogue: Catalogue, registry: Registry) -> None:
