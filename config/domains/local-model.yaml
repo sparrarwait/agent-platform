@@ -89,6 +89,7 @@ explains:
     what: Once a month, maps the local model field, sorts it by what fits the Mac and suggests at most two models to try.
     does:
       - On the 2nd of each month, sorts up to 120 models into should work, might work, needs resizing and never fits, and says what moved. Code does it, with no AI.
+      - Reads each model's own page once in half a year, up to 80 a month, and lists it as test now, compress first or discount.
       - Finds the smaller copies other people make of each model, whoever they are, and adds up their real download sizes.
       - Once a month, reads what is new and suggests at most two models and three tests to try.
     does_not:
@@ -132,7 +133,7 @@ today:
   B424: Once a month one subject is to be looked into properly, with one question to Claude. Built and switched off.
   B425: The map's page lists what the AI scout found about models, copied by the Mac's own code.
   B426: One command tests every agreed model, puts the best two through the harness, and saves the scores as the baseline.
-  B427: Each model on the map is to be read about and put on a list, test now, compress first or discount. Built and switched off.
+  B427: Each model on the map is read about and put on a list, test now, compress first or discount.
   B429: The Mac's model says what a page is about and where its score is, then sorts its own sentence without the page. Code looks for the score.
   B219: A new model is tried one at a time with your yes, on a door no agent can reach.
   B261: The ops agent lets the model think before it answers.

@@ -245,8 +245,8 @@ def pages_read(study):
     return sum("What is this model for" in b["messages"][1]["content"] for b in study.bodies)
 
 
-def test_the_survey_is_off_until_the_macs_model_passes_its_cases(study):
-    assert jobs.load_config(ROOT / "config/model-scout.yaml").survey_live is False
+def test_the_survey_is_on_and_reads_nothing_when_switched_off(study):
+    assert jobs.load_config(ROOT / "config/model-scout.yaml").survey_live is True
     look(study)
     assert not study.kinds(jobs.SURVEY) and not pages_read(study)
 

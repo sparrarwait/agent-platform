@@ -1764,12 +1764,11 @@ B426:
 B427:
   state: built
   tests:
-    - test_model_research.py::test_the_survey_is_off_until_the_macs_model_passes_its_cases
+    - test_model_research.py::test_the_survey_is_on_and_reads_nothing_when_switched_off
     - test_model_research.py::test_every_model_on_the_map_ends_on_one_list_and_a_page_is_read_once_in_half_a_year
     - test_model_research.py::test_code_chooses_the_list_from_facts
     - test_model_research.py::test_a_page_the_model_cannot_read_leaves_the_model_on_the_list_its_size_gives_it
     - test_model_scout.py::test_a_report_without_the_lists_does_not_end_the_month_once_they_are_on
-  review: It is off until the Mac's model passes the model-survey cases.
 B428:
   state: built
   tests:
@@ -1783,4 +1782,3 @@ B429:
     - test_model_research.py::test_a_page_cannot_speak_to_the_question_that_sorts_it
     - test_model_research.py::test_code_looks_for_the_score_in_the_page
     - test_harness.py::test_the_research_cases_catch_a_claim_taken_for_a_result
-  review: It is off, with B427, until the Mac's model passes the model-survey cases.
