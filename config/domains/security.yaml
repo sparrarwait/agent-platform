@@ -205,8 +205,8 @@ depends_on:
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
 # The loop check (host/loops.py) reads these every day.
 measures:
-  - {id: known-flaws, protects: Security, runs: several times a day, what: Known flaws in what the platform runs, of: [vault, identity, mac-locks], loop: closed, bar: Fixed within its deadline, alerts: [SecurityFixNeeded, SecurityFixLate, SecuritySweepMissed, CodeScanFailed, NewFlawsNoted]}
-  - {id: locks, protects: Security, runs: nightly, what: Whether the locks hold, of: [chaos, identity, mac-locks], loop: closed, bar: Every attempt to break one is refused each night, alerts: [LockBroken, LocksNotTested]}
-  - {id: credentials, protects: Security, runs: all the time, what: Credentials running out, of: [vault, identity], loop: closed, bar: Replaced before the date, alerts: [CredentialExpiring]}
+  - {id: known-flaws, protects: Security, runs: several times a day, what: Known flaws in what the platform runs, of: [vault, identity, mac-locks], loop: closed, bar: Fixed within its deadline, alerts: [SecurityFixNeeded, SecurityFixLate, SecuritySweepMissed, CodeScanFailed, NewFlawsNoted], arrives: 'present_over_time(platform_patching_checked_timestamp_seconds[3d])'}
+  - {id: locks, protects: Security, runs: nightly, what: Whether the locks hold, of: [chaos, identity, mac-locks], loop: closed, bar: Every attempt to break one is refused each night, alerts: [LockBroken, LocksNotTested], arrives: 'present_over_time(platform_chaos_last_attempt_timestamp_seconds[3d])'}
+  - {id: credentials, protects: Security, runs: all the time, what: Credentials running out, of: [vault, identity], loop: closed, bar: Replaced before the date, alerts: [CredentialExpiring], arrives: 'present_over_time(platform:credential_expires:timestamp_seconds[1d])'}
 unmeasured:  # parts with nothing to measure, and why
   mailgate: It sends only the listed kinds of email, each as you approve it, so there is no score to better.
