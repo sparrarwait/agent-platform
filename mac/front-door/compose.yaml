@@ -1,0 +1,34 @@
+# The one sign-in (B365): Authelia, on a network where Envoy is the only other thing and which has
+# no way out. It runs only once the Mac's settings name the address (`app_address`).
+name: front-door
+
+services:
+  authelia:
+    image: authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
+    labels:
+      config-sha256: "${FRONT_DOOR_SHA:-}"  # set by the playbook, so new config recreates it
+    command: [authelia, --config, /config/configuration.yml, --config.experimental.filters, template]
+    entrypoint: []
+    user: "${PLATFORM_UID:?set by the playbook}"
+    environment:
+      APP_ADDRESS: "${APP_ADDRESS:?set by the playbook}"
+      AUTHELIA_SESSION_SECRET_FILE: /secrets/session
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/storage
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /secrets/reset
+    volumes:
+      - ./configuration.yml:/config/configuration.yml:ro
+      - ./secrets:/secrets:ro
+      - ./state:/state
+    networks: [front-door]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m # checking a password takes 64 MB for a moment
+    pids_limit: 128
+    restart: unless-stopped
+
+networks:
+  front-door:
+    # Created, internal, by mac/appliance/compose.yaml.
+    name: appliance-front-door
+    external: true

@@ -28,6 +28,7 @@
     - local_models
     - agents
     - pages # after the appliance, which makes its network and lets the browser in
+    - front_door # the one sign-in, in front of the pages (B365)
     - patching # after everything it looks at
     - home # last, so it only links to what is installed
   post_tasks:

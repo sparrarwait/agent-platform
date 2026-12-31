@@ -76,6 +76,7 @@ PROJECTS = {
     "grafana/grafana": "https://github.com/grafana/grafana",
     "grafana/loki": "https://github.com/grafana/loki",
     "grafana/alloy": "https://github.com/grafana/alloy",
+    "authelia/authelia": "https://github.com/authelia/authelia",
 }
 # Python programs, whose own version the scanner reads from the image.
 SELF_DESCRIBING = {"python", "ghcr.io/berriai/litellm"}

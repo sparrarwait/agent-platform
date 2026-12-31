@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import ipaddress
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -455,6 +456,55 @@ def pages_listener(name: str, port: int, allowed: tuple[tuple[str, str], ...]) -
     }
 
 
+def front_door_listener(address: str) -> dict[str, Any]:
+    """The one address, with the sign-in in front (B365). Authelia says who is signed in, for every
+    request but its own pages. Behind it, so far, is only the home page, which takes no orders.
+    """
+    check = {
+        "name": "envoy.filters.http.ext_authz",
+        "typed_config": {
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz",
+            "transport_api_version": "V3",
+            "failure_mode_allow": False,  # fail closed: no sign-in service means nothing gets through
+            "http_service": {
+                "path_prefix": "/authelia/api/authz/ext-authz/",
+                "server_uri": {"uri": "http://authelia:9091", "cluster": "authelia", "timeout": "5s"},
+                "authorization_request": {"allowed_headers": {"patterns": [
+                    {"exact": name} for name in ("accept", "cookie", "x-forwarded-for", "x-forwarded-proto")]}},
+                "authorization_response": {"allowed_client_headers": {"patterns": [
+                    {"exact": name} for name in ("location", "set-cookie", "content-type")]}},
+            },
+        },
+    }
+    own = {"envoy.filters.http.ext_authz": {
+        "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute", "disabled": True}}
+    routes: list[dict[str, Any]] = [
+        {"match": {"path_separated_prefix": "/authelia"}, "route": {"cluster": "authelia", "timeout": "30s"},
+         "typed_per_filter_config": own},
+        {"match": {"path": "/", "headers": [{"name": ":method", "string_match": {"exact": "GET"}}]},
+         # The pages answer only to their own name.
+         "route": {"cluster": "pages_home", "timeout": "15s", "host_rewrite_literal": f"localhost:{pages.HOME_PORT}"}},
+    ]
+    return {
+        "name": "front_door",
+        "address": {"socket_address": {"address": "0.0.0.0", "port_value": pages.FRONT_DOOR_PORT}},
+        "filter_chains": [{"filters": [_callers("front_door", PUBLISHED_FROM, 32), {
+            "name": "envoy.filters.network.http_connection_manager",
+            "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
+                "stat_prefix": "front_door",
+                "request_timeout": "30s",
+                "normalize_path": True,
+                "merge_slashes": True,
+                "path_with_escaped_slashes_action": "REJECT_REQUEST",
+                "route_config": {"name": "front_door", "virtual_hosts": [
+                    {"name": "front_door", "domains": [address, f"{address}:443"], "routes": routes}]},
+                "http_filters": [check, _router()],
+            },
+        }]}],
+    }
+
+
 def pages_cluster(name: str, port: int) -> dict[str, Any]:
     few = {"max_connections": 4, "max_pending_requests": 64}  # the service has 64 MB and one user
     return {**_cluster(f"pages_{name}", "pages", port), "circuit_breakers": {"thresholds": [few]}}
@@ -716,8 +766,10 @@ def web_listener(hosts: list[str], registry: Registry) -> dict[str, Any]:
     return _listener("web", WEB_PORT, hcm, registry)
 
 
-def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
+def envoy_config(registry: Registry, watchman_address: str, app_address: str = "") -> dict[str, Any]:
     ipaddress.ip_address(watchman_address)  # refuse names and typos
+    if app_address and not pages.APP_ADDRESS.fullmatch(app_address):
+        raise ValueError("app_address is the Mac's full name on the private network, such as hub7.tail1234.ts.net")
     egress_hosts = sorted({h for a in registry.agents.values() for h in a.egress})
     broker_hosts = [h for h in egress_hosts if h in BROKER_HOSTS]
     gateway = registry.broker_gateway
@@ -794,6 +846,8 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
         ]), registry))
     listeners.append(metrics_listener())
     listeners += [pages_listener(name, port, allowed) for name, (port, allowed) in pages.DOORS.items()]
+    if app_address:
+        listeners.append(front_door_listener(app_address))
     # Every tunnel goes through an internal listener, because that is where the kill switch cuts it.
     # The check needs an IP address and the reader has only a name, so it goes by Envoy's loopback.
     listeners.append({
@@ -847,6 +901,8 @@ def envoy_config(registry: Registry, watchman_address: str) -> dict[str, Any]:
     clusters += [_gated_cluster(name) for name in (*(n for n, _ in ways_out), *map(broker_listener_name, broker_hosts))]
 
     clusters.append(web_cluster())
+    if app_address:
+        clusters.append(_cluster("authelia", "authelia", 9091))
     if gateway.live:
         clusters.append(broker_api_cluster())
 
@@ -933,13 +989,13 @@ def litellm_config(registry: Registry, monthly_cap_usd: float = 5.0) -> dict[str
     }
 
 
-def write(out: Path, registry: Registry, watchman_address: str) -> list[Path]:
+def write(out: Path, registry: Registry, watchman_address: str, app_address: str = "") -> list[Path]:
     (out / "opa").mkdir(parents=True, exist_ok=True)
     (out / "sds").mkdir(parents=True, exist_ok=True)
     files = {
         **{out / "sds" / name: yaml.safe_dump(doc, sort_keys=False) for name, doc in sds_secrets().items()},
         out / "opa" / "data.json": json.dumps(opa_data(registry), indent=2, sort_keys=True),
-        out / "envoy.yaml": yaml.safe_dump(envoy_config(registry, watchman_address), sort_keys=False),
+        out / "envoy.yaml": yaml.safe_dump(envoy_config(registry, watchman_address, app_address), sort_keys=False),
         out / "litellm.yaml": yaml.safe_dump(litellm_config(registry), sort_keys=False),
     }
     for path, text in files.items():
@@ -952,9 +1008,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--watchman-address", required=True)
     parser.add_argument("--registry", type=Path, default=None, help="agents.yaml, or the deployed agents.json")
+    parser.add_argument("--app-address", default="", help="the Mac's name on the private network; without it there is no sign-in door")
     args = parser.parse_args(argv)
     registry = load(args.registry) if args.registry else load()
-    for path in write(args.out, registry, args.watchman_address):
+    for path in write(args.out, registry, args.watchman_address, args.app_address):
         print(path)
     return 0
 

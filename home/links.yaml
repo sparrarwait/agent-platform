@@ -105,6 +105,7 @@ sections:
       - {name: Incident plan, what: "What to do when something looks wrong, step by step.", to: "repo:docs/incident-plan.md", urgent: true}
       - {name: Restoring from backup, what: How to get the records back., to: "repo:docs/restore.md"}
       - {name: Playbook, what: "The order everything goes live in, how each step is tested, and what went wrong.", to: "repo:docs/day-one-playbook.md"}
+      - {name: The one sign-in, what: "One address with Face ID and a password, and how to switch it on or off.", to: "repo:docs/sign-in.md"}
       - {name: The sandpit, what: "A sealed copy of the agents' side to try things in, and first things to try.", to: "repo:docs/sandpit.md"}
       - {name: Mac setup, what: "Setting up the Mac from new, step by step.", to: "repo:docs/mac-setup.md"}
       - {name: Threat model, what: "What could go wrong, what stops it, and what risk is left.", to: "repo:docs/threat-model.md"}
@@ -131,3 +132,4 @@ no_page:
   4317: where agents send their measurements
   4318: where agents send their measurements
   8301: this page and the learning area, as the Mac's own web service shows them (B240)
+  8310: the one sign-in's door, reached by the Mac's Tailscale name over HTTPS (B365, docs/sign-in.md)

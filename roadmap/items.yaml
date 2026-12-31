@@ -166,7 +166,7 @@ items:
     kind: new
     name: One sign-in for the platform
     decisions: [B365]
-    state: Agreed, not built
+    state: Built, switched off
     what: One address and one sign-in, with Face ID and a password, for the pages the Mac serves, from the Mac, iPhone or iPad. Oracle keeps its own.
   - id: one-app
     kind: new

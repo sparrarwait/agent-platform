@@ -360,7 +360,8 @@ def test_the_container_can_reach_nothing_but_the_gateway():
 
 def test_the_pages_are_published_to_this_mac_only_and_agents_are_refused():
     published = APPLIANCE["services"]["envoy"]["ports"]
-    assert published == [f"127.0.0.1:{port}:{port}" for port, _ in pages.DOORS.values()]
+    ports = [*(port for port, _ in pages.DOORS.values()), pages.FRONT_DOOR_PORT]  # the last is the one sign-in (B365)
+    assert published == [f"127.0.0.1:{port}:{port}" for port in ports]
     [subnet] = APPLIANCE["networks"]["egress"]["ipam"]["config"]
     assert subnet == {"subnet": render.EGRESS_SUBNET}
     listeners = {item["name"]: item for item in render.envoy_config(load(), "10.20.1.10")["static_resources"]["listeners"]}

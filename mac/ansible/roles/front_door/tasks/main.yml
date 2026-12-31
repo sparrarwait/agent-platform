@@ -1,0 +1,68 @@
+# The one sign-in (B365): Authelia, behind Envoy, with no way out. This puts it in place. It starts
+# only once scripts/sign-in-setup.sh has set a password, and reaches no other device until
+# `tailscale serve` is pointed at it by hand (docs/sign-in.md).
+
+- name: Create the sign-in's folders
+  ansible.builtin.file:
+    path: "{{ front_door_dir }}{{ item.path }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "", mode: "0755" }
+    - { path: /secrets, mode: "0700" } # the password's hash and three keys
+    - { path: /state, mode: "0700" } # your passkeys, and the one-time code for adding one
+  become: true
+
+- name: Copy what the sign-in runs from
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../front-door/{{ item }}"
+    dest: "{{ front_door_dir }}/{{ item }}"
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0644"
+  loop: [compose.yaml, configuration.yml]
+  register: front_door_files
+  become: true
+
+- name: Has a password been set
+  ansible.builtin.stat:
+    path: "{{ front_door_dir }}/{{ item }}"
+  loop: [address, secrets/users.yml]
+  register: front_door_set
+  become: true
+
+- name: Start the sign-in
+  when: front_door_set.results | map(attribute='stat.exists') | min and appliance_missing | length == 0
+  block:
+    - name: Read the address
+      ansible.builtin.slurp:
+        src: "{{ front_door_dir }}/address"
+      register: front_door_address
+      become: true
+
+    - name: Look up the platform account's number
+      ansible.builtin.command: "id -u {{ platform_user }}"
+      register: front_door_uid
+      changed_when: false
+
+    - name: Fingerprint what it starts from
+      ansible.builtin.stat:
+        path: "{{ front_door_dir }}/{{ item }}"
+        checksum_algorithm: sha256
+      loop: [configuration.yml, secrets/users.yml, address]
+      register: front_door_config
+      become: true
+
+    - name: Start it
+      ansible.builtin.command:
+        argv: [docker-compose, --project-directory, "{{ front_door_dir }}", up, --detach, --remove-orphans, --wait, --wait-timeout, "120"]
+        chdir: "{{ front_door_dir }}"
+      environment: >-
+        {{ platform_docker_env | combine({
+          'PLATFORM_UID': front_door_uid.stdout,
+          'APP_ADDRESS': front_door_address.content | b64decode | trim,
+          'FRONT_DOOR_SHA': front_door_config.results | map(attribute='stat.checksum') | join | hash('sha256')}) }}
+      changed_when: true
+      become: true

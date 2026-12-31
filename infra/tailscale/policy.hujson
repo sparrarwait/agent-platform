@@ -18,6 +18,12 @@
       "dst": ["tag:mac"],
       "ip": ["tcp:3000"]
     },
+    // Chris's devices: the one sign-in on the Mac, over HTTPS (B365). Nothing shows without it.
+    {
+      "src": ["autogroup:admin"],
+      "dst": ["tag:mac"],
+      "ip": ["tcp:443"]
+    },
     // Chris's devices may also use the reporting proxy (3129), so a browser pointed at it
     // reaches APEX on the reporting database, whose ACL only allows OCI's NAT address.
     {
@@ -56,7 +62,7 @@
       "src": "tag:watchman",
       "proto": "tcp",
       "accept": ["tag:mac:9100"],
-      "deny": ["tag:mac:22", "tag:mac:3000", "tag:mac:8000", "tag:mac:4000", "tag:mac:2375"]
+      "deny": ["tag:mac:22", "tag:mac:443", "tag:mac:3000", "tag:mac:8000", "tag:mac:4000", "tag:mac:2375"]
     },
     // Tailscale's tests need a real login as the source, not an autogroup. OpenTofu fills it
     // in from var.admin_login, so no email address is in this file (B34). It also proves that
@@ -64,7 +70,7 @@
     {
       "src": "${admin_login}",
       "proto": "tcp",
-      "accept": ["tag:mac:3000", "tag:watchman:3129"],
+      "accept": ["tag:mac:3000", "tag:mac:443", "tag:watchman:3129"],
       "deny": ["tag:mac:22", "tag:mac:9100", "tag:mac:8000", "tag:watchman:22", "tag:watchman:9101"]
     },
     {

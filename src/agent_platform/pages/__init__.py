@@ -5,10 +5,14 @@ What each door answers is written here once. Envoy passes on nothing else, and n
 service behind it.
 """
 
+import re
+
 ROADMAP_PORT = 8300
 HOME_PORT = 8301
 DIGEST_PORT = 8302
 MAIL_PORT = 8303
+FRONT_DOOR_PORT = 8310  # the one sign-in (B365)
+APP_ADDRESS = re.compile(r"[a-z0-9][a-z0-9-]*\.[a-z0-9-]+\.ts\.net")  # the Mac's Tailscale name
 ROADMAP_ROUTES = (
     ("GET", "/"),
     ("GET", "/roadmap.js"),

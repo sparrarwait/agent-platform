@@ -65,7 +65,8 @@ explains:
     does_not:
       - Give a switched-off agent any certificate.
     if_it_fails: Agents can't prove who they are, so the gateway refuses them.
-    code: [src/agent_platform/identity, mac/identity, config/agents.yaml]
+    code: [src/agent_platform/identity, mac/identity, config/agents.yaml, mac/front-door, mac/ansible/roles/front_door,
+           src/agent_platform/pages/front_door.py, scripts/sign-in-setup.sh]
   - id: mac-locks
     name: The Mac's own locks
     what: The Mac's own protection, which includes an encrypted disk, no remote login, and a separate account that runs the platform with no administrator rights.

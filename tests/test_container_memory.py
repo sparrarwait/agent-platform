@@ -21,7 +21,7 @@ def _gb(limit: str) -> float:
 def resident_containers_gb() -> float:
     """Everything that is always up. One-run containers (B160) use the 0.5 GB kept for agents."""
     total = 0.0
-    for compose in ("monitoring", "appliance", "agents", "pages"):
+    for compose in ("monitoring", "appliance", "agents", "pages", "front-door"):
         services = yaml.safe_load((ROOT / "mac" / compose / "compose.yaml").read_text())["services"]
         total += sum(_gb(s["mem_limit"]) for s in services.values() if not s.get("profiles"))
     return total

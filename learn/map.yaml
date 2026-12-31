@@ -17,7 +17,7 @@ parts:
     zone: you
     at: [45, 14]
     decisions: [B154, B104]
-    covers: {containers: [pages], roles: [pages]}
+    covers: {containers: [pages, authelia], roles: [pages, front_door]}
 
   - id: monitoring
     name: Monitoring
