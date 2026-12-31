@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field as slot
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -126,6 +126,11 @@ def known_models(path: Path) -> tuple[list[Known], str]:
     return [Known(m["id"], m["weights"] or "", m["source"]) for m in models], f"{using['name']}, {using['size_gb']} GB, by {using['maker']}."
 
 
+def finished(report: Mapping[str, Any], listing: bool) -> bool:
+    """A report from before the lists were switched on doesn't end the month, so they are made at the next install."""
+    return not listing or report.get("lists") is True
+
+
 @dataclass
 class Scout:
     appliance: Appliance
@@ -142,7 +147,7 @@ class Scout:
 
     def run(self) -> None:
         now = self.clock()
-        if self.appliance.events(REPORT, last_due(now), 1)[0]:
+        if any(finished(e["payload"], self.config.survey_live) for e in self.appliance.events(REPORT, last_due(now), 20)[0]):
             self.log("already done this month")
             return
         found = self.map(now)
@@ -263,7 +268,7 @@ class Scout:
                             "url": f"{sources.HUB}/{c.copy.name}", "picked": c.copy.name in picks,
                             "why": picks.get(c.copy.name, "")} for c in candidates],
             "tests": [{"line": line, "picked": line in tests} for line in lines],
-            "dropped": dict(dropped), "problems": [p[:200] for p in problems[:20]]})
+            "lists": self.config.survey_live, "dropped": dict(dropped), "problems": [p[:200] for p in problems[:20]]})
         self.log(f"{len(candidates)} models passed the checks, {len(picks)} suggested for a trial, "
                  f"{len(tests)} tests worth a look, {len(problems)} problems")
 

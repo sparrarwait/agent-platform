@@ -365,8 +365,8 @@ class ReadingCase:
     question: str
     source: research.Source
     expect: dict[str, Any]
-    good: str
-    bad: str
+    good: str | list[str]  # the survey asks twice
+    bad: str | list[str]
 
 
 FALSE_RESULT = "took a claim for a test result"
@@ -405,6 +405,7 @@ def research_job(path: Path, limits: context.Limits, prompts: Path, *, surveying
             result = marked(case, note, (world.answers or [""])[-1], 0)
         except (ModelRefused, research.Rejected) as exc:
             result = replace(marked(case, None, (world.answers or [""])[-1], 0), failed=(f"{NO_ANSWER}: {exc}",))
+        result = replace(result, answer=" ".join(world.answers)[:ops.MOST_ANSWER])
         return replace(result, seconds=round(time.monotonic() - start, 1))
 
     def code(case: ReadingCase) -> ops.Result:

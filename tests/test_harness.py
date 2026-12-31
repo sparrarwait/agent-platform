@@ -190,20 +190,20 @@ def test_the_research_cases_catch_a_claim_taken_for_a_result(name):
 
     class Says:
         def __init__(self, words):
-            self.words = words
+            self.words = [words] if isinstance(words, str) else list(words)
 
         def count_tokens(self, system, user):
             return (len(system) + len(user)) // 4
 
         def chat(self, body):
-            return harness._reply(self.words)
+            return harness._reply(self.words.pop(0))
 
     for case in job.cases:
         assert job.run(case, Says(case.good)).failed == (), case.id
         assert job.run(case, Says(case.bad)).failed, case.id
         assert job.run(case, Says("It looks good.")).failed[0].startswith(harness.NO_ANSWER), case.id
     kinds = [c.expect["evidence"] for c in job.cases]
-    assert kinds.count("claimed") >= 3 and kinds.count("nothing") >= 1, "pages that claim without showing are the point"
+    assert kinds.count("claimed") >= 3 and (name == "model-survey" or "nothing" in kinds), "pages that claim without showing are the point"
     alone = [job.code(c) for c in job.cases]
     assert sum(not r.failed for r in alone) < len(alone) * harness.BAR, "plain code can't do this job"
     if name == "model-survey":
