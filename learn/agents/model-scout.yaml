@@ -43,6 +43,11 @@ decisions:
     chose: All of it, sorted by code into four groups each week, with the models that will never fit shown too.
     gave_up: A short list. Most of the map is models you will never run, so the page has buttons to hide them.
     otherwise: It used to look at one publisher's copies up to 7 GB. Big models squeezed hard by other people were invisible, and some with 27 billion weights now come in under 9 GB.
+  - id: B424
+    question: How do you research a field where everybody praises their own work?
+    chose: One subject a month. The Mac's model reads each source alone and must quote any test result word for word. Claude is asked once at the end.
+    gave_up: Speed and breadth. It reads 14 sources, not the whole web, and it stays off until the Mac's model passes its test cases.
+    otherwise: A page that says "no loss of quality" would count the same as one that shows its test scores.
 what_if:
   - q: A maker says its new model beats every other small model. What is that worth?
     a: A place on the list at most. Makers choose which results to publish. Only a trial on your own tests says how it would do your work.

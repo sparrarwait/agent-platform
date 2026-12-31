@@ -1736,3 +1736,13 @@ B423:
     - test_model_scout.py::test_launchd_and_the_container_agree_on_when_it_runs
     - test_model_scout.py::test_the_page_can_send_nothing_and_a_name_cannot_break_out_of_it
   review: The first map can only be seen on the Mac, within two hours of the install.
+B424:
+  state: built
+  tests:
+    - test_model_research.py::test_it_is_off_until_the_macs_model_passes_its_cases
+    - test_model_research.py::test_each_source_is_read_alone_and_claude_is_asked_once
+    - test_model_research.py::test_a_result_nobody_can_find_is_only_a_claim
+    - test_model_research.py::test_nothing_is_worth_trying_on_claims_alone
+    - test_model_research.py::test_the_owners_subjects_come_first_then_what_moved_most
+    - test_harness.py::test_the_research_cases_catch_a_claim_taken_for_a_result
+  review: It is off until the Mac's model passes the model-research cases.

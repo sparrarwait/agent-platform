@@ -1,9 +1,10 @@
-"""The model scout's weekly map and monthly report (decisions B218 and B423).
+"""The model scout's weekly map, monthly report and monthly research (decisions B218, B423 and B424).
 
 Every week code maps the local model field and sorts it into four groups (field.py), with no model asked.
 Once a month the Mac's own model also reads the pages of the untried models that might fit, each alone, and
-suggests at most two for a trial. Both go to the journal; the Mac makes a page of the map, and the reporting
-app shows the report. It uses no Claude, downloads no model and starts no trial.
+suggests at most two for a trial, and one subject is looked into properly (research.py). All of it goes to
+the journal; the Mac makes a page of the map and the research, and the reporting app shows the report. Only
+the research asks Claude, once. It downloads no model and starts no trial.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field as slot
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -22,15 +23,17 @@ import yaml
 from agent_platform import context
 from agent_platform.agents import reading
 from agent_platform.agents.appliance import Appliance, ApplianceError
-from agent_platform.agents.model import Block, ModelRefused
-from agent_platform.agents.model_scout import field, sources
+from agent_platform.agents.model import Block, ModelRefused, Models
+from agent_platform.agents.model_scout import field, research, sources
 from agent_platform.agents.model_scout.field import Copy, Original, Rules
 from agent_platform.agents.model_scout.sources import Family
 from agent_platform.agents.reading import checked, unfence
 from agent_platform.agents.web import SiteError
 
 NAME = "model-scout"
-REPORT = "model_scout.report"
+REPORT, RESEARCH = "model_scout.report", "model_scout.research"
+CLAUDE = "claude-sonnet"
+MEMORY = timedelta(days=1100)  # of the subjects already looked into
 ROWS, MAP = "model_scout.field", "model_scout.map"  # the models, in pieces, then the event that says the map is whole
 # The day after the architecture scout's, so they never share the model. launchd uses the same.
 RUN_DAY, RUN_HOUR_UK = 2, 10
@@ -49,6 +52,7 @@ class Config:
     licences: tuple[str, ...]
     not_for_us: frozenset[str]
     rules: Rules
+    research: research.Settings
 
 
 @dataclass(frozen=True)
@@ -89,7 +93,7 @@ def map_due(now: datetime) -> datetime:
 
 
 def load_config(path: Path) -> Config:
-    data = reading.settings(path, ("newest_days", "most_read", "licences", "not_for_us", "map"), "model-scout.yaml", ConfigError)
+    data = reading.settings(path, ("newest_days", "most_read", "licences", "not_for_us", "map", "research"), "model-scout.yaml", ConfigError)
     for name, low, high in (("newest_days", 31, 400), ("most_read", 1, 20)):
         if type(data[name]) is not int or not low <= data[name] <= high:
             raise ConfigError(f"{name} must be {low} to {high}")
@@ -111,7 +115,7 @@ def load_config(path: Path) -> Config:
     if type(held["most_models"]) is not int or not 10 <= held["most_models"] <= 150:
         raise ConfigError("most_models must be 10 to 150")
     return Config(data["newest_days"], data["most_read"], tuple(data["licences"]), frozenset(data["not_for_us"]),
-                  Rules(**{k: tuple(v) if isinstance(v, list) else v for k, v in held.items()}))
+                  Rules(**{k: tuple(v) if isinstance(v, list) else v for k, v in held.items()}), research.settings(data["research"], ConfigError))
 
 
 def known_models(path: Path) -> tuple[list[Known], str]:
@@ -130,8 +134,10 @@ class Scout:
     prompts: Path
     known: Sequence[Known]
     using: str
+    claude_budget_usd: float = 0
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
     log: Callable[[str], None] = lambda line: print(line, flush=True)
+    unrecorded_usd: list[float] = slot(default_factory=list)
 
     def run(self) -> None:
         now = self.clock()
@@ -141,7 +147,9 @@ class Scout:
             return
         # The report needs this week's sizes too, and a whole map is the simplest way to have them.
         found = self.map(now)
-        if month:
+        if month:  # the report comes last, because the Mac takes it to mean that the month's work is done
+            if self.config.research.live and not self.appliance.events(RESEARCH, last_due(now), 1)[0]:
+                self.look_into(found, now)
             self.report(found, now)
 
     # --- every week: the map, by code alone -----------------------------------------------------------
@@ -282,6 +290,60 @@ class Scout:
         if f.original.licence not in self.config.licences:
             return "the licence"
         return "not new" if f.original.created < now - timedelta(days=self.config.newest_days) else ""
+
+    # --- and the research --------------------------------------------------------------------------------
+
+    def look_into(self, found: Sequence[Found], now: datetime) -> None:
+        """One subject. A subject counts as done only once Claude has answered, so a failure is looked at again next month."""
+        rows, settings, problems = [f.row for f in found], self.config.research, []
+        done = {e["payload"]["subject"]: datetime.fromisoformat(e["at"]) for e in self.appliance.events(RESEARCH, now - MEMORY, 50)[0]
+                if e["payload"]["answer"]}
+        changed = {n for e in self.appliance.events(MAP, now - timedelta(days=31), 10)[0]
+                   for n in [*e["payload"]["joined"], *(m[0] for m in e["payload"]["moved"])]}
+        subject = research.choose(settings.asked, settings.methods, done, rows, changed, now)
+        if subject is None:
+            self.log("no subject is worth looking into this month")
+            return
+        read = research.gather(self.get, subject, settings.methods, rows, settings.most_read, problems)
+        notes: dict[str, research.Note] = {}
+        for source in read:
+            try:
+                note = research.take_note(self._ask, subject.question, source, now)
+            except (ModelRefused, research.Rejected) as exc:
+                problems.append(f"{source.title[:60]}: {exc}")
+                continue
+            if note:
+                notes[f"N{len(notes) + 1}"] = note
+        made, dropped = self.judge(subject, notes, rows, now, problems)
+        self.appliance.record(RESEARCH, {
+            "run": now.isoformat(), "subject": subject.id, "question": subject.question, "read": len(read), **made, "dropped": dropped,
+            "sources": [research.told(n, note) for n, note in notes.items()], "problems": [p[:200] for p in problems[:20]]})
+        self.log(f"looked into {subject.id}: {len(read)} sources read, {len(made['verdicts'])} verdicts, {len(problems)} problems")
+
+    def judge(self, subject: research.Subject, notes: dict[str, research.Note], rows: Sequence[dict[str, Any]], now: datetime,
+              problems: list[str]) -> tuple[dict[str, Any], int]:
+        """One question to Claude. A refused answer isn't asked for again: the sources are still there to read."""
+        nothing: dict[str, Any] = {"answer": "", "unknown": "", "verdicts": []}
+        if not notes:
+            problems.append("nothing usable was found")
+            return nothing, 0
+        rules = self.config.rules
+        near = [r for r in rows if r["g"] in (field.MIGHT, field.RESIZE) and (not subject.method or subject.method in r["ms"])][:15]
+        blocks = [Block("This Mac", now, f"In use now: {self.using} The model may use 12 GB in all. A download of up to {rules.fits_gb:g} GB "
+                        f"leaves room to work in, and {rules.tight_gb:g} GB is a tight fit."),
+                  Block("Models on the map that this could help", now, "\n".join(
+                      f"{r['n'].split('/')[1]}, {r['b']} billion weights: {r['why']}" for r in near) or "None."),
+                  *(Block(f"{n}, {note.source.kind.lower()}", note.source.at, research.line(note)) for n, note in notes.items())]
+        try:
+            answer = Models(NAME, self.appliance, self.limits, self.claude_budget_usd, self.prompts, self.unrecorded_usd).ask(
+                CLAUDE, "judge", blocks, f"The question: {subject.question} Answer with the JSON object only.", now)
+            return research.read_verdict(answer, notes, " ".join([subject.question, *(b.text for b in blocks)]))
+        except ModelRefused as exc:
+            reading.stop_if_refused(exc)
+            problems.append(f"Claude wasn't used: {exc}")
+        except research.Rejected as exc:
+            problems.append(f"Claude's answer was refused: {exc}")
+        return nothing, 0
 
     # --- what the Mac's own model does ---------------------------------------------------------------
 

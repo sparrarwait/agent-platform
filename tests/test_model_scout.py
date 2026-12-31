@@ -161,7 +161,8 @@ def test_a_suggestion_only_ever_reaches_the_report(world):
     run(world)
     assert {e["kind"] for e in world.journal} == {"model_scout.local_call", jobs.REPORT, jobs.MAP, jobs.ROWS}
     own = {ROOT / "src/agent_platform/host/model_scout.py", *(ROOT / "src/agent_platform/agents/model_scout").glob("*.py")}
-    readers = [p for p in [*(ROOT / "src").rglob("*.py"), *(ROOT / "infra").rglob("*.sql")] if p not in own and "model_scout" in p.read_text()]
+    readers = [p for p in [*(ROOT / "src").rglob("*.py"), *(ROOT / "infra").rglob("*.sql")] if p not in own
+               and re.search(r"model_scout(?:\.(?:report|map|field|research|jobs)\b| import .*jobs)", p.read_text())]
     assert readers == [ROOT / "infra/oci/reporting/app.sql"], "only the reporting app shows it"
 
 

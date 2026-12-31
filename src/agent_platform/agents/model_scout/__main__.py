@@ -19,7 +19,7 @@ from agent_platform.identity import registry
 def _run(appliance: Appliance, get: Callable[[str], str], me: registry.Agent, config: Path, prompts: Path) -> None:
     known, using = known_models(config / "models.yaml")
     Scout(appliance, get, load_config(config / "model-scout.yaml"), context.load(config / "context.yaml"),
-          prompts, known, using).run()
+          prompts, known, using, me.claude_budget_usd_month).run()
 
 
 def main(argv: list[str] | None = None) -> int:

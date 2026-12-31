@@ -37,3 +37,29 @@ map:
     "prism-ml/Ternary-Bonsai-27B-*": our model software lists only the newer Bonsai 2 and 2.5
     "*LayerFit-TCQ-MLX-1.75bit": its makers measured 12.6 GB in use on a longer prompt, over our limit
     "*LookAtMyQuant*": it needs software of its own
+
+# One subject looked into properly each month (B424). Off until the Mac's model passes its test cases, and it
+# has no way to reach arXiv or Claude until then:  ./scripts/harness.sh --job model-research
+research:
+  live: false
+  most_read: 14           # sources, each read alone by the Mac's model
+
+  # Chris's own subjects. These come first, in order, and each is done once.
+  asked:
+    - id: thirty-in-ten
+      question: Can a model of about 30 billion weights be squeezed to under 10 GB and still do useful work on this Mac?
+      method: ""
+      cards: [prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit, prism-ml/Ternary-Bonsai-2.5-27B-GGUF, ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF,
+              unsloth/Muse-Glimmer-1.5-30B-GGUF, manjunathshiva/Muse-Glimmer-30B-tq3-g64]
+      papers: ["2402.15319", "2604.18556", "2504.19874"]
+
+  # Otherwise code picks the one of these that moved most on the map. `search` is in arXiv's own form.
+  methods:
+    ternary: {name: Three-value weights, search: 'abs:ternary AND abs:"language model" AND abs:quantization', papers: []}
+    onebit: {name: One-bit weights, search: 'abs:"1-bit" AND abs:"language model" AND abs:quantization', papers: []}
+    mixed: {name: "Mixed precision, layer by layer", search: 'abs:"mixed-precision" AND abs:"language model" AND abs:quantization', papers: ["2604.18556"]}
+    groups: {name: Packing weights in groups, search: 'abs:"vector quantization" AND abs:"language model" AND abs:weights', papers: ["2402.15319"]}
+    rotate: {name: "Rotate, then round", search: 'abs:rotation AND abs:"language model" AND abs:quantization', papers: ["2504.19874"]}
+    aware: {name: Trained to be small, search: 'abs:"quantization-aware training" AND abs:"language model"', papers: ["2607.02770"]}
+    pruned: {name: Some experts removed, search: 'abs:pruning AND abs:expert AND abs:"language model"', papers: ["2510.13999"]}
+    calib: {name: Rounding guided by sample text, search: 'abs:"post-training quantization" AND abs:calibration AND abs:"language model"', papers: []}
