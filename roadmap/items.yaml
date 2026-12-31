@@ -175,6 +175,12 @@ items:
     state: Agreed, not built
     what: Every page in one app for iPad and iPhone, with a first screen of what matters today.
     needs: [one-sign-in]
+  - id: context-recheck
+    kind: improve
+    name: Check each week that the context is still true
+    state: Agreed, not built
+    what: The internal scout takes a few statements from the domain files and compares them with the code and settings. Code checks what it can, the Mac's model reads the rest once it passes a test on known errors, and you get a suggested correction.
+    needs: [one-app, loop-checks]
   - id: command-approve
     kind: new
     name: Changes you approve with Face ID
