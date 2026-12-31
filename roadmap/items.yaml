@@ -106,11 +106,11 @@ items:
     what: Try Ternary Bonsai 2.5 27B (8.6 GB) on the Mac against the model in use, then Muse Glimmer 1.5 30B at about 2.5 bits (11 GB, a tight fit under the 12 GB of B419). The model server's version on the Mac is unchecked. Nothing is downloaded until you ask.
   - id: model-field-map
     kind: improve
-    name: A map of every local model, checked weekly
+    name: A map of every local model, checked monthly
     state: Under way
-    decisions: [B423, B424, B425]
+    decisions: [B423, B424, B425, B426]
     partly: true
-    what: The model scout sorts the whole field into should work, might work, needs resizing and never fits each week. Researching one subject a month, with up to $1 of Claude, is built and waits for the Mac's model to pass its test cases. The map's page also lists what the AI scout found about models.
+    what: Once a month the model scout sorts the whole field by what fits the Mac, and lists the AI scout's finds about models. Built and waiting to run, a baseline that tests each agreed model and puts the best two through the harness, and research into one subject a month, with up to $1 of Claude, once the Mac's model passes its test cases.
   - id: harness-ops
     kind: improve
     name: A harness for the ops agent

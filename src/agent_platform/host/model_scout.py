@@ -1,11 +1,11 @@
 """The model scout's runs, from the Mac's side (decisions B218 and B423).
 
-launchd starts this at 10:00 every Wednesday and on the 2nd of the month, and at boot in case one was
+launchd starts this at 10:00 on the 2nd of the month, and at boot in case one was
 missed. It starts the agent's container for one run, so the agent takes no memory and holds no
 certificate the rest of the time, then looks in the journal for what was due and builds the page of the map:
 
 - `model-scout` is switched off in the registry (B165): nothing to do.
-- This week's map and this month's report are written: only build the page again.
+- This month's map and report are written: only build the page again.
 - The kill switch is on, or something due wasn't written: look again in an hour.
 
 "Again in an hour" is exit code 1, which launchd retries (model-scout.plist.j2).
@@ -28,7 +28,7 @@ from typing import Any
 
 import yaml
 
-from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, last_due, map_due
+from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, last_due
 from agent_platform.appliance import killswitch
 from agent_platform.host import architecture_scout, one_run, runs, scout_page
 from agent_platform.host.scout_page import PageError
@@ -89,8 +89,8 @@ def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int
     """Run whatever is due, and build the page. Returns the exit code and a line for the log."""
     def missing() -> list[str]:
         at = now()
-        return [what for what, kind, due in (("map", MAP, map_due(at)), ("report", REPORT, last_due(at)))
-                if not one_run.written(journal, kind, SCOUT, due)]
+        return [what for what, kind in (("map", MAP), ("report", REPORT))
+                if not one_run.written(journal, kind, SCOUT, last_due(at))]
 
     code = ""
     if missing():

@@ -247,6 +247,30 @@
     mode: "0644"
   become: true
 
+# Everything the harness reads, so that a baseline of the local models can run it as the platform user (B426).
+- name: The folder for the harness's cases
+  ansible.builtin.file:
+    path: "{{ deploy_root }}/harness/roadmap"
+    state: directory
+    owner: root
+    group: wheel
+    mode: "0755"
+  become: true
+
+- name: What the harness reads
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item.src }}"
+    dest: "{{ deploy_root }}/harness/{{ item.dest }}"
+    owner: root
+    group: wheel
+    mode: u=rwX,go=rX
+  loop:
+    - { src: config, dest: ./ }
+    - { src: prompts, dest: ./ }
+    - { src: learn, dest: ./ }
+    - { src: roadmap/items.yaml, dest: roadmap/ }
+  become: true
+
 - name: Test the web-reading agents every night
   ansible.builtin.include_role:
     name: common

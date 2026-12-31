@@ -1,4 +1,4 @@
-# The model scout (decisions B218 and B423). Every week code maps the local model field and sorts it by the
+# The model scout (decisions B218 and B423). Once a month code maps the local model field and sorts it by the
 # limits under `map`. Once a month the Mac's own model reads about the untried ones that might fit and suggests
 # at most two for a trial. Chris approves each trial.
 version: 1

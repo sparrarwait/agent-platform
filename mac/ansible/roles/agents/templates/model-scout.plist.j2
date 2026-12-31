@@ -40,31 +40,21 @@
     <string>--docker-compose</string>
     <string>{{ homebrew_prefix }}/bin/docker-compose</string>
   </array>
-  <!-- Wednesdays at 10:00 for the map, and the 2nd of the month at 10:00 for the report, as in
-       agents/model_scout/jobs.py (B218, B423). At boot and when installed too, in case one was missed:
+  <!-- The 2nd of the month at 10:00, as in
+       agents/model_scout/jobs.py (B218, B426). At boot and when installed too, in case one was missed:
        it only builds the page again if both are done, and does nothing if the agent is switched off.
        An hour after a run that left something out it tries again. launchd counts Sunday as 0. -->
   <key>RunAtLoad</key>
   <true/>
   <key>StartCalendarInterval</key>
-  <array>
-    <dict>
-      <key>Weekday</key>
-      <integer>3</integer>
-      <key>Hour</key>
-      <integer>10</integer>
-      <key>Minute</key>
-      <integer>0</integer>
-    </dict>
-    <dict>
-      <key>Day</key>
-      <integer>2</integer>
-      <key>Hour</key>
-      <integer>10</integer>
-      <key>Minute</key>
-      <integer>0</integer>
-    </dict>
-  </array>
+  <dict>
+    <key>Day</key>
+    <integer>2</integer>
+    <key>Hour</key>
+    <integer>10</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
   <key>KeepAlive</key>
   <dict>
     <key>SuccessfulExit</key>

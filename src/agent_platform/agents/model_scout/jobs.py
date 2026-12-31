@@ -1,7 +1,7 @@
-"""The model scout's weekly map, monthly report and monthly research (decisions B218, B423 and B424).
+"""The model scout's map, report and research, once a month (decisions B218, B423, B424 and B426).
 
-Every week code maps the local model field and sorts it into four groups (field.py), with no model asked.
-Once a month the Mac's own model also reads the pages of the untried models that might fit, each alone, and
+Once a month code maps the local model field and sorts it into four groups (field.py), with no model asked.
+The Mac's own model then reads the pages of the untried models that might fit, each alone, and
 suggests at most two for a trial, and one subject is looked into properly (research.py). All of it goes to
 the journal; the Mac makes a page of the map and the research, and the reporting app shows the report. Only
 the research asks Claude, once. It downloads no model and starts no trial.
@@ -37,7 +37,6 @@ MEMORY = timedelta(days=1100)  # of the subjects already looked into
 ROWS, MAP = "model_scout.field", "model_scout.map"  # the models, in pieces, then the event that says the map is whole
 # The day after the architecture scout's, so they never share the model. launchd uses the same.
 RUN_DAY, RUN_HOUR_UK = 2, 10
-MAP_DAY = 2  # and the map every Wednesday, at the same hour. Monday is 0
 MOST_MODELS, MOST_TESTS, MOST_LINES = 2, 3, 30
 
 
@@ -86,10 +85,6 @@ class Found:
 def last_due(now: datetime) -> datetime:
     """The last time a report should have been written."""
     return reading.monthly(now, RUN_DAY, RUN_HOUR_UK)
-
-
-def map_due(now: datetime) -> datetime:
-    return reading.weekly(now, MAP_DAY, RUN_HOUR_UK)
 
 
 def load_config(path: Path) -> Config:
@@ -141,18 +136,15 @@ class Scout:
 
     def run(self) -> None:
         now = self.clock()
-        month = not self.appliance.events(REPORT, last_due(now), 1)[0]
-        if not month and self.appliance.events(MAP, map_due(now), 1)[0]:
-            self.log("already done this week")
+        if self.appliance.events(REPORT, last_due(now), 1)[0]:
+            self.log("already done this month")
             return
-        # The report needs this week's sizes too, and a whole map is the simplest way to have them.
         found = self.map(now)
-        if month:  # the report comes last, because the Mac takes it to mean that the month's work is done
-            if self.config.research.live and not self.appliance.events(RESEARCH, last_due(now), 1)[0]:
-                self.look_into(found, now)
-            self.report(found, now)
+        if self.config.research.live and not self.appliance.events(RESEARCH, last_due(now), 1)[0]:
+            self.look_into(found, now)
+        self.report(found, now)  # last, because the Mac takes it to mean that the month's work is done
 
-    # --- every week: the map, by code alone -----------------------------------------------------------
+    # --- the map, by code alone -----------------------------------------------------------
 
     def map(self, now: datetime) -> list[Found]:
         """Trouble with a list ends the run, and it is tried again in an hour. Trouble with one model leaves only that one out."""
@@ -206,8 +198,8 @@ class Scout:
         return found
 
     def _last_map(self, now: datetime) -> dict[str, str]:
-        """Last week's groups, not an earlier try from this week, so that a second run still shows what moved."""
-        due = map_due(now)
+        """Last month's groups, not an earlier try from this month, so that a second run still shows what moved."""
+        due = last_due(now)
         held = [e for e in self.appliance.events(MAP, now - field.YEAR, 50)[0] if datetime.fromisoformat(e["payload"]["run"]) < due]
         return max(held, key=lambda e: e["payload"]["run"])["payload"]["groups"] if held else {}
 
@@ -244,7 +236,7 @@ class Scout:
         verdict = field.sort_into(one.billions, copies, family, by_base, self.config.rules, sibling)
         return Found(one, copies, family, verdict[0], field.row(one, copies, made, family, verdict, seeds.get(one.name, [])))
 
-    # --- once a month: the report -----------------------------------------------------------------------
+    # --- the report -----------------------------------------------------------------------
 
     def report(self, found: Sequence[Found], now: datetime) -> None:
         problems: list[str] = []

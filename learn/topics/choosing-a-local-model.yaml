@@ -67,7 +67,7 @@ decisions:
     otherwise: A bigger ceiling would open up more models, and leave less for everything else on the Mac.
   - id: B218
     question: Who keeps up with what is published?
-    chose: An agent on the Mac that maps the field each week, looks closer once a month, and only suggests.
+    chose: An agent on the Mac that maps the field each month, and only suggests.
     gave_up: Seeing everything. It starts from the popular lists, so a good model that few people use can be missed.
     otherwise: You would rely on posts and headlines, which show what is popular and not what fits.
   - id: B216

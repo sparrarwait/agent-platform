@@ -44,7 +44,7 @@ ul{margin:0 0 10px;padding-left:20px;max-width:68ch}li{margin:4px 0;overflow-wra
 <li><b>Needs resizing:</b> nothing usable is small enough yet, but someone is close or the sums say it could be done.</li>
 <li><b>Never fits:</b> too big for this Mac by any method we know of.</li></ul>
 <p>The 9 GB line is an estimate. Your local model may use 12 GB in total, and Gemma 4 12B needed about 3 GB on top of its download.</p>
-<h2>What to know</h2><p>Code makes this map every Wednesday from Hugging Face’s popular lists, the model registry and the copies made by a few people we follow. No AI sorts it. It reads up to 100 copies of each model and works out methods from their names, so some are missed. A model that fits may still be poor at your work. Only your own tests show that.</p></section>
+<h2>What to know</h2><p>Code makes this map on the 2nd of each month from Hugging Face’s popular lists, the model registry and the copies made by a few people we follow. No AI sorts it. It reads up to 100 copies of each model and works out methods from their names, so some are missed. A model that fits may still be poor at your work. Only your own tests show that.</p></section>
 </main><script type="application/json" id="data">__DATA__</script><script>
 const D=JSON.parse(document.getElementById("data").textContent);
 // What code wrote in the journal, in the shape the page reads.
@@ -74,9 +74,9 @@ function picks(){const b=(t,v,n)=>`<button data-t="${t}" data-v="${E(v)}" aria-p
 $('mp').innerHTML=D.methods.map(m=>b('m',m.k,m.n)).join('');$('sp').innerHTML=D.sh.map(s=>b('s',s,s)).join('');
 const x=f&&f.t=='m'&&M[f.v];$('md').innerHTML=x?`${E(x.d)} <a href="${x.u}" target="_blank" rel="noopener">Read more</a>`:''}
 function news(){const G=Object.fromEntries(Z.map(z=>[z[0],z[1]])),link=n=>by[n]?`<button class="to" data-m="${E(n)}">${E(nm(n))}</button>`:E(nm(n));
-$('sub').textContent=`${D.models.length} models, sorted by rule on ${day(D.made)}. Nothing here has been tested on this Mac unless it says so. B means billion weights.`+(D.problems?` ${D.problems} could not be read this week.`:'');
+$('sub').textContent=`${D.models.length} models, sorted by rule on ${day(D.made)}. Nothing here has been tested on this Mac unless it says so. B means billion weights.`+(D.problems?` ${D.problems} could not be read this time.`:'');
 const parts=[['Changed group',D.moved.map(([n,a,b])=>`${link(n)}: ${G[a]} before, ${G[b]} now`)],['New on the map',D.joined.map(link)],['Gone from the map',D.left.map(link)]].filter(p=>p[1].length);
-$('news').innerHTML='<h2>What moved this week</h2>'+(D.first?'<p>This is the first map, so there is nothing to compare it with yet.</p>':parts.length?`<div class="three">${parts.map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`:'<p>Nothing changed since the last map.</p>')}
+$('news').innerHTML='<h2>What moved since last month</h2>'+(D.first?'<p>This is the first map, so there is nothing to compare it with yet.</p>':parts.length?`<div class="three">${parts.map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`:'<p>Nothing changed since the last map.</p>')}
 function study(){const r=D.research;if(!r)return;const W={try:'Worth trying',watch:'Worth watching',drop:'Not worth more time'},T={measured:'Shows a test result',claimed:'A claim, with no result shown'};
 $('study').hidden=false;$('study').innerHTML=`<h2>This month’s research</h2><p class="soft">${day(r.made)}. ${r.read} sources read by the Mac’s own model, then judged once by Claude. Nothing is tried until you say so.</p>
 <h3>${E(r.question)}</h3><p>${E(r.answer)}</p><div class="three">${Object.keys(W).map(k=>[W[k],r.verdicts.filter(v=>v.do==k)]).filter(g=>g[1].length).map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(v=>`<li><b>${E(v.what)}.</b> ${E(v.why)} <span class="soft">(${v.from.map(E).join(', ')})</span></li>`).join('')}</ul></div>`).join('')}</div>

@@ -307,15 +307,6 @@ def test_it_is_due_on_the_second_by_uk_clocks(now, due):
     assert jobs.last_due(now) == due
 
 
-@pytest.mark.parametrize(("now", "due"), [
-    (datetime(2027, 1, 6, 10, tzinfo=UTC), datetime(2027, 1, 6, 10, tzinfo=UTC)),  # a Wednesday
-    (datetime(2027, 1, 6, 9, 59, tzinfo=UTC), datetime(2026, 12, 30, 10, tzinfo=UTC)),
-    (datetime(2027, 7, 8, tzinfo=UTC), datetime(2027, 7, 7, 9, tzinfo=UTC)),
-])
-def test_the_map_is_due_on_wednesdays_by_uk_clocks(now, due):
-    assert jobs.map_due(now) == due
-
-
 def test_the_mac_starts_what_is_due_and_believes_only_the_journal(tmp_path, world):
     run(world)
     before = len(world.journal)
@@ -336,7 +327,7 @@ def test_the_mac_starts_what_is_due_and_believes_only_the_journal(tmp_path, worl
         assert len(shown) == 1, "the map is shown even when the report failed"
         assert check(False, lambda: works(jobs.REPORT)) == (0, "3 models on the map, 0 moved, and the page is built")
         assert check(False, never) == (0, "nothing is due, so only the page was built again") and len(shown) == 3
-        assert check(False, lambda: 0, NOW + timedelta(days=7)) == (1, "FAILED  no map was written (exit code 0)"), "the next Wednesday"
+        assert check(False, lambda: 0, NOW + timedelta(days=31)) == (1, "FAILED  no map or report was written (exit code 0)"), "the next month"
 
 
 def test_the_mac_starts_nothing_while_it_is_switched_off(tmp_path, monkeypatch, capsys):
@@ -349,8 +340,7 @@ def test_the_mac_starts_nothing_while_it_is_switched_off(tmp_path, monkeypatch, 
 def test_launchd_and_the_container_agree_on_when_it_runs():
     text = (ROOT / "mac/ansible/roles/agents/templates/model-scout.plist.j2").read_text()
     plist = plistlib.loads(re.sub(r"\{\{.*?\}\}", "x", text).encode())
-    assert plist["StartCalendarInterval"] == [
-        {"Weekday": jobs.MAP_DAY + 1, "Hour": jobs.RUN_HOUR_UK, "Minute": 0}, {"Day": jobs.RUN_DAY, "Hour": jobs.RUN_HOUR_UK, "Minute": 0}]
+    assert plist["StartCalendarInterval"] == {"Day": jobs.RUN_DAY, "Hour": jobs.RUN_HOUR_UK, "Minute": 0}
     assert plist["RunAtLoad"] is True and plist["KeepAlive"] == {"SuccessfulExit": False} and plist["ThrottleInterval"] == 3600
     assert plist["ProgramArguments"][4] == "agent_platform.host.model_scout" and "{{ model_map_path }}" in text
     service = yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())["services"]["model-scout"]
@@ -443,7 +433,7 @@ def test_bits_come_from_the_copys_name(name, bits):
 def test_the_next_map_says_what_moved(world):
     run(world)
     assert world.kinds(jobs.MAP)[-1]["first"] is True
-    world.now = NOW + timedelta(days=7)
+    world.now = NOW + timedelta(days=31)
     web = world.web
     web.sizes |= {"ann/Nova-2-8B-4bit": 20, "bob/Nova-2-8B-4bit": 20}
     next(o for o in web.originals if o["id"] == "maker/Qwen3.6-9B")["gated"] = "manual"  # its maker closed it
@@ -452,12 +442,12 @@ def test_the_next_map_says_what_moved(world):
     newest = world.kinds(jobs.MAP)[-1]
     assert (newest["first"], newest["joined"], newest["left"]) == (False, ["maker/Nova-2-5B"], ["maker/Qwen3.6-9B"])
     assert newest["moved"] == [["maker/Nova-2-8B", "might", "resize"]]
-    assert len(world.kinds(jobs.REPORT)) == 1 and len(world.bodies) == 5, "the weekly map asks no model anything"
+    assert len(world.kinds(jobs.REPORT)) == 2
 
 
 def test_one_unreadable_model_is_left_out_and_many_stop_the_run(world):
     run(world)
-    world.now = NOW + timedelta(days=7)
+    world.now = NOW + timedelta(days=31)
     del world.web.sizes["ann/Nova-2-4B-4bit"]
     world.web.pages[f"{sources.HUB}/api/models/ann/Nova-2-4B-4bit/tree/main?recursive=true"] = SiteError("huggingface.co: HTTP 500")
     run(world)
@@ -466,7 +456,7 @@ def test_one_unreadable_model_is_left_out_and_many_stop_the_run(world):
     for n in range(4):
         world.web.add(entry_of(f"maker/Nova-2-9B-v{n}", 9))
         world.web.pages[f"{sources.HUB}/api/models/ann/Nova-2-9B-v{n}-4bit/tree/main?recursive=true"] = SiteError("huggingface.co: HTTP 500")
-    world.now += timedelta(days=7)
+    world.now += timedelta(days=31)
     with pytest.raises(SiteError):
         run(world)
     assert len(world.kinds(jobs.MAP)) == 2

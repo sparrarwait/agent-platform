@@ -1752,3 +1752,12 @@ B425:
     - test_model_research.py::test_the_ai_scouts_finds_about_models_reach_the_page_as_leads
     - test_architecture_scout.py::test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them
   review: The first leads can only be seen on the Mac, after an install.
+B426:
+  state: built
+  tests:
+    - test_model_baseline.py::test_every_model_sits_the_tests_then_the_best_two_sit_the_harness_beside_the_usual_one
+    - test_model_baseline.py::test_a_stop_costs_only_what_was_not_finished
+    - test_model_baseline.py::test_a_model_that_will_not_start_is_a_result_and_a_missing_test_is_not
+    - test_model_baseline.py::test_the_harness_runs_from_what_the_playbook_copies
+    - test_model_scout.py::test_launchd_and_the_container_agree_on_when_it_runs
+  review: The first baseline can only be made on the Mac, after an install.
