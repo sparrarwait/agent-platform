@@ -41,10 +41,10 @@ map:
 # One subject looked into properly each month (B424). Off until the Mac's model passes its test cases, and it
 # has no way to reach arXiv or Claude until then:  ./scripts/harness.sh --job model-research
 # Every model that isn't simply too big, read about once by the Mac's own model, then put on one of three lists by
-# code: test now, compress first or discount (B427). Its reading is tested with:
+# code: test now, compress first or discount (B427). Off until the Mac's model passes its test cases:
 #   ./scripts/harness.sh --job model-survey
 survey:
-  live: true
+  live: false
   most_read: 80           # pages a month. One that was read isn't read again for half a year
 
 research:
