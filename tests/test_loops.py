@@ -17,16 +17,28 @@ MEASURES = loops.register(ROOT)
 ITEMS = {i["id"]: i for i in yaml.safe_load((ROOT / "roadmap/items.yaml").read_text())["items"]}
 RULES = yaml.safe_load((ROOT / "mac/monitoring/rules/platform.yml").read_text())
 ALERTS = {r["alert"] for g in RULES["groups"] for r in g["rules"] if "alert" in r}
-KEYS = {"id", "what", "of", "loop", "bar", "alerts", "gate", "next", "arrives"}
+KEYS = {"id", "what", "of", "loop", "bar", "alerts", "gate", "next", "arrives", "protects", "runs", "acts", "jobs"}
+PROTECTS = {"Correctness", "Cost", "Recovery", "Room", "Security", "Usefulness", "Visibility"}
+RUNS = {"every change", "all the time", "several times a day", "daily", "nightly", "weekly", "monthly", "on request",
+        "not yet"}
 
 
 def test_every_measure_is_written_the_same_way():
     ids = [m["id"] for m in MEASURES]
     assert len(ids) == len(set(ids))
     for m in MEASURES:
-        assert {"id", "what", "of", "loop", "bar"} <= set(m) <= KEYS, m["id"]
+        assert {"id", "what", "of", "loop", "bar", "protects", "runs"} <= set(m) <= KEYS, m["id"]
+        assert m["protects"] in PROTECTS and m["runs"] in RUNS, m["id"]
         assert m["loop"] in ("closed", "half", "open"), m["id"]
         assert set(m.get("alerts", [])) <= ALERTS, m["id"]
+
+
+def test_every_merge_check_is_a_check_of_its_own():
+    """A new job that can stop a merge is a new fitness function, so it is listed."""
+    for name in ("ci", "security", "codeql"):
+        path = f".github/workflows/{name}.yml"
+        listed = {j for m in MEASURES if m.get("gate") == path for j in m["jobs"]}
+        assert listed == set(yaml.safe_load((ROOT / path).read_text())["jobs"]), path
 
 
 def test_every_alert_belongs_to_a_measure():

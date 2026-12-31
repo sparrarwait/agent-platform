@@ -14,9 +14,9 @@ owns:
   agents: [analyst, architecture-scout]
   roadmap: [useful-marks, change-measures, context-recheck,
       roadmap-app, roadmap-check, domain-files, roadmap-epics, roadmap-session, change-labels, cleanup, analyse,
-      licence, servicenow, install-approve, scout-suggestions, one-app, principles-gate]
+      licence, servicenow, install-approve, scout-suggestions, one-app, principles-gate, fault-check, fault-gaps]
   decisions: [
-      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269, B415]
+      B13, B14, B22, B62, B154, B210, B211, B212, B213, B214, B220, B221, B232, B240, B269, B415, B428]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
       B222: Where the installer looks up the settings that only your Mac has
@@ -71,6 +71,7 @@ explains:
     does:
       - Holds how the platform is set up. A change is proposed, checked and merged there.
       - Refuses a change to a domain's code until someone confirms that the domain's file is still true.
+      - Tries small deliberate faults in changed lines of risky code, and lists any that no test notices. From 14 January 2027 one of those stops the merge.
       - Installs merged changes on the Mac with one command, with the kill switch on while it works.
     does_not:
       - Install anything by itself.
@@ -107,6 +108,8 @@ other_code:
   - src/agent_platform/servicenow.py
   - src/agent_platform/domain_files.py
   - scripts/context_check.py
+  - scripts/fault_check.py
+  - config/fault-check.yaml
   - src/agent_platform/principles.py
 
 today:
@@ -152,6 +155,7 @@ today:
   B416: The principles are thirteen, written once in one file, and the README's list is made from it.
   B417: Only an architecture decision gets a row in the record, under one principle. Smaller choices go in the change log.
   B418: A new decision must name its principle, and one that bends a principle goes in the risk log with a date to look again.
+  B428: A change to risky code must show that its tests notice small deliberate faults. It is advice until 14 January 2027.
 history:
   B255: The roadmap was ordered by five epics. The nine domains replaced them (B287).
   B360: ServiceNow is told only what one approved file says, and you import it by hand.
@@ -166,9 +170,17 @@ depends_on:
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
 # The loop check (host/loops.py) reads these every day.
 measures:
-  - {id: merge-checks, what: "Tests and checks on every change", of: [repo], loop: closed, bar: Nothing merges until they pass, gate: .github/workflows/ci.yml}
-  - {id: speed-ups, what: Whether a change meant to speed something up did, of: [repo], loop: open, bar: No before and after figure yet, next: change-measures}
-  - {id: comment-suggestions, what: Whether a suggestion on your comment was useful, of: [analyst], loop: open, bar: No way to say yet, next: useful-marks}
-  - {id: scout-finds, what: Whether a scout's suggestion was worth having, of: [architecture-scout], loop: open, bar: No way to say yet, next: scout-suggestions}
+  - {id: merge-tests, protects: Correctness, runs: every change, what: "Our tests, and that the domain files and roadmap still hold", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/ci.yml, jobs: [test]}
+  - {id: merge-infra, protects: Correctness, runs: every change, what: "The Oracle code is well formed, and the reporting app matches its source", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/ci.yml, jobs: [infra]}
+  - {id: merge-secrets, protects: Security, runs: every change, what: "No secret anywhere in the history", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [secrets]}
+  - {id: merge-workflows, protects: Security, runs: every change, what: "The GitHub build files are safe", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [workflows]}
+  - {id: merge-code, protects: Security, runs: every change, what: "Unsafe patterns in our code", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [sast]}
+  - {id: merge-codeql, protects: Security, runs: every change, what: "Ways our code could be attacked", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/codeql.yml, jobs: [analyse]}
+  - {id: merge-flaws, protects: Security, runs: every change, what: "No new known flaw or unsafe setting", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [dependencies, config]}
+  - {id: merge-pages, protects: Security, runs: every change, what: "Attacks on our own web pages", of: [repo], loop: closed, bar: Nothing merges until it passes, gate: .github/workflows/security.yml, jobs: [pages]}
+  - {id: faults-noticed, protects: Correctness, runs: every change, acts: "Stops the merge from 14 January 2027", what: Whether the tests notice faults in risky code, of: [repo], loop: half, bar: "Every fault in a changed line is noticed, or its line says why it makes no difference", next: fault-gaps}
+  - {id: speed-ups, protects: Usefulness, runs: not yet, what: Whether a change meant to speed something up did, of: [repo], loop: open, bar: No before and after figure yet, next: change-measures}
+  - {id: comment-suggestions, protects: Usefulness, runs: not yet, what: Whether a suggestion on your comment was useful, of: [analyst], loop: open, bar: No way to say yet, next: useful-marks}
+  - {id: scout-finds, protects: Usefulness, runs: not yet, what: Whether a scout's suggestion was worth having, of: [architecture-scout], loop: open, bar: No way to say yet, next: scout-suggestions}
 unmeasured:  # parts with nothing to measure, and why
   you: The platform doesn't measure you.

@@ -242,6 +242,6 @@ depends_on:
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
 # The loop check (host/loops.py) reads these every day.
 measures:
-  - {id: refusals, what: Requests the gateway refuses, of: [gateway, websites], loop: closed, bar: No jump above the usual number, alerts: [EnvoyRefusalsHigh]}
-  - {id: certificates, what: Certificates being renewed, of: [services], loop: closed, bar: Renewed while an agent is running, alerts: [CertificatesNotRotating]}
-  - {id: claude-spend, what: What Claude costs, of: [claude], loop: closed, bar: Within the monthly cap, alerts: [ClaudeSpendWarning, ClaudeSpendHigh, ClaudeCreditCheck]}
+  - {id: refusals, protects: Security, runs: all the time, what: Requests the gateway refuses, of: [gateway, websites], loop: closed, bar: No jump above the usual number, alerts: [EnvoyRefusalsHigh]}
+  - {id: certificates, protects: Security, runs: all the time, what: Certificates being renewed, of: [services], loop: closed, bar: Renewed while an agent is running, alerts: [CertificatesNotRotating]}
+  - {id: claude-spend, protects: Cost, runs: all the time, acts: "ops turns the kill switch on if more than $1 has gone in a day", what: What Claude costs, of: [claude], loop: closed, bar: Within the monthly cap, alerts: [ClaudeSpendWarning, ClaudeSpendHigh, ClaudeCreditCheck]}

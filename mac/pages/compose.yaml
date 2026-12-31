@@ -13,7 +13,8 @@ services:
       runtime-sha256: "${PAGES_RUNTIME_SHA:-}"  # set by the playbook, so a new page or new code recreates it
     command: [python, -s, -m, agent_platform.pages.server,
               --items, /pages/items.json, --site, /pages/site, --state, /state, --sign-in, /sign-in, --digest, /digest, --analyses, /analyses,
-              --outbox, /outbox, --private, /private, --learning, /pages/learning.json]
+              --outbox, /outbox, --private, /private, --learning, /pages/learning.json,
+              --today, /today]
     user: "${PLATFORM_UID:?set by the playbook}"
     working_dir: /pages
     environment:
@@ -33,6 +34,8 @@ services:
       - ./outbox:/outbox:ro
       # Your details for the Oracle notice, to show you what would be sent (B348). No sign-in is in it.
       - ../notice:/private:ro
+      # What the app's Today screen shows, written by a job on the Mac (agent_platform.host.today_page).
+      - ./today:/today:ro
       - ./state:/state
     networks: [pages]
     healthcheck:

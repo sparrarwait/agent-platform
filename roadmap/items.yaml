@@ -67,6 +67,18 @@ items:
     name: Keep the roadmap in step
     built: true
     what: Each change names its roadmap item, a check holds the list to the decision record, and an install marks what it delivered.
+  - id: fault-check
+    decisions: [B428]
+    kind: improve
+    name: Check that our tests notice faults
+    built: true
+    what: Each change to risky code is tried with small deliberate faults, and any that no test notices is listed. It advises until 14 January 2027, then blocks.
+  - id: fault-gaps
+    kind: improve
+    name: Write the tests older risky code still lacks
+    state: Wanted
+    what: The fault check only looks at lines that change. This runs it over the whole of the email, order and identity code and adds the tests that are missing, email first.
+    needs: [fault-check]
   - id: domain-files
     decisions: [B285, B286, B287, B375, B376, B377]
     kind: improve
@@ -179,13 +191,13 @@ items:
     kind: new
     name: One sign-in for the platform
     decisions: [B365]
-    state: Built, switched off
+    state: Working since 31 December
     what: One address and one sign-in, with Face ID and a password, for the pages the Mac serves, from the Mac, iPhone or iPad. Oracle keeps its own.
   - id: one-app
     kind: new
     name: One app for the platform
     decisions: [B380, B381, B382]
-    state: Agreed, not built
+    state: Today screen built, more to come
     what: Every page in one app for iPad and iPhone, with a first screen of what matters today.
     needs: [one-sign-in]
   - id: context-recheck

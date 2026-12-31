@@ -46,6 +46,7 @@ jobs:
     items:
       - {job: heartbeat, name: Heartbeat, when: Every minute, text: Tells the watchman the Mac is alive.}
       - {job: reporting-check, name: Reporting check, when: Every 5 minutes, text: Checks that the reporting database answers.}
+      - {job: today-page, name: Today screen, when: Every minute, text: "Writes what the app's Today screen shows: the kill switch, alerts, spend, backups and today's events."}
       - {job: digest-page, name: Digest page, when: Every 5 minutes, text: Puts a finished weekly digest on its page.}
       - {job: analyst, name: Idea questions, when: Every 5 minutes, text: Carries a question from the roadmap page to the analyst agent and the answer back.}
       - {job: mailgate, name: Approved email, when: Every 5 minutes, text: "Takes an approved email, or Oracle's test notice, to the mail gate."}

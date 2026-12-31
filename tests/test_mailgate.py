@@ -448,6 +448,16 @@ def test_oracles_notice_goes_without_a_yes_and_nothing_else_does(desk, journal, 
     assert [p.stem for p in (desk.outbox / "drafts").glob("*.json")] == [other]
 
 
+def test_a_no_to_oracles_notice_is_kept_although_it_needs_no_yes(desk, journal, private):
+    desk.private = private
+    notice_draft(desk, private)
+    desk.status(RULES, True)
+    page = Mail(desk.outbox, desk.decisions, private)
+    shown = page.view()["drafts"][0]
+    page.decide({"id": shown["id"], "sha256": shown["sha256"], "say": "reject"})
+    assert host.work(desk, RULES, journal, lambda: False, never) == (0, "1 rejected")
+
+
 def test_the_notice_still_waits_for_the_kill_switch(desk, journal, private):
     desk.private = private
     notice_draft(desk, private)

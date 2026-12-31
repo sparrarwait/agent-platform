@@ -29,6 +29,7 @@ from agent_platform.agents.chaos.attempts import ATTEMPTS
 from agent_platform.appliance import render
 from agent_platform.compliance import DECISIONS, ENFORCEMENT, ROOT
 from agent_platform.evals import ops as ops_evals
+from agent_platform.host import loops
 from agent_platform.identity import registry as registry_mod
 from agent_platform.identity.registry import Registry
 from agent_platform.investment import backtest, paper
@@ -233,6 +234,33 @@ def domains() -> list[dict[str, Any]]:
     return found
 
 
+def if_it_fails(measure: dict[str, Any], tiers: dict[str, str]) -> str:
+    """What a miss does, worked out from the merge gate or the alerts' tiers, so it can't go stale."""
+    if "gate" in measure:
+        return "Nothing merges"
+    found = {tiers[a] for a in measure.get("alerts", [])}
+    said = [words for tier, words in (("urgent", "Telegram at once"), ("digest", "the daily digest")) if tier in found]
+    if said:
+        words = " or ".join(said)
+        return words[0].upper() + words[1:]
+    if measure["loop"] != "half":
+        return "Nothing yet"
+    return "Advice for now" if measure["runs"] == "every change" else "Waits for you"
+
+
+def checks() -> dict[str, Any]:
+    """Every measure as a fitness function: what it protects, when it runs and what a miss does."""
+    rules = yaml.safe_load((ROOT / "mac/monitoring/rules/platform.yml").read_text())
+    tiers = {r["alert"]: r["labels"]["tier"] for g in rules["groups"] for r in g["rules"] if "alert" in r}
+    states = yaml.safe_load(ENFORCEMENT.read_text())
+    return {
+        "items": [{**{k: m[k] for k in ("protects", "what", "bar", "runs", "loop")}, "fails": if_it_fails(m, tiers),
+                   "acts": m.get("acts", "")} for m in loops.register(ROOT)],
+        "tested": sum(1 for d in states.values() if d.get("tests")),
+        "reviewed": sum(1 for d in states.values() if not d.get("tests")),
+    }
+
+
 def comment_on(data: dict[str, Any]) -> dict[str, Any]:
     """What the roadmap app needs to take a comment: the pages' names and the list of ideas (B328)."""
     pages = {key: part["name"] for key, part in ((p["id"], p) for p in data["map"]["parts"])}
@@ -326,6 +354,7 @@ def content(registry: Registry | None = None) -> dict[str, Any]:
         "policies": policies(registry),
         "off": [a.name for a in registry.agents.values() if not a.live],
         "register": register(registry),
+        "checks": checks(),
         "simulator": gateway.simulator(registry),
     }
 

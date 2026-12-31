@@ -1,0 +1,37 @@
+# Where a pull request must show that its tests notice faults (decision B428, scripts/fault_check.py).
+#
+# For each line a change adds or alters in these files, the check makes one small fault at a time and
+# runs the tests named here. A fault that no test notices is reported.
+#
+# If a fault truly makes no difference, end its line with `# fault ok: <why>`. A test is better.
+version: 1
+blocks_from: 2027-01-14  # until then it only advises
+seconds: 240  # it stops trying new faults after this long, and says how many it left
+
+# The first entry that names a file, or a folder above it, is the one used. Quick tests come first.
+parts:
+  - name: Orders and the practice account
+    code: [src/agent_platform/investment/orderguard.py, src/agent_platform/investment/reconcile.py,
+           src/agent_platform/investment/practice.py, src/agent_platform/investment/run.py,
+           src/agent_platform/investment/venue.py, src/agent_platform/investment/gate.py,
+           src/agent_platform/investment/trading212.py, src/agent_platform/agents/execution]
+    tests: [test_investment.py, test_practice.py, test_platformd.py, test_execution_agent.py]
+  - name: Paper trading
+    code: [src/agent_platform/investment]
+    tests: [test_investment.py, test_practice.py, test_paper.py]
+  - name: Tax check
+    code: [src/agent_platform/tax_check.py]
+    tests: [test_tax_check.py, test_practice.py]
+  - name: Email
+    code: [src/agent_platform/host/mailgate.py, src/agent_platform/agents/mailgate,
+           src/agent_platform/pages/mail.py, src/agent_platform/pages/notice.py]
+    tests: [test_mail_tunnel.py, test_mailgate.py, test_email_setup_script.py]
+  - name: Identity
+    code: [src/agent_platform/identity]
+    tests: [test_issuerd.py, test_identity.py, test_agentcerts.py, test_threats.py]
+  - name: Gateway and kill switch
+    code: [src/agent_platform/appliance]
+    tests: [test_appliance.py, test_identity.py, test_platformd.py]
+  - name: Journal
+    code: [src/agent_platform/journal.py, src/agent_platform/platformd.py]
+    tests: [test_journal.py, test_trail.py, test_platformd.py, test_heartbeat.py]

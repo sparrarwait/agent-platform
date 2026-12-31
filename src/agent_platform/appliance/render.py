@@ -458,7 +458,7 @@ def pages_listener(name: str, port: int, allowed: tuple[tuple[str, str], ...]) -
 
 def front_door_listener(address: str) -> dict[str, Any]:
     """The one address, with the sign-in in front (B365). Authelia says who is signed in, for every
-    request but its own pages. Behind it, so far, is only the home page, which takes no orders.
+    request but its own pages. Behind it, so far, is the one app (B380), which takes no orders.
     """
     check = {
         "name": "envoy.filters.http.ext_authz",
@@ -481,9 +481,10 @@ def front_door_listener(address: str) -> dict[str, Any]:
     routes: list[dict[str, Any]] = [
         {"match": {"path_separated_prefix": "/authelia"}, "route": {"cluster": "authelia", "timeout": "30s"},
          "typed_per_filter_config": own},
-        {"match": {"path": "/", "headers": [{"name": ":method", "string_match": {"exact": "GET"}}]},
-         # The pages answer only to their own name.
-         "route": {"cluster": "pages_home", "timeout": "15s", "host_rewrite_literal": f"localhost:{pages.HOME_PORT}"}},
+        # The pages answer only to their own name.
+        *({"match": {"path": path, "headers": [{"name": ":method", "string_match": {"exact": method}}]},
+           "route": {"cluster": "pages_app", "timeout": "15s", "host_rewrite_literal": f"localhost:{pages.APP_PORT}"}}
+          for method, path in pages.APP_ROUTES),
     ]
     return {
         "name": "front_door",
@@ -878,6 +879,7 @@ def envoy_config(registry: Registry, watchman_address: str, app_address: str = "
         _cluster("opa", "opa", 9191, http2=True),
         _cluster("litellm", "litellm", 4000),
         *(pages_cluster(name, port) for name, (port, _) in pages.DOORS.items()),
+        pages_cluster("app", pages.APP_PORT),
         _cluster("envoy_admin", "127.0.0.1", ADMIN_PORT),
         _cluster("killswitch", "killswitch", KILLSWITCH_PORT),
         _cluster("opa_diagnostics", "opa", OPA_DIAGNOSTIC_PORT),

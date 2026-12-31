@@ -307,6 +307,10 @@ ${section(Object.keys(d.history),'No longer in force',rowsOf(Object.entries(d.hi
 <h2>On the roadmap</h2>${d.roadmap.length?rowsOf(d.roadmap,x=>`${esc(x.name)}<br><span class="tag">${esc(x.state)}</span>`,x=>`<p>${md(x.what)}</p>`):'<p>Nothing is on the roadmap for this domain.</p>'}
 <h2>What it leans on</h2>${rowsOf(d.depends,x=>{const o=D.domains.find(o=>o.id===x.id);return `<a href="#${domainHref(o)}">${esc(o.name)}</a>`},x=>`<p>${md(x.for)}</p>`)}`;
 }
+function checksPage(){
+  const C=D.checks,loop={closed:'Closed',half:'Half closed',open:'Open'};
+  $('main').innerHTML=`<h1>Checks</h1><p class="lead">Each check is a fitness function: a test, repeated, of something the platform has to stay good at. Code runs them, so none waits for an agent to ask.</p><p>${C.items.length} checks are listed. Separately, ${C.tested} decisions are held by an automatic test and ${C.reviewed} only by review.</p>`+[...new Set(C.items.map(c=>c.protects))].sort().map(p=>`<h2>${esc(p)}</h2><table class="rules"><thead><tr><th>Check</th><th>Passes when</th><th>Runs</th><th>If it fails</th><th>Loop</th></tr></thead><tbody>${C.items.filter(c=>c.protects===p).map(c=>`<tr><th>${esc(c.what)}</th><td data-l="Passes when">${esc(c.bar)}</td><td data-l="Runs">${esc(c.runs)}</td><td data-l="If it fails">${esc(c.fails)}${c.acts?'. '+esc(c.acts):''}</td><td data-l="Loop">${loop[c.loop]}</td></tr>`).join('')}</tbody></table>`).join('');
+}
 function skippedPage(){
   const all=D.plumbing.groups.flatMap(g=>Object.keys(g.items)).length;
   $('main').innerHTML=`<h1>What these pages leave out</h1><p class="lead">${md(D.plumbing.intro)}</p><p>${all} of ${Object.keys(D.states).length} decisions are here. The rest are explained.</p>${D.plumbing.groups.map(g=>`<h2>${md(g.why)}</h2><div class="rows">${Object.entries(g.items).map(([i,t])=>`<div class="row"><h3>${i}<br><span class="tag">${D.states[i]}</span></h3><p>${md(t)}</p></div>`).join('')}</div>`).join('')}`;
@@ -331,8 +335,8 @@ function questionsPage(){
 const explainOn=id=>D.explainers.filter(e=>e.pages.includes(id)).map(e=>`<p class="near" style="margin-top:40px"><a href="http://localhost:8300/#explain=${encodeURIComponent(e.id)}">Explain “${esc(e.name)}” from memory</a> and have it marked (in the roadmap app, on your Mac)</p>`).join(''); // nosemgrep
 const commentOn=id=>pages[id]||parts[id]||id==='map'||id.startsWith('domain-')?`<p class="near" style="margin-top:40px"><a href="http://localhost:8300/#comment=${encodeURIComponent(id)}">Comment on this page</a> (in the roadmap app, on your Mac)</p>`:''; // nosemgrep
 function route(){
-  const id=location.hash.slice(1),g=D.views[id]?null:pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage,concepts:conceptsPage,domains:domainsPage,...Object.fromEntries(D.domains.map(d=>[domainHref(d),()=>domainPage(d)])),...Object.fromEntries(views.map(v=>[v.id,()=>viewPage(v)]))}[id];
-  $('nav').innerHTML=[['domains','By domain'],['map','The map'],['components','Components'],['concepts','Every idea'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:D.domains.filter(d=>domainHref(d)===id).map(d=>[id,d.name]))].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
+  const id=location.hash.slice(1),g=D.views[id]?null:pages[id],own={questions:questionsPage,topics:topicsPage,skipped:skippedPage,concepts:conceptsPage,domains:domainsPage,checks:checksPage,...Object.fromEntries(D.domains.map(d=>[domainHref(d),()=>domainPage(d)])),...Object.fromEntries(views.map(v=>[v.id,()=>viewPage(v)]))}[id];
+  $('nav').innerHTML=[['domains','By domain'],['map','The map'],['components','Components'],['concepts','Every idea'],['checks','Checks'],['topics','Topics'],['questions','How you are doing'],...(g?[[id,g.title]]:id==='skipped'?[[id,'Left out']]:D.domains.filter(d=>domainHref(d)===id).map(d=>[id,d.name]))].map(([i,n])=>`<a href="#${i}" ${i===(g||own?id:'map')?'aria-current="page"':''}>${esc(n)}</a>`).join('');
   journey=chosen=null;g?componentPage(g):own?own():mapPage();$('main').insertAdjacentHTML('beforeend',(g?explainOn(id):'')+commentOn(g||own?id:'map'));scrollTo(0,0);
 }
 addEventListener('hashchange',route);route();

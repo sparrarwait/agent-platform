@@ -1,7 +1,7 @@
 # The one sign-in (B365)
 
-One address for the Mac's pages, on the private network, with Face ID and then a password. So far
-the home page is behind it. The pages at `localhost` keep their own ports and passwords, unchanged.
+One address for the Mac's pages, on the private network, with Face ID and then a password. Behind it is the one app
+(B380): so far its Today screen, which only shows things. The pages at `localhost` keep their own ports and passwords, unchanged.
 
 Signing out happens after 15 minutes unused, and after 12 hours in any case. Approving an install
 (B290) is a separate thing: this sign-in can't approve code.

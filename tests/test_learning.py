@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from agent_platform.host import loops
 from agent_platform.agents.chaos.attempts import ATTEMPTS
 from agent_platform.appliance import render
 from agent_platform.identity import registry as registry_mod
@@ -297,3 +298,17 @@ def test_the_learning_page_does_not_give_the_points_away():
     page = build.page(DATA)
     assert DATA["explainers"] and "#explain=" in page
     assert not [p["id"] for t in build.explainer_files(build.facts(REGISTRY)) for p in t["points"] if p["says"] in page]
+
+
+def test_each_check_says_what_a_failure_does():
+    held = build.checks()
+    assert len(held["items"]) == len(loops.register(ROOT)) and held["tested"] and held["reviewed"]
+    fails = {c["what"]: c["fails"] for c in held["items"]}
+    assert fails["What Claude costs"] == "Telegram at once or the daily digest"
+    assert fails["No secret anywhere in the history"] == "Nothing merges"
+    assert fails["Memory limits against what is used"] == "Nothing yet"
+    assert fails["What you can explain from memory"] == "Waits for you"
+    assert fails["Whether the tests notice faults in risky code"] == "Advice for now"
+    blocks = yaml.safe_load((ROOT / "config/fault-check.yaml").read_text())["blocks_from"]
+    [acts] = [c["acts"] for c in held["items"] if c["what"] == "Whether the tests notice faults in risky code"]
+    assert f"{blocks.day} {blocks:%B %Y}" in acts

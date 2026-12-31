@@ -56,6 +56,7 @@ def _tamper(path, sql):
     [
         ("UPDATE events SET payload = '{\"qty\":100}' WHERE seq = 2;", "does not match its hash"),
         ("DELETE FROM events WHERE seq = 2;", "chain broken"),
+        ("UPDATE events SET seq = 0 WHERE seq = 1;", "out of order"),  # the number isn't in the hash
         ("UPDATE events SET actor = 'spiffe://platform/agent/news' WHERE seq = 3;", "does not match"),
     ],
 )

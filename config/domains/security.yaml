@@ -203,8 +203,8 @@ depends_on:
 # blocks a merge. `half`: measured, but the change waits on somebody. `open`: recorded or not, nothing uses it.
 # The loop check (host/loops.py) reads these every day.
 measures:
-  - {id: known-flaws, what: Known flaws in what the platform runs, of: [vault, identity, mac-locks], loop: closed, bar: Fixed within its deadline, alerts: [SecurityFixNeeded, SecurityFixLate, SecuritySweepMissed, CodeScanFailed, NewFlawsNoted]}
-  - {id: locks, what: Whether the locks hold, of: [chaos, identity, mac-locks], loop: closed, bar: Every attempt to break one is refused each night, alerts: [LockBroken, LocksNotTested]}
-  - {id: credentials, what: Credentials running out, of: [vault, identity], loop: closed, bar: Replaced before the date, alerts: [CredentialExpiring]}
+  - {id: known-flaws, protects: Security, runs: several times a day, what: Known flaws in what the platform runs, of: [vault, identity, mac-locks], loop: closed, bar: Fixed within its deadline, alerts: [SecurityFixNeeded, SecurityFixLate, SecuritySweepMissed, CodeScanFailed, NewFlawsNoted]}
+  - {id: locks, protects: Security, runs: nightly, what: Whether the locks hold, of: [chaos, identity, mac-locks], loop: closed, bar: Every attempt to break one is refused each night, alerts: [LockBroken, LocksNotTested]}
+  - {id: credentials, protects: Security, runs: all the time, what: Credentials running out, of: [vault, identity], loop: closed, bar: Replaced before the date, alerts: [CredentialExpiring]}
 unmeasured:  # parts with nothing to measure, and why
   mailgate: It sends only the listed kinds of email, each as you approve it, so there is no score to better.
