@@ -2,7 +2,7 @@
 
 Made from `config/principles.yaml`, `config/risks.yaml` and the domain files by `python -m agent_platform.principles --write`. Do not edit it by hand.
 
-These 75 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
+These 76 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
 
 ## Safety
 
@@ -169,9 +169,10 @@ Plain code first, then the local model, then Claude. A job moves only on a test 
 | B424 | Once a month one subject is to be looked into properly, with one question to Claude. Built and switched off. |
 | B425 | The map's page lists what the AI scout found about models, copied by the Mac's own code. |
 | B426 | One command tests every agreed model, puts the best two through the harness, and saves the scores as the baseline. |
-| B427 | Each model on the map is to be read about and put on a list, test now, compress first or discount. Built and switched off. |
-| B429 | The Mac's model says what a page is about and where its score is, then sorts its own sentence without the page. Code looks for the score. |
+| B427 | The Mac's model was to put each model on a list. Replaced by B432, before it was ever switched on. |
+| B429 | How the Mac's model was asked about a maker's page. Replaced by B432. |
 | B431 | You can ask a scout about its own work: code answers first, then the Mac's model, and Claude by a file you paste. Not built yet. |
+| B432 | Claude puts each model on a list, test now, later, compress first or discount, and the map shows a new one as waiting for Claude. |
 
 ### 12. Measure first, and optimise only what a measurement shows
 
