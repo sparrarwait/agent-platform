@@ -35,6 +35,7 @@
     "AaKqAbCTdRLvphnYZKey": "pythonsecurity:S8707 src/agent_platform/host/attest.py:317",
     "AaKqAbCTdRLvphnYZKew": "pythonsecurity:S8707 src/agent_platform/host/attest.py:340",
     "AaLMTkzaexVGDO8ttq84": "pythonsecurity:S8707 src/agent_platform/host/today_page.py:128",
+    "AaLMWhuhcsCS-SznXPUV": "pythonsecurity:S8707 src/agent_platform/host/today_page.py:136",
     "AaKqAbCLdRLvphnYZKer": "pythonsecurity:S8707 src/agent_platform/host/digest_page.py:67",
     "AaKqAbCKdRLvphnYZKeq": "pythonsecurity:S8707 src/agent_platform/host/digest_page.py:72",
     "AaKqAbCRdRLvphnYZKev": "pythonsecurity:S8707 src/agent_platform/host/heartbeat.py:165",
