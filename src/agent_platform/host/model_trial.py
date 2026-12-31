@@ -71,6 +71,7 @@ SETTLE = timedelta(minutes=10)
 ACTOR, NOTE = "spiffe://platform/system/model-trial", "model.trial"  # in the journal, where `ops` reads it
 START_WAIT, BACK_WAIT = 600, 600  # seconds
 SPARE_GB = 20
+TEXT_ONLY = "prism-ml/Ternary-Bonsai-"  # these can also see, which costs about 1 GB that our work has no use for
 # Where the deployed code is. The tests are started with `-m`, which finds it only from here: every
 # launchd job that runs one has this as its working directory.
 CODE = Path(__file__).resolve().parents[2]
@@ -213,6 +214,8 @@ def candidate_command(plist: dict[str, Any], weights: str, share: str = "") -> l
         if SHARE_FLAG not in command:
             raise TrialError("the usual model's launchd job sets no memory share to change")
         command[command.index(SHARE_FLAG) + 1] = share
+    if weights.startswith(TEXT_ONLY):
+        command.append("--language-model-only")
     return command
 
 

@@ -29,8 +29,7 @@ from agent_platform.reporting.export import MAX_PAYLOAD_BYTES
 
 ROOT = Path(__file__).resolve().parent.parent
 ME = load().agents["model-scout"]
-LIVE = jobs.load_config(ROOT / "config" / "model-scout.yaml")
-CONFIG = replace(LIVE, survey_live=False)  # its reading has tests of its own, in test_model_research.py
+CONFIG = jobs.load_config(ROOT / "config" / "model-scout.yaml")
 KNOWN, USING = jobs.known_models(ROOT / "config" / "models.yaml")
 NOW = datetime(2027, 1, 2, 10, 5, tzinfo=UTC)
 CARD = "---\nlicense: mit\n---\n# Nova\n<p>Nova is good at summaries.</p> It follows instructions 12% better than before.\n" + "More words. " * 20
@@ -329,22 +328,6 @@ def test_the_mac_starts_what_is_due_and_believes_only_the_journal(tmp_path, worl
         assert check(False, lambda: works(jobs.REPORT)) == (0, "3 models on the map, 0 moved, and the page is built")
         assert check(False, never) == (0, "nothing is due, so only the page was built again") and len(shown) == 3
         assert check(False, lambda: 0, NOW + timedelta(days=31)) == (1, "FAILED  no map or report was written (exit code 0)"), "the next month"
-
-
-def test_a_report_without_the_lists_does_not_end_the_month_once_they_are_on(tmp_path, world):
-    run(world, survey_live=False)
-    before = len(world.kinds(jobs.REPORT))
-    run(world, survey_live=False)
-    assert len(world.kinds(jobs.REPORT)) == before
-    with Journal(tmp_path / "j.db") as journal:
-        for e in world.journal:
-            journal.append(host.SCOUT, e["kind"], e["payload"], at=NOW.isoformat(timespec="microseconds"))
-        check = lambda listing: host.check(journal, lambda: False, lambda: 0, lambda _: None, lambda: NOW, listing=listing)  # noqa: E731
-        assert check(False)[0] == 0 and check(True) == (1, "FAILED  no report was written (exit code 0)")
-    world.said["is this model for"] = "?"
-    assert run(world, survey_live=True)["lists"] is True and len(world.kinds(jobs.REPORT)) == before + 1
-    run(world, survey_live=True)
-    assert len(world.kinds(jobs.REPORT)) == before + 1
 
 
 def test_the_mac_starts_nothing_while_it_is_switched_off(tmp_path, monkeypatch, capsys):

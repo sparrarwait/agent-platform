@@ -23,12 +23,12 @@ from agent_platform.models import compare
 
 ROOT = Path(__file__).resolve().parent.parent
 def _with_candidates() -> Path:
-    """The real registry, with the two Qwen3.5 models as they stood before their trial, so there is one to run, and Gemma out of the way."""
+    """The real registry, with the two Qwen3.5 models as they stood before their trial, so there is one to run, and the others out of the way."""
     text = (ROOT / "config" / "models.yaml").read_text()
     for name in ("qwen3.5-4b-4bit", "qwen3.5-9b-4bit"):
         head, found, tail = text.partition(f"- id: {name}\n")
         text = head + found + tail.replace("status: tried", "status: candidate", 1)
-    for name in ("gemma-4-e4b", "gemma-4-12b"):
+    for name in ("gemma-4-e4b", "gemma-4-12b", "ternary-bonsai-2.5-27b", "ternary-bonsai-2-9b", "minicpm5-2b", "nanbeige4.3-3b"):
         head, found, tail = text.partition(f"- id: {name}\n")
         text = head + found + tail.replace("status: candidate", "status: watching", 1)
     path = Path(tempfile.mkdtemp()) / "models.yaml"
@@ -177,6 +177,7 @@ def test_only_a_candidate_or_the_model_in_use_can_be_tested():
 
 def test_the_candidate_gets_the_usual_settings_on_a_port_no_agent_is_sent_to():
     command = mt.candidate_command(PLIST, NEW)
+    assert "--language-model-only" not in command and mt.candidate_command(PLIST, f"{mt.TEXT_ONLY}2-9B-mlx-2bit")[-1] == "--language-model-only"
     usual = PLIST["ProgramArguments"]
     assert [(a, b) for a, b in zip(usual, command, strict=True) if a != b] == [(USUAL, NEW), ("8000", "8001")]
     assert VARS["local_model_port"] == 8000 != mt.PORT
@@ -240,6 +241,12 @@ def test_it_finds_the_servers_own_python(tmp_path):
     server.write_text("#!/bin/bash\necho hello\n")
     with pytest.raises(mt.TrialError, match="Nothing was changed"):
         mt.server_python(server)
+
+
+def test_the_baseline_is_the_seven_chris_agreed():
+    found = mt.plan(ROOT / "config/models.yaml", mt.BASELINE, USUAL)
+    assert {v.label for v in found} == {"qwen3-8b-4bit", "qwen3.5-9b-4bit", "gemma-4-12b", "ternary-bonsai-2.5-27b", "ternary-bonsai-2-9b", "minicpm5-2b", "nanbeige4.3-3b"}
+    assert all(compare.LABEL.match(v.label) for v in found)
 
 
 def test_the_rounds_are_built_from_the_registry():

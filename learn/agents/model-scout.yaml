@@ -58,16 +58,11 @@ decisions:
     chose: A baseline. The model in use and the ones you agree sit the same tests on the same settings, then the best two do the agents' real jobs in the harness.
     gave_up: Several hours of the Mac's model, during which the agents wait.
     otherwise: Scores from different days and memory limits would be set side by side, and the wrong model could look better.
-  - id: B427
+  - id: B432
     question: Which models are worth testing, and which need shrinking first?
-    chose: Three lists. The Mac's model reads each maker's page and says what the model is for. Code then lists it as test now, compress first or discount.
-    gave_up: A quick answer. The first run reads every page, and it stays off until the Mac's model passes its test cases.
-    otherwise: Somebody would pick favourites by hand, and nothing would say why the others were left out.
-  - id: B429
-    question: Can a maker's page talk its model onto a list?
-    chose: Two small questions. The model says in one sentence what the page is about. Then, without the page, it says whether that is general or special work. Code checks that any score is really in the page.
-    gave_up: One more short question for each page.
-    otherwise: A page that ordered AI systems to call it "general" was obeyed every time in the first test on the Mac.
+    chose: Claude reads the makers' pages and puts each model on a list, with its reason. Code shows a new model as waiting for Claude.
+    gave_up: Doing it all on the Mac. The Mac's own model was tried first and got 13 of 16 test pages right, one short of passing.
+    otherwise: The small model would help choose its own replacement. In one check it turned away a model built for agents, which is exactly the kind you want.
 what_if:
   - q: A maker says its new model beats every other small model. What is that worth?
     a: A place on the list at most. Makers choose which results to publish. Only a trial on your own tests says how it would do your work.
