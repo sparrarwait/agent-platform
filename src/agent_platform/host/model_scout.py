@@ -28,7 +28,7 @@ from typing import Any
 
 import yaml
 
-from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, ROWS, last_due, map_due
+from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, last_due, map_due
 from agent_platform.appliance import killswitch
 from agent_platform.host import one_run, runs, scout_page
 from agent_platform.host.scout_page import PageError
@@ -45,6 +45,16 @@ TEMPLATE = Path(__file__).with_name("model_map.html")
 def newest(journal: Journal) -> Event | None:
     written = [e for e in journal.events(kind=MAP) if e.actor == SCOUT]
     return written[-1] if written else None
+
+
+def looked_into(journal: Journal) -> dict[str, Any] | None:
+    """The newest research that Claude answered, for the page."""
+    held = [e.payload for e in journal.events(kind=RESEARCH) if e.actor == SCOUT and e.payload["answer"]]
+    if not held:
+        return None
+    r = held[-1]
+    return {"made": scout_page.uk_date(r["run"]), **{k: r[k] for k in ("question", "answer", "unknown", "read", "sources")},
+            "verdicts": [{"do": v["do"], "what": v["what"], "why": v["why"], "from": v["from"]} for v in r["verdicts"]]}
 
 
 def tried(journal: Journal, models: Path) -> dict[str, str]:
@@ -66,6 +76,7 @@ def page(journal: Journal, event: Event, models: Path) -> str:
         return "In use" if "In use" in labels else "Tried" if labels else ""
 
     return scout_page.fill(TEMPLATE, {
+        "research": looked_into(journal),
         "made": scout_page.uk_date(run["run"]), "first": run["first"], "problems": len(run["problems"]),
         "joined": run["joined"], "left": run["left"], "moved": run["moved"],
         "models": [{**{k: r[k] for k in ("n", "b", "g", "why", "ch", "fam", "lic", "at", "base", "seen", "cs", "sh", "ms", "arx", "reg")},

@@ -108,9 +108,9 @@ items:
     kind: improve
     name: A map of every local model, checked weekly
     state: Under way
-    decisions: [B423]
+    decisions: [B423, B424]
     partly: true
-    what: The model scout sorts the whole field into should work, might work, needs resizing and never fits each week. Still to come are researching one subject a month with up to $1 of Claude, and taking leads from the AI scout.
+    what: The model scout sorts the whole field into should work, might work, needs resizing and never fits each week. Researching one subject a month, with up to $1 of Claude, is built and waits for the Mac's model to pass its test cases. Taking leads from the AI scout is still to come.
   - id: harness-ops
     kind: improve
     name: A harness for the ops agent

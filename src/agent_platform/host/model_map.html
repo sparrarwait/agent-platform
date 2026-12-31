@@ -26,7 +26,7 @@ svg{display:block;width:100%;height:auto}svg text{fill:var(--ink);font-size:14px
 ul{margin:0 0 10px;padding-left:20px;max-width:68ch}li{margin:4px 0;overflow-wrap:anywhere}
 @media(max-width:900px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}#sel{grid-template-columns:minmax(0,1fr)}}
 .lk{display:none}@media(max-width:560px){svg{display:none}.lk{display:block}#net{order:2}.zones{grid-template-columns:minmax(0,1fr)}.zones p{min-height:0}#sel{padding:14px}}
-.to{background:none;border:0;padding:0;min-height:24px;color:var(--blue);text-decoration:underline;cursor:pointer;text-align:left}#news{margin-bottom:18px}
+.to{background:none;border:0;padding:0;min-height:24px;color:var(--blue);text-decoration:underline;cursor:pointer;text-align:left}#news{margin-bottom:18px}summary{cursor:pointer;min-height:44px;padding:10px 0}
 </style></head><body><main>
 <header><div><h1>Local model map</h1><p class="soft" id="sub">This page needs JavaScript to draw the map.</p></div>
 <div><label for="q" class="soft">Find a model or maker</label><input id="q" type="search" autocomplete="off"></div></header>
@@ -34,6 +34,7 @@ ul{margin:0 0 10px;padding-left:20px;max-width:68ch}li{margin:4px 0;overflow-wra
 <div class="pick" id="hide" role="group" aria-label="Hide models"><button data-h="tried" aria-pressed="false">Hide tried models</button><button data-h="never" aria-pressed="false">Hide models that are too big</button></div>
 <div id="zones" class="zones"></div>
 <section id="sel" aria-live="polite"><div id="net"></div><div id="det"></div></section>
+<section class="band" id="study" hidden></section>
 <section class="band"><h2>Start from a method</h2><p>Pick one to see which models it has been used on. Everything else fades.</p><div id="mp" class="pick"></div><p id="md" class="soft"></p>
 <h2>Start from who shrinks them</h2><p>These people and teams publish smaller copies of other people’s models. Pick one to see whose models they cover.</p><div id="sp" class="pick"></div></section>
 <section class="band"><h2>How the four groups are decided</h2><ul>
@@ -75,9 +76,13 @@ function news(){const G=Object.fromEntries(Z.map(z=>[z[0],z[1]])),link=n=>by[n]?
 $('sub').textContent=`${D.models.length} models, sorted by rule on ${day(D.made)}. Nothing here has been tested on this Mac unless it says so. B means billion weights.`+(D.problems?` ${D.problems} could not be read this week.`:'');
 const parts=[['Changed group',D.moved.map(([n,a,b])=>`${link(n)}: ${G[a]} before, ${G[b]} now`)],['New on the map',D.joined.map(link)],['Gone from the map',D.left.map(link)]].filter(p=>p[1].length);
 $('news').innerHTML='<h2>What moved this week</h2>'+(D.first?'<p>This is the first map, so there is nothing to compare it with yet.</p>':parts.length?`<div class="three">${parts.map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`:'<p>Nothing changed since the last map.</p>')}
+function study(){const r=D.research;if(!r)return;const W={try:'Worth trying',watch:'Worth watching',drop:'Not worth more time'},T={measured:'Shows a test result',claimed:'A claim, with no result shown'};
+$('study').hidden=false;$('study').innerHTML=`<h2>This month’s research</h2><p class="soft">${day(r.made)}. ${r.read} sources read by the Mac’s own model, then judged once by Claude. Nothing is tried until you say so.</p>
+<h3>${E(r.question)}</h3><p>${E(r.answer)}</p><div class="three">${Object.keys(W).map(k=>[W[k],r.verdicts.filter(v=>v.do==k)]).filter(g=>g[1].length).map(([h,l])=>`<div><h3>${h}</h3><ul>${l.map(v=>`<li><b>${E(v.what)}.</b> ${E(v.why)} <span class="soft">(${v.from.map(E).join(', ')})</span></li>`).join('')}</ul></div>`).join('')}</div>
+${r.unknown?`<p><b>What nobody has shown:</b> ${E(r.unknown)}</p>`:''}<details><summary>What it rests on</summary><ul>${r.sources.map(s=>`<li>${E(s.id)}: <a href="${/^https:\/\/(huggingface\.co|arxiv\.org)\//.test(s.u)?E(s.u):'#'}" target="_blank" rel="noopener">${E(s.t)}</a>. ${E(s.c)} <span class="soft">${T[s.e]}.${s.x?' It admits: '+E(s.x):''}</span></li>`).join('')}</ul></details>`}
 function draw(){board();net(by[cur]);det(by[cur]);picks()}
 function go(e){const h=e.target.closest('[data-h]');if(h){const k=h.dataset.h;hid[k]=!hid[k];h.setAttribute('aria-pressed',hid[k]);h.classList.toggle('on',hid[k]);h.textContent=(hid[k]?'Show ':'Hide ')+(k=='tried'?'tried models':'models that are too big');$('zones').style.setProperty('--n',hid.never?3:4);if(!shown(by[cur]))cur=first();draw();return}const m=e.target.closest('[data-m]'),t=e.target.closest('[data-t]');if(m){cur=m.dataset.m;draw();$('sel').scrollIntoView({block:'nearest'})}
 else if(t){const{t:k,v}=t.dataset;if(k=='M')cur=v;else{f=f&&f.t==k&&f.v==v?null:{t:k,v};$('q').value=''}draw();if(k!='M')$('zones').scrollIntoView({block:'nearest'})}}
 document.addEventListener('click',go);document.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&e.target.closest('svg [data-t]')){e.preventDefault();go(e)}});
-$('q').addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase();f=v?{t:'q',v}:null;board();picks()});news();draw();
+$('q').addEventListener('input',e=>{const v=e.target.value.trim().toLowerCase();f=v?{t:'q',v}:null;board();picks()});news();study();draw();
 </script></body></html>

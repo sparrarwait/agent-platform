@@ -1,0 +1,198 @@
+"""The model scout's monthly research: one subject, read by the Mac's model and judged once by Claude (decision B424)."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+import yaml
+from test_model_scout import CONFIG, NOW, ROOT, FakeWeb, world, written_to  # noqa: F401
+
+from agent_platform import context
+from agent_platform.agents.appliance import ApplianceError
+from agent_platform.agents.model_scout import field, jobs, research
+from agent_platform.agents.web import SiteError
+from agent_platform.host import model_scout as host
+from agent_platform.identity.registry import load
+from agent_platform.journal import Journal
+from agent_platform.reporting.export import MAX_PAYLOAD_BYTES
+
+PAGE = "# Nova squeezed\n" + "We made it smaller. " * 10 + "\n## Results\n| Build | Score |\n|---|---|\n| 2-bit | 74.5 |\nSee https://arxiv.org/abs/2601.00001\n"
+FEED = """<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/2601.00001v1</id><title>Rounding in groups</title>
+<summary>Accuracy falls from 71.6% to 68.9% at 2.25 bits per weight.</summary><published>2026-12-01T00:00:00Z</published></entry></feed>"""
+NOTE = {"claim": "A 2-bit build scores 74.5 on the maker's test.", "evidence": "measured", "quote": "| 2-bit | 74.5 |", "catch": ""}
+VERDICT = {"answer": "A 2-bit build scores 74.5 on its maker's own test. Nobody else has checked it.", "unknown": "How it does on your own tests.",
+           "verdicts": [{"do": "try", "what": "Nova at 2 bits", "why": "It fits, and its maker shows a score of 74.5.", "from": ["N1"]}]}
+ASKED = research.Subject("mine", "Can Nova be made smaller?", "", ("ann/Nova-2-4B-4bit",), ("2601.00001",))
+SOURCE = research.Source("Model page", "ann/x", "https://huggingface.co/ann/x", NOW, "Our 2-bit build scores 74.5 on ten tests.")
+
+
+@pytest.fixture
+def study(world):  # noqa: F811
+    """A month with the research on, which it isn't on the Mac until the Mac's model passes its cases."""
+    held = world.web
+
+    class Web(FakeWeb):
+        def __call__(self, url):
+            if url.startswith(research.ARXIV):
+                self.asked.append(url)
+                return FEED
+            return PAGE if url.endswith("README.md") else super().__call__(url)
+    web = Web()
+    web.originals, web.copies, web.sizes = held.originals, held.copies, held.sizes
+    world.web = web
+    world.said["does it say about the question"] = json.dumps(NOTE | {"evidence": "claimed", "quote": "", "claim": "It says that the model was made smaller."})
+    world.said["The question: "] = ""
+    world.answers["claude-sonnet"] = json.dumps(VERDICT | {"answer": "Nobody has shown it.", "verdicts": []})
+    return world
+
+
+def look(study, asked=(ASKED,), budget=1.0):
+    limits = context.load()
+    limits = replace(limits, agents={**limits.agents, jobs.NAME: replace(limits.agents[jobs.NAME], input_tokens={"local": 6000, "claude": 16000})})
+    settings = replace(CONFIG.research, live=True, asked=asked)
+    jobs.Scout(study, study.web, replace(CONFIG, research=settings), limits, ROOT / "prompts", study.known, "Qwen3 8B, 4.6 GB.", budget,
+               clock=lambda: study.now, log=lambda _: None).run()
+    return next(iter(study.kinds(jobs.RESEARCH)[-1:]), None)
+
+
+def claude(study):
+    return [b for b in study.bodies if b["model"] == jobs.CLAUDE]
+
+
+def test_it_is_off_until_the_macs_model_passes_its_cases():
+    """And while it is off it can reach neither arXiv nor Claude."""
+    me = load().agents[jobs.NAME]
+    assert CONFIG.research.live is False
+    assert "export.arxiv.org" not in me.egress and me.claude_budget_usd_month == 0
+
+
+def test_each_source_is_read_alone_and_claude_is_asked_once(study):
+    study.said["does it say about the question"] = json.dumps(NOTE)
+    study.answers["claude-sonnet"] = json.dumps(VERDICT)
+    made = look(study)
+    assert (made["subject"], made["read"], [s["k"] for s in made["sources"]]) == ("mine", 2, ["Model page"])
+    assert made["sources"][0]["e"] == "measured" and made["verdicts"][0]["do"] == "try"
+    assert made["problems"] == ["Rounding in groups: no usable claim, or a link or number that isn't in the text"], "that page's words aren't this paper's"
+    asked = [b["messages"][1]["content"] for b in study.bodies if "does it say about" in b["messages"][1]["content"]]
+    assert len(asked) == 2 and not any("Nova squeezed" in a and "Rounding in groups" in a for a in asked)
+    assert len(claude(study)) == 1
+    before = len(study.journal)
+    look(study)
+    assert len(study.journal) == before, "once a month"
+
+
+def test_the_owners_subjects_come_first_then_what_moved_most():
+    methods = CONFIG.research.methods
+    held = [{"n": "a/x", "g": field.MIGHT, "ms": ["ternary", "mixed"]}, {"n": "a/y", "g": field.RESIZE, "ms": ["mixed"]},
+            {"n": "a/z", "g": field.NEVER, "ms": ["calib"] * 9}, {"n": "a/w", "g": field.RESIZE, "ms": ["ternary"]}]
+
+    def pick(done=(), changed=(), asked=(ASKED,), when=NOW):
+        got = research.choose(asked, methods, dict.fromkeys(done, when), held, changed, NOW)
+        return got and got.id
+    assert pick() == "mine"
+    assert pick(["mine"]) == "ternary"
+    assert pick(["mine"], ["a/y"]) == "mixed"
+    assert pick(["mine", "ternary"]) == "mixed"
+    assert pick(["mine", "ternary", "mixed"]) is None
+    assert pick(["mine", "ternary"], when=NOW - timedelta(days=200)) == "ternary", "the same subject again after half a year"
+
+
+def test_a_result_nobody_can_find_is_only_a_claim():
+    def read(**change):
+        return research.read_note(json.dumps(NOTE | {"claim": "Its 2-bit build scores 74.5 on ten tests."} | change), SOURCE)
+    assert read(quote="2-bit build scores 74.5").evidence == research.MEASURED
+    assert read(quote="2-bit build scores 99.9").evidence == research.CLAIMED
+    assert read(quote="Our 2-bit").evidence == research.CLAIMED, "too short to show anything"
+    assert read(evidence="nothing") is None
+    for bad in ({"claim": "It scores 99.9 on ten tests."}, {"evidence": "proven"}, {"claim": "See https://example.org for more."}, {"extra": "x"}):
+        with pytest.raises(research.Rejected):
+            read(**bad)
+
+
+def test_nothing_is_worth_trying_on_claims_alone():
+    shown = research.Note(SOURCE, "It scores 74.5.", research.MEASURED, "scores 74.5", "")
+    notes = {"N1": shown, "N2": replace(shown, evidence=research.CLAIMED)}
+
+    def read(answer="Its maker shows 74.5.", **change):
+        verdict = VERDICT["verdicts"][0] | change
+        return research.read_verdict(json.dumps(VERDICT | {"answer": answer, "verdicts": [verdict]}), notes, "Nova 74.5 at 2 bits")
+    assert read()[0]["verdicts"][0]["do"] == "try"
+    assert read(**{"from": ["N2"]}) == ({"answer": "Its maker shows 74.5.", "unknown": VERDICT["unknown"], "verdicts": []}, 1)
+    assert read(**{"from": ["N2"]}, do="watch")[0]["verdicts"]
+    for bad in ({"from": []}, {"from": ["N9"]}, {"do": "buy"}, {"why": "It scores 99.9."}, {"what": "x" * 101}):
+        assert read(**bad)[1] == 1, bad
+    for bad in ("It scores 99.9.", "", "Fine. See www.example.org."):
+        with pytest.raises(research.Rejected):
+            read(answer=bad)
+
+
+def test_claude_out_of_money_or_out_of_order_leaves_the_sources_and_the_subject_for_next_month(study):
+    assert look(study, budget=0.0)["answer"] == "" and not claude(study)
+    study.now = NOW + timedelta(days=31)
+    study.answers["claude-sonnet"] = "Try everything!"
+    again = look(study)
+    assert (again["subject"], again["answer"]) == ("mine", "") and again["sources"]
+    assert again["problems"][-1] == "Claude's answer was refused: not JSON" and len(claude(study)) == 1, "not asked twice"
+
+
+def test_a_site_that_is_down_costs_only_its_own_sources(study):
+    inner = study.web
+
+    class Broken(FakeWeb):
+        def __call__(self, url):
+            if url.startswith(research.ARXIV):
+                raise SiteError("export.arxiv.org: HTTP 503")
+            return inner(url)
+    study.web = Broken()
+    made = look(study)
+    assert made["read"] == 1 and "export.arxiv.org: HTTP 503" in made["problems"]
+
+
+def test_a_model_that_is_down_stops_the_run_before_the_report(study):
+    study.down.add("local")
+    with pytest.raises(ApplianceError):
+        look(study)
+    assert not study.kinds(jobs.REPORT) and not study.kinds(jobs.RESEARCH), "so the Mac tries again in an hour"
+
+
+def test_the_smallest_copies_come_from_different_people_first():
+    held = [{"g": field.MIGHT, "cs": [["ann/a-optiq", 5, "MLX", ""], ["ann/b-optiq", 6, "MLX", ""], ["bob/c-optiq", 7, "MLX", ""], ["bob/plain", 1, "MLX", ""]]},
+            {"g": field.NEVER, "cs": [["cat/d-optiq", 2, "MLX", ""]]}]
+    assert research.copies(held, "mixed") == ["ann/a-optiq", "bob/c-optiq", "ann/b-optiq"]
+
+
+def test_a_long_page_keeps_its_opening_and_its_results():
+    page = "---\nx: y\n---\n# Name\n" + "Opening words here.\n" * 90 + "## How to install\n" + "Run this.\n" * 200 + "## Results\n| Build | 74.5 |\n"
+    text = research.telling(page)
+    assert text.startswith("# Name") and "| Build | 74.5 |" in text and "Run this." not in text and len(text) <= research.MOST_TEXT
+
+
+@pytest.mark.parametrize("change", [
+    {"live": "yes"}, {"most_read": 99}, {"methods": {}}, {"extra": 1}, {"asked": [{"id": "x"}]},
+    {"asked": [{"id": "x", "question": "Why?", "method": "magic", "cards": [], "papers": []}]},
+    {"asked": [{"id": "x", "question": "Why?", "method": "", "cards": ["https://example.org"], "papers": []}]}])
+def test_a_mistake_in_the_settings_is_refused(tmp_path, change):
+    good = yaml.safe_load((ROOT / "config/model-scout.yaml").read_text())
+    path = tmp_path / "c.yaml"
+    path.write_text(yaml.safe_dump(good | {"research": good["research"] | change}))
+    with pytest.raises(jobs.ConfigError):
+        jobs.load_config(path)
+
+
+def test_the_page_shows_the_newest_research_that_was_answered(tmp_path, study):
+    study.said["does it say about the question"] = json.dumps(NOTE)
+    study.answers["claude-sonnet"] = json.dumps(VERDICT)
+    made = look(study)
+    assert len(json.dumps(made)) < MAX_PAYLOAD_BYTES
+    models: Path = ROOT / "config/models.yaml"
+    with Journal(tmp_path / "j.db") as journal:
+        written_to(journal, study)
+        assert '"research": null' in host.page(journal, host.newest(journal), models)
+        journal.append(host.SCOUT, jobs.RESEARCH, made)
+        journal.append(host.SCOUT, jobs.RESEARCH, made | {"answer": "", "question": "Unanswered?"})
+        page = host.page(journal, host.newest(journal), models)
+        assert "Can Nova be made smaller?" in page and "Unanswered?" not in page
