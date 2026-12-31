@@ -109,15 +109,15 @@ items:
   - id: model-30b
     kind: improve
     name: Test a big model squeezed to fit
-    state: Option
-    what: Try Ternary Bonsai 2.5 27B (8.6 GB) on the Mac against the model in use, then Muse Glimmer 1.5 30B at about 2.5 bits (11 GB, a tight fit under the 12 GB of B419). The model server's version on the Mac is unchecked. Nothing is downloaded until you ask.
+    state: Under way
+    what: Try Ternary Bonsai 2.5 27B (8.9 GB) on the Mac against the model in use, then Muse Glimmer 1.5 30B at about 2.5 bits (11 GB, a tight fit under the 12 GB of B419). Chris agreed Bonsai for the baseline on 31 December. The model server's version on the Mac is unchecked.
   - id: model-field-map
     kind: improve
     name: A map of every local model, checked monthly
     state: Under way
-    decisions: [B423, B424, B425, B426, B427, B429]
+    decisions: [B423, B424, B425, B426, B427, B429, B431]
     partly: true
-    what: Once a month the model scout sorts the whole field by what fits the Mac, and lists the AI scout's finds about models. Built and not yet live are reading about each model and listing it as test now, compress first or discount; a baseline run of the ones you agree; and one researched subject a month, for up to $1 of Claude.
+    what: Once a month the model scout sorts the whole field by what fits the Mac, and lists the AI scout's finds about models. Claude has put every model on a list, test now, later, compress first or discount. Next is the baseline run of the seven Chris agreed, then Claude judging what is new each month. One researched subject a month, for up to $1 of Claude, is built and not live.
   - id: compression-lab
     kind: new
     name: A test rig for squeezing models

@@ -25,6 +25,8 @@ TEST = {"id", "name", "from", "use", "what", "origin", "gap", "decision", "sourc
 JOB = {"agent", "job", "by", "judgement", "test"}
 APPROACH = {"id", "name", "what", "applies", "status", "source", "checked"}
 MACHINE = {"id", "name", "why", "opens", "limit", "source", "checked"}
+LISTED = {"model", "list", "group", "why", "checked"}
+LISTS, GROUPS = ("test", "wait", "compress", "discount"), ("should", "might", "resize")
 APPROACH_STATUSES = ("to try", "tried", "watching", "blocked")
 _ID = re.compile(r"[a-z0-9][a-z0-9.-]{0,39}")
 MEETS, NOT_YET, NO_MODEL = "Keeps to it", "Not yet", "Uses no model"
@@ -41,6 +43,7 @@ class Catalogue:
     jobs: list[dict[str, Any]]
     approaches: list[dict[str, Any]]
     machines: list[dict[str, Any]]
+    lists: list[dict[str, Any]]
 
 
 def _text(entry: dict[str, Any], names: tuple[str, ...], where: str) -> None:
@@ -63,8 +66,8 @@ def _link(entry: dict[str, Any], where: str) -> None:
 
 def load(path: Path = DEFAULT_PATH) -> Catalogue:
     data = yaml.safe_load(path.read_text())
-    if not isinstance(data, dict) or set(data) != {"version", "models", "tests", "jobs", "approaches", "machines"} or data["version"] != 1:
-        raise CatalogueError("needs version 1, models, tests, jobs, approaches and machines")
+    if not isinstance(data, dict) or set(data) != {"version", "models", "tests", "jobs", "approaches", "machines", "lists"} or data["version"] != 1:
+        raise CatalogueError("needs version 1, models, tests, jobs, approaches, machines and lists")
     models, tests, jobs = _entries(data, "models", MODEL), _entries(data, "tests", TEST), _entries(data, "jobs", JOB)
     approaches, machines = _entries(data, "approaches", APPROACH), _entries(data, "machines", MACHINE)
     for name, held in (("models", models), ("tests", tests), ("approaches", approaches), ("machines", machines)):
@@ -106,7 +109,14 @@ def load(path: Path = DEFAULT_PATH) -> Catalogue:
         _link(m, m["id"])
         if type(m["checked"]) is not date:
             raise CatalogueError(f"{m['id']}: checked must be a date")
-    return Catalogue(models, tests, jobs, approaches, machines)
+    lists = _entries(data, "lists", LISTED)
+    for m in lists:
+        _text(m, ("model", "why"), str(m["model"]))
+        if m["list"] not in LISTS or m["group"] not in GROUPS or type(m["checked"]) is not date:
+            raise CatalogueError(f"{m['model']}: list, group or checked is wrong")
+    if len({m["model"] for m in lists}) != len(lists):
+        raise CatalogueError("lists: a model is on two lists")
+    return Catalogue(models, tests, jobs, approaches, machines, lists)
 
 
 def check_agents(catalogue: Catalogue, registry: Registry) -> None:

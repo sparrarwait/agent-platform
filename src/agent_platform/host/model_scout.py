@@ -28,7 +28,8 @@ from typing import Any
 
 import yaml
 
-from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, SURVEY, finished, last_due
+from agent_platform.agents.model_scout import field
+from agent_platform.agents.model_scout.jobs import MAP, NAME, REPORT, RESEARCH, ROWS, last_due
 from agent_platform.appliance import killswitch
 from agent_platform.host import architecture_scout, one_run, runs, scout_page
 from agent_platform.host.scout_page import PageError
@@ -38,7 +39,7 @@ from agent_platform.journal import Event, Journal
 from agent_platform.models import compare
 
 SCOUT = f"spiffe://platform/agent/{NAME}"
-TIMEOUT = 9000  # about 600 pages at three seconds each, and up to 106 read by the model
+TIMEOUT = 9000  # about 600 pages at three seconds each, and up to 26 read by the model
 LEADS, MOST_LEADS = ("local", "training"), 10  # the AI scout's areas that are about models, and how many of its finds to show
 TEMPLATE = Path(__file__).with_name("model_map.html")
 
@@ -58,10 +59,20 @@ def looked_into(journal: Journal) -> dict[str, Any] | None:
             "verdicts": [{"do": v["do"], "what": v["what"], "why": v["why"], "from": v["from"]} for v in r["verdicts"]]}
 
 
-def lists(journal: Journal) -> dict[str, dict[str, Any]]:
-    """Where the newest survey put each model, and why. Empty until there has been one."""
-    events = [e.payload for e in journal.events(kind=SURVEY) if e.actor == SCOUT]
-    return {m["n"]: m for e in events if e["run"] == events[-1]["run"] for m in e["models"]}
+def lists(rows: list[dict[str, Any]], models: Path) -> dict[str, dict[str, Any]]:
+    """What Claude decided about each model (B431), in its order. Size alone discounts one that never fits. One that is
+    new, or has changed size group since it was sorted, waits for Claude."""
+    sorted_ = {m["model"]: (i, m) for i, m in enumerate(yaml.safe_load(models.read_text())["lists"])}
+    out = {}
+    for r in rows:
+        place, held = sorted_.get(r["n"], (0, None))
+        if r["g"] == field.NEVER:
+            out[r["n"]] = {"l": "discount", "why": r["why"], "o": len(sorted_)}
+        elif held and held["group"] == r["g"]:
+            out[r["n"]] = {"l": held["list"], "why": held["why"], "o": place}
+        else:
+            out[r["n"]] = {"l": "unsorted", "why": r["why"], "o": 0}
+    return out
 
 
 def tried(journal: Journal, models: Path) -> dict[str, str]:
@@ -73,10 +84,12 @@ def tried(journal: Journal, models: Path) -> dict[str, str]:
 
 
 def page(journal: Journal, event: Event, models: Path) -> str:
-    run, held, placed = event.payload, tried(journal, models), lists(journal)
+    run, held = event.payload, tried(journal, models)
     rows = scout_page.rows(journal, SCOUT, ROWS, "models", run["run"])
     if len(rows) != run["count"]:
         raise PageError(f"{len(rows)} of {run['count']} models are in the journal")
+
+    placed = lists(rows, models)
 
     def label(row: dict[str, Any]) -> str:
         labels = {held[i] for i in row["reg"] if i in held}
@@ -88,17 +101,16 @@ def page(journal: Journal, event: Event, models: Path) -> str:
         "made": scout_page.uk_date(run["run"]), "first": run["first"], "problems": len(run["problems"]),
         "joined": run["joined"], "left": run["left"], "moved": run["moved"],
         "models": [{**{k: r[k] for k in ("n", "b", "g", "why", "ch", "fam", "lic", "at", "base", "seen", "cs", "sh", "ms", "arx", "reg")},
-                    "tried": label(r), **({"on": {k: placed[r["n"]][k] for k in ("l", "why", "c", "e", "x")}} if r["n"] in placed else {})} for r in rows]})
+                    "tried": label(r), "on": placed[r["n"]]} for r in rows]})
 
 
 def check(journal: Journal, engaged: Callable[[], bool], start: Callable[[], int], show: Callable[[Event], None],
-          now: Callable[[], datetime] = lambda: datetime.now(UTC), *, listing: bool = False) -> tuple[int, str]:
+          now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> tuple[int, str]:
     """Run whatever is due, and build the page. Returns the exit code and a line for the log."""
     def missing() -> list[str]:
         at = now()
         out = [] if one_run.written(journal, MAP, SCOUT, last_due(at)) else ["map"]
-        report = one_run.written(journal, REPORT, SCOUT, last_due(at))
-        return out if report and finished(report.payload, listing) else [*out, "report"]
+        return out if one_run.written(journal, REPORT, SCOUT, last_due(at)) else [*out, "report"]
 
     code = ""
     if missing():
@@ -127,11 +139,10 @@ def main(argv: list[str] | None = None) -> int:
     if registry.load(args.registry).get(NAME) is None:
         print(f"{stamp} {NAME} is switched off, so nothing was read", flush=True)
         return 0
-    settings = yaml.safe_load((args.agents_dir / "runtime/config/model-scout.yaml").read_text())
     with Journal(args.journal) as journal:
         code, line = check(journal, lambda: killswitch.is_engaged(args.killswitch),
                            lambda: start_container(args.docker_compose, args.agents_dir, NAME, TIMEOUT),
-                           lambda event: scout_page.put(page(journal, event, args.models), args.page), listing=settings["survey"]["live"])
+                           lambda event: scout_page.put(page(journal, event, args.models), args.page))
     print(f"{stamp} {line}", flush=True)
     return code
 
