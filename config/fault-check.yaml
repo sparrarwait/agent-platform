@@ -25,7 +25,7 @@ parts:
   - name: Email
     code: [src/agent_platform/host/mailgate.py, src/agent_platform/agents/mailgate,
            src/agent_platform/pages/mail.py, src/agent_platform/pages/notice.py]
-    tests: [test_mail_tunnel.py, test_mailgate.py, test_email_setup_script.py]
+    tests: [test_mail_tunnel.py, test_mailgate.py, test_mail_refusals.py, test_email_setup_script.py]
   - name: Identity
     code: [src/agent_platform/identity]
     tests: [test_issuerd.py, test_identity.py, test_agentcerts.py, test_threats.py]
