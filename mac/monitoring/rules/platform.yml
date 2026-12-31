@@ -69,6 +69,11 @@ groups:
         labels:
           credential: anthropic-platform
 
+      # The most the local model may hold (B419): the share of the Mac's 32 GB given to it in
+      # mac/ansible/group_vars/all.yml. A test holds the two together.
+      - record: platform:local_model_memory_ceiling_bytes
+        expr: vector(12884901888)  # 0.375 of 32 GiB
+
       # When to look at the prepaid Claude credit (B143). Anthropic has no way to read the
       # balance, so this is the start of the last month the credit is sure to cover if every
       # month used its whole $5 limit: $20 on 22 Dec 2026 covers December to March. After
@@ -790,4 +795,113 @@ groups:
         annotations:
           summary: "The loop check has not run for 3 days"
           description: The reason is in /var/log/agent-platform/loops.log.
+
+      # --- room: bars for what was only measured (B422) -------------------------------------
+      # Starting points the owner agreed on 31 December 2026, to be tuned from what they show.
+      - alert: ModelMemoryOutsideItsBand
+        expr: |
+          (max(max_over_time(platform_gpu_memory_bytes[7d])) / on() platform:local_model_memory_ceiling_bytes > 0.9)
+          or
+          (max(max_over_time(platform_gpu_memory_bytes[7d])) / on() platform:local_model_memory_ceiling_bytes < 0.6
+            and on() max(max_over_time(platform_gpu_memory_bytes[7d])) > 1073741824)
+        for: 1h
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "The local model's memory is outside its band"
+          description: >-
+            Its highest in the last week was {{ $value | humanizePercentage }} of its ceiling, and the band is
+            60% to 90%. Above the band it is close to running out. Below it the ceiling can come down.
+            Ask Claude to look at the ceiling.
+
+      - alert: ContainerMemoryNearLimit
+        expr: |
+          max by (container) (max_over_time(platform_container_memory_bytes[14d]))
+            / max by (container) (last_over_time(platform_container_memory_limit_bytes[1d]) > 0) > 0.8
+        for: 1h
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "The {{ $labels.container }} container is close to its memory limit"
+          description: >-
+            Its highest in the last 14 days was {{ $value | humanizePercentage }} of its limit. Ask Claude
+            to raise the limit or find what grew.
+
+      - alert: ContainerLimitsLoose
+        expr: |
+          sum(max by (container) (last_over_time(platform_container_memory_limit_bytes[1d]) > 0))
+            / sum(max by (container) (max_over_time(platform_container_memory_bytes[14d]))
+                  and on(container) max by (container) (last_over_time(platform_container_memory_limit_bytes[1d]) > 0)) > 2
+        for: 1d
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "The containers' memory limits are far above what they use"
+          description: >-
+            Together the limits are {{ $value | humanize }} times the most the containers held in the
+            last 14 days, and the bar is twice. Ask Claude to set each limit from what is used.
+
+      - alert: JobSlow
+        expr: |
+          platform_job_day_longest_seconds > 2 * platform_job_usual_longest_seconds
+            and platform_job_day_longest_seconds > 60
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "The {{ $labels.task }} job took twice as long as usual"
+          description: >-
+            Its longest run yesterday took {{ $value | humanizeDuration }}. Ask Claude what changed.
+
+      # --- what was not measured at all (B422) ----------------------------------------------
+      # A job is watched once its own runs show a rhythm (telemetry_day.habits). If the nightly
+      # summary itself stops, only that is reported, or every job would seem to have stopped with it.
+      - alert: JobNotRunning
+        expr: |
+          (time() - platform_job_last_ok_timestamp_seconds > 2 * platform_job_usual_gap_seconds + 3600
+            and on() time() - platform_telemetry_day_last_success_timestamp_seconds < 2 * 86400)
+          or
+          label_replace(time() - platform_telemetry_day_last_success_timestamp_seconds > 2 * 86400,
+                        "task", "telemetry-day", "", "")
+        for: 10m
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "{{ $labels.task }} has stopped running"
+          description: >-
+            It last ended well {{ $value | humanizeDuration }} ago, more than twice its longest usual gap.
+            Its own log in /var/log/agent-platform/ says why.
+
+      - alert: LocalShareFell
+        expr: |
+          sum(platform:tokens:30d{where="local"}) / sum(platform:tokens:30d)
+            < sum(platform:tokens:30d{where="local"} offset 30d) / sum(platform:tokens:30d offset 30d) - 0.05
+        for: 1d
+        labels:
+          tier: digest
+          decision: B215
+        annotations:
+          summary: "The Mac's model is doing a smaller share of the work than a month ago"
+          description: >-
+            Its share of the tokens over 30 days is {{ $value | humanizePercentage }}, more than five
+            points down. Work should move to the Mac over time (B215). Ask Claude what moved the other way.
+
+      - alert: AlertKeepsFiring
+        expr: |
+          label_replace(
+            count_over_time((max by (alertname) (max_over_time(
+              ALERTS{alertstate="firing", alertname!~"Watchdog|AlertKeepsFiring|Loop.*"}[1d])))[30d:1d]) > 10,
+            "which", "$1", "alertname", "(.*)")
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "{{ $labels.which }} has fired on {{ $value }} of the last 30 days"
+          description: >-
+            An alert that fires this often is either a fault nobody has fixed or a bar set in the wrong
+            place. Ask Claude to fix the cause or move the bar.
 

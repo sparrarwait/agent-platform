@@ -15,6 +15,9 @@ steps:
   - name: Measure against a bar
     decision: B422
     text: Each domain's file lists what it measures and the bar it has to clear. A figure with no bar can never miss, so it can never start a loop.
+  - name: Set a bar from what is seen
+    decision: B422
+    text: The model's memory, each container's memory and each job's time were recorded for a week with no bar. The bars now come from the figures themselves, such as a job taking twice as long as it usually does. They are starting points, and the monthly review moves them.
   - name: Tell someone, at the right volume
     decision: B99
     text: A miss that can't wait goes to Telegram and repeats. The rest wait for the daily digest. A change that fails a check can't be merged at all, which is the loudest answer there is.
@@ -38,6 +41,10 @@ fails:
     then: After seven days it is listed as not acted on, in the digest and on Today.
   - part: A figure stops arriving
     then: After two days the digest says so, by name.
+  - part: A timed job stops running
+    then: Each job is judged by its own rhythm. When one is quiet for twice its longest usual gap, the digest names it.
+  - part: An alert fires on most days
+    then: After 10 days in 30 the digest says so. Either the fault is real and unfixed, or the bar is in the wrong place.
   - part: The daily check doesn't run
     then: After three days the digest says so, and the loops page shows nothing in place of old figures.
   - part: A loop is never built

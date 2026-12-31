@@ -331,3 +331,51 @@ def test_the_log_is_there_before_any_job_needs_it_and_shipped_with_the_rest():
     assert made["state"] == "touch" and made["owner"] == "{{ platform_user }}"
     assert str(runs.LOG) == "/var/log/agent-platform/jobs.log"
     assert "/host/log/*.log" in (ROOT / "mac/monitoring/config.alloy").read_text()
+
+
+def _runs(*hours: float, seconds: float = 10.0, at: datetime = NOW) -> list[tuple[datetime, float]]:
+    """Runs that ended well this many hours before `at`."""
+    return [(at - timedelta(hours=h), seconds) for h in hours]
+
+
+def _figures(found) -> dict[tuple[str, str], float]:
+    return {(g.name, g.labels["task"]): g.value for g in found}
+
+
+def test_a_job_is_watched_once_its_runs_show_a_rhythm():
+    daily = _runs(*range(0, 24 * 9, 24))  # nine runs, a day apart
+    asked = _runs(1, 2, 3, 100, 101, 400, 401, 402, 900)  # when somebody asks
+    found = _figures(telemetry_day.habits({"backup": daily, "mailgate": asked, "new": daily[:5]}, {}, NOW))
+    assert found["platform_job_usual_gap_seconds", "backup"] == 86400
+    assert found["platform_job_last_ok_timestamp_seconds", "backup"] == NOW.timestamp()
+    assert not {task for _, task in found} & {"mailgate", "new"}
+
+
+def test_a_stopped_job_keeps_its_last_good_run_and_weekly_work_is_watched_by_its_journal_entry():
+    stopped = _runs(*range(72, 72 + 24 * 9, 24))
+    weekly = [NOW - timedelta(weeks=w) for w in range(9)]
+    found = _figures(telemetry_day.habits({"backup": stopped}, {"news-digest": weekly[:8], "often": weekly}, NOW))
+    assert NOW.timestamp() - found["platform_job_last_ok_timestamp_seconds", "backup"] == 72 * 3600
+    assert found["platform_job_usual_gap_seconds", "often"] == 7 * 86400
+    assert ("platform_job_usual_gap_seconds", "news-digest") not in found  # eight runs are seven gaps: not yet
+
+
+def test_yesterdays_longest_run_is_set_beside_what_is_usual():
+    # 03:05 on the 26th: yesterday is the 25th. Earlier days took 10 seconds, yesterday 45 at most.
+    earlier = _runs(*(27 + 24 * d for d in range(1, 7)))
+    found = _figures(telemetry_day.habits({"backup": [*earlier, *_runs(20, seconds=45.0), *_runs(10, seconds=12.0)],
+                                           "young": _runs(10, 34, 58)}, {}, NOW))
+    assert found["platform_job_day_longest_seconds", "backup"] == 45.0
+    assert found["platform_job_usual_longest_seconds", "backup"] == 10.0
+    assert ("platform_job_day_longest_seconds", "young") not in found
+
+
+def test_only_good_runs_on_the_mac_in_the_last_sixty_days_count(log):
+    ran(log)
+    ran(log, exit_code=1)
+    ran(log, day="2026-10-01")
+    runs.append(runs.line("appliance-envoy", "container", NOW - timedelta(hours=1), 5, 1, runs.MB, None), log)
+    with log.open("a") as f:
+        f.write('{"at": "2026-12-25T04:00\n')
+    with log.open() as lines:
+        assert telemetry_day.worked(lines, NOW) == {"backup": [(datetime(2026, 12, 25, 3, 30, tzinfo=UTC), 10.0)]}

@@ -306,7 +306,8 @@ def test_each_check_says_what_a_failure_does():
     fails = {c["what"]: c["fails"] for c in held["items"]}
     assert fails["What Claude costs"] == "Telegram at once or the daily digest"
     assert fails["No secret anywhere in the history"] == "Nothing merges"
-    assert fails["Memory limits against what is used"] == "Nothing yet"
+    assert fails["Memory limits against what is used"] == "The daily digest"
+    assert fails["Whether ops judged an urgent alert correctly"] == "Nothing yet"
     assert fails["What you can explain from memory"] == "Waits for you"
     assert fails["Whether the tests notice faults in risky code"] == "Advice for now"
     blocks = yaml.safe_load((ROOT / "config/fault-check.yaml").read_text())["blocks_from"]

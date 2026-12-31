@@ -33,6 +33,7 @@ explains:
       - Measures the Mac, the gateway and the model, keeps the logs and draws the Grafana dashboards.
       - Sends urgent alerts at once and keeps the rest for a daily digest.
       - Counts what each job costs in time and memory, and the tokens the platform uses.
+      - Says in the digest when a timed job stops running or takes twice as long as usual, and when an alert fires on most days.
       - Checks each day that what is measured is being acted on, and puts what isn't in the digest and on the app's loops page, with how long each fix took.
     does_not:
       - Fix anything.
@@ -121,6 +122,8 @@ depends_on:
 measures:
   - {id: mac-watched, protects: Visibility, runs: all the time, what: The Mac answering and being measured, of: [monitoring, telegram, watchman], loop: closed, bar: Heard from every five minutes and no measurement stops, alerts: [WatchmanSilent, WatchmanSettingChanged, WatchmanCheckMissing, TelemetryMissing, ScrapeTargetDown], arrives: 'present_over_time(platform_heartbeat_last_success_timestamp_seconds[1d])'}
   - {id: mac-room, protects: Room, runs: all the time, what: "The Mac's disk and memory, and the kill switch", of: [monitoring], loop: closed, bar: "Room to spare, and you know when everything is stopped", alerts: [DiskNearlyFull, DiskFilling, MemoryPressure, KillSwitchEngaged, KillSwitchEngagedByOps], arrives: 'present_over_time(node_filesystem_avail_bytes{job="mac"}[1d])'}
-  - {id: job-cost, protects: Room, runs: nightly, what: "Time, processor and memory each job takes", of: [monitoring], loop: open, bar: No bar set yet, next: slowest-jobs, arrives: "present_over_time(platform_telemetry_day_last_success_timestamp_seconds[2d])"}
+  - {id: job-cost, protects: Room, runs: nightly, what: "Time, processor and memory each job takes", of: [monitoring], loop: closed, bar: No job takes twice as long as it usually does, alerts: [JobSlow], arrives: "present_over_time(platform_telemetry_day_last_success_timestamp_seconds[2d])"}
+  - {id: jobs-running, protects: Visibility, runs: nightly, what: Every timed job and the weekly digest still running, of: [monitoring, jobs], loop: closed, bar: None is quiet for twice its longest usual gap, alerts: [JobNotRunning], arrives: "present_over_time(platform_job_last_ok_timestamp_seconds[3d])"}
+  - {id: alert-noise, protects: Usefulness, runs: all the time, what: Alerts that fire on most days, of: [monitoring], loop: closed, bar: None fires on more than 10 days in 30, alerts: [AlertKeepsFiring], arrives: 'present_over_time(ALERTS[1d])'}
   - {id: ops-verdicts, protects: Correctness, runs: not yet, what: Whether ops judged an urgent alert correctly, of: [ops], loop: open, bar: No way to mark a verdict yet, next: useful-marks}
   - {id: loops-checked, protects: Visibility, runs: daily, what: This check of the loops themselves, of: [monitoring], loop: closed, bar: Run every day, alerts: [LoopCheckMissed], arrives: "present_over_time(platform_loop_check_last_success_timestamp_seconds[3d])"}
