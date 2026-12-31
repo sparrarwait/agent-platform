@@ -1,6 +1,7 @@
 """The one app's Today screen (B380): picked by code, and never calls an unknown thing fine."""
 
 import json
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -133,6 +134,14 @@ def test_every_page_is_in_the_apps_frame_and_needs_no_second_sign_in(app):
         assert bar.count('aria-current="page"') == (0 if path == "/" else 1), path
         assert "localhost:8301/\">Platform home" not in body and "http://localhost:8300/#" not in body, path
     assert ask("/api/sign-in", {"password": "x"})[0] == 404
+
+
+def test_no_page_of_the_app_takes_a_style_on_trust(app):
+    ask, _ = app
+    for path in ("/", "/roadmap", "/digest", "/mail", "/learning"):
+        _, headers, body = ask(path)
+        assert "unsafe" not in headers["Content-Security-Policy"], path
+        assert not re.search(r"\sstyle=[\"'$]", body), path
 
 
 def test_an_order_must_come_from_the_apps_own_page(app):

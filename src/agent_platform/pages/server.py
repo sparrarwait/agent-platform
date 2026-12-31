@@ -346,7 +346,10 @@ class AppDoor(Door):
                       "/digest": (framed("digest.html", "learn").encode(), html, PAGE_POLICY),
                       "/mail": (framed("mail.html", "waiting").encode(), html, PAGE_POLICY)}
         learning = framed_learning((site / "learning.html").read_text())
-        policy = policy_for(learning).replace("style-src 'unsafe-inline'", "style-src 'self' 'unsafe-inline'")
+        # This address takes orders, so no style is taken on trust: only the page's own block, by its fingerprint.
+        sheets = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'"
+                          for s in re.findall(r"<style>(.*?)</style>", learning, re.S))
+        policy = policy_for(learning).replace("style-src 'unsafe-inline'", f"style-src 'self' {sheets}")
         self.pages["/learning"] = (learning.encode(), html, policy)
         for path, name, kind in (("/app.js", "app.js", "javascript"), ("/roadmap.js", "roadmap.js", "javascript"),
                                  ("/digest.js", "digest.js", "javascript"), ("/mail.js", "mail.js", "javascript"),
