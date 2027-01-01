@@ -427,15 +427,17 @@ def put_back(mac: Mac, weights: str) -> bool:
 
 
 def why(log: Path, start: int) -> str:
-    """The last error a server wrote from there on, cut short. Its log is written by the server, so it is only shown."""
+    """The last error a server wrote from there on, cut short. Its log is written by the server, so it is only shown.
+    The server ends with one that only points back to the real one, so that is skipped."""
     try:
         with log.open("rb") as held:
             held.seek(start)
             lines = held.read()[-200_000:].decode(errors="replace").splitlines()
     except OSError:
         return ""
-    errors = [line.strip() for line in lines if re.search(r"\b\w*(Error|Exception)\b: ", line)]
-    return "".join(c for c in errors[-1] if c.isprintable())[-300:] if errors else ""
+    errors = [line[m.start():].strip() for line in lines if (m := re.search(r"\b\w*(Error|Exception)\b: ", line))]
+    real = [e for e in errors if "See root cause above" not in e] or errors
+    return "".join(c for c in real[-1] if c.isprintable())[:400] if real else ""
 
 
 def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log: Path) -> tuple[int, bool]:

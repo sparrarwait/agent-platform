@@ -288,6 +288,19 @@ def test_the_rounds_are_built_from_the_registry():
     assert trimmed[trimmed.index(mt.SHARE_FLAG) + 1] == "0.3"
 
 
+def test_a_model_that_did_not_start_says_the_real_reason(tmp_path):
+    """As the server wrote it on 1 January 2027: its last error only points back to the one that matters."""
+    log = tmp_path / "log"
+    log.write_text("ValueError: an older run\n")
+    start = log.stat().st_size
+    with log.open("a") as out:
+        out.write("(EngineCore pid=1) ERROR 01-01 [core.py:1808] ValueError: not enough Metal memory for KV cache. model_memory=9.1GB\n"
+                  "(APIServer pid=2) RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}\n")
+    assert mt.why(log, start) == "ValueError: not enough Metal memory for KV cache. model_memory=9.1GB"
+    log.write_text("RuntimeError: failed. See root cause above.\n")
+    assert mt.why(log, 0).startswith("RuntimeError") and not mt.why(log, log.stat().st_size)
+
+
 def test_only_a_model_agreed_for_it_gets_more_memory_and_only_for_its_trial():
     def share(weights):
         command = mt.candidate_command(PLIST, weights)
