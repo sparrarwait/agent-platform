@@ -9,7 +9,7 @@ import re
 import tempfile
 import signal
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,6 +17,7 @@ import yaml
 
 from agent_platform.appliance import render
 from agent_platform.evals import ops, replay
+from agent_platform.host import job_state, runs
 from agent_platform.host import model_trial as mt
 from agent_platform.identity import registry
 from agent_platform.models import compare
@@ -224,6 +225,34 @@ def test_every_timed_job_says_whether_it_needs_the_model():
     assert timed == set(mt.MODEL_JOBS) | mt.OTHER_JOBS and not set(mt.MODEL_JOBS) & mt.OTHER_JOBS
 
 
+def test_a_job_that_has_finished_no_longer_holds_the_model_and_one_still_running_does(tmp_path):
+    slots, ten = installed(tmp_path), datetime(2027, 1, 1, 10, 43, tzinfo=UTC)
+    assert "architecture-scout is due" in mt.clash(slots, ten)
+    asked = []
+    assert mt.clash(slots, ten, over=lambda name, since: asked.append((name, since.hour)) or True) is None
+    assert asked == [("architecture-scout", 10)]
+    later = datetime(2027, 1, 1, 13, tzinfo=UTC)  # past the hours it was allowed
+    assert "architecture-scout is running" in mt.clash(slots, later, running=lambda name: name == "architecture-scout")
+    # A job that is still to come is not over, whatever the log says, and the digests can't be asked.
+    assert "architecture-scout" in mt.clash(slots, datetime(2027, 1, 1, 9, tzinfo=UTC), over=lambda *a: True)
+    assert "digest" in mt.clash(slots, datetime(2026, 12, 27, 7, 30, tzinfo=UTC), over=lambda *a: True)
+
+
+def test_only_a_run_since_it_was_due_that_ended_well_counts_as_finished(tmp_path):
+    log, due = tmp_path / "jobs.log", datetime(2027, 1, 1, 10, tzinfo=UTC)
+
+    def ran(at, seconds, exit=0, job="scout"):
+        log.write_text("cut in half}\n" + runs.line(job, "mac", at, seconds, 0, 0, exit))
+        return job_state.finished_since("scout", due, log)
+
+    assert ran(due + timedelta(minutes=24), 1437)
+    assert not ran(due + timedelta(minutes=24), 1437, exit=1), "it will be tried again"
+    assert not ran(due + timedelta(minutes=1), 900), "that run began before this one was due"
+    assert not ran(due + timedelta(minutes=24), 1437, job="other")
+    assert not job_state.finished_since("scout", due, tmp_path / "none")
+    assert job_state.is_running("\tstate = running\n") and not job_state.is_running("\tstate = not running\n")
+
+
 def test_no_timed_jobs_found_means_no_trial(tmp_path):
     with pytest.raises(mt.TrialError):
         mt.schedule(tmp_path, ROOT / "config" / "news.yaml")
@@ -281,6 +310,9 @@ def test_a_round_runs_each_in_turn_and_says_how_it_went(name, dies, monkeypatch,
 
         def usual_pid(self):
             return 7
+
+        def clash(self, slots):
+            return None
 
     mac = Round(dies=dies)
     plist = tmp_path / "vllm.plist"

@@ -36,11 +36,14 @@ import tempfile
 import threading
 import time
 import urllib.request
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from agent_platform.host import job_state
 
 REPO = "sparrarwait/agent-platform"
 ROOT = Path(__file__).resolve().parents[3]
@@ -48,7 +51,7 @@ LIB = Path("/opt/agent-platform/lib")
 INSTALLED = Path("/opt/agent-platform/installed-commit")
 ATTEST = Path("/var/log/agent-platform/attest-latest.json")
 DAEMONS = Path("/Library/LaunchDaemons")
-PREFIX = "dev.agent-platform."
+PREFIX = job_state.PREFIX
 SWITCH = "/Users/platform/appliance/state/killswitch/data.json"
 SETTINGS = Path("mac/ansible/host_vars/localhost.yml")
 BREW = "/opt/homebrew/bin/brew"
@@ -312,6 +315,49 @@ def rehearse(shell: Shell, say: Callable[[str], None], target: str) -> None:
             shell.run(["git", "worktree", "remove", "--force", str(tree)])
 
 
+# --- How long it takes ----------------------------------------------------------------------
+
+STEPS = {"tests": "waiting for GitHub", "sandpit": "the sandpit", "quiet": "waiting for the jobs", "install": "install and checks"}
+
+
+class Times:
+    """How long each step took, beside the logs. It only informs, so nothing here can fail an install."""
+
+    def __init__(self, path: Path, clock: Callable[[], float]) -> None:
+        self.path, self.clock, self.now = path, clock, dict[str, int]()
+        try:
+            held = json.loads(path.read_text())
+            self.last = {k: int(held[k]) for k in STEPS if k in held}
+        except (OSError, ValueError, KeyError, TypeError):
+            self.last = {}
+
+    @contextmanager
+    def step(self, name: str, say: Callable[[str], None]) -> Iterator[None]:
+        if name in self.last and not name.startswith(("tests", "quiet")):  # a wait says nothing about the next one
+            say(f"...      {STEPS[name]} took {spoken(self.last[name])} last time")
+        began = self.clock()
+        yield
+        self.now[name] = round(self.clock() - began)
+        try:
+            self.path.write_text(json.dumps(self.last | self.now) + "\n")
+        except OSError:
+            pass
+
+    def expected(self) -> str:
+        parts = {name: self.last[name] for name in ("sandpit", "install") if name in self.last}
+        if not parts:
+            return "This install hasn't been timed before."
+        each = ", ".join(f"{STEPS[name]} {spoken(seconds)}" for name, seconds in parts.items())
+        return f"Last time: {each}. Any waiting is extra, and is said when it starts."
+
+    def total(self) -> str:
+        return "Took " + ", ".join(f"{STEPS[name]} {spoken(seconds)}" for name, seconds in self.now.items()) + "."
+
+
+def spoken(seconds: int) -> str:
+    return f"{round(seconds / 60)} min" if seconds >= 60 else f"{seconds} s"
+
+
 # --- 3. A quiet moment ----------------------------------------------------------------------
 
 def due(timetable: Any, now: datetime, minutes: int = QUIET_MINUTES) -> datetime | None:
@@ -339,7 +385,7 @@ def busy(shell: Shell, now: datetime) -> str | None:
             return f"{name} runs at {at:%H:%M}"
         if timetable or job.get("StartInterval", 0) >= 3600:  # one-off work, not a service or a frequent check
             state = shell.run(["launchctl", "print", f"system/{PREFIX}{name}"], quiet=True)
-            if re.search(r"^\s*state = running", state.out, re.M):
+            if job_state.is_running(state.out):
                 return f"{name} is running"
     return None
 
@@ -573,7 +619,9 @@ def keep_sudo(shell: Shell, stop: threading.Event) -> None:
 def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False, again: bool = False,
            sandpit: bool = True,
            ask: Callable[[str], str] = getpass.getpass, sleep: Callable[[float], None] = time.sleep,
-           now: Callable[[], datetime] = lambda: datetime.now().astimezone()) -> int:
+           now: Callable[[], datetime] = lambda: datetime.now().astimezone(),
+           clock: Callable[[], float] = time.monotonic) -> int:
+    times = Times(shell.log.parent / "last-times.json", clock)
     target = find_target(shell)
     since = last_installed(shell, target)
     say(describe(shell, since, target) + "\n")
@@ -591,6 +639,7 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
         passed(say, others)
     if list_only:
         return 0
+    say(f"\n{times.expected()}")
     shell.password = ask("\nTo install this, type your Mac password. To stop, just press Return: ")
     if not shell.password:
         say("Stopped. Nothing has changed.")
@@ -602,10 +651,12 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
             raise Stop("that password wasn't accepted")
         shell.run(["sudo", "-k"], quiet=True)  # nothing can use sudo while we wait or rehearse
         if running:
-            passed(say, wait_for_tests(shell, say, target, sleep))
+            with times.step("tests", say):
+                passed(say, wait_for_tests(shell, say, target, sleep))
         if sandpit:
             try:
-                rehearse(shell, say, target)
+                with times.step("sandpit", say):
+                    rehearse(shell, say, target)
             except Stop as exc:
                 raise Stop(f"{exc}\n\nThe live side has not been touched. If the sandpit itself is at fault and "
                            "this install can't wait, run scripts/update-mac.sh --without-sandpit") from None
@@ -614,13 +665,16 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
         if not shell.sudo_ready():
             raise Stop("that password wasn't accepted")
         threading.Thread(target=keep_sudo, args=(shell, stop), daemon=True).start()
-        wait_until_quiet(shell, say, sleep, now)
-        install(shell, say, target, sleep, now, fixes)
+        with times.step("quiet", say):
+            wait_until_quiet(shell, say, sleep, now)
+        with times.step("install", say):
+            install(shell, say, target, sleep, now, fixes)
     finally:
         stop.set()
         shell.password = ""
         shell.run(["sudo", "-k"], quiet=True)
-    say("\nINSTALLED. Every check passed.")
+    say(f"\n{times.total()}")
+    say("INSTALLED. Every check passed.")
     return 0
 
 

@@ -48,6 +48,7 @@ from zoneinfo import ZoneInfo
 
 from agent_platform.agents.news import jobs as news
 from agent_platform.agents.ops import jobs as ops_jobs
+from agent_platform.host import job_state
 from agent_platform.journal import Journal, JournalError
 from agent_platform.models import catalogue
 
@@ -127,8 +128,17 @@ def schedule(daemons: Path, news_config: Path) -> list[Slot]:
             Slot("the news digest", {"Weekday": (news.DAYS.index(weekly.run_day) + 1) % 7, "Hour": weekly.run_hour_uk, "Minute": 0}, 2)]
 
 
-def clash(slots: list[Slot], now: datetime, needed: timedelta = NEEDED) -> str | None:
-    """The job that a trial started now would run into, or that may still be running."""
+def clash(slots: list[Slot], now: datetime, needed: timedelta = NEEDED, *,
+          running: Callable[[str], bool] = lambda name: False,
+          over: Callable[[str, datetime], bool] = lambda name, since: False) -> str | None:
+    """The job that a trial started now would run into, or that may still be running.
+
+    `running` and `over` ask the Mac about its own timed jobs. One that has finished since it was due no longer
+    holds the model, however long it was allowed. One that is running does, even past that time. The two digests
+    run inside containers, which can't be asked, so they keep their allowed hours."""
+    for name in dict.fromkeys(s.name for s in slots if s.name in MODEL_JOBS):
+        if running(name):
+            return f"{name} is running, so start once it has finished"
     local = now.astimezone(UK)
     found = []
     for days in (-1, 0, 1):
@@ -140,6 +150,8 @@ def clash(slots: list[Slot], now: datetime, needed: timedelta = NEEDED) -> str |
                 continue
             start = day.replace(hour=when.get("Hour", 0), minute=when.get("Minute", 0), second=0, microsecond=0)
             if start < local + needed and start + timedelta(hours=slot.hours) > local:
+                if start <= local and slot.name in MODEL_JOBS and over(slot.name, start):
+                    continue
                 found.append((start, slot))
     if not found:
         return None
@@ -383,6 +395,16 @@ class Mac:
         except (JournalError, OSError, sqlite3.Error) as exc:
             self.say(f"The journal didn't take the note that a trial is running: {exc}")
 
+    def running(self, name: str) -> bool:
+        out = subprocess.run(["/bin/launchctl", "print", f"system/{job_state.PREFIX}{name}"], check=False, capture_output=True, text=True).stdout  # noqa: S603
+        return job_state.is_running(out)
+
+    def over(self, name: str, since: datetime) -> bool:
+        return job_state.finished_since(name, since)
+
+    def clash(self, slots: list[Slot], needed: timedelta = NEEDED) -> str | None:
+        return clash(slots, datetime.now(UTC), needed, running=self.running, over=self.over)
+
     def sleep(self, seconds: float) -> None:
         time.sleep(seconds)
 
@@ -528,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
         out = Path(plist["WorkingDirectory"]) / RETEST_FOLDER if args.model == RETEST else None
         if out:
             slots, mac.quiet = [s for s in slots if s.name not in NIGHTLY], RETEST_QUIET
-        if args.model != BASELINE and (due := clash(slots, datetime.now(UTC))):  # a baseline waits instead
+        if args.model != BASELINE and (due := mac.clash(slots)):  # a baseline waits instead
             raise TrialError(f"not now: {due}")
         if wanted := {v.weights: v.size_gb for v in variants if v.weights != usual}:
             if shutil.disk_usage(plist["WorkingDirectory"]).free / 1e9 < sum(wanted.values()) + SPARE_GB:
@@ -557,7 +579,7 @@ def main(argv: list[str] | None = None) -> int:
                 mac.run(["/bin/cat", str(done)])  # as the platform user, who owns the folder: root reads nothing in it
                 told += [f"{variant.label}: done in an earlier run", *(f"    {line}" for line in mac.scored)]
                 continue
-            if variant in others and (due := clash(slots, datetime.now(UTC))):
+            if variant in others and (due := mac.clash(slots)):
                 told.append(f"Not run, as {due}: {', '.join(v.label for v in variants[n:])}")
                 good = False
                 break
