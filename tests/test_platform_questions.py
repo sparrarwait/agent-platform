@@ -76,6 +76,9 @@ def test_the_retest_runs_two_models_and_skips_one_already_scored(monkeypatch, tm
             ran.append(command)
             return 0
 
+        def clash(self, slots):
+            return None
+
         def usual_pid(self):
             return None
 

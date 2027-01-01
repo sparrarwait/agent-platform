@@ -21,6 +21,7 @@ import hashlib
 import re
 import sqlite3
 import sys
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -39,7 +40,7 @@ TESTED = ("ops", "crazy-dave", "news")  # the agents whose own tests are in the 
 FIRST_NIGHT = ("1668057fdd91d988", "2026-12-31T17:00", "2026-12-31T22:00")
 KEPT = timedelta(days=7)
 NEEDED = {TESTS: timedelta(hours=2), OPS: timedelta(hours=1), HARNESS: timedelta(hours=4)}  # clear of the agents' jobs; the harness is three rounds
-WAIT, LONGEST_WAIT = 600, timedelta(hours=18)  # seconds between looks, and how long before it gives up
+WAIT, LONGEST_WAIT = 60, timedelta(hours=18)  # seconds between looks, and how long before it gives up
 _ALONE = re.compile(r"(\d{1,6})/(\d{1,6}) passed, p50 ([\d.]{1,9})s")
 _AGENTS = re.compile(r"(\d{1,6}) of (\d{1,6})")
 _OPS = re.compile(r"PASS  scored (\d{1,6}) of (\d{1,6})")
@@ -124,6 +125,13 @@ class Kept:
                     and (e.payload["stage"], e.payload["weights"]) == (stage, weights) and self._same(e, stage)]
         return held[-1] if held else None
 
+    def took(self, stage: str, weights: str) -> float | None:
+        """How long this stage of this model took the last time it finished, whatever the questions were then."""
+        with Journal(self.path) as journal:
+            held = [e.payload["seconds"] for e in journal.events(kind=PART) if e.actor == ACTOR and "seconds" in e.payload
+                    and (e.payload["stage"], e.payload["weights"]) == (stage, weights)]
+        return held[-1] if held else None
+
     def add(self, kind: str, what: dict[str, Any]) -> None:
         with Journal(self.path) as journal:
             journal.append(ACTOR, kind, {**what, "version": self.versions[what.get("stage", HARNESS)]})
@@ -154,8 +162,13 @@ class Ran:
     started: bool = True
 
 
+def last_time(seconds: float | None) -> str:
+    return "It hasn't been timed before." if seconds is None else f"It took {max(1, round(seconds / 60))} min last time."
+
+
 def sit(variants: Sequence[Any], in_use: str, kept: Kept, run: Callable[[Any, str], Ran],
-        ready: Callable[[str], bool], say: Callable[[str], None], missing: Sequence[str] = ()) -> tuple[bool, list[str]]:
+        ready: Callable[[str], bool], say: Callable[[str], None], missing: Sequence[str] = (),
+        clock: Callable[[], float] = time.monotonic) -> tuple[bool, list[str]]:
     """Both stages. `run` tests one model, and `ready` waits until a stage may start. A model that won't start is a result
     too, and the baseline says so. Returns whether the baseline is whole, and the summary."""
     told: list[str] = []
@@ -167,11 +180,14 @@ def sit(variants: Sequence[Any], in_use: str, kept: Kept, run: Callable[[Any, st
         if held := kept.find(stage, variant.weights):
             say(f"{variant.label}: {stage} done in an earlier run.")
             return held, True
+        say(f"{variant.label}: {stage} next. {last_time(kept.took(stage, variant.weights))}")
         if variant.label != in_use and not ready(stage):
             told.append(f"{variant.label}: no clear time was found for the {stage}")
             return None, True
+        began = clock()
         ran = run(variant, stage)
-        what = {"stage": stage, "label": variant.label, "weights": variant.weights, "lines": ran.lines, "held_gb": ran.held_gb}
+        what = {"stage": stage, "label": variant.label, "weights": variant.weights, "lines": ran.lines, "held_gb": ran.held_gb,
+                "seconds": round(clock() - began)}
         if ran.scored:
             kept.add(PART, what)
             return what, ran.back
@@ -253,7 +269,7 @@ def main_part(mt: Any, mac: Any, variants: Sequence[Any], plist: dict[str, Any],
         return False, ["Nothing was tested, because the harness can't read its cases:", *(f"    {line}" for line in mac.scored)]
 
     def ready(stage: str) -> bool:
-        return wait(lambda need: mt.clash(slots, datetime.now(UTC), need), NEEDED[stage], mac.sleep, mac.say)
+        return wait(lambda need: mac.clash(slots, need), NEEDED[stage], mac.sleep, mac.say)
 
     try:
         return sit(variants, next(v.label for v in variants if v.weights == usual), Kept(args.journal, {s: version(args.harness, s) for s in (TESTS, OPS, HARNESS)}), run, ready, mac.say, missing)

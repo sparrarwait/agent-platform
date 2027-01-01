@@ -631,3 +631,14 @@ exec "$@"
     assert done.code == 0, done.out
     assert (tmp_path / "given").read_text() == PASSWORD
     assert PASSWORD not in (tmp_path / "log").read_text()
+
+
+def test_it_says_how_long_the_last_install_took(go, tmp_path):
+    ticks = iter(range(0, 100_000, 300))
+    first = go(Mac(tmp_path), clock=lambda: next(ticks))[1]
+    assert "This install hasn't been timed before." in first and "install and checks 5 min." in first
+    second = go(Mac(tmp_path))[1]
+    assert "Last time: the sandpit 5 min, install and checks 5 min." in second
+    assert "the sandpit took 5 min last time" in second
+    (tmp_path / "last-times.json").write_text("not json")
+    assert go(Mac(tmp_path))[0] == 0

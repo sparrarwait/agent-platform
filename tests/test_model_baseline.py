@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import re
 import shutil
 from datetime import UTC, datetime, timedelta
@@ -108,6 +109,20 @@ def test_it_stops_when_the_usual_model_is_not_back_or_was_not_scored(mac):
     mac.broken = {("usual", "tests")}
     good, told = mac.go(version="v3")
     assert not good and "nothing to compare" in told[-1] and ("quick", "harness") not in mac.did
+
+
+def test_each_part_says_how_long_it_took_last_time(tmp_path):
+    said, ticks = [], itertools.count(0, 600)
+    kept = mb.Kept(tmp_path / "j.db", {mb.TESTS: "v1", mb.OPS: "v1", mb.HARNESS: "v1"})
+
+    def run(variant, stage):
+        return mb.Ran(True, True, SAID[variant.label] if stage == mb.TESTS else REPORT if stage == mb.HARNESS else ["PASS  scored 9 of 16"])
+
+    mb.sit(MODELS, "usual", kept, run, lambda stage: True, said.append, clock=lambda: next(ticks))
+    assert "usual: tests next. It hasn't been timed before." in said
+    said.clear()
+    mb.sit(MODELS, "usual", mb.Kept(kept.path, {mb.TESTS: "v2", mb.OPS: "v2", mb.HARNESS: "v2"}), run, lambda stage: True, said.append)
+    assert "usual: tests next. It took 10 min last time." in said
 
 
 def test_it_waits_for_the_agents_jobs_and_gives_up_in_the_end():
