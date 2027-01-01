@@ -83,6 +83,10 @@ NIGHTLY = ("eval-ops", "eval-readers")  # tests of the usual model: a retest run
 RETEST_QUIET = timedelta(hours=8)  # the slowest model may take longer than the usual hold on the alert
 TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
 SHARE_FLAG = "--gpu-memory-utilization"
+# More memory for one model's tests, which Chris agreed on 1 January 2027. The server takes its share of the 26.8 GB that
+# macOS lets the graphics chip have, so the usual 0.375 plans for about 10 GB, which this model's 8.9 GB of weights all but fill.
+# 0.45 plans for about 12 GB, and the whole server may hold about 14. The model in use keeps its own limit (B419).
+TRIAL_SHARES = {"prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit": "0.45"}
 SCORED = ("PASS  scored ", " passed, p50 ", "wrong  ", "RETEST  ", " every round; model alone ")  # the lines where a test gives its result
 WEIGHTS = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")  # a repository's name, never an option to the server
 
@@ -210,7 +214,7 @@ def candidate_command(plist: dict[str, Any], weights: str, share: str = "") -> l
     if command[1] != "serve" or "--port" not in command or command[command.index("--host") + 1] != "127.0.0.1":
         raise TrialError("the usual model's launchd job isn't in the form this script knows")
     command[2], command[command.index("--port") + 1] = weights, str(PORT)
-    if share:
+    if share := share or TRIAL_SHARES.get(weights, ""):
         if SHARE_FLAG not in command:
             raise TrialError("the usual model's launchd job sets no memory share to change")
         command[command.index(SHARE_FLAG) + 1] = share
