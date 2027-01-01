@@ -109,7 +109,7 @@ models:
     size_gb: 8.9
     weights: prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit
     status: candidate
-    why: Qwen3.8 27B with each weight cut to -1, 0 or 1. The download is under the 12 GB limit, but memory in use may be a few GB more, so the fit is unproven. Our model software lists the family as experimental. Its maker's scores for version 2 are 98% of the original. Chris agreed it for the baseline on 31 December.
+    why: Qwen3.8 27B with each weight cut to -1, 0 or 1. It loaded on 31 December but had too little memory left to work in, so its tests alone may use up to about 14 GB, above the usual 12 GB limit. Our model software lists the family as experimental. Its maker's scores for version 2 are 98% of the original. Chris agreed it for the baseline on 31 December.
     source: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit
     checked: 2026-12-31
 

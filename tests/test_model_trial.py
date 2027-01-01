@@ -259,6 +259,16 @@ def test_the_rounds_are_built_from_the_registry():
     assert trimmed[trimmed.index(mt.SHARE_FLAG) + 1] == "0.3"
 
 
+def test_only_a_model_agreed_for_it_gets_more_memory_and_only_for_its_trial():
+    def share(weights):
+        command = mt.candidate_command(PLIST, weights)
+        return command[command.index(mt.SHARE_FLAG) + 1]
+
+    usual = PLIST["ProgramArguments"][PLIST["ProgramArguments"].index(mt.SHARE_FLAG) + 1]
+    assert {w: s for m in mt.catalogue.load(MODELS).models if (w := m.get("weights")) and (s := share(w)) != usual} == mt.TRIAL_SHARES
+    assert list(mt.TRIAL_SHARES.values()) == ["0.45"] and USUAL not in mt.TRIAL_SHARES
+
+
 @pytest.mark.parametrize(("name", "dies"), [("first", False), ("second", False), ("first", True)])
 def test_a_round_runs_each_in_turn_and_says_how_it_went(name, dies, monkeypatch, tmp_path, capsys):
     class Round(FakeMac):
