@@ -248,6 +248,14 @@
   become: true
 
 # Everything the harness reads, so that a baseline of the local models can run it as the platform user (B426).
+# Copying never takes a file away, and the harness reads every file of cases it finds. One that had left the repository
+# stopped the first baseline.
+- name: Clear the harness's cases from the last install
+  ansible.builtin.file:
+    path: "{{ deploy_root }}/harness"
+    state: absent
+  become: true
+
 - name: The folder for the harness's cases
   ansible.builtin.file:
     path: "{{ deploy_root }}/harness/roadmap"

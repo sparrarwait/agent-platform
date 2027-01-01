@@ -540,6 +540,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rounds", type=int, default=ROUNDS)
     parser.add_argument("--job", action="append", help="only this job; may be given more than once")
     parser.add_argument("--ask", action="store_true", help=f"write the questions Claude has no reply for to ~/{ASK}")
+    parser.add_argument("--check", action="store_true", help="only see that every case can be read, and ask no model")
     args = parser.parse_args(argv)
     if args.rounds < 1:
         parser.error("at least one round")
@@ -555,6 +556,9 @@ def main(argv: list[str] | None = None) -> int:
         chosen = [j for j in every if (j.name in args.job if args.job else not j.only_when_named)]
         if not chosen:
             parser.error("no job of that name")
+        if args.check:
+            print(f"{len(chosen)} jobs can be read")
+            return 0
         claude = Claude(CLAUDE)
         claude.replies.update(Claude(args.private / private.REPLIES).replies)
         model = backend.weights()

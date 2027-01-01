@@ -400,6 +400,18 @@ def put_back(mac: Mac, weights: str) -> bool:
     return _wait(mac, ready, BACK_WAIT)
 
 
+def why(log: Path, start: int) -> str:
+    """The last error a server wrote from there on, cut short. Its log is written by the server, so it is only shown."""
+    try:
+        with log.open("rb") as held:
+            held.seek(start)
+            lines = held.read()[-200_000:].decode(errors="replace").splitlines()
+    except OSError:
+        return ""
+    errors = [line.strip() for line in lines if re.search(r"\b\w*(Error|Exception)\b: ", line)]
+    return "".join(c for c in errors[-1] if c.isprintable())[-300:] if errors else ""
+
+
 def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log: Path) -> tuple[int, bool]:
     """How many tests ran, and whether the usual model is back. It is put back whatever happens in between."""
     held, process, ran = mac.hold_alert(), None, 0
@@ -411,11 +423,12 @@ def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log:
         mac.unload()
         if not _wait(mac, lambda: not mac.loaded() and mac.served(8000) is None, 180):
             raise TrialError("the usual model didn't stop")
+        written = log.stat().st_size if log.exists() else 0
         process = mac.start(command, log)
         mac.say(f"Starting {command[2]} where the agents can't reach it.")
         if not _wait(mac, lambda: process.poll() is not None or mac.served(PORT) == command[2], START_WAIT) \
                 or process.poll() is not None:
-            raise NotStarted(f"{command[2]} didn't start. The reason is at the end of {log}")
+            raise NotStarted(f"{command[2]} didn't start. {why(log, written) or 'It gave no reason'} (more in {log})")
         for test in tests:
             ran += mac.run(test) == 0
         mac.measure(process.pid)

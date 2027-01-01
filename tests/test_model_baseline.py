@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import shutil
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -45,7 +45,7 @@ def mac(tmp_path):
         def go(self, missing=(), version="v1"):
             self.did = []
             ready = lambda stage: self.waits.append(stage) or True  # noqa: E731
-            return mb.sit(MODELS, "usual", mb.Kept(tmp_path / "j.db", version), self.run, ready, lambda line: None, missing)
+            return mb.sit(MODELS, "usual", mb.Kept(tmp_path / "j.db", {mb.TESTS: version, mb.HARNESS: version}), self.run, ready, lambda line: None, missing)
 
         def saved(self):
             with Journal(tmp_path / "j.db") as journal:
@@ -118,6 +118,27 @@ def test_the_harness_runs_from_what_the_playbook_copies(tmp_path):
     assert command[command.index("--base-url") + 1] == "http://127.0.0.1:8001"
     assert harness.main([*command[5:], "--private", str(tmp_path / "none"), "--rounds", "1", "--base-url", "http://127.0.0.1:9"]) == 1
     assert {"ops", "news", "model-research"} <= {j.name for j in harness.jobs(tmp_path / "config", tmp_path / "prompts")}
-    before = mb.version(tmp_path)
+    assert harness.main([*command[5:], "--private", str(tmp_path / "none"), "--check"]) == 0, "needs no model"
+    before, first = mb.version(tmp_path), mb.version(tmp_path, mb.TESTS)
+    (tmp_path / "config/evals/left-behind.yaml").write_text("version: 1\nloop: {}\nquestion: x\ncases: []\n")
+    assert mb.version(tmp_path) != before and mb.version(tmp_path, mb.TESTS) == first, "the first stage never reads it"
+    assert harness.main([*command[5:], "--private", str(tmp_path / "none"), "--check"]) == 1
     (tmp_path / "prompts/ops/new.md").write_text("x")
-    assert mb.version(tmp_path) != before
+    assert mb.version(tmp_path, mb.TESTS) != first
+
+
+def test_an_install_leaves_no_old_case_behind():
+    tasks = (ROOT / "mac/ansible/roles/agents/tasks/main.yml").read_text()
+    clear = tasks.index('path: "{{ deploy_root }}/harness"\n    state: absent')
+    assert clear < tasks.index("- name: The folder for the harness's cases") < tasks.index("- name: What the harness reads")
+
+
+def test_the_first_nights_scores_count_while_the_questions_are_the_same(tmp_path):
+    with Journal(tmp_path / "j.db") as journal:
+        for at, name in (("2026-12-31T18:21:00.000000+00:00", "a"), ("2026-12-31T23:00:00.000000+00:00", "b")):
+            journal.append(mb.ACTOR, mb.PART, {"stage": mb.TESTS, "weights": name, "version": "old"}, at=at)
+    def found(name, tests):
+        return mb.Kept(tmp_path / "j.db", {mb.TESTS: tests, mb.HARNESS: "h"}).find(mb.TESTS, name)
+    assert found("b", mb.FIRST_NIGHT[0]) is None and found("a", "other questions") is None
+    if datetime.now(UTC) < datetime(2027, 1, 7, 18, tzinfo=UTC):
+        assert found("a", mb.FIRST_NIGHT[0])

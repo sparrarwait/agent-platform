@@ -24,11 +24,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from agent_platform.journal import Journal, JournalError
+from agent_platform.journal import Event, Journal, JournalError
 
 ACTOR, PART, RESULT = "spiffe://platform/system/model-trial", "model.baseline_part", "model.baseline"
 TESTS, HARNESS = "tests", "harness"
 FINALISTS = 2
+TESTED = ("ops", "crazy-dave", "news")  # the agents whose own tests are in the first stage
+# The first stage of 31 December 2026 was finished, and then a test file left behind by an older install stopped the harness.
+# Its scores were filed under a version that counted that file. They hold while the questions are still the same ones:
+# the version of those, then from when and until when. Worth nothing after a week (`KEPT`), so remove it then.
+FIRST_NIGHT = ("1668057fdd91d988", "2026-12-31T17:00", "2026-12-31T22:00")
 KEPT = timedelta(days=7)
 NEEDED = {TESTS: timedelta(hours=2), HARNESS: timedelta(hours=4)}  # clear of the agents' jobs; the harness is three rounds
 WAIT, LONGEST_WAIT = 600, timedelta(hours=18)  # seconds between looks, and how long before it gives up
@@ -75,11 +80,12 @@ def harness_test(python: str, folder: Path, port: int) -> list[str]:
             "--prompts", str(folder / "prompts"), "--base-url", f"http://127.0.0.1:{port}"]
 
 
-def version(folder: Path) -> str:
-    """Of the questions, the prompts and the limits on reading. A score made with others doesn't count."""
-    read = [folder / "config/context.yaml", *folder.glob("config/*eval*.yaml"), *folder.glob("config/evals/*.yaml"), *folder.glob("prompts/**/*.md")]
+def version(folder: Path, stage: str = HARNESS) -> str:
+    """Of the questions, the prompts and the limits on reading. A score made with others doesn't count. The first stage
+    reads less than the harness does, so a change to the harness's own cases doesn't cost its scores."""
+    agents = ("config/context.yaml", "config/*eval*.yaml", *(f"prompts/{name}/**/*.md" for name in TESTED))
     found = hashlib.sha256()
-    for path in sorted(read):
+    for path in sorted({p for g in (agents if stage == TESTS else (*agents, "config/evals/*.yaml", "prompts/**/*.md")) for p in folder.glob(g)}):
         found.update(f"{path.relative_to(folder)}\n".encode() + path.read_bytes())
     return found.hexdigest()[:16]
 
@@ -87,19 +93,23 @@ def version(folder: Path) -> str:
 class Kept:
     """What an earlier run finished, by the exact weights, so a stop costs one model's time and not the night's."""
 
-    def __init__(self, path: Path, version: str) -> None:
-        self.path, self.version = path, version
+    def __init__(self, path: Path, versions: dict[str, str]) -> None:
+        self.path, self.versions = path, versions
+
+    def _same(self, event: Event, stage: str) -> bool:
+        return event.payload["version"] == self.versions[stage] or (
+            stage == TESTS and self.versions[TESTS] == FIRST_NIGHT[0] and FIRST_NIGHT[1] <= event.at < FIRST_NIGHT[2])
 
     def find(self, stage: str, weights: str) -> dict[str, Any] | None:
         since = datetime.now(UTC) - KEPT
         with Journal(self.path) as journal:
             held = [e.payload for e in journal.events(kind=PART) if e.actor == ACTOR and datetime.fromisoformat(e.at) >= since
-                    and (e.payload["stage"], e.payload["weights"], e.payload["version"]) == (stage, weights, self.version)]
+                    and (e.payload["stage"], e.payload["weights"]) == (stage, weights) and self._same(e, stage)]
         return held[-1] if held else None
 
     def add(self, kind: str, what: dict[str, Any]) -> None:
         with Journal(self.path) as journal:
-            journal.append(ACTOR, kind, {**what, "version": self.version})
+            journal.append(ACTOR, kind, {**what, "version": self.versions[what.get("stage", HARNESS)]})
 
 
 def wait(due: Callable[[timedelta], str | None], need: timedelta, sleep: Callable[[float], None], say: Callable[[str], None]) -> bool:
@@ -209,10 +219,15 @@ def main_part(mt: Any, mac: Any, variants: Sequence[Any], plist: dict[str, Any],
             return Ran(False, mac.served(8000) == usual, [str(exc)], started=not isinstance(exc, mt.NotStarted))
         return Ran(ran == len(tests), back, list(mac.scored), mac.held_gb)
 
+    # Hours of tests are for nothing if the harness can't read its own cases, so that is seen to first.
+    mac.scored = []
+    if mac.run([*harness_test(sys.executable, args.harness, 8000), "--check"]):
+        return False, ["Nothing was tested, because the harness can't read its cases:", *(f"    {line}" for line in mac.scored)]
+
     def ready(stage: str) -> bool:
         return wait(lambda need: mt.clash(slots, datetime.now(UTC), need), NEEDED[stage], mac.sleep, mac.say)
 
     try:
-        return sit(variants, next(v.label for v in variants if v.weights == usual), Kept(args.journal, version(args.harness)), run, ready, mac.say, missing)
+        return sit(variants, next(v.label for v in variants if v.weights == usual), Kept(args.journal, {s: version(args.harness, s) for s in (TESTS, HARNESS)}), run, ready, mac.say, missing)
     except (JournalError, sqlite3.Error, OSError) as exc:
         return False, [f"The journal couldn't be used: {exc}. Running the same command again carries on."]
