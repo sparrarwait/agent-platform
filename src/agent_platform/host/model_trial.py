@@ -450,7 +450,7 @@ def trial(mac: Mac, usual: str, command: list[str], tests: list[list[str]], log:
 
 
 def tests_for(python: str, variant: Variant, port: int, args: argparse.Namespace, *, general_only: bool = False,
-              retest: Path | None = None) -> list[list[str]]:
+              retest: Path | None = None, plain_ops: bool = False) -> list[list[str]]:
     start, base = [python, "-E", "-s", "-m"], f"http://127.0.0.1:{port}"
     if retest:
         return [[*start, "agent_platform.evals.platform_questions", "--config", str(args.config), "--prompts", str(args.prompts),
@@ -461,6 +461,8 @@ def tests_for(python: str, variant: Variant, port: int, args: argparse.Namespace
         return [*start, f"agent_platform.evals.{name}", "--cases", str(args.cases / f"{name}-eval.yaml"), "--config", str(args.config),
                 "--prompts", str(args.prompts), "--base-url", base, "--journal", str(args.journal), *extra, *tag]
 
+    if plain_ops:  # the ops days with no reasoning first, for a model that reasons past the room it is given (B426)
+        return [evals("ops", "--plain")]
     if variant.think:  # reasoning is what is in question, and the ops days are where it shows. All tests would take hours
         return [evals("ops", "--think")]
     general = [*start, "agent_platform.models.compare", "run", "--label", variant.label, "--base-url", f"{base}/v1",

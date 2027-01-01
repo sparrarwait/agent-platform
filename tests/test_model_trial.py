@@ -338,6 +338,8 @@ def test_a_candidate_sits_every_test_and_its_scores_stay_out_of_grafana():
     assert [c[4] for c in mt.tests_for("py", new, 8000, args, general_only=True)] == ["agent_platform.models.compare"]
     [thinking] = mt.tests_for("py", mt.Variant("new", "w", 1.0, think=True), mt.PORT, args)
     assert thinking[4] == "agent_platform.evals.ops" and "--think" in thinking and thinking[-2:] == ["--tag", "thinking"]
+    [plain] = mt.tests_for("py", new, mt.PORT, args, plain_ops=True)
+    assert plain[4] == "agent_platform.evals.ops" and "--plain" in plain and "--think" not in plain
     for name in ("ops", "readers"):
         assert (ROOT / "config" / f"{name}-eval.yaml").exists()
 

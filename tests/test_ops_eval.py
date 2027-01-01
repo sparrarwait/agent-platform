@@ -303,7 +303,7 @@ def test_a_slip_is_two_bad_nights_after_mostly_good_ones(earlier, slips):
 def server():
     """Stands in for vllm-metal. It gives every case the same digest-shaped answer."""
     class Handler(BaseHTTPRequestHandler):
-        status = 200
+        status, asked = 200, []
 
         def _send(self, data):
             body = json.dumps(data).encode()
@@ -317,7 +317,7 @@ def server():
             self._send({"data": [{"id": "local", "root": "org/weights"}]})
 
         def do_POST(self):  # noqa: N802
-            self.rfile.read(int(self.headers["Content-Length"]))
+            Handler.asked.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
             self._send({"count": 900} if self.path == "/tokenize" else Scripted("The measurements look normal.").chat({}))
 
         def log_message(self, *_):
@@ -352,6 +352,19 @@ def test_a_nightly_run_is_scored_and_recorded(tmp_path, nightly, capsys):
     assert 'platform_agent_eval_passed{agent="ops",model="local"} 1' in prom
     # The log goes to Loki, where the ops agent would take these words for a fault.
     assert not re.search(evidence.ERRORS.removeprefix('|~ "').removesuffix('"'), capsys.readouterr().out)
+
+
+def test_a_plain_run_asks_with_no_reasoning_and_is_filed_apart(tmp_path, nightly, server):
+    def chats():
+        bodies = [body for path, body in server[1].asked if path == "/v1/chat/completions"]
+        server[1].asked.clear()
+        return {(b["chat_template_kwargs"]["enable_thinking"], b["max_tokens"]) for b in bodies}
+    assert evals.main(nightly[:-4]) == 0 and chats() == {(True, 1024 + 2048)}, "as the agent runs (B261)"
+    assert evals.main([*nightly[:-2], "--plain"]) == 0 and chats() == {(False, 1024)}
+    with Journal(tmp_path / "j.db") as journal:
+        assert [e.payload["model"] for e in journal.events(kind="agent.eval")] == ["org/weights (no reasoning)"]
+    with pytest.raises(SystemExit):
+        evals.main([*nightly, "--plain", "--think"])
 
 
 def test_a_whole_run_fits_in_the_reporting_copy():

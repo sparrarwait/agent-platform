@@ -3,9 +3,12 @@
     ./scripts/model-trial.sh baseline
 
 1. The model in use, then every candidate in the registry, sits the same tests under today's settings.
-2. The best two that did better than the model in use, or came closest to it, sit the harness beside it:
+2. Each sits the ops days once more with no reasoning first, and the better of its two ops scores counts.
+   The room for reasoning was sized on the model in use. Another model can reason past it and never answer,
+   which says nothing about its judgement.
+3. The best two that did better than the model in use, or came closest to it, sit the harness beside it:
    every agent's job through the platform's own code, three rounds each.
-3. The scores go to the journal as one event, which is the baseline.
+4. The scores go to the journal as one event, which is the baseline.
 
 It is one command that needs no watching. When a job that needs the usual model is near, it waits with that model
 back in place. Each finished part is kept for a week, so running it again after a stop carries on from there.
@@ -19,7 +22,7 @@ import re
 import sqlite3
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -27,7 +30,7 @@ from typing import Any
 from agent_platform.journal import Event, Journal, JournalError
 
 ACTOR, PART, RESULT = "spiffe://platform/system/model-trial", "model.baseline_part", "model.baseline"
-TESTS, HARNESS = "tests", "harness"
+TESTS, OPS, HARNESS = "tests", "ops", "harness"
 FINALISTS = 2
 TESTED = ("ops", "crazy-dave", "news")  # the agents whose own tests are in the first stage
 # The first stage of 31 December 2026 was finished, and then a test file left behind by an older install stopped the harness.
@@ -35,10 +38,11 @@ TESTED = ("ops", "crazy-dave", "news")  # the agents whose own tests are in the 
 # the version of those, then from when and until when. Worth nothing after a week (`KEPT`), so remove it then.
 FIRST_NIGHT = ("1668057fdd91d988", "2026-12-31T17:00", "2026-12-31T22:00")
 KEPT = timedelta(days=7)
-NEEDED = {TESTS: timedelta(hours=2), HARNESS: timedelta(hours=4)}  # clear of the agents' jobs; the harness is three rounds
+NEEDED = {TESTS: timedelta(hours=2), OPS: timedelta(hours=1), HARNESS: timedelta(hours=4)}  # clear of the agents' jobs; the harness is three rounds
 WAIT, LONGEST_WAIT = 600, timedelta(hours=18)  # seconds between looks, and how long before it gives up
 _ALONE = re.compile(r"(\d{1,6})/(\d{1,6}) passed, p50 ([\d.]{1,9})s")
 _AGENTS = re.compile(r"(\d{1,6}) of (\d{1,6})")
+_OPS = re.compile(r"PASS  scored (\d{1,6}) of (\d{1,6})")
 _JOB = re.compile(r"^(PASS|not yet)  ([\w-]+): ([\d, ]+) of (\d+) \(needs")
 
 
@@ -51,6 +55,8 @@ class Tested:
     total: int
     seconds: float  # the middle time to answer, over the general tests
     held_gb: float | None
+    ops: int = 0  # of `right`, the ops days, with the room to reason that the agent has
+    ops_plain: int | None = None  # the same days with no reasoning. `right` counts the better of the two
 
 
 def tested(label: str, lines: Sequence[str], held_gb: float | None) -> Tested | None:
@@ -60,7 +66,16 @@ def tested(label: str, lines: Sequence[str], held_gb: float | None) -> Tested | 
     if len(general) != 3 or len(agents) != 3:  # the short, exact and long questions; then ops, crazy-dave and news
         return None
     pairs = [(int(m[1]), int(m[2])) for m in general] + agents
-    return Tested(label, sum(r for r, _ in pairs), sum(t for _, t in pairs), sum(float(m[3]) for m in general) / 3, held_gb)
+    return Tested(label, sum(r for r, _ in pairs), sum(t for _, t in pairs), sum(float(m[3]) for m in general) / 3, held_gb, agents[0][0])
+
+
+def fairer(one: Tested, lines: Sequence[str]) -> Tested | None:
+    """With the ops days sat again with no reasoning. None if that run gave no score."""
+    found = [m for line in lines if (m := _OPS.search(line))]
+    if len(found) != 1:
+        return None
+    plain = min(int(found[0][1]), int(found[0][2]))
+    return replace(one, right=one.right - one.ops + max(one.ops, plain), ops_plain=plain)
 
 
 def best(found: Sequence[Tested], in_use: str) -> list[str]:
@@ -84,8 +99,10 @@ def version(folder: Path, stage: str = HARNESS) -> str:
     """Of the questions, the prompts and the limits on reading. A score made with others doesn't count. The first stage
     reads less than the harness does, so a change to the harness's own cases doesn't cost its scores."""
     agents = ("config/context.yaml", "config/*eval*.yaml", *(f"prompts/{name}/**/*.md" for name in TESTED))
+    read = {TESTS: agents, OPS: ("config/context.yaml", "config/ops-eval.yaml", "prompts/ops/**/*.md"),
+            HARNESS: (*agents, "config/evals/*.yaml", "prompts/**/*.md")}[stage]
     found = hashlib.sha256()
-    for path in sorted({p for g in (agents if stage == TESTS else (*agents, "config/evals/*.yaml", "prompts/**/*.md")) for p in folder.glob(g)}):
+    for path in sorted({p for g in read for p in folder.glob(g)}):
         found.update(f"{path.relative_to(folder)}\n".encode() + path.read_bytes())
     return found.hexdigest()[:16]
 
@@ -179,6 +196,16 @@ def sit(variants: Sequence[Any], in_use: str, kept: Kept, run: Callable[[Any, st
     if in_use not in {t.label for t in found}:
         return False, [*told, "The model in use wasn't scored, so there is nothing to compare with yet. Run the same command again."]
     by_label, results = {v.label: v for v in variants}, {}
+    for at, one in enumerate(found):  # before the finalists are chosen, so that a fault in the set-up doesn't choose them
+        what, back = part(by_label[one.label], OPS)
+        fair = fairer(one, what["lines"]) if what else None
+        if fair:
+            found[at] = fair
+            told.append(f"{fair.label}, ops days: {fair.ops_plain} right with no reasoning, {fair.ops} with it. "
+                        f"The better one counts: {fair.right} of {fair.total}")
+        good = good and fair is not None
+        if not back:
+            return stop()
     for label in best(found, in_use):
         what, back = part(by_label[label], HARNESS)
         if what:
@@ -205,7 +232,8 @@ def main_part(mt: Any, mac: Any, variants: Sequence[Any], plist: dict[str, Any],
     def run(variant: Any, stage: str) -> Ran:
         own = variant.weights == usual
         port = 8000 if own else mt.PORT
-        tests = mt.tests_for(sys.executable, variant, port, args) if stage == TESTS else [harness_test(sys.executable, args.harness, port)]
+        tests = ([harness_test(sys.executable, args.harness, port)] if stage == HARNESS
+                 else mt.tests_for(sys.executable, variant, port, args, plain_ops=stage == OPS))
         mac.scored, mac.held_gb = [], None
         try:
             if own:
@@ -228,6 +256,6 @@ def main_part(mt: Any, mac: Any, variants: Sequence[Any], plist: dict[str, Any],
         return wait(lambda need: mt.clash(slots, datetime.now(UTC), need), NEEDED[stage], mac.sleep, mac.say)
 
     try:
-        return sit(variants, next(v.label for v in variants if v.weights == usual), Kept(args.journal, {s: version(args.harness, s) for s in (TESTS, HARNESS)}), run, ready, mac.say, missing)
+        return sit(variants, next(v.label for v in variants if v.weights == usual), Kept(args.journal, {s: version(args.harness, s) for s in (TESTS, OPS, HARNESS)}), run, ready, mac.say, missing)
     except (JournalError, sqlite3.Error, OSError) as exc:
         return False, [f"The journal couldn't be used: {exc}. Running the same command again carries on."]
