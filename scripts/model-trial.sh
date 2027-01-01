@@ -12,7 +12,10 @@
 set -eu
 P=/Users/platform
 cd /opt/agent-platform/lib
-exec sudo /opt/agent-platform/venv/bin/python -E -s -m agent_platform.host.model_trial "${1:?give first, second, retest, baseline or the id of a model in config/models.yaml}" \
+# The installer's --then hands over the password this way. -k: neither use nor leave a remembered one.
+sudo=(sudo)
+[[ "${2:-}" != --password-on-stdin ]] || sudo=(sudo -k -S -p "")
+exec "${sudo[@]}" /opt/agent-platform/venv/bin/python -E -s -m agent_platform.host.model_trial "${1:?give first, second, retest, baseline or the id of a model in config/models.yaml}" \
   --models $P/agents/runtime/config/models.yaml --config $P/agents/runtime/config --prompts $P/agents/runtime/prompts \
   --cases /opt/agent-platform/config --journal $P/data/journal/journal.db \
   --harness /opt/agent-platform/harness

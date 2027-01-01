@@ -10,6 +10,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -102,9 +103,9 @@ def go(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     def run(mac, answer=PASSWORD, **options):
-        said = []
+        said, ask = [], options.pop("ask", lambda _: answer)
         try:
-            result = u.update(mac, said.append, ask=lambda _: answer, sleep=lambda _: None,
+            result = u.update(mac, said.append, ask=ask, sleep=lambda _: None,
                               now=lambda: NOW, **options)
         except (u.Stop, KeyboardInterrupt) as exc:
             result = str(exc) or type(exc).__name__
@@ -642,3 +643,36 @@ def test_it_says_how_long_the_last_install_took(go, tmp_path):
     assert "the sandpit took 5 min last time" in second
     (tmp_path / "last-times.json").write_text("not json")
     assert go(Mac(tmp_path))[0] == 0
+
+
+def test_one_password_covers_the_install_and_then_the_trial(go, tmp_path):
+    handed = []
+    mac = Mac(tmp_path)
+    asked = []
+    result, said = go(mac, ask=lambda prompt: asked.append(prompt) or PASSWORD, then="baseline",
+                      handover=lambda *what: handed.append((what, len(mac.calls))))
+    assert result == 0 and len(asked) == 1 and "then start the model trial (baseline)" in asked[0]
+    [(what, after)] = handed
+    assert what == ("baseline", PASSWORD) and PASSWORD not in said
+    # Everything the installer does with sudo is over, and its remembered password gone, before the trial starts.
+    assert [line for line, _ in mac.calls[:after] if line.startswith("sudo")][-1] == "sudo -k"
+
+
+def test_a_failed_install_starts_no_trial(go, tmp_path):
+    handed = []
+    result, _ = go(Mac(tmp_path, breaks="gateway-test"), then="baseline", handover=lambda *a: handed.append(a))
+    assert isinstance(result, str) and not handed
+
+
+def test_the_password_reaches_the_trial_down_a_pipe_and_not_as_a_word(monkeypatch, tmp_path):
+    seen = {}
+    real = u.os  # stand in for the module's `os` alone: pytest needs the real dup2
+    monkeypatch.setattr(u, "os", SimpleNamespace(
+        pipe=real.pipe, write=real.write, close=real.close, chdir=lambda path: None,
+        dup2=lambda read, to: seen.update(piped=real.read(read, 100), to=to),
+        execv=lambda path, argv: seen.update(argv=argv)))
+    u.start_trial("baseline", PASSWORD)
+    assert seen["piped"] == f"{PASSWORD}\n".encode() and seen["to"] == 0
+    assert PASSWORD not in " ".join(seen["argv"]) and seen["argv"][2:] == ["baseline", "--password-on-stdin"]
+    script = (u.ROOT / u.TRIAL).read_text()
+    assert 'sudo=(sudo -k -S -p "")' in script and 'exec "${sudo[@]}" /opt/agent-platform/venv/bin/python' in script
