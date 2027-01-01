@@ -18,7 +18,7 @@ import re
 import sys
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,7 @@ from agent_platform.journal import Journal, JournalError
 
 ACTOR = propose.ACTOR
 KIND = "agent.eval"
+PLAIN = "no reasoning"  # the tag of a run that answers straight off (B426)
 JOBS = ("triage", "digest", "drift")
 MOST_WORDS = {"digest": 150, "drift": 120}  # as their prompts say
 MOST_FILL = 0.8  # of the context budget: B118's warning level
@@ -386,10 +387,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prompts", type=Path, required=True)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--think", action="store_true", help="let the model reason first, for a trial (B219)")
+    parser.add_argument("--plain", action="store_true", help="no reasoning first, whatever the agent's limits say (B426)")
     parser.add_argument("--tag", default="", help="a setting that differs from how the model runs (B219)")
     parser.add_argument("--journal", type=Path, help="record the run here")
     parser.add_argument("--textfile-dir", type=Path, help="leave the score here for Prometheus")
     args = parser.parse_args(argv)
+    if args.plain and args.think:
+        parser.error("--plain and --think are opposites")
+    if args.plain:  # never filed as the model as it runs
+        args.tag = ", ".join(t for t in (args.tag, PLAIN) if t)
     from agent_platform.evals import claude  # noqa: PLC0415 - it needs this module first
 
     now = datetime.now(UTC)
@@ -397,6 +403,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cases, backend = load(args.cases), LocalModel(args.base_url, think=args.think, tag=args.tag)
         limits = context.load(args.config / "context.yaml")
+        if args.plain:
+            limits = replace(limits, agents={**limits.agents, "ops": replace(limits.agents["ops"], thinking_tokens=0)})
         agents = args.config / "agents.json"  # the Mac's copy; a checkout has agents.yaml
         budget = registry.load(agents if agents.exists() else args.config / "agents.yaml").agents["ops"].claude_budget_usd_month
         weights = backend.weights()
