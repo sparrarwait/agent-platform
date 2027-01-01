@@ -15,6 +15,9 @@ Run by scripts/update-mac.sh in Chris's admin account. In order:
    the chaos agent tries every lock.
 6. Note on the roadmap the date each thing it delivered arrived (B254).
 
+With `--then <trial>`, that one yes also starts `scripts/model-trial.sh <trial>` once everything has passed. The
+password is handed to its one `sudo` and forgotten. Nothing is left cached for anything else to use.
+
 Any failure stops there with the kill switch on. Standard library only: it runs before anything
 is installed. It keeps running the version it started as, so a change to this file counts from the
 next install.
@@ -611,6 +614,24 @@ def install(shell: Shell, say: Callable[[str], None], target: str, sleep: Callab
         raise
 
 
+TRIAL = "scripts/model-trial.sh"
+
+
+def start_trial(trial: str, password: str) -> None:
+    """Replace the installer with the trial, handing its `sudo` the password down a pipe.
+
+    Replacing this process takes its memory with it, the password included. The pipe holds the one copy until sudo
+    reads it. `sudo -k` with a command neither uses nor leaves a remembered password.
+    """
+    read, write = os.pipe()
+    os.write(write, (password + "\n").encode())  # far smaller than a pipe holds, so this can't block
+    os.close(write)
+    os.dup2(read, 0)
+    os.close(read)
+    os.chdir(ROOT)
+    os.execv("/bin/bash", ["bash", str(ROOT / TRIAL), trial, "--password-on-stdin"])  # noqa: S606
+
+
 def keep_sudo(shell: Shell, stop: threading.Event) -> None:
     while not stop.wait(60):
         shell.sudo_ready()
@@ -620,7 +641,8 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
            sandpit: bool = True,
            ask: Callable[[str], str] = getpass.getpass, sleep: Callable[[float], None] = time.sleep,
            now: Callable[[], datetime] = lambda: datetime.now().astimezone(),
-           clock: Callable[[], float] = time.monotonic) -> int:
+           clock: Callable[[], float] = time.monotonic,
+           then: str = "", handover: Callable[[str, str], None] = start_trial) -> int:
     times = Times(shell.log.parent / "last-times.json", clock)
     target = find_target(shell)
     since = last_installed(shell, target)
@@ -630,6 +652,13 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
         say("Security updates for the Mac's other software:\n\n"
             + "\n".join(f"  - {name} {change}" for name, change in fixes.items()) + "\n")
     if since == target and not again and not fixes:
+        if then and not list_only:
+            password = ask(f"Nothing to install. To start the model trial ({then}), type your Mac password. "
+                           "To stop, just press Return: ")
+            if password:
+                handover(then, password)
+            else:
+                say("Stopped. Nothing has changed.")
         return 0
     running, others = check_tests(shell, target)
     if running:
@@ -640,11 +669,13 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
     if list_only:
         return 0
     say(f"\n{times.expected()}")
-    shell.password = ask("\nTo install this, type your Mac password. To stop, just press Return: ")
+    also = f" and then start the model trial ({then})" if then else ""
+    shell.password = ask(f"\nTo install this{also}, type your Mac password. To stop, just press Return: ")
     if not shell.password:
         say("Stopped. Nothing has changed.")
         return 0
-    stop = threading.Event()
+    stop, keeper = threading.Event(), None
+    password = ""  # kept for the trial, and only if every check passes
     try:
         shell.run(["sudo", "-k"], quiet=True)  # so an earlier password can't stand in for this yes
         if not shell.sudo_ready():
@@ -664,17 +695,30 @@ def update(shell: Shell, say: Callable[[str], None], *, list_only: bool = False,
             say("note     NOT tried in the sandpit first, because you said so")
         if not shell.sudo_ready():
             raise Stop("that password wasn't accepted")
-        threading.Thread(target=keep_sudo, args=(shell, stop), daemon=True).start()
+        keeper = threading.Thread(target=keep_sudo, args=(shell, stop), daemon=True)
+        keeper.start()
         with times.step("quiet", say):
             wait_until_quiet(shell, say, sleep, now)
         with times.step("install", say):
             install(shell, say, target, sleep, now, fixes)
+        if then:
+            password = shell.password
     finally:
         stop.set()
+        if keeper:
+            keeper.join()  # or it could renew sudo after the line below has ended it
         shell.password = ""
         shell.run(["sudo", "-k"], quiet=True)
     say(f"\n{times.total()}")
     say("INSTALLED. Every check passed.")
+    if then:
+        mark_findings(shell, say)  # now, because nothing of the installer is left once the trial starts
+        say(f"\nStarting the model trial ({then}).")
+        try:
+            handover(then, password)
+        except OSError as exc:
+            raise Stop(f"the install is done, but the model trial couldn't be started ({type(exc).__name__}). "
+                       f"Run {TRIAL} {then}") from None
     return 0
 
 
@@ -693,7 +737,11 @@ def main(argv: Iterable[str] | None = None) -> int:
     parser.add_argument("--again", action="store_true", help="install even if nothing is new")
     parser.add_argument("--without-sandpit", action="store_true",
                         help="install without trying it in the sandpit first, for when the sandpit is broken")
+    parser.add_argument("--then", metavar="TRIAL", default="",
+                        help="once every check has passed, run scripts/model-trial.sh TRIAL, on the same password")
     args = parser.parse_args(None if argv is None else list(argv))
+    if args.then and not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", args.then):
+        parser.error("--then takes what scripts/model-trial.sh takes, such as baseline")
     if sys.platform != "darwin" or os.geteuid() == 0:
         print("Run this on the Mac, from your own account, without sudo.", file=sys.stderr)
         return 2
@@ -716,7 +764,7 @@ def main(argv: Iterable[str] | None = None) -> int:
 
         try:
             result = update(shell, say, list_only=args.list, again=args.again,
-                            sandpit=not args.without_sandpit)
+                            sandpit=not args.without_sandpit, then=args.then)
             if result == 0 and not args.list:
                 mark_findings(shell, say)
             return result

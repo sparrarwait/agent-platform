@@ -4,6 +4,7 @@
 #   ~/agent-platform/scripts/update-mac.sh           show what is new, then install it after your yes
 #   ~/agent-platform/scripts/update-mac.sh --list    only show what is new
 #   ~/agent-platform/scripts/update-mac.sh --again   install even if nothing is new (after a repair)
+#   ~/agent-platform/scripts/update-mac.sh --then baseline    install, then run a model trial on the same password
 #
 # Your yes is your Mac password. If a check fails it stops there and leaves the kill switch on.
 set -eu
