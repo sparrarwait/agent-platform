@@ -7,7 +7,8 @@
    The room for reasoning was sized on the model in use. Another model can reason past it and never answer,
    which says nothing about its judgement.
 3. The best two that did better than the model in use, or came closest to it, sit the harness beside it:
-   every agent's job through the platform's own code, three rounds each.
+   every agent's job through the platform's own code, three rounds each. One that did better on the ops days
+   with no reasoning sits the harness's ops job again that way, and that is the ops score that is kept.
 4. The scores go to the journal as one event, which is the baseline.
 
 It is one command that needs no watching. When a job that needs the usual model is near, it waits with that model
@@ -31,7 +32,7 @@ from typing import Any
 from agent_platform.journal import Event, Journal, JournalError
 
 ACTOR, PART, RESULT = "spiffe://platform/system/model-trial", "model.baseline_part", "model.baseline"
-TESTS, OPS, HARNESS = "tests", "ops", "harness"
+TESTS, OPS, HARNESS, PLAIN = "tests", "ops", "harness", "harness ops, no reasoning"
 FINALISTS = 2
 TESTED = ("ops", "crazy-dave", "news")  # the agents whose own tests are in the first stage
 # The first stage of 31 December 2026 was finished, and then a test file left behind by an older install stopped the harness.
@@ -39,7 +40,7 @@ TESTED = ("ops", "crazy-dave", "news")  # the agents whose own tests are in the 
 # the version of those, then from when and until when. Worth nothing after a week (`KEPT`), so remove it then.
 FIRST_NIGHT = ("1668057fdd91d988", "2026-12-31T17:00", "2026-12-31T22:00")
 KEPT = timedelta(days=7)
-NEEDED = {TESTS: timedelta(hours=2), OPS: timedelta(hours=1), HARNESS: timedelta(hours=4)}  # clear of the agents' jobs; the harness is three rounds
+NEEDED = {TESTS: timedelta(hours=2), OPS: timedelta(hours=1), HARNESS: timedelta(hours=4), PLAIN: timedelta(hours=1)}  # clear of the agents' jobs; the harness is three rounds
 WAIT, LONGEST_WAIT = 60, timedelta(hours=18)  # seconds between looks, and how long before it gives up
 _ALONE = re.compile(r"(\d{1,6})/(\d{1,6}) passed, p50 ([\d.]{1,9})s")
 _AGENTS = re.compile(r"(\d{1,6}) of (\d{1,6})")
@@ -91,16 +92,17 @@ def jobs(lines: Sequence[str]) -> dict[str, dict[str, Any]]:
     return {m[2]: {"rounds": [int(n) for n in m[3].split(",")], "of": int(m[4]), "passes": m[1] == "PASS"} for m in found}
 
 
-def harness_test(python: str, folder: Path, port: int) -> list[str]:
+def harness_test(python: str, folder: Path, port: int, plain: bool = False) -> list[str]:
     return [python, "-E", "-s", "-m", "agent_platform.evals.harness", "--config", str(folder / "config"),
-            "--prompts", str(folder / "prompts"), "--base-url", f"http://127.0.0.1:{port}"]
+            "--prompts", str(folder / "prompts"), "--base-url", f"http://127.0.0.1:{port}", *(["--job", "ops", "--plain"] if plain else [])]
 
 
 def version(folder: Path, stage: str = HARNESS) -> str:
     """Of the questions, the prompts and the limits on reading. A score made with others doesn't count. The first stage
     reads less than the harness does, so a change to the harness's own cases doesn't cost its scores."""
     agents = ("config/context.yaml", "config/*eval*.yaml", *(f"prompts/{name}/**/*.md" for name in TESTED))
-    read = {TESTS: agents, OPS: ("config/context.yaml", "config/ops-eval.yaml", "prompts/ops/**/*.md"),
+    days = ("config/context.yaml", "config/ops-eval.yaml", "prompts/ops/**/*.md")
+    read = {TESTS: agents, OPS: days, PLAIN: days,
             HARNESS: (*agents, "config/evals/*.yaml", "prompts/**/*.md")}[stage]
     found = hashlib.sha256()
     for path in sorted({p for g in read for p in folder.glob(g)}):
@@ -226,8 +228,17 @@ def sit(variants: Sequence[Any], in_use: str, kept: Kept, run: Callable[[Any, st
         what, back = part(by_label[label], HARNESS)
         if what:
             results[label] = jobs(what["lines"])
+        one = next(t for t in found if t.label == label)
+        if what and back and one.ops_plain is not None and one.ops_plain > one.ops:
+            again, back = part(by_label[label], PLAIN)
+            fair_ops = jobs(again["lines"]).get("ops") if again else None
+            if fair_ops:
+                results[label]["ops"] = {**fair_ops, "no_reasoning": True}
+            good = good and fair_ops is not None
+        if what:
             told.append(f"{label}, harness: " + "; ".join(
-                f"{name} {', '.join(map(str, j['rounds']))} of {j['of']}{'' if j['passes'] else ' (not yet)'}" for name, j in results[label].items()))
+                f"{name}{' with no reasoning' if j.get('no_reasoning') else ''} {', '.join(map(str, j['rounds']))} of {j['of']}"
+                f"{'' if j['passes'] else ' (not yet)'}" for name, j in results[label].items()))
         good = good and what is not None
         if not back:
             return stop()
@@ -248,7 +259,7 @@ def main_part(mt: Any, mac: Any, variants: Sequence[Any], plist: dict[str, Any],
     def run(variant: Any, stage: str) -> Ran:
         own = variant.weights == usual
         port = 8000 if own else mt.PORT
-        tests = ([harness_test(sys.executable, args.harness, port)] if stage == HARNESS
+        tests = ([harness_test(sys.executable, args.harness, port, plain=stage == PLAIN)] if stage in (HARNESS, PLAIN)
                  else mt.tests_for(sys.executable, variant, port, args, plain_ops=stage == OPS))
         mac.scored, mac.held_gb = [], None
         try:
@@ -272,6 +283,6 @@ def main_part(mt: Any, mac: Any, variants: Sequence[Any], plist: dict[str, Any],
         return wait(lambda need: mac.clash(slots, need), NEEDED[stage], mac.sleep, mac.say)
 
     try:
-        return sit(variants, next(v.label for v in variants if v.weights == usual), Kept(args.journal, {s: version(args.harness, s) for s in (TESTS, OPS, HARNESS)}), run, ready, mac.say, missing)
+        return sit(variants, next(v.label for v in variants if v.weights == usual), Kept(args.journal, {s: version(args.harness, s) for s in NEEDED}), run, ready, mac.say, missing)
     except (JournalError, sqlite3.Error, OSError) as exc:
         return False, [f"The journal couldn't be used: {exc}. Running the same command again carries on."]

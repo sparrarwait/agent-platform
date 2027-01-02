@@ -272,9 +272,9 @@ def test_it_finds_the_servers_own_python(tmp_path):
         mt.server_python(server)
 
 
-def test_the_baseline_is_the_seven_chris_agreed():
+def test_the_baseline_is_the_model_in_use_and_the_two_still_in_the_running():
     found = mt.plan(ROOT / "config/models.yaml", mt.BASELINE, USUAL)
-    assert {v.label for v in found} == {"qwen3-8b-4bit", "qwen3.5-9b-4bit", "gemma-4-12b", "ternary-bonsai-2.5-27b", "ternary-bonsai-2-9b", "minicpm5-2b", "nanbeige4.3-3b"}
+    assert {v.label for v in found} == {"qwen3-8b-4bit", "gemma-4-12b", "ternary-bonsai-2.5-27b"}
     assert all(compare.LABEL.match(v.label) for v in found)
 
 
@@ -299,6 +299,17 @@ def test_a_model_that_did_not_start_says_the_real_reason(tmp_path):
     assert mt.why(log, start) == "ValueError: not enough Metal memory for KV cache. model_memory=9.1GB"
     log.write_text("RuntimeError: failed. See root cause above.\n")
     assert mt.why(log, 0).startswith("RuntimeError") and not mt.why(log, log.stat().st_size)
+
+
+def test_a_test_can_add_its_line_to_the_log_of_what_each_job_used(monkeypatch, tmp_path):
+    """The logs' folder is open to one group, and a run without it printed "not measured" (B250)."""
+    import pwd
+
+    monkeypatch.setattr(mt.runs, "LOG", tmp_path / "jobs.log")
+    mac = mt.Mac(pwd.getpwuid(os.getuid()).pw_name, {}, str(tmp_path), lambda line: None)
+    assert mac._as_user()["extra_groups"] == [tmp_path.stat().st_gid]
+    monkeypatch.setattr(mt.runs, "LOG", tmp_path / "none" / "jobs.log")
+    assert mac._as_user()["extra_groups"] == []
 
 
 def test_only_a_model_agreed_for_it_gets_more_memory_and_only_for_its_trial():

@@ -44,12 +44,14 @@ def mac(tmp_path):
                 return mb.Ran(False, variant.label not in self.gone, ["it died"])
             if stage == mb.OPS:
                 return mb.Ran(True, True, [f"2026 PASS  scored {PLAIN[variant.label]} of 16, 16 with the harness"], 7.0)
+            if stage == mb.PLAIN:
+                return mb.Ran(True, True, ["PASS  ops: 15, 15, 15 of 16 (needs 14 every round; model alone 14, 14, 14)"], 7.0)
             return mb.Ran(True, True, SAID[variant.label] if stage == mb.TESTS else REPORT, 7.0)
 
         def go(self, missing=(), version="v1"):
             self.did = []
             ready = lambda stage: self.waits.append(stage) or True  # noqa: E731
-            return mb.sit(MODELS, "usual", mb.Kept(tmp_path / "j.db", {mb.TESTS: version, mb.OPS: version, mb.HARNESS: version}), self.run, ready, lambda line: None, missing)
+            return mb.sit(MODELS, "usual", mb.Kept(tmp_path / "j.db", dict.fromkeys(mb.NEEDED, version)), self.run, ready, lambda line: None, missing)
 
         def saved(self):
             with Journal(tmp_path / "j.db") as journal:
@@ -62,10 +64,13 @@ def test_every_model_sits_the_tests_then_the_best_two_sit_the_harness_beside_the
     good, told = mac.go()
     assert good and told[-1] == "Saved as the baseline."
     assert mac.did == [(m.label, stage) for stage in ("tests", "ops") for m in MODELS] + [
-        ("usual", "harness"), ("quick", "harness"), ("slow", "harness")]
-    assert mac.waits == ["tests"] * 3 + ["ops"] * 3 + ["harness"] * 2, "the model in use is tested where it is, so it waits for nothing"
+        ("usual", "harness"), ("quick", "harness"), ("quick", mb.PLAIN), ("slow", "harness")]
+    assert mac.waits == ["tests"] * 3 + ["ops"] * 3 + ["harness", mb.PLAIN, "harness"], "the model in use is tested where it is, so it waits for nothing"
     [saved] = mac.saved()
     assert saved["in_use"] == "usual" and saved["did_not_start"] == {} and set(saved["harness"]) == {"usual", "quick", "slow"}
+    assert saved["harness"]["quick"]["ops"] == {"rounds": [15, 15, 15], "of": 16, "passes": True, "no_reasoning": True}, "with its news score kept"
+    assert saved["harness"]["slow"]["ops"]["rounds"] == [15, 15, 14], "no better without reasoning, so not asked again"
+    assert any("quick, harness: ops with no reasoning 15, 15, 15 of 16; news" in line for line in told)
     assert saved["harness"]["quick"]["news"] == {"rounds": [5, 4, 4], "of": 7, "passes": False}
     assert next(m for m in saved["models"] if m["label"] == "quick") == {
         "label": "quick", "weights": "x/quick", "right": 75, "total": 88, "seconds": 3.0, "held_gb": 7.0, "ops": 12, "ops_plain": 13}
@@ -75,7 +80,7 @@ def test_every_model_sits_the_tests_then_the_best_two_sit_the_harness_beside_the
 def test_a_model_that_reasoned_past_its_room_is_chosen_on_its_better_ops_score(mac, monkeypatch):
     monkeypatch.setitem(PLAIN, "poor", 15)  # 2 of 16 with reasoning: it never got to answer
     good, told = mac.go()
-    assert good and mac.did[-3:] == [("usual", "harness"), ("poor", "harness"), ("quick", "harness")]
+    assert good and mac.did[-5:] == [("usual", "harness"), ("poor", "harness"), ("poor", mb.PLAIN), ("quick", "harness"), ("quick", mb.PLAIN)]
     assert "poor, ops days: 15 right with no reasoning, 2 with it. The better one counts: 77 of 88" in told
     mac.broken = {("slow", "ops")}
     good, told = mac.go(version="v2")
@@ -91,7 +96,7 @@ def test_a_stop_costs_only_what_was_not_finished(mac):
     mac.broken = set()
     assert mac.go()[0] and mac.did == [("slow", "harness")] and len(mac.saved()) == 1
     mac.go(version="v2")
-    assert len(mac.did) == 11, "other questions, so the old scores don't count"
+    assert len(mac.did) == 12, "other questions, so the old scores don't count"
 
 
 def test_a_model_that_will_not_start_is_a_result_and_a_missing_test_is_not(mac):
@@ -113,7 +118,7 @@ def test_it_stops_when_the_usual_model_is_not_back_or_was_not_scored(mac):
 
 def test_each_part_says_how_long_it_took_last_time(tmp_path):
     said, ticks = [], itertools.count(0, 600)
-    kept = mb.Kept(tmp_path / "j.db", {mb.TESTS: "v1", mb.OPS: "v1", mb.HARNESS: "v1"})
+    kept = mb.Kept(tmp_path / "j.db", dict.fromkeys(mb.NEEDED, "v1"))
 
     def run(variant, stage):
         return mb.Ran(True, True, SAID[variant.label] if stage == mb.TESTS else REPORT if stage == mb.HARNESS else ["PASS  scored 9 of 16"])
@@ -121,7 +126,7 @@ def test_each_part_says_how_long_it_took_last_time(tmp_path):
     mb.sit(MODELS, "usual", kept, run, lambda stage: True, said.append, clock=lambda: next(ticks))
     assert "usual: tests next. It hasn't been timed before." in said
     said.clear()
-    mb.sit(MODELS, "usual", mb.Kept(kept.path, {mb.TESTS: "v2", mb.OPS: "v2", mb.HARNESS: "v2"}), run, lambda stage: True, said.append)
+    mb.sit(MODELS, "usual", mb.Kept(kept.path, dict.fromkeys(mb.NEEDED, "v2")), run, lambda stage: True, said.append)
     assert "usual: tests next. It took 10 min last time." in said
 
 
@@ -148,6 +153,7 @@ def test_the_harness_runs_from_what_the_playbook_copies(tmp_path):
     assert "--harness /opt/agent-platform/harness" in script and "{{ deploy_root }}/harness/" in tasks
     command = mb.harness_test("py", tmp_path, 8001)
     assert command[command.index("--base-url") + 1] == "http://127.0.0.1:8001"
+    assert mb.harness_test("py", tmp_path, 8001, plain=True)[-3:] == ["--job", "ops", "--plain"]
     assert harness.main([*command[5:], "--private", str(tmp_path / "none"), "--rounds", "1", "--base-url", "http://127.0.0.1:9"]) == 1
     assert {"ops", "news", "model-research"} <= {j.name for j in harness.jobs(tmp_path / "config", tmp_path / "prompts")}
     assert harness.main([*command[5:], "--private", str(tmp_path / "none"), "--check"]) == 0, "needs no model"

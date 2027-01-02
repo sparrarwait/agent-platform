@@ -48,7 +48,7 @@ from zoneinfo import ZoneInfo
 
 from agent_platform.agents.news import jobs as news
 from agent_platform.agents.ops import jobs as ops_jobs
-from agent_platform.host import job_state
+from agent_platform.host import job_state, runs
 from agent_platform.journal import Journal, JournalError
 from agent_platform.models import catalogue
 
@@ -316,7 +316,10 @@ class Mac:
     def _as_user(self) -> dict[str, Any]:
         import pwd  # noqa: PLC0415
 
-        return {"user": self.user, "group": pwd.getpwnam(self.user).pw_gid, "extra_groups": [], "cwd": self.home, "env": self.env}
+        # The logs' folder is open to one group only, which launchd gives the nightly tests. Without it a run can't
+        # add its line to the log of what each job used (B250).
+        logs = [runs.LOG.parent.stat().st_gid] if runs.LOG.parent.exists() else []
+        return {"user": self.user, "group": pwd.getpwnam(self.user).pw_gid, "extra_groups": logs, "cwd": self.home, "env": self.env}
 
     def run(self, command: list[str]) -> int:
         said, last = len(self.scored), ""

@@ -144,6 +144,20 @@ def test_the_agents_own_code_takes_an_answer_from_no_ai_and_from_claude(tmp_path
     assert ops_job.run(quiet, harness.Claude(tmp_path / "claude.jsonl")).harness == ()
 
 
+def test_a_plain_run_lets_no_model_reason_first():
+    def asked(plain):
+        job = harness.jobs(ROOT / "config", ROOT / "prompts", plain)[0]
+        seen = []
+
+        class Model(harness.Silent):
+            def chat(self, body):
+                seen.append(body["chat_template_kwargs"]["enable_thinking"])
+                return super().chat(body)
+        job.run(next(c for c in job.cases if c.id == "digest-two-urgent-alerts"), Model())
+        return seen
+    assert asked(False)[0] is True and set(asked(True)) == {False}
+
+
 def test_a_good_answer_to_each_comment_case_passes_and_a_wrong_one_fails():
     """The first cases could not be passed by any answer, because a pattern had to match all of it."""
     job = next(j for j in harness.jobs(ROOT / "config", ROOT / "prompts") if j.name == "learning-comments")
