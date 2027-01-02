@@ -371,6 +371,8 @@ class AppDoor(Door):
                       "/mail": (framed("mail.html", "waiting").encode(), html, PAGE_POLICY),
                       "/loops": (framed("loops.html", "learn").encode(), html, PAGE_POLICY),
                       "/maps": (framed("maps.html", "learn").encode(), html, f"{PAGE_POLICY}; frame-src 'self'")}
+        self.pages["/reports"] = (framed("reports.html", "learn").encode(), html, PAGE_POLICY)
+        self.reports = today.path.with_name("reports.json")
         self.maps = maps or today.path.parent
         learning = framed_learning((site / "learning.html").read_text())
         # This address takes orders, so no style is taken on trust: only the page's own block, by its fingerprint.
@@ -384,7 +386,7 @@ class AppDoor(Door):
                                  ("/roadmap.js", "roadmap.js", "javascript"),
                                  ("/digest.js", "digest.js", "javascript"), ("/mail.js", "mail.js", "javascript"),
                                  ("/loops.js", "loops.js", "javascript"), ("/marks.js", "marks.js", "javascript"),
-                                 ("/maps.js", "maps.js", "javascript"),
+                                 ("/maps.js", "maps.js", "javascript"), ("/reports.js", "reports.js", "javascript"),
                                  ("/app.css", "app.css", "css"), ("/nav.css", "nav.css", "css"),
                                  ("/roadmap.css", "roadmap.css", "css"), ("/style.css", "roadmap.css", "css")):
             self.pages[path] = ((WEB / name).read_bytes(), f"text/{kind}; charset=utf-8", PAGE_POLICY)
@@ -399,6 +401,9 @@ class AppDoor(Door):
                 found = self.maps / MAPS[ask.path]
                 body = found.read_bytes() if found.exists() else NO_MAP
                 return ask.send(HTTPStatus.OK, body, "text/html; charset=utf-8", map_policy(body.decode(errors="replace")), framed_by="SAMEORIGIN")
+            if ask.path == "/api/reports":
+                found = self.reports.read_bytes() if self.reports.exists() else b'{"reports": []}'
+                return ask.send(HTTPStatus.OK, found, "application/json")
             read = {"/api/today": self.today.view, "/api/roadmap": self.roadmap.view, "/api/digest": self.digests.view,
                     "/api/mail": lambda: {**self.mail.view(), "asks_password": True}, "/api/loops": self.loops.view,
                     "/api/marks": self.marks.view, "/api/areas": self.areas.view, "/api/chat": self.chat.view}

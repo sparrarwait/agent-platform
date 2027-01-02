@@ -31,6 +31,7 @@ function old(why) {
   $("cards").replaceChildren(card({ title: "Kill switch", value: "Unknown", note: "No fresh reading from the Mac. Treat it as on.", tone: "warn" }));
   $("events").replaceChildren();
   $("events").hidden = true;
+  $("digest").hidden = true;
 }
 
 function draw(view) {
@@ -43,6 +44,9 @@ function draw(view) {
   if (!lines.length) lines.push(make("li", view.events_known ? "Nothing yet today." : "Couldn’t read today’s events."));
   $("events").replaceChildren(...lines);
   $("events").hidden = false;
+  $("digest").hidden = !view.digest;
+  $("digest-written").textContent = view.digest ? `Written at ${view.digest.written}.` : "";
+  $("digest-text").textContent = view.digest?.text ?? "";
   $("count").textContent = view.waiting;
   $("count").hidden = !view.waiting;
   clearTimeout(goesOld);

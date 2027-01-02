@@ -60,9 +60,16 @@ class Today:
             lines.append({"time": f"{at:%H:%M}", "words": event["words"] + times})
         read = None if written is None else written.astimezone(UK)
         return {"day": _day(now.astimezone(UK)), "cards": cards, "events": lines, "events_known": events is not None,
-                "waiting": waiting, "fresh": bool(found),
+                "waiting": waiting, "fresh": bool(found), "digest": self._digest(found.get("digest")),
                 "age": int((now - written).total_seconds()) if found and written else None,
                 "as_of": None if read is None else f"{read:%H:%M}" if found else f"{read:%H:%M} on {_day(read)}"}
+
+    @staticmethod
+    def _digest(held: Any) -> dict[str, str] | None:
+        if not isinstance(held, dict):
+            return None
+        at = datetime.fromisoformat(held["at"]).astimezone(UK)
+        return {"written": f"{at:%H:%M} on {_day(at)}", "text": held["text"]}
 
     @staticmethod
     def _waiting(emails: int, ideas: int) -> dict[str, str]:
