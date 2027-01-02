@@ -111,7 +111,7 @@ items:
     name: Test a big model squeezed to fit
     partly: true
     state: Bonsai 27B chosen, Muse Glimmer next
-    decisions: [B435]
+    decisions: [B434, B435]
     what: Ternary Bonsai 2.5 27B (8.9 GB) came first in the baseline and is the model in use from 2 January 2027. Next is Muse Glimmer 1.5 30B at about 2.5 bits (11 GB), which has to beat it.
   - id: model-field-map
     kind: improve
