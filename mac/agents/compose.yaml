@@ -9,7 +9,7 @@ name: agents
 
 services:
   ops:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     labels:
       runtime-sha256: "${AGENT_RUNTIME_SHA:-}"  # set by the playbook, so new code recreates it
     command: ["python", "-s", "-m", "agent_platform.agents.ops"]
@@ -36,7 +36,7 @@ services:
 
   # Installed switched off (B165): until `live` is true it starts, says so and does nothing.
   news:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     labels:
       runtime-sha256: "${AGENT_RUNTIME_SHA:-}"
     command: ["python", "-s", "-m", "agent_platform.agents.news"]
@@ -63,7 +63,7 @@ services:
   # Not a service: one run a day, then gone (B160). `up` skips it because of its profile;
   # agent_platform.investment.daily starts it with `run --rm`.
   execution:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     profiles: [daily]
     command: ["python", "-s", "-m", "agent_platform.agents.execution"]
     user: "${PLATFORM_UID:?set by the playbook}"
@@ -88,7 +88,7 @@ services:
 
   # One run a night, then gone (B187). agent_platform.host.chaos starts it, with `run --rm`.
   chaos:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     profiles: [nightly]
     command: ["python", "-s", "-m", "agent_platform.agents.chaos"]
     user: "${PLATFORM_UID:?set by the playbook}"
@@ -111,7 +111,7 @@ services:
 
   # One run a week, then gone (B200). agent_platform.host.crazy_dave starts it, with `run --rm`.
   crazy-dave:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     profiles: [weekly]
     command: ["python", "-s", "-m", "agent_platform.agents.crazy_dave"]
     user: "${PLATFORM_UID:?set by the playbook}"
@@ -134,7 +134,7 @@ services:
 
   # One run a month, then gone (B210). agent_platform.host.architecture_scout starts it, with `run --rm`.
   architecture-scout:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     profiles: [monthly]
     command: ["python", "-s", "-m", "agent_platform.agents.architecture_scout"]
     user: "${PLATFORM_UID:?set by the playbook}"
@@ -157,7 +157,7 @@ services:
 
   # The same, on the 2nd: agent_platform.host.model_scout starts it (B218, B423).
   model-scout:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     profiles: [monthly]
     command: ["python", "-s", "-m", "agent_platform.agents.model_scout"]
     user: "${PLATFORM_UID:?set by the playbook}"
@@ -181,7 +181,7 @@ services:
   # One run for each question from the roadmap page, then gone (B269). agent_platform.host.analyst starts
   # it, and carries the question in and the answer out: this can see no folder of the page's.
   analyst:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     profiles: [asked]
     command: ["python", "-s", "-m", "agent_platform.agents.analyst"]
     user: "${PLATFORM_UID:?set by the playbook}"
@@ -207,7 +207,7 @@ services:
   # One run for each email you approve, then gone (B345). agent_platform.host.mailgate starts it. ./mailgate/keys
   # holds the mailbox sign-ins, and no other container sees it.
   mailgate:
-    image: python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+    image: python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
     profiles: [approved]
     command: ["python", "-s", "-m", "agent_platform.agents.mailgate"]
     user: "${PLATFORM_UID:?set by the playbook}"
