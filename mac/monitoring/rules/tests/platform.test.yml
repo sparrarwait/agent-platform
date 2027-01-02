@@ -645,7 +645,7 @@ tests:
     interval: 1m
     input_series:
       - series: 'platform_gpu_memory_bytes'
-        values: '12000000000x3000'
+        values: '15000000000x3000'
       - series: 'platform_container_memory_bytes{container="news"}'
         values: '230000000x3000'
       - series: 'platform_container_memory_limit_bytes{container="news"}'
