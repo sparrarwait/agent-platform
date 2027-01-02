@@ -365,7 +365,7 @@ agents:
     before_live: []
 
   crazy-dave:
-    reviewed: 2026-12-23
+    reviewed: 2027-01-02
     access:
       egress: [export.arxiv.org, feeds.feedburner.com, hn.algolia.com, www.elitetrader.com]
       services: [journal-own]
@@ -376,7 +376,8 @@ agents:
       News, and people who trade have a reason to mislead others who do.
     worst_case: >-
       Chris reads a bad or planted idea, or follows a link to a poor or hostile page that a stranger
-      chose. It can't test an idea, trade, spend money, send a message or read anything private.
+      chose. His ideas also show in the app as text, where one press by Chris copies one into the roadmap.
+      It can't test an idea, trade, spend money, send a message or read anything private.
     risks:
       ASI01:
         defence: >-
@@ -460,7 +461,7 @@ agents:
     before_live: []
 
   architecture-scout:
-    reviewed: 2026-12-23
+    reviewed: 2027-01-02
     access:
       egress: [ai.engineer, api.github.com, api.openalex.org, deepmind.google, genai.owasp.org, latent.space,
                simonwillison.net, www.langchain.com, www.thoughtworks.com]
@@ -472,7 +473,8 @@ agents:
       about what they sell, and a talk's description is written by its speaker.
     worst_case: >-
       Chris reads a suggestion that someone planted or that sells something, and asks for it to be
-      looked at. It can't change the platform, open a pull request, send a message or read anything
+      looked at. Its suggestions also show in the app as text, where one press by Chris copies one into the
+      roadmap. It can't change the platform, open a pull request, send a message or read anything
       private. A person who shouldn't be on the map could also get a place on it.
     risks:
       ASI01:
@@ -561,7 +563,7 @@ agents:
     before_live: []
 
   model-scout:
-    reviewed: 2026-12-31
+    reviewed: 2027-01-02
     access:
       egress: [huggingface.co, raw.githubusercontent.com]
       services: [journal-own]
@@ -572,7 +574,8 @@ agents:
       file sizes of models and copies. Makers have a reason to praise their own model.
     worst_case: >-
       It suggests a poor or tampered model, or the map puts one in the wrong group, and Chris approves a trial. It can't download or start a
-      model, spend money, send a message or read anything private.
+      model, spend money, send a message or read anything private. Its picks also show in the app as text,
+      where one press by Chris copies one into the roadmap.
     risks:
       ASI01:
         defence: >-

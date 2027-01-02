@@ -430,7 +430,7 @@ items:
     decisions: [B385]
     kind: improve
     name: Every scout's suggestions in one place
-    state: Agreed, built with the one app
+    built: true
     what: Each domain shows what its scouts suggest, and a press adds one to the roadmap as an idea to explore.
   - id: scout-ask
     decisions: [B431]

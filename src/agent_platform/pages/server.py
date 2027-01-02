@@ -42,6 +42,7 @@ from agent_platform.pages.digest import Digests
 from agent_platform.pages.mail import Mail
 from agent_platform.pages.questions import QuestionMarks
 from agent_platform.pages.roadmap import Refused, Roadmap, Stale
+from agent_platform.pages.suggestions import Suggestions
 from agent_platform.pages.signin import IDLE, SignIn, TooMany
 from agent_platform.pages.loops import Loops
 from agent_platform.pages.today import Today
@@ -395,6 +396,8 @@ class AppDoor(Door):
                 return ask.say(HTTPStatus.OK, self.marks.mark(data))
             if ask.path == "/api/chat":
                 return ask.say(HTTPStatus.OK, self.chat.say(data))
+            if ask.path == "/api/suggestion":
+                return ask.say(HTTPStatus.OK, self.areas.decide(data))
             if ask.path == "/api/chat-file":
                 return ask.say(HTTPStatus.OK, self.chat.save_for_claude())
             return self.decide(ask, data)
@@ -438,10 +441,13 @@ def main() -> None:
     digests = Digests(args.digest / "digests.json", args.state / "ratings.json")
     mail = Mail(args.outbox, args.state / "mail-decisions", args.private)
     loops = Loops(args.today / "loops.json")
-    today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]), loops=loops.card)
+    suggestions = Suggestions(args.today / "suggestions.json", args.state / "suggestions.json", roadmap)
+    areas = Areas(args.items.with_name("areas.json"), roadmap, suggestions)
+    today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]), loops=loops.card,
+                  suggested=lambda: len(areas.placed()))
     app = AppDoor(today, args.site, roadmap, digests, mail, SignIn(password), loops,
                   QuestionMarks(args.state / "question-marks.json", learning["questions"]),
-                  Areas(args.items.with_name("areas.json"), roadmap),
+                  areas,
                   Chat(args.state, args.analyses / "analyses.json", args.items.with_name("pages.json")))
     for door in (HomeDoor(args.site), app, DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()

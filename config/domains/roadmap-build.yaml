@@ -30,7 +30,7 @@ owns:
       B268: How the Analyse button reaches its verdict, while the button is off
     unbuilt:
       B126: How to tell whether an improvement improved anything
-      B385: Where every scout's suggestions will show, and how one reaches the roadmap
+      B385: Where every scout's suggestions show, and how one reaches the roadmap
       B431: How you will ask a scout about its work, and when Claude comes in
       B436: The chat on every page of the app, and the file it saves for Claude
       B233: What the roadmap app may ask Claude, and why it never starts a build
@@ -157,7 +157,7 @@ today:
   B415: An install waits for GitHub's tests after your password, so you can leave it running.
   B431: "You can ask a scout about its own work: code answers first, then the Mac's model, and Claude by a file you paste. Not built yet."
   B436: Every page of the app has a chat that the Mac's model answers, and you can save it to a folder on the Mac for Claude.
-  B385: Scout suggestions are to show by domain in one app, with a press to add one to your roadmap. Not built yet.
+  B385: Scout suggestions show by domain in the one app, with a press to add one to your roadmap.
   B416: The principles are thirteen, written once in one file, and the README's list is made from it.
   B417: Only an architecture decision gets a row in the record, under one principle. Smaller choices go in the change log.
   B418: A new decision must name its principle, and one that bends a principle goes in the risk log with a date to look again.
@@ -187,6 +187,6 @@ measures:
   - {id: faults-noticed, protects: Correctness, runs: every change, acts: "Stops the merge from 14 January 2027", what: Whether the tests notice faults in risky code, of: [repo], loop: half, bar: "Every fault in a changed line is noticed, or its line says why it makes no difference", next: fault-gaps}
   - {id: speed-ups, protects: Usefulness, runs: not yet, what: Whether a change meant to speed something up did, of: [repo], loop: open, bar: No before and after figure yet, next: change-measures}
   - {id: comment-suggestions, protects: Usefulness, runs: not yet, what: Whether a suggestion on your comment was useful, of: [analyst], loop: open, bar: No way to say yet, next: useful-marks}
-  - {id: scout-finds, protects: Usefulness, runs: not yet, what: Whether a scout's suggestion was worth having, of: [architecture-scout], loop: open, bar: No way to say yet, next: scout-suggestions}
+  - {id: scout-finds, protects: Usefulness, runs: not yet, what: Whether a scout's suggestion was worth having, of: [architecture-scout], loop: open, bar: No way to say yet, next: useful-marks}
 unmeasured:  # parts with nothing to measure, and why
   you: The platform doesn't measure you.

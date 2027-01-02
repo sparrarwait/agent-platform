@@ -27,7 +27,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from agent_platform.appliance import killswitch
-from agent_platform.host import chaos, runs
+from agent_platform.host import chaos, runs, suggestions
 from agent_platform.journal import Event, Journal
 
 UK = ZoneInfo("Europe/London")
@@ -127,7 +127,18 @@ def status(switch: Path, journal: Path, now: datetime, fetch: Callable[[str], An
             "events": happened}
 
 
-def put(found: dict[str, Any], path: Path) -> None:
+def scouts(journal: Path, path: Path) -> None:
+    """What the scouts suggest (B385). If the journal can't be read, the last file stays."""
+    try:
+        with Journal(journal) as held:
+            found = suggestions.gather(held)
+    except Exception as exc:  # noqa: BLE001 (the Today screen's own file is already written)
+        print(f"couldn't gather suggestions: {type(exc).__name__}", file=sys.stderr)
+        return
+    put(found, path)
+
+
+def put(found: Any, path: Path) -> None:
     """Written whole or not at all, so the page never reads half a file."""
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".status-")
@@ -143,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     put(status(args.killswitch, args.journal, datetime.now(UTC)), args.out)
+    scouts(args.journal, args.out.with_name("suggestions.json"))
     return 0
 
 

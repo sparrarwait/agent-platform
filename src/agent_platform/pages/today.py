@@ -29,8 +29,9 @@ def _words(name: str) -> str:
 
 class Today:
     def __init__(self, path: Path, waiting: Callable[[], int], now: Callable[[], datetime] = lambda: datetime.now(UTC),
-                 loops: Callable[[], dict[str, str]] | None = None) -> None:
-        self.path, self.waiting, self.now, self.loops = path, waiting, now, loops
+                 loops: Callable[[], dict[str, str]] | None = None,
+                 suggested: Callable[[], int] = lambda: 0) -> None:
+        self.path, self.waiting, self.now, self.loops, self.suggested = path, waiting, now, loops, suggested
 
     def _read(self, now: datetime) -> tuple[dict[str, Any], datetime | None]:
         try:
@@ -44,10 +45,9 @@ class Today:
     def view(self) -> dict[str, Any]:
         now = self.now()
         found, written = self._read(now)
-        waiting = self.waiting()
-        cards = [self._kill(found.get("kill")), self._alerts(found.get("alerts")),
-                 {"title": "Waiting for you", "value": f"{waiting} email{'' if waiting == 1 else 's'}" if waiting else "Nothing",
-                  "note": "Emails only, so far", "tone": "warn" if waiting else "plain", "go": "/mail"},
+        emails, ideas = self.waiting(), self.suggested()
+        waiting = emails + ideas
+        cards = [self._kill(found.get("kill")), self._alerts(found.get("alerts")), self._waiting(emails, ideas),
                  self._claude(found.get("claude")), self._fix(found.get("fix_due"), now, bool(found)),
                  self._backup(found.get("backup"), now)]
         if self.loops:
@@ -63,6 +63,14 @@ class Today:
                 "waiting": waiting, "fresh": bool(found),
                 "age": int((now - written).total_seconds()) if found and written else None,
                 "as_of": None if read is None else f"{read:%H:%M}" if found else f"{read:%H:%M} on {_day(read)}"}
+
+    @staticmethod
+    def _waiting(emails: int, ideas: int) -> dict[str, str]:
+        """One count (B385). An email can't wait as long as an idea, so it is where the card leads."""
+        said = [f"{n} {word}{'' if n == 1 else 's'}" for n, word in ((emails, "email"), (ideas, "suggestion")) if n]
+        return {"title": "Waiting for you", "value": str(emails + ideas) if said else "Nothing",
+                "note": " and ".join(said) or "No emails or scout suggestions", "tone": "warn" if emails else "plain",
+                "go": "/mail" if emails or not ideas else "/#areas"}
 
     @staticmethod
     def _kill(kill: Any) -> dict[str, str]:

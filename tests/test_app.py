@@ -197,7 +197,7 @@ def test_envoy_passes_an_order_only_from_the_apps_address():
     listener = render.front_door_listener(ADDRESS)
     routes = listener["filter_chains"][0]["filters"][1]["typed_config"]["route_config"]["virtual_hosts"][0]["routes"]
     orders = [r for r in routes if r["match"].get("headers", [{}])[0].get("string_match", {}).get("exact") == "POST"]
-    assert len(orders) == 6
+    assert len(orders) == 7
     assert all(r["match"]["headers"][1] == {"name": "origin", "string_match": {"exact": f"https://{ADDRESS}"}} for r in orders)
 
 

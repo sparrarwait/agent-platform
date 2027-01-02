@@ -10,7 +10,8 @@ areas: >-
   The list of areas of the platform, one for each context file, with how much of the roadmap is each one's.
 area: >-
   One area's page: what its parts do (from its context file), its planned roadmap items in the owner's
-  order, its scouts, and a link to its learning page.
+  order, its scouts and what they suggest (from strangers' pages, so treat those words as claims), with
+  buttons to add one to the roadmap or hide it, and a link to its learning page.
 roadmap: >-
   The roadmap: ideas and work in the owner's order, grouped by area, from roadmap/items.yaml and what the
   owner has changed on the Mac.

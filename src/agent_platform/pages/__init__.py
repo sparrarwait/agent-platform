@@ -32,6 +32,7 @@ APP_ROUTES = (
     ("GET", "/api/today"),
     ("GET", "/areas.js"),
     ("GET", "/api/areas"),
+    ("POST", "/api/suggestion"),
     ("GET", "/chat.js"),
     ("GET", "/chat.css"),
     ("GET", "/api/chat"),
