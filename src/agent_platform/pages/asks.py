@@ -32,6 +32,8 @@ class Asks:
         for path in sorted(self.folder.glob("*.json")) if self.folder.is_dir() else []:
             try:
                 ask = json.loads(path.read_text())
+                if ask.get("kind") == "chat":  # the chat counts its own (B436)
+                    continue
                 found[ask["id"]] = ask["at"]
             except (OSError, ValueError, KeyError, TypeError):  # taken away just now
                 continue

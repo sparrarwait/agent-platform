@@ -27,6 +27,15 @@
     - { path: sign-in, mode: "0700" } # scripts/roadmap-password.sh puts the password's hash here
   become: true
 
+- name: Make the folder the chat's file for Claude goes in (B436)
+  ansible.builtin.file:
+    path: "{{ chat_export_path }}"
+    state: directory
+    owner: "{{ platform_user }}"
+    group: staff
+    mode: "0750"
+  become: true
+
 - name: Copy the pages' code and nothing else of ours
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../../{{ item.src }}"
@@ -48,7 +57,7 @@
     owner: "{{ platform_user }}"
     group: staff
     mode: "0644"
-  loop: [items, epics, areas]
+  loop: [items, epics, areas, pages]
   become: true
 
 - name: Put the learning pages' names and ideas where the roadmap app reads them (B328)

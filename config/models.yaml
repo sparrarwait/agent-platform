@@ -448,6 +448,11 @@ jobs:
     judgement: null
     test: explainer-marks
   - agent: analyst
+    job: Answer a message in the app's chat from what is on the screen
+    by: local
+    judgement: null
+    test: null
+  - agent: analyst
     job: Check an explanation written from memory, until the Mac's model marks well enough alone
     by: claude
     judgement: Whether each point is really made and the reasoning holds. Its marks are what the Mac's model is measured against.

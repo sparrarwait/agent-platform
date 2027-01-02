@@ -77,4 +77,4 @@ principles:
     group: Size
     name: Small enough to explain
     says: The owner can explain every part. A part that is built twice, or cannot be explained in a page, is merged or removed.
-    decisions: [B380, B381, B405]
+    decisions: [B380, B381, B405, B436]

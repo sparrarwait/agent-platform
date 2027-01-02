@@ -1,0 +1,24 @@
+# What each page of the app shows and where it comes from. The chat gives the model these lines with
+# what is on the screen (B436), and a test fails for a page with none.
+today: >-
+  The Today screen. Cards with the platform's key figures and today's events, picked by code from a
+  status file a job on the Mac writes every minute or so. "Unknown" means no fresh reading.
+mail: >-
+  Waiting for you. Emails drafted by the platform, waiting for a yes or a no. Sending asks for the
+  password again. What is in an email isn't given to the chat.
+areas: >-
+  The list of areas of the platform, one for each context file, with how much of the roadmap is each one's.
+area: >-
+  One area's page: what its parts do (from its context file), its planned roadmap items in the owner's
+  order, its scouts, and a link to its learning page.
+roadmap: >-
+  The roadmap: ideas and work in the owner's order, grouped by area, from roadmap/items.yaml and what the
+  owner has changed on the Mac.
+learn: The way in to the learning pages, the weekly digest and the improvement loops.
+learning: >-
+  The learning pages, which explain how the platform's parts work, with questions to test yourself. They
+  are built from the learning files at each install.
+digest: The weekly reading digest the news agent writes, with the owner's ratings.
+loops: >-
+  Improvement loops: every measure the platform takes, what is below its bar, and how long each fix took.
+  A job on the Mac works it out from the monitoring figures.

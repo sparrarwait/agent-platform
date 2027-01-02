@@ -151,7 +151,8 @@ agents:
     description: >-
       Reads a comment Chris leaves on a learning page and suggests which ideas bear on it, what may be
       missing and how the page might change (B328). It marks what Chris explains from memory, and
-      asks Claude to check the marks until the Mac's model is good enough alone (B421). It changes nothing. The Analyse button is off (B274).
+      asks Claude to check the marks until the Mac's model is good enough alone (B421). It answers the chat
+      on the app's pages from what is on the screen (B436). It changes nothing. The Analyse button is off (B274).
     egress: []
     claude_budget_usd_month: 1
     broker: false

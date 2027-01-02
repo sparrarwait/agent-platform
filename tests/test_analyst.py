@@ -322,7 +322,7 @@ def test_the_mac_tells_the_page_when_the_agent_is_off(tmp_path, monkeypatch):
     monkeypatch.setattr(host.registry, "load", lambda _: replace(load(), agents={"analyst": replace(ME, live=False)}))
     monkeypatch.setattr(host, "start_container", lambda *_: pytest.fail("it started"))
     args = [x for n in ("registry", "journal", "killswitch", "agents-dir", "asks", "kept", "page") for x in (f"--{n}", str(tmp_path / n))]
-    assert host.main(args) == 0 and json.loads((tmp_path / "page").read_text()) == {"ready": False, "answers": {}}
+    assert host.main(args) == 0 and json.loads((tmp_path / "page").read_text()) == {"ready": False, "answers": {}, "chat": {}}
 
 
 def test_neither_container_can_see_the_others_folders():
@@ -340,7 +340,7 @@ def test_neither_container_can_see_the_others_folders():
 def test_launchd_starts_it_when_the_page_leaves_a_question():
     text = (ROOT / "mac/ansible/roles/pages/templates/analyst.plist.j2").read_text()
     plist = plistlib.loads(re.sub(r"\{\{ ?(.*?) ?\}\}", r"\1", text).encode())
-    assert plist["WatchPaths"] == ["pages_dir/state/asks"] and plist["StartInterval"] == 300 and plist["UserName"] == "platform_user"
+    assert plist["WatchPaths"] == ["pages_dir/state/asks", "pages_dir/state/for-claude"] and plist["StartInterval"] == 300 and plist["UserName"] == "platform_user"
     args = plist["ProgramArguments"]
     given = {a: args[i + 1] for i, a in enumerate(args) if a.startswith("--")}
     assert given["--asks"] == "pages_dir/state/asks" and given["--page"] == "pages_dir/analyses/analyses.json"
