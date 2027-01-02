@@ -103,7 +103,7 @@ def test_a_roadmap_from_before_epics_keeps_everything(tmp_path):
 def test_the_playbook_writes_what_the_app_and_installer_read(tmp_path):
     tasks = yaml.safe_load((ROOT / "mac/ansible/roles/pages/tasks/main.yml").read_text())
     [task] = [t for t in tasks if t["name"].startswith("Put the roadmap's items")]
-    assert task["loop"] == ["items", "epics"] and "-m agent_platform.pages.grouping " in task["ansible.builtin.copy"]["content"]
+    assert task["loop"] == ["items", "epics", "areas"] and "-m agent_platform.pages.grouping " in task["ansible.builtin.copy"]["content"]
     assert task["ansible.builtin.copy"]["dest"].endswith("/runtime/{{ item }}.json")
     assert Roadmap(ITEMS, tmp_path / "roadmap.json", epics=EPICS).view()["order"]
 

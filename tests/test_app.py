@@ -6,6 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -14,7 +15,8 @@ from agent_platform.appliance import killswitch, render
 from agent_platform.host import loops, today_page
 from agent_platform.journal import Journal
 from agent_platform.learning import build as learning
-from agent_platform.pages import server, signin
+from agent_platform.pages import grouping, server, signin
+from agent_platform.pages.areas import Areas
 from agent_platform.pages.digest import Digests
 from agent_platform.pages.roadmap import Refused, Roadmap
 from agent_platform.pages.loops import Loops
@@ -22,6 +24,7 @@ from agent_platform.pages.questions import QuestionMarks
 from agent_platform.pages.today import Today
 
 NOW = datetime(2026, 12, 31, 13, 0, tzinfo=UTC)
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def answers(path):
@@ -104,10 +107,13 @@ def app(tmp_path):
     (tmp_path / "digests.json").write_text('{"editions": []}')
     (tmp_path / "password.json").write_text(signin.make("a long enough password"))
     mail = Sent()
-    door = server.AppDoor(Today(tmp_path / "status.json", lambda: 0), site, Roadmap(ITEMS, tmp_path / "roadmap.json"),
+    (tmp_path / "areas.json").write_text(json.dumps(grouping.areas(ROOT)))
+    items, epics = grouping.grouped(ROOT)
+    roadmap = Roadmap(items, tmp_path / "roadmap.json", epics=epics)
+    door = server.AppDoor(Today(tmp_path / "status.json", lambda: 0), site, roadmap,
                           Digests(tmp_path / "digests.json", tmp_path / "ratings.json"), mail,
                           signin.SignIn(tmp_path / "password.json"), Loops(tmp_path / "loops.json"),
-                          QuestionMarks(tmp_path / "marks.json", [QUESTION]), address="127.0.0.1", bind=0)
+                          QuestionMarks(tmp_path / "marks.json", [QUESTION]), Areas(tmp_path / "areas.json", roadmap), address="127.0.0.1", bind=0)
     threading.Thread(target=door.serve_forever, daemon=True).start()
 
     def ask(path, data=None, **headers):
@@ -165,6 +171,24 @@ def test_sending_from_the_app_asks_for_the_password_again(app):
     assert ask("/api/decide", {**draft, "password": "a long enough password"})[0] == 200
     assert ask("/api/decide", {**draft, "say": "reject"})[0] == 200  # saying no needs none
     assert mail.decided == [draft, {**draft, "say": "reject"}]
+
+
+def test_each_domain_has_an_area_page_with_its_part_of_the_roadmap(app):
+    """B380: a new domain file appears by itself."""
+    ask, _ = app
+    found = json.loads(ask("/api/areas")[2])["areas"]
+    items, epics = grouping.grouped(ROOT)
+    assert [a["id"] for a in found] == [h["id"] for h in epics]
+    security = next(a for a in found if a["id"] == "security")
+    assert security["parts"] and security["principles"] and security["planned"]
+    open_items = {i["id"] for i in items if "done" not in i and i["epic"] == "security"}
+    assert {i["id"] for i in security["planned"]} <= open_items
+    assert [s["name"] for a in found if a["id"] == "investing" for s in a["scouts"]] == ["Crazy Dave"]
+
+
+def test_the_area_pages_never_ask_on_a_timer_and_put_words_on_as_text():
+    script = (server.WEB / "areas.js").read_text()
+    assert "setInterval" not in script and "setTimeout" not in script and "innerHTML" not in script
 
 
 def test_envoy_passes_an_order_only_from_the_apps_address():

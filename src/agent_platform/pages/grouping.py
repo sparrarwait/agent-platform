@@ -34,12 +34,42 @@ def grouped(root: Path) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     return items, headings
 
 
+# The agents that go looking for things, by the name Chris knows them by, and where what they find shows today.
+SCOUTS = {
+    "crazy-dave": ("Crazy Dave", "His strategy ideas are in Grafana, on the Mac.", ""),
+    "news": ("News scout", "What it picked is in the weekly digest.", "/digest"),
+    "architecture-scout": ("AI scout", "Its field map is a file on the Mac.", ""),
+    "model-scout": ("Model scout", "Its lists are on the Models report, on the Mac.", ""),
+}
+
+
+def areas(root: Path) -> list[dict[str, Any]]:
+    """What the app's area pages say, all of it from each domain's file, so a new area appears by itself."""
+    from agent_platform import domain_files  # it reads the platform's settings, which only the Mac's own copy has
+
+    live = {a["name"]: a["live"] for a in yaml.safe_load((root / "config/agents.yaml").read_text())["agents"]}
+    made = []
+    for heading in grouped(root)[1]:
+        held = domain_files.read(root, heading["id"])
+        parts = [{"name": e["name"], "what": e.get("what", ""), "does": e["does"], "does_not": e["does_not"],
+                  "if_it_fails": " ".join(e["if_it_fails"].split()), "on": live.get(e["id"])} for e in held["explains"]]
+        scouts = [{"name": name, "found": found, "go": go, "on": live[agent]}
+                  for agent, (name, found, go) in SCOUTS.items() if agent in held["owns"]["agents"]]
+        made.append({**heading, "principles": [p["says"] for p in held["principles"]], "parts": parts, "scouts": scouts})
+    return made
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("part", choices=("items", "epics"))
+    parser.add_argument("part", choices=("items", "epics", "areas"))
     args = parser.parse_args()
-    items, headings = grouped(Path(__file__).resolve().parents[3])
-    print(json.dumps(items if args.part == "items" else headings, ensure_ascii=False))
+    root = Path(__file__).resolve().parents[3]
+    if args.part == "areas":
+        made: Any = areas(root)
+    else:
+        items, headings = grouped(root)
+        made = items if args.part == "items" else headings
+    print(json.dumps(made, ensure_ascii=False))
 
 
 if __name__ == "__main__":
