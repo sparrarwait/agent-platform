@@ -375,10 +375,10 @@ items:
   - id: container-memory
     kind: improve
     name: Right-size the containers' memory
-    decisions: [B411, B433]
+    decisions: [B411, B433, B434]
     partly: true
-    state: Suggested nightly, none changed yet
-    what: Code works out each limit from what is really used and suggests it (B433). Still to do are changing the limits after your yes, and to start the news agent only when it has work.
+    state: First sizes set, news agent still to do
+    what: Code works out each limit from what is really used and suggests it (B433). The first sizes are set (B434). Still to do is to start the news agent only when it has work.
     needs: [telemetry]
   - id: model-memory
     kind: improve

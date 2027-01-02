@@ -345,7 +345,7 @@ def test_the_roadmap_page_works_under_a_policy_that_refuses_inline_script():
 def test_the_container_is_locked_down_with_one_folder_to_write_to():
     assert SERVICE["image"] == yaml.safe_load((ROOT / "mac/agents/compose.yaml").read_text())["services"]["ops"]["image"]
     assert SERVICE["read_only"] is True and SERVICE["cap_drop"] == ["ALL"]
-    assert SERVICE["security_opt"] == ["no-new-privileges:true"] and SERVICE["mem_limit"] == "64m"
+    assert SERVICE["security_opt"] == ["no-new-privileges:true"] and SERVICE["mem_limit"] == "128m"
     assert [v for v in SERVICE["volumes"] if not v.endswith(":ro")] == ["./state:/state"]
     assert {"./digest:/digest:ro", "./analyses:/analyses:ro"} <= set(SERVICE["volumes"])
     assert "ports" not in SERVICE and "extra_hosts" not in SERVICE and SERVICE["user"].startswith("${PLATFORM_UID")

@@ -50,7 +50,7 @@ ssh_password_authentication: false
 total_memory_gb: 32
 macos_reserve_gb: 5     # macOS, Tailscale, monitoring agents
 model_budget_gb: 12     # vllm-metal: Qwen3-8B at 4 or 8 bits (B53, B54); 14B and larger were rejected
-colima_memory_gb: 9     # agents, backtest workers, Prometheus/Loki/Grafana
+colima_memory_gb: 7     # agents and Prometheus/Loki/Grafana, sized from two weeks of use (B433, B434)
 sandpit_memory_gb: 4    # the sandpit's own VM, when it is running (B419)
 colima_cpus: 8          # overnight backtests use these; models mostly use the GPU
 colima_disk_gb: 60      # of 256 GB; model weights live outside the VM

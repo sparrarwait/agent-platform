@@ -58,6 +58,11 @@ decisions:
     chose: Code works out a size every night from two weeks of figures, and suggests it. You say yes or no.
     gave_up: Sizes that follow the need by themselves.
     otherwise: Limits would stay at the first guess, and memory a better model could use would sit idle.
+  - id: B434
+    question: How much of the Mac do the containers get?
+    chose: 7 GB, down from 9 GB, with each container's limit set from what it really held.
+    gave_up: Idle room that hid how little was used.
+    otherwise: The kill switch and three others would stay close to being stopped for lack of memory, while 2 GB did nothing.
   - id: B253
     question: How long should measurements be kept?
     chose: The detail for 30 days, and one summary a day for good.
