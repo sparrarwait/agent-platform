@@ -256,6 +256,15 @@ def test_an_idea_needs_the_posts_own_words_for_getting_in_and_out(change):
         read(**change)
 
 
+def test_a_rule_told_as_what_to_hold_is_not_lost():
+    """Wrongly dropped until 2 January 2027: "hold X while ..., else flat" has no word such as buy."""
+    rule = "Hold the index while its close is above its 200-day average, else hold cash."
+    post = replace(POST, text="The rule: hold the index while the daily close is above its 200-day average, else flat.")
+    words = "hold the index while the daily close is above its 200-day average"
+    assert ideas.read(json.dumps(GOOD | {"rule": rule, "why": "", "trades": "funds", "buy_words": words, "sell_words": words}),
+                      post, CONFIG.not_companies)
+
+
 def test_the_list_says_what_each_site_gave_and_why_ideas_were_dropped(world):
     with_ideas(world)
     world.said["Tax selling"] = json.dumps(GOOD | {"sell_words": "sell when it feels right"})
