@@ -24,8 +24,9 @@ DATA = {"daily_prices": "daily prices", "intraday_prices": "prices within the da
         "news": "news", "other": "other data"}
 HAVE = ("shares", "daily_prices")  # what the price history holds (B146)
 
-# Words a post uses for getting in, and for getting out or for how long to stay in. A rule may start by selling.
-_IN = re.compile(r"\b(?:buy|buys|buying|bought|purchase[sd]?|long|short|enter|enters|entry|open a|sell|sells|own|invest)\b")
+# Words a post uses for getting in, and for getting out or for how long to stay in. A rule may start by selling,
+# and "hold the index while it is above its average, else be in cash" says both with one verb.
+_IN = re.compile(r"\b(?:buy|buys|buying|bought|purchase[sd]?|long|short|enter|enters|entry|open a|opens a|sell|sells|own|invest|hold|holds|holding)\b")
 _OUT = re.compile(r"\b(?:sell|sells|selling|sold|exit|exits|exited|close|closes|closed|closing|cover|covers|hold|holds|holding|held|"
                   r"until|rebalanc\w+|stop|unwind|flat)\b")
 FEWEST_WORDS = 3  # in a quote: fewer could be found in any post
