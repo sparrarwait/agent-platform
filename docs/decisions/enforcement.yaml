@@ -1690,7 +1690,7 @@ B381:
 
 B382:
   state: planned
-  review: Not built yet. When it is, add tests that each report is drawn from the Mac's own figures and shows the date of its data.
+  review: The app draws the reports from the Mac's figures (tests/test_reports.py). The strategy tests worked out inside Oracle are not copied back yet, so they are only in the Oracle app.
 B415:
   state: built
   tests:

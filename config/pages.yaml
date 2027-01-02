@@ -2,7 +2,7 @@
 # what is on the screen (B436), and a test fails for a page with none.
 today: >-
   The Today screen. Cards with the platform's key figures and today's events, picked by code from a
-  status file a job on the Mac writes every minute or so. "Unknown" means no fresh reading.
+  status file a job on the Mac writes every minute or so. Below them is the ops agent's daily digest. "Unknown" means no fresh reading.
 mail: >-
   Waiting for you. Emails drafted by the platform, waiting for a yes or a no. Sending asks for the
   password again. What is in an email isn't given to the chat.
@@ -26,3 +26,6 @@ loops: >-
 maps: >-
   Two maps drawn by the scouts on their monthly runs: the people and work in the AI field, and local models
   sorted by whether they fit the Mac. The chat can't see what is on a map.
+reports: >-
+  Reports built on the Mac once an hour: overview, infrastructure, investment, strategies, changes, agents,
+  models and compliance. Strategy tests on past prices are only in the Oracle app.

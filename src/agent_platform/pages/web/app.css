@@ -40,3 +40,7 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
   .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 iframe.map { display: block; width: 100%; height: calc(100vh - 220px); min-height: 420px; border: 1px solid #d5d8de; border-radius: 14px; background: #fff; }
+.written { white-space: pre-wrap; overflow-wrap: anywhere; }
+.report { overflow-x: auto; }
+.report table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.report th, .report td { text-align: left; vertical-align: top; border-top: 1px solid #d5d8de; padding: 8px 12px 8px 0; min-width: 5rem; }

@@ -152,7 +152,7 @@ today:
   B339: A retry from your phone that passes is to turn the agents back on if they were on before. Not built yet.
   B380: The Mac's pages are to become one app for iPad and iPhone, built after the harness work. Not built yet.
   B381: The app is to have one address, with other guards in place of a separate port for each page. Not built yet.
-  B382: The app is to draw the reports itself from the Mac's figures. Not built yet.
+  B382: The app draws the reports from the Mac's figures. Strategy tests worked out in Oracle aren't copied back yet.
   B320: An install waits for a timed job only when starting over it could matter.
   B415: An install waits for GitHub's tests after your password, so you can leave it running.
   B431: "You can ask a scout about its own work: code answers first, then the Mac's model, and Claude by a file you paste. Not built yet."
