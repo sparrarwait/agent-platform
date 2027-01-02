@@ -22,6 +22,7 @@
    "verdict": "falsepositive",
    "reason": "The path comes from the platform's own job definitions, playbook or the person at the keyboard. No model or outside input chooses it.",
    "findings": {
+    "AaLXc1Lg4LD1jJyX93X-": "pythonsecurity:S8707 src/agent_platform/host/today_page.py:138",
     "AaLBJ3UgueBT7CGR6kJ4": "pythonsecurity:S8707 src/agent_platform/agents/reading.py:40",
     "AaKqAbDedRLvphnYZKft": "pythonsecurity:S8707 src/agent_platform/analytics/snapshot.py:50",
     "AaKqAbC6dRLvphnYZKfS": "pythonsecurity:S8707 src/agent_platform/appliance/killswitch.py:31",
