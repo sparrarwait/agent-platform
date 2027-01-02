@@ -1205,12 +1205,12 @@ B242:
     - test_gateway_script.py::test_anything_else_fails
   review: Marked deployed once scripts/gateway-test.sh says on the Mac that both gates are shut while the switch is on.
 B350:
-  state: built
+  state: deployed
   tests:
     - test_web_gateway.py::test_the_gateway_fetches_listed_pages_and_nothing_else
     - test_web_gateway.py::test_one_agent_can_ask_for_only_so_many_pages
     - test_appliance.py::test_a_fetched_page_can_only_go_to_the_site_it_names
-  review: Installed on 30 December 2026, when the gateway test passed and scripts/web-check.sh read all ten of the sources `crazy-dave` asks for. Marked deployed once it has had a weekly run through the gateway on the Mac.
+  review: Installed on 30 December 2026, when the gateway test passed and scripts/web-check.sh read all ten of the sources `crazy-dave` asks for. Its weekly run of 2 January 2027 then fetched through the gateway, where the sites answered all ten web requests and none was refused.
 B245:
   state: deployed
   tests:
