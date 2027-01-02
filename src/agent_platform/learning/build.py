@@ -68,7 +68,6 @@ def facts(registry: Registry) -> dict[str, str]:
         "disk": str(mac["colima_disk_gb"]),
         "mounts": ", ".join(mac["colima_mounts"]),
         "minutes": str(registry.certificate_lifetime_minutes),
-        "variant": mac["local_model_variant"].replace("bit", "-bit"),
         "news_sites": str(len(registry.agents["news"].egress)),
         "broker_gateway": "on" if registry.broker_gateway.live else "off",
         "paper": "on" if yaml.safe_load((ROOT / "config/paper-portfolios.yaml").read_text())["live"] else "off",

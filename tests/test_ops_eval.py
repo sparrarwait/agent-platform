@@ -334,7 +334,8 @@ def server():
 def nightly(tmp_path, server):
     config = tmp_path / "config"
     config.mkdir()
-    (config / "context.yaml").write_text((ROOT / "config" / "context.yaml").read_text())
+    text = (ROOT / "config" / "context.yaml").read_text()
+    (config / "context.yaml").write_text(text.replace("  ops:\n", "  ops:\n    thinking_tokens: 2048\n"))  # as until B435
     (config / "agents.json").write_text(json.dumps(yaml.safe_load((ROOT / "config" / "agents.yaml").read_text())))
     return ["--cases", str(FILE), "--config", str(config), "--prompts", str(PROMPTS), "--base-url",
             f"http://127.0.0.1:{server[0].server_port}", "--journal", str(tmp_path / "j.db"), "--textfile-dir", str(tmp_path / "m")]
@@ -359,7 +360,7 @@ def test_a_plain_run_asks_with_no_reasoning_and_is_filed_apart(tmp_path, nightly
         bodies = [body for path, body in server[1].asked if path == "/v1/chat/completions"]
         server[1].asked.clear()
         return {(b["chat_template_kwargs"]["enable_thinking"], b["max_tokens"]) for b in bodies}
-    assert evals.main(nightly[:-4]) == 0 and chats() == {(True, 1024 + 2048)}, "as the agent runs (B261)"
+    assert evals.main(nightly[:-4]) == 0 and chats() == {(True, 1024 + 2048)}, "as its limits say (B261)"
     assert evals.main([*nightly[:-2], "--plain"]) == 0 and chats() == {(False, 1024)}
     with Journal(tmp_path / "j.db") as journal:
         assert [e.payload["model"] for e in journal.events(kind="agent.eval")] == ["org/weights (no reasoning)"]

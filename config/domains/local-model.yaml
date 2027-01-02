@@ -20,14 +20,14 @@ owns:
   decisions: [
       B11, B53, B54, B55, B113, B114, B115, B116, B117, B118, B119, B170, B171, B172, B173, B174, B215,
       B216, B217, B218, B219, B267, B274, B275, B276, B277, B278, B279, B280, B407, B423, B424, B425,
-      B426, B432]
+      B426, B432, B435]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     setting:
       B427: The first way of putting models on lists, by the Mac's model, since replaced
       B429: How the Mac's model was asked about a maker's page, since replaced
       B52: Where the software that runs the local model is downloaded from
     detail:
-      B261: Why the ops agent lets the local model think before it answers
+      B261: How an agent can let the local model think before it answers
       B270: The big test that decides which local model studies your ideas
       B271: The trial of one domain on your own ideas, to see what a model adds to plain code
       B273: Whether the Mac's model can answer questions from one domain's file
@@ -43,7 +43,7 @@ explains:
     without: Every question would go to Claude, and the ${cap} a month would run out quickly.
     does:
       - Answers any agent that is switched on, through the gateway. Nothing leaves the house and it costs nothing.
-      - Today it is {local_model}. It answers straight off, except for the ops agent, which lets it reason first.
+      - Today it is {local_model}. It answers straight off, except for the analyst, which lets it reason first on some questions.
     does_not:
       - Use tools, open files or reach the internet. It only reads what it is sent and answers.
       - Remember anything from one question to the next.
@@ -132,7 +132,7 @@ today:
   B429: How the Mac's model was asked about a maker's page. Replaced by B432.
   B432: Claude puts each model on a list, test now, later, compress first or discount, and the map shows a new one as waiting for Claude.
   B219: A new model is tried one at a time with your yes, on a door no agent can reach.
-  B261: The ops agent lets the model think before it answers.
+  B261: An agent can be set to let the model think before it answers. The ops agent did until the model changed (B435).
   B267: A job or a model passes if it is right seven times in eight in each of three rounds, until a job has 100 cases.
   B273: A chat for a domain comes only after the model answers questions from its file well enough.
   B274: Judging a whole idea went to Claude, and there is one harness for every job.
@@ -145,6 +145,7 @@ today:
   B376: The retest shows the model a line, a group of lines or a whole domain file, to find which answers best.
   B377: One loader shows the model a whole domain file, and tells a missing fact from a reply it can't read. No agent uses it yet.
   B407: No model is trained for now, and tuning one waits for enough checked examples.
+  B435: Bonsai 2.5 27B answers for every agent, in up to 15 GB, and the model before it is one setting away.
 history:
   B54: The 4-bit and 8-bit comparison is done, and 4-bit was kept.
   B270: The big test of idea studying is no longer run (B274).

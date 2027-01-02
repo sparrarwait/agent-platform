@@ -100,17 +100,19 @@ items:
     what: Epics in your order, each with its own items, and security first while there is a problem.
     needs: [roadmap-app]
   - id: model-trials
-    decisions: [B219, B261]
+    decisions: [B219, B261, B435]
     kind: improve
     name: Try newer local models
     state: Under way
     partly: true
-    what: Test newer models against today's, one at a time. Other new builds wait for this. The model's reserved memory (B53) is trimmed as part of it.
+    what: Test newer models against today's, one at a time. The next baseline has to try ops with reasoning as well, because the model in use answers without it (B435) and another may need it.
   - id: model-30b
     kind: improve
     name: Test a big model squeezed to fit
-    state: Under way
-    what: Try Ternary Bonsai 2.5 27B (8.9 GB) on the Mac against the model in use, then Muse Glimmer 1.5 30B at about 2.5 bits (11 GB, a tight fit under the 12 GB of B419). Chris agreed Bonsai for the baseline on 31 December. It came first in the baseline of 1 January, but held 13.6 GB.
+    partly: true
+    state: Bonsai 27B chosen, Muse Glimmer next
+    decisions: [B435]
+    what: Ternary Bonsai 2.5 27B (8.9 GB) came first in the baseline and is the model in use from 2 January 2027. Next is Muse Glimmer 1.5 30B at about 2.5 bits (11 GB), which has to beat it.
   - id: model-field-map
     kind: improve
     name: A map of every local model, checked monthly

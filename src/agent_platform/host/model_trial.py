@@ -73,6 +73,7 @@ ACTOR, NOTE = "spiffe://platform/system/model-trial", "model.trial"  # in the jo
 START_WAIT, BACK_WAIT = 600, 600  # seconds
 SPARE_GB = 20
 TEXT_ONLY = "prism-ml/Ternary-Bonsai-"  # these can also see, which costs about 1 GB that our work has no use for
+NO_EYES = "--language-model-only"
 # Where the deployed code is. The tests are started with `-m`, which finds it only from here: every
 # launchd job that runs one has this as its working directory.
 CODE = Path(__file__).resolve().parents[2]
@@ -84,10 +85,6 @@ NIGHTLY = ("eval-ops", "eval-readers")  # tests of the usual model: a retest run
 RETEST_QUIET = timedelta(hours=8)  # the slowest model may take longer than the usual hold on the alert
 TRIM_SHARE = "0.3"  # of the Mac's memory, against the usual 0.5 (B53)
 SHARE_FLAG = "--gpu-memory-utilization"
-# More memory for one model's tests, which Chris agreed on 1 January 2027. The server takes its share of the 26.8 GB that
-# macOS lets the graphics chip have, so the usual 0.375 plans for about 10 GB, which this model's 8.9 GB of weights all but fill.
-# 0.45 plans for about 12 GB, and the whole server may hold about 14. The model in use keeps its own limit (B419).
-TRIAL_SHARES = {"prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit": "0.45"}
 SCORED = ("PASS  scored ", " passed, p50 ", "wrong  ", "RETEST  ", " every round; model alone ")  # the lines where a test gives its result
 WEIGHTS = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")  # a repository's name, never an option to the server
 
@@ -226,12 +223,13 @@ def candidate_command(plist: dict[str, Any], weights: str, share: str = "") -> l
     if command[1] != "serve" or "--port" not in command or command[command.index("--host") + 1] != "127.0.0.1":
         raise TrialError("the usual model's launchd job isn't in the form this script knows")
     command[2], command[command.index("--port") + 1] = weights, str(PORT)
-    if share := share or TRIAL_SHARES.get(weights, ""):
+    command = [part for part in command if part != NO_EYES]
+    if share:
         if SHARE_FLAG not in command:
             raise TrialError("the usual model's launchd job sets no memory share to change")
         command[command.index(SHARE_FLAG) + 1] = share
     if weights.startswith(TEXT_ONLY):
-        command.append("--language-model-only")
+        command.append(NO_EYES)
     return command
 
 

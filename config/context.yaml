@@ -51,11 +51,11 @@ agents:
     max_tool_result_tokens: 1500
   ops:
     # Claude is for alert triage only (B103). A triage run has two turns: Claude, then the
-    # local model if Claude can't be used.
+    # local model if Claude can't be used. No thinking_tokens: Bonsai 2.5 27B gets 15 of the 16 test days
+    # without reasoning and 8 with it (B435).
     input_tokens: {local: 6000, claude: 30000}
     max_turns: 2
     max_tool_result_tokens: 1500
-    thinking_tokens: 2048
   chaos:
     # It uses no model at all (B185). The smallest numbers the file allows.
     input_tokens: {local: 1000, claude: 0}

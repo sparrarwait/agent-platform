@@ -43,7 +43,7 @@ from agent_platform.pages.analyse import VERDICTS
 from agent_platform.pages.roadmap import keep
 
 ACTOR = f"spiffe://platform/agent/{NAME}"
-TIMEOUT = 900  # three questions with room to reason or ten short ones, and each may be asked twice
+TIMEOUT = 2700  # three questions with room to reason or ten short ones, and each may be asked twice
 PATIENCE = timedelta(hours=2)
 MOST_ASK, MOST_ANSWER = 200_000, 400_000  # bytes
 KINDS = (COMMENT, explainers.KIND)  # what is asked besides the Analyse button

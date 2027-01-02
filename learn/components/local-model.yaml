@@ -8,13 +8,13 @@ short:
 inside:
   - name: The model
     role: The brain
-    text: An open model called Qwen3 with 8 billion parameters, which are the numbers it learned in training. The largest models have many times more, which is most of why they are better.
+    text: An open model called Bonsai 2.5, made by PrismML from a Qwen model. It has 27 billion parameters, which are the numbers it learned in training. The largest models have many times more, which is most of why they are better.
   - name: vllm-metal
     role: The engine
     text: The software that runs the model on the Mac's graphics chip and answers requests. It is a version of vLLM, which companies use to serve models at scale.
-  - name: The {variant} version
+  - name: The three-value version
     role: The squeezed copy
-    text: The model's numbers are stored with less precision, so it takes about half the memory of the 8-bit version. It was compared with that version on this Mac, and kept.
+    text: Every number in the model is cut to -1, 0 or 1, and the model was tuned to cope. A 27 billion model would need about 16 GB at 4 bits. This one is a 9 GB download.
 fails:
   - part: The model stops
     then: Agents that need it can't write. `ops` still records the facts it gathered, and says that the model couldn't be used.
@@ -26,7 +26,7 @@ fails_note: The last row is the hard one. A program that crashes is easy to noti
 decisions:
   - id: B216
     question: How do you know this is the right model?
-    chose: A registry of every model considered, with scores taken from the journal. Several local models have been tried since, and none has yet done well enough to take over.
+    chose: A registry of every model considered, with scores taken from the journal. In January 2027 seven local models sat the same tests, and Bonsai 2.5 27B took over from the first one, Qwen3 8B.
     gave_up: A tidy answer. The registry shows gaps as well as results.
     otherwise: The first model that worked would stay for ever, and nobody would remember why it was chosen.
   - id: B11
@@ -34,6 +34,11 @@ decisions:
     chose: A version of vLLM, which is what large organisations use.
     gave_up: Ease. Ollama would have been simpler to set up.
     otherwise: Ollama would do the job. You would learn less about how models are served in a business.
+  - id: B435
+    question: Why change the model?
+    chose: Bonsai 2.5 27B, which passed six of the seven agents' jobs. The one before passed two.
+    gave_up: Speed. An answer takes about 13 seconds instead of 4.
+    otherwise: The agents would go on missing ideas, and obeying an order hidden in a post.
   - id: B54
     question: How much could the model be squeezed?
     chose: The same model was tried at 4-bit and 8-bit, so that the squeezing was the only difference.
@@ -41,8 +46,8 @@ decisions:
     otherwise: Comparing two different models would have shown which was better, but not why.
   - id: B53
     question: How much of the Mac should it have?
-    chose: No more than 12 GB of the 32.
-    gave_up: A larger, better model.
+    chose: No more than 15 GB of the 32.
+    gave_up: Spare room. Only 1 GB is left unassigned.
     otherwise: A bigger model would starve everything else. The Mac would then use its disk as spare memory, which is slow and wears it out.
 what_if:
   - q: The local model is free. Why not use it for everything?

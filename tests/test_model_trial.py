@@ -24,8 +24,11 @@ from agent_platform.models import compare
 
 ROOT = Path(__file__).resolve().parent.parent
 def _with_candidates() -> Path:
-    """The real registry, with the two Qwen3.5 models as they stood before their trial, so there is one to run, and the others out of the way."""
+    """The real registry as it stood before the two Qwen3.5 models' trial, when Qwen3 8B was in use, and the others out of the way."""
     text = (ROOT / "config" / "models.yaml").read_text()
+    for name, now, then in (("qwen3-8b-4bit", "set up", "in use"), ("ternary-bonsai-2.5-27b", "in use", "watching")):
+        head, found, tail = text.partition(f"- id: {name}\n")
+        text = head + found + tail.replace(f"status: {now}", f"status: {then}", 1)
     for name in ("qwen3.5-4b-4bit", "qwen3.5-9b-4bit"):
         head, found, tail = text.partition(f"- id: {name}\n")
         text = head + found + tail.replace("status: tried", "status: candidate", 1)
@@ -272,9 +275,9 @@ def test_it_finds_the_servers_own_python(tmp_path):
         mt.server_python(server)
 
 
-def test_the_baseline_is_the_model_in_use_and_the_two_still_in_the_running():
-    found = mt.plan(ROOT / "config/models.yaml", mt.BASELINE, USUAL)
-    assert {v.label for v in found} == {"qwen3-8b-4bit", "gemma-4-12b", "ternary-bonsai-2.5-27b"}
+def test_the_baseline_is_the_model_in_use_and_any_still_in_the_running():
+    found = mt.plan(ROOT / "config/models.yaml", mt.BASELINE, "prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit")
+    assert {v.label for v in found} == {"ternary-bonsai-2.5-27b"}, "nothing new is agreed for a trial"
     assert all(compare.LABEL.match(v.label) for v in found)
 
 
@@ -312,14 +315,10 @@ def test_a_test_can_add_its_line_to_the_log_of_what_each_job_used(monkeypatch, t
     assert mac._as_user()["extra_groups"] == []
 
 
-def test_only_a_model_agreed_for_it_gets_more_memory_and_only_for_its_trial():
-    def share(weights):
-        command = mt.candidate_command(PLIST, weights)
-        return command[command.index(mt.SHARE_FLAG) + 1]
-
-    usual = PLIST["ProgramArguments"][PLIST["ProgramArguments"].index(mt.SHARE_FLAG) + 1]
-    assert {w: s for m in mt.catalogue.load(MODELS).models if (w := m.get("weights")) and (s := share(w)) != usual} == mt.TRIAL_SHARES
-    assert list(mt.TRIAL_SHARES.values()) == ["0.45"] and USUAL not in mt.TRIAL_SHARES
+def test_an_option_of_the_usual_model_is_not_passed_to_one_that_does_not_know_it():
+    usual = PLIST | {"ProgramArguments": [*PLIST["ProgramArguments"], mt.NO_EYES]}
+    assert mt.NO_EYES not in mt.candidate_command(usual, NEW)
+    assert mt.candidate_command(usual, f"{mt.TEXT_ONLY}2-9B-mlx-2bit").count(mt.NO_EYES) == 1
 
 
 @pytest.mark.parametrize(("name", "dies"), [("first", False), ("second", False), ("first", True)])

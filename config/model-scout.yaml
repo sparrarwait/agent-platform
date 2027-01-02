@@ -13,7 +13,7 @@ licences: [apache-2.0, mit]
 not_for_us: [coder, code, math, ocr, vl, audio, tts, asr, speech, image, flux, embed, embedding, reranker, guard, base, draft, translate, medical, d3, uncensored, heretic, abliterated]
 
 map:
-  # Sizes in GB, as downloaded. The local model may use 12 GB in all (B419), and Gemma 4 12B held about 3 GB
+  # Sizes in GB, as downloaded. The local model may use 15 GB in all (B435), and Bonsai 2.5 27B holds about 5 GB
   # more than its download, so 9 is an estimate until each model is tried.
   fits_gb: 9
   tight_gb: 10.5

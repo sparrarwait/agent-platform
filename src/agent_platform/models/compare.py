@@ -4,7 +4,7 @@ vllm-metal serves one model at a time under the name "local" (B52). To compare t
 and 8-bit variants of the same model:
 
     python -m agent_platform.models.compare run --label 4bit --journal J
-    (switch the served variant with the playbook: -e local_model_variant=8bit)
+    (switch the served variant with the playbook: -e local_model_variant=qwen3-8b)
     python -m agent_platform.models.compare run --label 8bit --journal J
     python -m agent_platform.models.compare report --journal J
 

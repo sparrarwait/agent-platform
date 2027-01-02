@@ -109,6 +109,11 @@ def models(world, limits=None, budget=1.0):
     return Models("ops", world, limits or context.load(), budget, PROMPTS)
 
 
+def reasoning(limits):
+    """An agent that lets the local model reason first (B261), as `ops` did until B435."""
+    return replace(limits, agents=limits.agents | {"ops": replace(limits.agents["ops"], thinking_tokens=2048)})
+
+
 BLOCK = [Block("Facts", NOW, "- one")]
 
 
@@ -225,13 +230,19 @@ def test_a_cut_off_or_empty_answer_is_not_used(world, finish, answer):
 @pytest.mark.parametrize("said", ["Let me see.</think>\nAll fine.", "<think>Hm.</think>All fine."])
 def test_the_local_model_thinks_first_and_only_its_answer_is_used(world, said):
     world.answers["local"] = said
-    assert models(world).ask("local", "digest", BLOCK, "Q", NOW) == "All fine."
+    assert models(world, reasoning(context.load())).ask("local", "digest", BLOCK, "Q", NOW) == "All fine."
     [body] = world.bodies
     assert body["chat_template_kwargs"] == {"enable_thinking": True} and body["max_tokens"] == 1024 + 2048
 
 
+def test_ops_answers_straight_off_with_the_model_in_use(world):
+    """Bonsai got 15 of 16 test days this way, and 8 with reasoning first (B435)."""
+    models(world).ask("local", "digest", BLOCK, "Q", NOW)
+    assert world.bodies[0]["chat_template_kwargs"] == {"enable_thinking": False} and world.bodies[0]["max_tokens"] == 1024
+
+
 def test_thinking_stays_inside_the_window_and_claude_is_as_before(world):
-    limits = context.load()
+    limits = reasoning(context.load())
     tight = replace(limits, windows=limits.windows | {"local": 3000})
     models(world, tight).ask("local", "digest", BLOCK, "Q", NOW)
     models(world, tight).ask("claude-sonnet", "triage", BLOCK, "Q", NOW)
@@ -248,7 +259,7 @@ def test_reasoning_that_runs_out_of_room_is_asked_once_more_without_it(world, mo
                 "usage": {"prompt_tokens": 1000, "completion_tokens": 100}}
 
     monkeypatch.setattr(world, "chat", chat)
-    assert models(world).ask("local", "digest", BLOCK, "Q", NOW) == "All fine."
+    assert models(world, reasoning(context.load())).ask("local", "digest", BLOCK, "Q", NOW) == "All fine."
     assert [b["max_tokens"] for b in world.bodies] == [1024 + 2048, 1024]
 
 

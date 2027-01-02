@@ -1,6 +1,6 @@
 # Local models (decisions B52 to B55): vllm-metal as a launch daemon run by the platform
 # user, on 127.0.0.1 only. vllm-metal downloads the weights into the platform user's
-# private data directory on first start (8.7 GB for the 8-bit variant), then reuses them.
+# private data directory on first start (8.9 GB for Bonsai 2.5 27B), then reuses them.
 
 - name: Refuse an unknown model variant
   ansible.builtin.assert:

@@ -26,7 +26,7 @@ steps:
     text: Rounding errors add up over long material. So the test hides a fact early, midway and late in a long document, with similar facts nearby, and asks for it back.
   - name: Give it a ceiling
     decision: B53
-    text: The model may take 12 GB of the Mac's 32, for its weights and for the working space each question needs. The smaller the weights, the more of that is left as working space.
+    text: The model may take 15 GB of the Mac's 32, for its weights and for the working space each question needs. The smaller the weights, the more of that is left as working space.
   - name: Keep a record of every model tried
     decision: B216
     text: The registry lists each model, how it was squeezed and how it scored, with the scores taken from the journal. A differently squeezed copy of the same model counts as a different model.
@@ -51,7 +51,7 @@ decisions:
     otherwise: At 8 bits the model would take nearly twice the memory and leave less room for each question. At 3 bits or fewer it would fit easily and make more mistakes.
   - id: B53
     question: How much memory may the model have?
-    chose: A fixed 12 GB, set in the model server.
+    chose: A fixed 15 GB, set in the model server.
     gave_up: A larger model that would have fitted on a quiet day.
     otherwise: With no ceiling, a long question on a busy day would push the Mac into using its disk as memory.
   - id: B11

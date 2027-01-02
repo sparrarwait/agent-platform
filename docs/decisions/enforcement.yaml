@@ -249,7 +249,7 @@ B53:
     - test_mac_ansible.py::test_litellm_routes_to_the_served_model_name
 B54:
   state: deployed
-  tests: [test_mac_ansible.py::test_model_variants_differ_only_in_bit_width]
+  review: Done on 22 December 2026. The 4-bit copy was kept, and another model has replaced it since (B435).
 B55:
   state: deployed
   tests:
@@ -1806,3 +1806,10 @@ B434:
     - test_container_memory.py::test_the_always_on_containers_leave_room_for_one_run_containers
     - test_mac_ansible.py::test_memory_budget_fits
   review: A week after the install, no container is near its limit in the digest.
+B435:
+  state: built
+  tests:
+    - test_models_catalogue.py::test_the_registry_names_the_models_that_are_really_running
+    - test_mac_ansible.py::test_vllm_memory_share_stays_inside_the_model_budget
+    - test_alerting.py::test_the_models_ceiling_in_the_rules_is_the_memory_the_mac_gives_it
+  review: A week after the install, the nightly tests hold their scores, no timed job has run out of time and the Mac is not swapping.

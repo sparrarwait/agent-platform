@@ -49,7 +49,7 @@ ssh_password_authentication: false
 # checks the memory budget adds up.
 total_memory_gb: 32
 macos_reserve_gb: 5     # macOS, Tailscale, monitoring agents
-model_budget_gb: 12     # vllm-metal: Qwen3-8B at 4 or 8 bits (B53, B54); 14B and larger were rejected
+model_budget_gb: 15     # vllm-metal: Bonsai 2.5 27B holds 13.6 GB, and this keeps it under 90% of the ceiling (B435)
 colima_memory_gb: 7     # agents and Prometheus/Loki/Grafana, sized from two weeks of use (B433, B434)
 sandpit_memory_gb: 4    # the sandpit's own VM, when it is running (B419)
 colima_cpus: 8          # overnight backtests use these; models mostly use the GPU
@@ -101,18 +101,21 @@ heartbeat_url: http://watchman:9101/heartbeat
 
 # Local models (decisions B52 to B55). vllm-metal serves one model at a time on
 # 127.0.0.1:8000 under the fixed name "local", which is what LiteLLM routes to.
-# The two candidates are the same model from the same converter at two bit widths, so the
-# comparison measures quantisation and nothing else. Switch with
-#   -e local_model_variant=8bit
+# `share` is how much of what the graphics chip may use vllm-metal takes for weights and working space
+# (the default, 0.92, would starve everything else). Each was measured here in the baseline (B426).
+# To go back to the last model for one install: -e local_model_variant=qwen3-8b
 local_model_variants:
-  4bit: mlx-community/Qwen3-8B-4bit   # about 4.6 GB of weights
-  8bit: mlx-community/Qwen3-8B-8bit   # about 8.7 GB of weights
-local_model_variant: 4bit
+  bonsai-27b: # 8.9 GB of weights. It can also see, which costs about 1 GB that our work has no use for
+    weights: prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit
+    share: 0.45
+    options: [--language-model-only]
+  qwen3-8b: # 4.6 GB of weights
+    weights: mlx-community/Qwen3-8B-4bit
+    share: 0.375
+    options: []
+local_model_variant: bonsai-27b
 local_model_port: 8000
 local_model_served_name: local
-# Share of the 32 GB unified memory vllm-metal may take for weights and KV cache:
-# 0.375 is the 12 GB model budget above (the default, 0.92, would starve everything else).
-local_model_gpu_memory_utilization: 0.375
 local_model_max_len: 8192
 local_model_cache: "{{ platform_home }}/data/models/huggingface"
 

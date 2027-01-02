@@ -26,7 +26,7 @@
   <array>
     <string>{{ homebrew_prefix }}/bin/vllm</string>
     <string>serve</string>
-    <string>{{ local_model_variants[local_model_variant] }}</string>
+    <string>{{ local_model_variants[local_model_variant].weights }}</string>
     <string>--served-model-name</string>
     <string>{{ local_model_served_name }}</string>
     <string>--host</string>
@@ -34,9 +34,12 @@
     <string>--port</string>
     <string>{{ local_model_port }}</string>
     <string>--gpu-memory-utilization</string>
-    <string>{{ local_model_gpu_memory_utilization }}</string>
+    <string>{{ local_model_variants[local_model_variant].share }}</string>
     <string>--max-model-len</string>
     <string>{{ local_model_max_len }}</string>
+{% for option in local_model_variants[local_model_variant].options %}
+    <string>{{ option }}</string>
+{% endfor %}
   </array>
   <key>RunAtLoad</key>
   <true/>

@@ -4,7 +4,7 @@
 version: 1
 questions:
   - {id: l01, question: "Does it cost anything to ask the model on the Mac?", parts: [does-local-model], expect: "No. It costs nothing and nothing leaves the house."}
-  - {id: l02, question: "Which model is running today?", parts: [does-local-model], expect: "Qwen3 8B, 4-bit."}
+  - {id: l02, question: "Which model is running today?", parts: [does-local-model], expect: "Ternary Bonsai 2.5 27B."}
   - {id: l03, question: "Can the Mac's model look something up on the web?", parts: [not-local-model], expect: "No. It can't reach the internet."}
   - {id: l04, question: "Will it remember what I asked it yesterday?", parts: [not-local-model], expect: "No. It remembers nothing from one question to the next."}
   - {id: l05, question: "Can I paste a very long report into it?", parts: [not-local-model, decision-B53], expect: "Only about 4,500 words at once."}

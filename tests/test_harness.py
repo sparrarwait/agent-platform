@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -144,7 +145,11 @@ def test_the_agents_own_code_takes_an_answer_from_no_ai_and_from_claude(tmp_path
     assert ops_job.run(quiet, harness.Claude(tmp_path / "claude.jsonl")).harness == ()
 
 
-def test_a_plain_run_lets_no_model_reason_first():
+def test_a_plain_run_lets_no_model_reason_first(monkeypatch):
+    limits = harness.context.load()
+    limits = replace(limits, agents=limits.agents | {"ops": replace(limits.agents["ops"], thinking_tokens=2048)})
+    monkeypatch.setattr(harness.context, "load", lambda path: limits)
+
     def asked(plain):
         job = harness.jobs(ROOT / "config", ROOT / "prompts", plain)[0]
         seen = []

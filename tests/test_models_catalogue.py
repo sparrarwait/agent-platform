@@ -58,13 +58,13 @@ def test_the_live_agents_as_they_stand():
 
 def test_the_registry_names_the_models_that_are_really_running():
     by_weights = {m["weights"]: m for m in HELD.models if m["weights"]}
-    served = VARS["local_model_variants"][VARS["local_model_variant"]]
+    served = VARS["local_model_variants"][VARS["local_model_variant"]]["weights"]
     in_use = {w for w, m in by_weights.items() if m["status"] == "in use"}
     assert in_use == {served, render.CLAUDE_SONNET}
     behind_the_gateway = {m["litellm_params"]["model"] for m in render.litellm_config(REG)["model_list"]} - {"hosted_vllm/local"}
     ready = {w for w, m in by_weights.items() if m["runs"] == "claude" and m["status"] in ("in use", "set up")}
     assert ready == behind_the_gateway
-    assert set(VARS["local_model_variants"].values()) <= set(by_weights)
+    assert {v["weights"] for v in VARS["local_model_variants"].values()} <= set(by_weights)
 
 
 def test_jobs_with_the_ops_test_are_jobs_it_covers():
