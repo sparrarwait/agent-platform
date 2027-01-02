@@ -1793,3 +1793,10 @@ B432:
     - test_model_research.py::test_claudes_lists_are_shown_and_a_new_or_changed_model_waits_for_claude
     - test_model_research.py::test_the_page_shows_the_lists
     - test_models_catalogue.py::test_a_mistake_in_the_registry_is_refused
+B433:
+  state: built
+  tests:
+    - test_sizing.py::test_a_limit_follows_the_most_a_container_held
+    - test_sizing.py::test_the_plan_says_what_the_machine_needs_and_what_that_leaves_the_model
+    - test_sizing.py::test_the_night_and_the_script_are_given_the_macs_real_split
+  review: The first install shows the sizes on the Mac and whether they look right beside its real use.

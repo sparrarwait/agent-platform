@@ -328,6 +328,21 @@ scripts:
   does: Checks containers run the pinned images; writes a figure for Grafana.
   risk: low
   undo: Yes, the next run replaces it.
+- id: memory-sizes
+  command: scripts/memory-sizes.sh
+  file: scripts/memory-sizes.sh
+  group: Mac, run by hand
+  does: Shows what the containers and the model need of the Mac's memory, and the sizes that would fit.
+  risk: none
+  undo: nothing to undo
+  admin: true
+- id: sizing
+  command: python -m agent_platform.host.sizing
+  file: src/agent_platform/host/sizing.py
+  group: Mac, jobs that already run by themselves
+  does: The same, and runs each night as part of telemetry-day.
+  risk: none
+  undo: nothing to undo
 - id: telemetry
   command: python -m agent_platform.host.telemetry
   file: src/agent_platform/host/telemetry.py

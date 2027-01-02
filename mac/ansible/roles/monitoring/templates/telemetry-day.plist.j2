@@ -20,6 +20,16 @@
     <string>{{ platform_home }}/data/journal/journal.db</string>
     <string>--textfile-dir</string>
     <string>{{ textfile_dir }}</string>
+    <string>--total-gb</string>
+    <string>{{ total_memory_gb }}</string>
+    <string>--macos-gb</string>
+    <string>{{ macos_reserve_gb }}</string>
+    <string>--model-gb</string>
+    <string>{{ model_budget_gb }}</string>
+    <string>--containers-gb</string>
+    <string>{{ colima_memory_gb }}</string>
+    <string>--sandpit-gb</string>
+    <string>{{ sandpit_memory_gb }}</string>
   </array>
   <!-- Before the 03:30 backup, and after midnight UTC all year (B253). At boot in case the night was
        missed, and every half hour after a failure. It does nothing if no day is missing. -->
