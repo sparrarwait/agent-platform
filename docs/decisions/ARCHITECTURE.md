@@ -2,7 +2,7 @@
 
 Made from `config/principles.yaml`, `config/risks.yaml` and the domain files by `python -m agent_platform.principles --write`. Do not edit it by hand.
 
-These 79 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
+These 80 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
 
 ## Safety
 
@@ -201,6 +201,7 @@ The owner can explain every part. A part that is built twice, or cannot be expla
 | B380 | The Mac's pages are to become one app for iPad and iPhone, built after the harness work. Not built yet. |
 | B381 | The app is to have one address, with other guards in place of a separate port for each page. Not built yet. |
 | B405 | There is no machine learning or graph database for now. |
+| B436 | Every page of the app has a chat that the Mac's model answers, and you can save it to a folder on the Mac for Claude. |
 
 ## Other risks accepted
 

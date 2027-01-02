@@ -101,6 +101,8 @@ SENDS.update({(APP_PORT, path): SENDS[port, path] for port, path in
               ((ROADMAP_PORT, "/api/change"), (DIGEST_PORT, "/api/rate"), (MAIL_PORT, "/api/decide"))})
 QUESTION = learning.comment_on(learning.content())["questions"][0]
 SENDS[APP_PORT, "/api/marks"] = [{"question": QUESTION, "said": "right"}, {"question": None, "said": None}]
+SENDS[APP_PORT, "/api/chat"] = [{"page": "today", "type": "question", "text": "Is it on?", "seen": "Off"}]
+SENDS[APP_PORT, "/api/chat-file"] = [{}]
 # Signing out would end ZAP's own session, and it would then attack only the "sign in first" answer.
 LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out"), (MAIL_PORT, "/api/sign-out")}
 
@@ -211,6 +213,7 @@ def fill(tmp: Path) -> None:
     (tmp / "runtime/items.json").write_text(json.dumps(ITEMS))
     (tmp / "runtime/epics.json").write_text(json.dumps(EPICS))
     (tmp / "runtime/areas.json").write_text(json.dumps(areas(ROOT)))
+    (tmp / "runtime/pages.json").write_text(json.dumps({"today": "The Today screen."}))
     (tmp / "runtime/learning.json").write_text(json.dumps(learning.comment_on(learning.content())))
     (tmp / "runtime/site/home.html").write_text(home.page(None, as_of=home.last_change(), hosted=True))
     (tmp / "runtime/site/learning.html").write_text(learning.page(learning.content()))

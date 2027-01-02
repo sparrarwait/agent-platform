@@ -37,6 +37,7 @@ from agent_platform.pages import (
 )
 from agent_platform.pages.areas import Areas
 from agent_platform.pages.asks import Asks
+from agent_platform.pages.chat import Chat
 from agent_platform.pages.digest import Digests
 from agent_platform.pages.mail import Mail
 from agent_platform.pages.questions import QuestionMarks
@@ -313,11 +314,16 @@ class MailDoor(SignedInDoor):
         return ask.say(HTTPStatus.OK, self.mail.decide(data))
 
 
+# Every page of the app has the chat (B436).
+CHAT = '<link rel="stylesheet" href="/chat.css">\n<script src="/chat.js" defer></script>\n'
+
+
 def framed(name: str, place: str) -> str:
     """A page of the app: its own words, with the bar of places in it and no sign-in of its own."""
     nav = (WEB / "nav.html").read_text()
     nav = nav.replace(f'data-place="{place}"', f'data-place="{place}" aria-current="page"')
     page = (WEB / name).read_text()
+    page = page.replace("</body>", f"{CHAT}</body>", 1)
     page = re.sub(r'<p class="soft"><a href="http://localhost:8301/">Platform home</a></p>[^\n]*?(?=</div>)', "", page)
     page = page.replace('data-learning="http://localhost:8301/learning"', 'data-learning="/learning"')
     page = page.replace("</head>", '<link rel="stylesheet" href="/nav.css">\n</head>')
@@ -328,7 +334,7 @@ def framed_learning(page: str) -> str:
     """The learning area inside the app. Its links to the roadmap stay inside it, and marks are kept on the Mac."""
     page = page.replace("http://localhost:8300/#", "/roadmap#").replace(" (in the roadmap app, on your Mac)", " (in Roadmap)")
     nav = (WEB / "nav.html").read_text().replace('data-place="learn"', 'data-place="learn" aria-current="page"')
-    page = page.replace("</head>", '<link rel="stylesheet" href="/nav.css">\n<script src="/marks.js"></script>\n</head>')
+    page = page.replace("</head>", f'<link rel="stylesheet" href="/nav.css">\n<script src="/marks.js"></script>\n{CHAT}</head>')
     return page.replace("<body>", f'<body class="framed">\n{nav}', 1)
 
 
@@ -341,9 +347,9 @@ class AppDoor(Door):
     routes = frozenset(APP_ROUTES)
 
     def __init__(self, today: Today, site: Path, roadmap: Roadmap, digests: Digests, mail: Mail, sign_in: SignIn,
-                 loops: Loops, marks: QuestionMarks, areas: Areas, **where: Any) -> None:
+                 loops: Loops, marks: QuestionMarks, areas: Areas, chat: Chat, **where: Any) -> None:
         self.today, self.roadmap, self.digests, self.mail, self.sign_in = today, roadmap, digests, mail, sign_in
-        self.loops, self.marks, self.areas = loops, marks, areas
+        self.loops, self.marks, self.areas, self.chat = loops, marks, areas, chat
         html = "text/html; charset=utf-8"
         home = (WEB / "app.html").read_text().replace("<!--nav-->\n", (WEB / "nav.html").read_text())
         self.pages = {"/": (home.encode(), html, PAGE_POLICY),
@@ -358,7 +364,8 @@ class AppDoor(Door):
         policy = policy_for(learning).replace("script-src ", "script-src 'self' ")
         policy = policy.replace("style-src 'unsafe-inline'", f"style-src 'self' {sheets}; connect-src 'self'")
         self.pages["/learning"] = (learning.encode(), html, policy)
-        for path, name, kind in (("/app.js", "app.js", "javascript"), ("/areas.js", "areas.js", "javascript"),
+        for path, name, kind in (("/app.js", "app.js", "javascript"), ("/areas.js", "areas.js", "javascript"), ("/chat.js", "chat.js", "javascript"),
+                                 ("/chat.css", "chat.css", "css"),
                                  ("/roadmap.js", "roadmap.js", "javascript"),
                                  ("/digest.js", "digest.js", "javascript"), ("/mail.js", "mail.js", "javascript"),
                                  ("/loops.js", "loops.js", "javascript"), ("/marks.js", "marks.js", "javascript"),
@@ -374,7 +381,7 @@ class AppDoor(Door):
                 return ask.send(HTTPStatus.OK, body, kind, policy)
             read = {"/api/today": self.today.view, "/api/roadmap": self.roadmap.view, "/api/digest": self.digests.view,
                     "/api/mail": lambda: {**self.mail.view(), "asks_password": True}, "/api/loops": self.loops.view,
-                    "/api/marks": self.marks.view, "/api/areas": self.areas.view}
+                    "/api/marks": self.marks.view, "/api/areas": self.areas.view, "/api/chat": self.chat.view}
             return ask.say(HTTPStatus.OK, read[ask.path]())
         data = order(ask, None)
         if data is None:
@@ -386,6 +393,10 @@ class AppDoor(Door):
                 return ask.say(HTTPStatus.OK, self.digests.rate(data))
             if ask.path == "/api/marks":
                 return ask.say(HTTPStatus.OK, self.marks.mark(data))
+            if ask.path == "/api/chat":
+                return ask.say(HTTPStatus.OK, self.chat.say(data))
+            if ask.path == "/api/chat-file":
+                return ask.say(HTTPStatus.OK, self.chat.save_for_claude())
             return self.decide(ask, data)
         except Refused as e:
             return ask.say(HTTPStatus.BAD_REQUEST, {"error": str(e)})
@@ -430,7 +441,8 @@ def main() -> None:
     today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]), loops=loops.card)
     app = AppDoor(today, args.site, roadmap, digests, mail, SignIn(password), loops,
                   QuestionMarks(args.state / "question-marks.json", learning["questions"]),
-                  Areas(args.items.with_name("areas.json"), roadmap))
+                  Areas(args.items.with_name("areas.json"), roadmap),
+                  Chat(args.state, args.analyses / "analyses.json", args.items.with_name("pages.json")))
     for door in (HomeDoor(args.site), app, DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)

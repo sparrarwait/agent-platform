@@ -32,6 +32,11 @@ APP_ROUTES = (
     ("GET", "/api/today"),
     ("GET", "/areas.js"),
     ("GET", "/api/areas"),
+    ("GET", "/chat.js"),
+    ("GET", "/chat.css"),
+    ("GET", "/api/chat"),
+    ("POST", "/api/chat"),
+    ("POST", "/api/chat-file"),
     # The pages that have addresses of their own on the Mac, inside the app's frame.
     ("GET", "/roadmap"),
     ("GET", "/roadmap.js"),

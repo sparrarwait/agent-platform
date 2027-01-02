@@ -9,8 +9,8 @@ short:
     text: Your comment is kept, but nobody looks for what you missed until you take it to the project chat.
   - heading: The idea to take away
     text: A small model does better choosing from a short list than searching a long one. Code picks the closest ideas first, and keeps only answers from that list.
-card: "2026-12-30"  # the threat card this was written from; read it again when the two dates differ
-reads: Your comment and the names of the ideas on the learning list, or your explanation and the points a good one includes. Nobody else's words, unless you paste them into a comment.
+card: "2027-01-02"  # the threat card this was written from; read it again when the two dates differ
+reads: Your comment and the names of the ideas on the learning list, your explanation and the points a good one includes, or your message in the app's chat and the words on your screen. A screen can show words from other people's web sites.
 worst: It gives you a wrong suggestion and you act on it, or says you covered a point when you did not. It can't change a page, start a build, spend more than $1 a month on Claude, message you or reach the internet.
 steps_heading: What happens when you leave a comment, or explain something from memory
 steps:
@@ -38,6 +38,8 @@ decisions:
     gave_up: Up to $1 a month, and keeping your explanations on the Mac. Each one goes to Claude while it is checking.
     otherwise: The Mac's model could tell you that you know something when you don't. With Claude alone, nothing would ever move to the Mac.
 what_if:
+  - q: You ask the chat about the page you are on. Where does the answer come from?
+    a: The Mac's model, from what is on your screen and a line saying what the page is for. It can be wrong. Claude is never called from the app, and one press saves what you wrote for Claude to read on the Mac.
   - q: It suggests something that is wrong. What happens?
     a: Nothing, unless you act on it. No page changes until you copy your comment into the project chat and a build is agreed.
   - q: You leave a comment and no suggestion appears. What should you look at first?

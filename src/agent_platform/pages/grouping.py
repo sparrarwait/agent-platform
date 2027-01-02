@@ -61,11 +61,13 @@ def areas(root: Path) -> list[dict[str, Any]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("part", choices=("items", "epics", "areas"))
+    parser.add_argument("part", choices=("items", "epics", "areas", "pages"))
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[3]
     if args.part == "areas":
         made: Any = areas(root)
+    elif args.part == "pages":
+        made = {k: " ".join(v.split()) for k, v in yaml.safe_load((root / "config/pages.yaml").read_text()).items()}
     else:
         items, headings = grouped(root)
         made = items if args.part == "items" else headings

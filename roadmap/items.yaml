@@ -198,9 +198,9 @@ items:
   - id: one-app
     kind: new
     name: One app for the platform
-    decisions: [B380, B381, B382, B430]
+    decisions: [B380, B381, B382, B430, B436]
     partly: true
-    state: Your four pages are in the app
+    state: Pages, areas and chat are in the app
     what: Every page in one app for iPad and iPhone, with a first screen of what matters today.
     needs: [one-sign-in]
   - id: context-recheck

@@ -17,6 +17,7 @@ from agent_platform.journal import Journal
 from agent_platform.learning import build as learning
 from agent_platform.pages import grouping, server, signin
 from agent_platform.pages.areas import Areas
+from agent_platform.pages.chat import Chat
 from agent_platform.pages.digest import Digests
 from agent_platform.pages.roadmap import Refused, Roadmap
 from agent_platform.pages.loops import Loops
@@ -113,7 +114,8 @@ def app(tmp_path):
     door = server.AppDoor(Today(tmp_path / "status.json", lambda: 0), site, roadmap,
                           Digests(tmp_path / "digests.json", tmp_path / "ratings.json"), mail,
                           signin.SignIn(tmp_path / "password.json"), Loops(tmp_path / "loops.json"),
-                          QuestionMarks(tmp_path / "marks.json", [QUESTION]), Areas(tmp_path / "areas.json", roadmap), address="127.0.0.1", bind=0)
+                          QuestionMarks(tmp_path / "marks.json", [QUESTION]), Areas(tmp_path / "areas.json", roadmap),
+                          Chat(tmp_path / "state", tmp_path / "analyses.json", tmp_path / "pages.json"), address="127.0.0.1", bind=0)
     threading.Thread(target=door.serve_forever, daemon=True).start()
 
     def ask(path, data=None, **headers):
@@ -195,7 +197,7 @@ def test_envoy_passes_an_order_only_from_the_apps_address():
     listener = render.front_door_listener(ADDRESS)
     routes = listener["filter_chains"][0]["filters"][1]["typed_config"]["route_config"]["virtual_hosts"][0]["routes"]
     orders = [r for r in routes if r["match"].get("headers", [{}])[0].get("string_match", {}).get("exact") == "POST"]
-    assert len(orders) == 4
+    assert len(orders) == 6
     assert all(r["match"]["headers"][1] == {"name": "origin", "string_match": {"exact": f"https://{ADDRESS}"}} for r in orders)
 
 

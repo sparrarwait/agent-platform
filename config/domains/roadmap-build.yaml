@@ -32,6 +32,7 @@ owns:
       B126: How to tell whether an improvement improved anything
       B385: Where every scout's suggestions will show, and how one reaches the roadmap
       B431: How you will ask a scout about its work, and when Claude comes in
+      B436: The chat on every page of the app, and the file it saves for Claude
       B233: What the roadmap app may ask Claude, and why it never starts a build
       B234: How your answers in the roadmap app teach us about the Mac's model
       B290: Approving an install from your phone, with Face ID and a password
@@ -79,16 +80,18 @@ explains:
     if_it_fails: Nothing new can be built or installed. What is running carries on.
     code: [scripts/update-mac.sh, mac/ansible/site.yml, .github/workflows]
   - id: analyst
-    name: analyst, which reads your comments on the learning pages
+    name: analyst, which reads your comments and answers the app's chat
     what: Reads a comment you leave on a learning page and suggests which ideas bear on it, what may be missing and how the page might change (B328). It also marks what you explain from memory, and asks Claude to mark it too until the Mac's model is good enough (B421). It was built to judge your roadmap ideas behind the Analyse button. That button has been off since 28 December 2026 (B274), because the small model judged ideas no better than plain code.
     does:
       - Suggests what a comment on a learning page may be missing and how the page might change.
       - Says, one point at a time, whether an explanation you wrote covers it, and in which of your words.
       - Leaves the Analyse button off, because the Mac's model judged roadmap ideas poorly.
+      - Answers the chat on the app's pages from what is on your screen, with the Mac's model only (B436).
     does_not:
       - Add, remove or build anything.
     if_it_fails: Your comment or explanation is kept without a suggestion or a mark.
-    code: [src/agent_platform/agents/analyst, src/agent_platform/pages/analyse.py, src/agent_platform/pages/feedback.py]
+    code: [src/agent_platform/agents/analyst, src/agent_platform/pages/analyse.py, src/agent_platform/pages/feedback.py,
+           src/agent_platform/pages/chat.py, config/pages.yaml]
   - id: architecture-scout
     name: architecture-scout, which watches the field
     what: Works out once a month who matters in this field and what they have published, and suggests at most three changes to the platform.
@@ -153,6 +156,7 @@ today:
   B320: An install waits for a timed job only when starting over it could matter.
   B415: An install waits for GitHub's tests after your password, so you can leave it running.
   B431: "You can ask a scout about its own work: code answers first, then the Mac's model, and Claude by a file you paste. Not built yet."
+  B436: Every page of the app has a chat that the Mac's model answers, and you can save it to a folder on the Mac for Claude.
   B385: Scout suggestions are to show by domain in one app, with a press to add one to your roadmap. Not built yet.
   B416: The principles are thirteen, written once in one file, and the README's list is made from it.
   B417: Only an architecture decision gets a row in the record, under one principle. Smaller choices go in the change log.

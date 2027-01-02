@@ -1815,3 +1815,9 @@ B435:
     - test_mac_ansible.py::test_vllm_memory_share_stays_inside_the_model_budget
     - test_alerting.py::test_the_models_ceiling_in_the_rules_is_the_memory_the_mac_gives_it
   review: A week after the install, the nightly tests hold their scores, no timed job has run out of time and the Mac is not swapping.
+B436:
+  state: built
+  tests:
+    - test_chat.py::test_a_message_reaches_the_model_and_its_answer_reaches_the_page
+    - test_chat.py::test_the_file_for_claude_has_only_what_is_new_and_nothing_private
+    - test_chat.py::test_every_page_of_the_app_says_what_it_is_for

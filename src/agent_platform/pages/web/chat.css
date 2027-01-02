@@ -1,0 +1,22 @@
+/* The chat on every page (B436): a button, and a panel down the side, or up from the bottom on a phone. */
+.chat-open { position: fixed; z-index: 4; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 48px; padding: 0 18px; border-radius: 99px; border: 0; background: #0a4fd6; color: #fff; font: 700 15px "Avenir Next", system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
+.chat { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; height: 75dvh; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: #fff; color: #111; border-top: 1px solid #d5d8de; box-shadow: 0 -4px 20px rgba(0, 0, 0, .18); font: 16px/1.4 "Avenir Next", system-ui, sans-serif; text-align: left; }
+.chat[hidden], .chat-open[hidden] { display: none; }
+.chat * { box-sizing: border-box; }
+.chat header { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 0; border: 0; }
+.chat button { min-height: 44px; margin: 0; padding: 0 12px; border-radius: 10px; border: 1px solid #0a4fd6; background: #fff; color: #0a4fd6; font: 700 15px "Avenir Next", system-ui, sans-serif; }
+.chat button[aria-pressed="true"] { background: #dfe9ff; color: #083a9c; }
+.chat button.chat-send { background: #0a4fd6; color: #fff; }
+.chat button:disabled { opacity: .5; }
+.chat-log { flex: 1; min-height: 0; overflow-y: auto; }
+.chat-log p { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.chat-log .chat-you { background: #dfe9ff; color: #111; margin-left: 32px; }
+.chat-log .chat-model { background: #f3f4f6; color: #111; margin-right: 32px; }
+.chat .chat-note { margin: 0; font-size: 13px; color: #4c515a; }
+.chat-types { display: flex; gap: 6px; flex-wrap: wrap; }
+.chat textarea { width: 100%; margin: 0; padding: 10px; border: 1px solid #8a8f9c; border-radius: 10px; font: inherit; background: #fff; color: #111; resize: none; }
+@media (min-width: 700px) {
+  .chat-open { bottom: 20px; right: 20px; }
+  .chat { left: auto; top: 0; height: auto; width: 360px; border-top: 0; border-left: 1px solid #d5d8de; }
+}
+@media print { .chat, .chat-open { display: none !important; } }

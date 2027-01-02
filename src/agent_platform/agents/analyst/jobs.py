@@ -20,7 +20,7 @@ from agent_platform import context
 from agent_platform.agents import trail
 from agent_platform.agents.appliance import Appliance, record_patiently
 from agent_platform.agents.model import Block, ModelRefused, Models
-from agent_platform.pages import analyse, explainers, feedback
+from agent_platform.pages import analyse, chat as talk, explainers, feedback
 from agent_platform.pages.roadmap import keep
 
 NAME = "analyst"
@@ -29,6 +29,7 @@ ASK, ANSWER = "ask.json", "answer.json"
 NO_VERDICT = "none"
 CLAUDE = "claude-sonnet"  # checks an explanation (B421), and nothing else
 COMMENT = "comment"  # the answer to a comment on the learning area (B328)
+MOST_CHAT, MOST_CHAT_TOKENS = 1500, 400  # characters kept of an answer in the chat, and the room for it
 MOST_REPLY = 12_000  # characters kept of one reply, which has room for all the model's reasoning
 
 
@@ -63,6 +64,8 @@ class Analyst:
             got, said, prompts = self._feedback(ask, models, replies)
         elif ask.get("kind") == explainers.KIND:
             got, said, prompts = self._explainer(ask, models, replies)
+        elif ask.get("kind") == talk.KIND:
+            got, prompts = self._chat(ask, models, replies)
         else:
             try:
                 got = analyse.settle(analyse.analyse(chat, prompts, ask["idea"], ask["items"], said), ask["items"])
@@ -97,6 +100,22 @@ class Analyst:
             return (analyse.Analysis(NO_VERDICT, "", "The model gave no answer that could be used."), [],
                     {feedback.QUESTION: system})
         return analyse.Analysis(COMMENT, "", change), [*related, *missed], {feedback.QUESTION: system}
+
+    def _chat(self, ask: dict[str, Any], models: Models,
+              replies: list[dict[str, Any]]) -> tuple[analyse.Analysis, dict[str, str]]:
+        """A message from the chat on a page, answered from what was on the screen (B436). The Mac's model only."""
+        system = (self.prompts / "roadmap" / f"{talk.KIND}.md").read_text()
+        earlier = "".join(f"He said: {b['you']}\nYou said: {b['model']}\n" for b in ask["before"])
+        user = (f"The page: {ask['page']}. {ask['about']}\n\nOn his screen:\n{ask['seen'] or '(not given)'}\n\n"
+                f"Earlier:\n{earlier or '(nothing)'}\n\nHis new {ask['type']}:\n{ask['idea']}")
+        body = {**analyse.body(system, user, False), "max_tokens": MOST_CHAT_TOKENS}
+        try:
+            reply = _words(models.send(talk.KIND, body)).rsplit("</think>", 1)[-1].strip()[:MOST_CHAT]
+        except context.ContextBudgetError:
+            reply = "There is too much on this page for me to read at once. Save this for Claude."
+        replies.append({"question": talk.KIND, "text": reply})
+        return (analyse.Analysis(talk.KIND if reply else NO_VERDICT, "", reply or "The model gave no answer."),
+                {talk.KIND: system})
 
     def _explainer(self, ask: dict[str, Any], models: Models,
                    replies: list[dict[str, Any]]) -> tuple[analyse.Analysis, list[dict[str, str]], dict[str, str]]:

@@ -17,6 +17,8 @@ platform_data_dirs:
 deploy_root: /opt/agent-platform
 log_dir: /var/log/agent-platform
 # The learning area (B181): one page, opened in a browser.
+# What the app's chat saves for Claude (B436). Outside the code folder, which is public.
+chat_export_path: /Users/Shared/Platform comments
 learning_page_path: /Users/Shared/How the platform works.html
 # The home page (B195), in the same folder, because it links to the learning area by name.
 home_page_path: /Users/Shared/Platform home.html

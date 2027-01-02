@@ -39,6 +39,10 @@
     <string>{{ pages_dir }}/analyses-kept/analyses.jsonl</string>
     <string>--page</string>
     <string>{{ pages_dir }}/analyses/analyses.json</string>
+    <string>--for-claude</string>
+    <string>{{ pages_dir }}/state/for-claude</string>
+    <string>--shared</string>
+    <string>{{ chat_export_path }}</string>
     <string>--docker-compose</string>
     <string>{{ homebrew_prefix }}/bin/docker-compose</string>
   </array>
@@ -49,6 +53,7 @@
   <key>WatchPaths</key>
   <array>
     <string>{{ pages_dir }}/state/asks</string>
+    <string>{{ pages_dir }}/state/for-claude</string>
   </array>
   <key>StartInterval</key>
   <integer>300</integer>
