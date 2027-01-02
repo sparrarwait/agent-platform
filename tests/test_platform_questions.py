@@ -52,8 +52,11 @@ def test_a_run_that_stops_carries_on_where_it_was(tmp_path):
 
 
 def test_the_retest_runs_two_models_and_skips_one_already_scored(monkeypatch, tmp_path, capsys):
+    registry = tmp_path / "models.yaml"  # with Gemma agreed for a trial, as it was for the retest
+    head, found, tail = (ROOT / "config/models.yaml").read_text().partition("- id: gemma-4-12b\n")
+    registry.write_text(head + found + tail.replace("status: tried", "status: candidate", 1))
     usual = "mlx-community/Qwen3-8B-4bit"
-    assert [v.label for v in mt.plan(ROOT / "config/models.yaml", "retest", usual)] == [
+    assert [v.label for v in mt.plan(registry, "retest", usual)] == [
         "qwen3-8b-4bit", "gemma-4-12b"]
     (tmp_path / "retest-sizes/qwen3-8b-4bit").mkdir(parents=True)
     (tmp_path / "retest-sizes/qwen3-8b-4bit/result.txt").write_text("RETEST  right 1\n")
@@ -98,7 +101,7 @@ def test_the_retest_runs_two_models_and_skips_one_already_scored(monkeypatch, tm
     monkeypatch.setattr(mt.signal, "signal", lambda *a: signal.SIG_DFL)
     monkeypatch.setattr(mt.shutil, "disk_usage", lambda path: argparse.Namespace(free=1e12))
     words = [w for n in ("config", "prompts", "cases", "journal") for w in (f"--{n}", "/x")]
-    assert mt.main(["retest", "--models", str(ROOT / "config/models.yaml"), *words]) == 0
+    assert mt.main(["retest", "--models", str(registry), *words]) == 0
     outs = [Path(c[c.index("--out") + 1]).name for c in ran if "--out" in c]
     assert outs == ["gemma-4-12b"]
     told = capsys.readouterr().out
