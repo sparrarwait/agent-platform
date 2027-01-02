@@ -299,6 +299,25 @@ def test_a_slip_is_two_bad_nights_after_mostly_good_ones(earlier, slips):
     assert evals.slipped([result()], "local", earlier) == []
 
 
+def night(*wrong, model="m", sha="h"):
+    return {"agent": "ops", "route": "local", "model": model,
+            "cases": [{"id": "a", "sha256": sha, "failed": ["x"], "with_harness": list(wrong)}]}
+
+
+@pytest.mark.parametrize("earlier, found", [
+    ([night("x")] * 6, ["a"]),
+    ([night()] + [night("x")] * 6, ["a"]),            # right once, long enough ago
+    ([night("x")] * 5, []),                           # not seven yet
+    ([night("x")] * 5 + [night()], []),               # the agent's own code put one right
+    ([night("x", model="old")] * 6, []),              # another model's nights
+    ([night("x", sha="old")] * 6, []),                # the case has changed since
+])
+def test_a_case_wrong_seven_runs_in_a_row_is_stuck(earlier, found):
+    tonight = evals.Result("a", "h", ("x",), "", 1.0, harness=("x",))
+    assert evals.stuck([tonight], "local", earlier, "ops", "m") == found
+    assert evals.stuck([result("x")], "local", earlier, "ops", "m") == []  # the harness puts tonight's right
+
+
 @pytest.fixture
 def server():
     """Stands in for vllm-metal. It gives every case the same digest-shaped answer."""

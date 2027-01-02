@@ -728,6 +728,18 @@ groups:
             {{ $value }} test cases that the {{ $labels.model }} model used to pass now go wrong. The
             reasons are in the journal's newest agent.eval event, or ops.eval for Claude.
 
+      - alert: AgentEvalStuck
+        # A case that has never passed can't slip, and an agent over its pass mark can still have one.
+        expr: platform_agent_eval_stuck > 0
+        labels:
+          tier: digest
+          decision: B422
+        annotations:
+          summary: "The {{ $labels.agent }} agent has got the same answers wrong for seven tests running"
+          description: >-
+            {{ $value }} test cases, listed as stuck in the journal's newest agent.eval event. Ask Claude
+            whether the prompt, the code around the model or the case needs to change.
+
       - alert: AgentBelowPassMark
         # 7 in 8, the bar the harness uses, after the agent's own code has had its say (B422).
         expr: platform_agent_eval_passed_with_harness / platform_agent_eval_cases{model="local"} < 0.875

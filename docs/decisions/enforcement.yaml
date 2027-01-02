@@ -1728,6 +1728,8 @@ B422:
     - test_loops.py::test_every_part_has_a_measure_or_says_why_not
     - test_loops.py::test_a_loop_that_is_not_closed_names_work_still_to_do
     - test_loops.py::test_the_days_count_runs_on_while_nothing_changes
+    - test_ops_eval.py::test_a_case_wrong_seven_runs_in_a_row_is_stuck
+    - test_readers_eval.py::test_a_nightly_run_scores_each_agent_apart
   review: The check reads the Mac's own figures, so what it finds can only be seen on the Mac, from the night after the install.
 B423:
   state: built
