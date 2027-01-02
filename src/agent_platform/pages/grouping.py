@@ -53,9 +53,12 @@ def areas(root: Path) -> list[dict[str, Any]]:
         held = domain_files.read(root, heading["id"])
         parts = [{"name": e["name"], "what": e.get("what", ""), "does": e["does"], "does_not": e["does_not"],
                   "if_it_fails": " ".join(e["if_it_fails"].split()), "on": live.get(e["id"])} for e in held["explains"]]
-        scouts = [{"name": name, "found": found, "go": go, "on": live[agent]}
+        said = {e["id"]: e for e in held["explains"]}
+        scouts = [{"agent": agent, "name": name, "found": found, "go": go, "on": live[agent],
+                   "job": said.get(agent, {}).get("what", ""), "never": said.get(agent, {}).get("does_not", [])}
                   for agent, (name, found, go) in SCOUTS.items() if agent in held["owns"]["agents"]]
-        made.append({**heading, "principles": [p["says"] for p in held["principles"]], "parts": parts, "scouts": scouts})
+        made.append({**heading, "principles": [p["says"] for p in held["principles"]], "parts": parts, "scouts": scouts,
+                     "decisions": held["owns"].get("decisions", [])})
     return made
 
 

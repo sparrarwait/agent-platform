@@ -402,6 +402,7 @@ def test_it_only_ever_writes_its_own_events_and_nothing_acts_on_them(world):
     scout(world).run()
     assert {e["kind"] for e in world.journal} == {f"architecture_scout.{k}" for k in ("people", "works", "report", "local_call", "model_call")}
     own = {ROOT / "src/agent_platform/host/architecture_scout.py", *(ROOT / "src/agent_platform/agents/architecture_scout").glob("*.py")}
+    own.add(ROOT / "src/agent_platform/host/suggestions.py")  # shows its suggestions in the app, and acts on none (B385)
     others = [p for p in [*(ROOT / "src").rglob("*.py"), *(ROOT / "infra").rglob("*.sql")] if p not in own]
     shows = ROOT / "src/agent_platform/host/model_scout.py"  # its page lists some finds as leads (B425), and does nothing with them
     assert len(others) > 50 and [p for p in others if "architecture_scout" in p.read_text()] == [shows]

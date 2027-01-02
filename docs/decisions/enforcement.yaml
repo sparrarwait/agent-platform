@@ -1672,8 +1672,13 @@ B431:
   state: planned
   review: Not built yet. When it is, add tests that a question reaches only that scout's context, that nothing goes to Claude without a press, and that the file holds no private details and marks strangers' words.
 B385:
-  state: planned
-  review: Not built yet. When it is, test that each suggestion shows under its domain, that Explore adds one idea to the roadmap and Not now hides it, and that the page showing strangers' words cannot give the roadmap any other order.
+  state: built
+  tests:
+    - test_suggestions.py::test_code_gathers_what_each_scout_wrote_and_nothing_else
+    - test_suggestions.py::test_each_shows_in_the_domain_it_is_about_and_is_counted
+    - test_suggestions.py::test_explore_adds_one_idea_and_not_now_hides_it
+    - test_suggestions.py::test_the_page_can_say_only_which_and_what
+    - test_suggestions.py::test_strangers_words_go_on_the_page_as_text_only
 
 B380:
   state: planned

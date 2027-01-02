@@ -323,6 +323,7 @@ def test_an_idea_only_ever_reaches_its_own_list(world):
     tester = ROOT / "src/agent_platform/evals/readers.py"  # runs its code on made-up posts (B217), and reads no events
     assert not re.search(r"dave\.(IDEA|LIST)|crazy_dave\.(idea|list)", tester.read_text())
     own.add(tester)
+    own.add(ROOT / "src/agent_platform/host/suggestions.py")  # shows them in the app, and acts on none (B385)
     others = [p for p in [*(ROOT / "src").rglob("*.py"), *(ROOT / "infra").rglob("*.sql")] if p not in own]
     assert len(others) > 50 and not [p for p in others if "crazy_dave" in p.read_text()]
 

@@ -103,6 +103,8 @@ QUESTION = learning.comment_on(learning.content())["questions"][0]
 SENDS[APP_PORT, "/api/marks"] = [{"question": QUESTION, "said": "right"}, {"question": None, "said": None}]
 SENDS[APP_PORT, "/api/chat"] = [{"page": "today", "type": "question", "text": "Is it on?", "seen": "Off"}]
 SENDS[APP_PORT, "/api/chat-file"] = [{}]
+IDEA = "s-0123456789ab"
+SENDS[APP_PORT, "/api/suggestion"] = [{"id": IDEA, "say": "not-now"}]  # "explore" would fill the roadmap as ZAP repeats it
 # Signing out would end ZAP's own session, and it would then attack only the "sign in first" answer.
 LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out"), (MAIL_PORT, "/api/sign-out")}
 
@@ -110,9 +112,11 @@ LEFT_OUT = {(ROADMAP_PORT, "/api/sign-out"), (DIGEST_PORT, "/api/sign-out"), (MA
 # one accepted change would make the page's number old, and the rest would be turned away unread.
 # One change at a time, so that two of ZAP's can't both take the same number: the loser would be turned
 # away unread, and ZAP reads "this value refused, that one taken" as a finding.
+# A scout's suggestion also stays waiting, or only the first order about it would be read.
 START = """
 import sys, threading
-from agent_platform.pages import roadmap, server
+from agent_platform.pages import roadmap, server, suggestions
+suggestions.Suggestions._done = lambda self: {}
 real = roadmap.Roadmap.change
 one_at_a_time = threading.Lock()
 def change(self, asked):
@@ -213,6 +217,8 @@ def fill(tmp: Path) -> None:
     (tmp / "runtime/items.json").write_text(json.dumps(ITEMS))
     (tmp / "runtime/epics.json").write_text(json.dumps(EPICS))
     (tmp / "runtime/areas.json").write_text(json.dumps(areas(ROOT)))
+    (tmp / "today/suggestions.json").write_text(json.dumps([{"id": IDEA, "agent": "crazy-dave", "title": "A rule", "why": "Why", "decision": "",
+                                                            "source": "A post", "url": "https://example.com/a", "date": "2026-12-30"}]))
     (tmp / "runtime/pages.json").write_text(json.dumps({"today": "The Today screen."}))
     (tmp / "runtime/learning.json").write_text(json.dumps(learning.comment_on(learning.content())))
     (tmp / "runtime/site/home.html").write_text(home.page(None, as_of=home.last_change(), hosted=True))

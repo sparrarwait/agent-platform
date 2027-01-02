@@ -9,7 +9,7 @@ short:
     text: Small models improve every few months. You would keep the first one that worked, or spend evenings reading claims about the others.
   - heading: The idea to take away
     text: Finding a model and trusting a model are separate jobs. This agent only finds. The tests decide.
-card: "2026-12-31"  # the threat card this was written from; read it again when the two dates differ
+card: "2027-01-02"  # the threat card this was written from; read it again when the two dates differ
 reads: The page each model's maker wrote, which anyone can publish, and the names and file sizes of models and copies. Makers have a reason to praise their own model.
 worst: It suggests a poor model, or one that someone has tampered with, and you agree to a trial. It can't download or start a model, spend money, message you or read anything private.
 steps_heading: What it does each month
