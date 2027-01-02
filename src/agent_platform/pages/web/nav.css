@@ -50,3 +50,8 @@ body.framed #page button:disabled { opacity: .5; }
 @media (min-width: 700px) and (max-width: 1120px) {
   body.framed .board, body.framed .three { grid-template-columns: minmax(0, 1fr); }
 }
+/* An iPad held upright has room for the whole learning menu and map, with nothing off the side. */
+@media (min-width: 700px) and (max-width: 900px) {
+  body.framed #nav { flex-wrap: wrap; overflow-x: visible; }
+  body.framed .scroll svg { min-width: 0; }
+}

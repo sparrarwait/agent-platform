@@ -27,5 +27,10 @@ main { padding: calc(18px + env(safe-area-inset-top)) 16px calc(96px + env(safe-
 .list time { flex: none; width: 48px; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 700px) {
   main { margin-left: 220px; padding: 24px 28px 40px; }
+  /* A framed page's body already makes room for the bar, so its words don't move across twice. */
+  body.framed main { margin-left: 0; }
+}
+/* Three across only where a card's longest word fits: an iPad held upright gets two. */
+@media (min-width: 900px) {
   .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
