@@ -2,7 +2,7 @@
 
 Made from `config/principles.yaml`, `config/risks.yaml` and the domain files by `python -m agent_platform.principles --write`. Do not edit it by hand.
 
-These 76 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
+These 77 decisions are the ones the platform's design rests on. Each sits under the one principle it serves most. The whole record, with why each was made and what was rejected, is [DECISIONS.md](../../DECISIONS.md). Smaller choices are in [CHANGES.md](CHANGES.md).
 
 ## Safety
 
@@ -186,6 +186,7 @@ Every limit is enforced in code. Spare capacity is not a problem to be solved.
 | B230 | Being under a target shows free time and is not an alarm. |
 | B115 | Agents are to hand each other short typed records, never whole documents. Not built yet. |
 | B422 | Each measure says what closes its loop, and a daily check says when nobody is acting on it. |
+| B433 | Code works out the memory the containers need every night, and you approve any change. |
 
 ## Size
 

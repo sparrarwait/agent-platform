@@ -702,6 +702,28 @@ tests:
               summary: The backup job took twice as long as usual
               description: Its longest run yesterday took 3m 20s. Ask Claude what changed.
 
+  - name: a virtual machine bigger than its containers need reaches the digest, and one that fits does not
+    interval: 1m
+    input_series:
+      - series: 'platform_memory_machine_bytes'
+        values: '9663676416x800 6442450944x800'
+      - series: 'platform_memory_machine_needed_bytes'
+        values: '6442450944x1600'
+    alert_rule_test:
+      - eval_time: 5h
+        alertname: ContainerMachineWrongSize
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: ContainerMachineWrongSize
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B433}
+            exp_annotations:
+              summary: The containers' virtual machine should be 6 GB
+              description: That is what two weeks of figures say it needs. A size for each container is in /var/log/agent-platform/telemetry-day.log. Nothing changes until you say yes to Claude.
+      - eval_time: 24h
+        alertname: ContainerMachineWrongSize
+        exp_alerts: []
+
   - name: a model that holds little is told apart from one that is not loaded
     interval: 1m
     input_series:

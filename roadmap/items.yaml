@@ -375,10 +375,10 @@ items:
   - id: container-memory
     kind: improve
     name: Right-size the containers' memory
-    decisions: [B411]
+    decisions: [B411, B433]
     partly: true
-    state: DuckDB's share freed, limits not set
-    what: Set each limit from what is really used, and start the news agent only when it has work.
+    state: Suggested nightly, none changed yet
+    what: Code works out each limit from what is really used and suggests it (B433). Still to do are changing the limits after your yes, and to start the news agent only when it has work.
     needs: [telemetry]
   - id: model-memory
     kind: improve

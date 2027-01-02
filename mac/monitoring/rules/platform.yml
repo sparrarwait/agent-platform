@@ -844,6 +844,20 @@ groups:
             Together the limits are {{ $value | humanize }} times the most the containers held in the
             last 14 days, and the bar is twice. Ask Claude to set each limit from what is used.
 
+      - alert: ContainerMachineWrongSize
+        expr: |
+          platform_memory_machine_needed_bytes / 1073741824
+            and on() (max(platform_memory_machine_needed_bytes) != on() max(platform_memory_machine_bytes))
+        for: 6h
+        labels:
+          tier: digest
+          decision: B433
+        annotations:
+          summary: "The containers' virtual machine should be {{ $value }} GB"
+          description: >-
+            That is what two weeks of figures say it needs. A size for each container is in
+            /var/log/agent-platform/telemetry-day.log. Nothing changes until you say yes to Claude.
+
       - alert: JobSlow
         expr: |
           platform_job_day_longest_seconds > 2 * platform_job_usual_longest_seconds

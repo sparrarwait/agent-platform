@@ -53,6 +53,11 @@ decisions:
     chose: Every timed job writes one line when it ends, with its time, its memory and how it ended.
     gave_up: Knowing anything about a job that is cut off in the middle, because it never gets to write its line.
     otherwise: We would go on guessing. Container limits were once read as if they were real use, and a new part was turned down because of it.
+  - id: B433
+    question: Who decides how much memory each container gets?
+    chose: Code works out a size every night from two weeks of figures, and suggests it. You say yes or no.
+    gave_up: Sizes that follow the need by themselves.
+    otherwise: Limits would stay at the first guess, and memory a better model could use would sit idle.
   - id: B253
     question: How long should measurements be kept?
     chose: The detail for 30 days, and one summary a day for good.

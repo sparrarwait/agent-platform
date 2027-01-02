@@ -12,7 +12,9 @@ worked and the longest it usually goes between runs, and how long it took yester
 usually takes. Nothing is listed by hand: a job is watched once its own runs have shown a rhythm, so
 one that runs only when asked is left alone.
 
-    python -m agent_platform.host.telemetry_day --journal ... --log ... --textfile-dir ...
+Last, it works out what sizes the containers need, from the same figures (host/sizing.py, B433).
+
+    python -m agent_platform.host.telemetry_day --journal ... --textfile-dir ... --total-gb ...
 """
 
 from __future__ import annotations
@@ -219,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--journal", type=Path, required=True)
     parser.add_argument("--log", type=Path, default=runs.LOG)
     parser.add_argument("--textfile-dir", type=Path, required=True)
+    from agent_platform.host import sizing  # it asks Prometheus through this module
+    sizing.arguments(parser)
     args = parser.parse_args(argv)
     now = datetime.now(UTC)
     at = now.isoformat(timespec="seconds")
@@ -230,6 +234,13 @@ def main(argv: list[str] | None = None) -> int:
                        for kind, task in ENTRIES.items()}
         with args.log.open(encoding="utf-8", errors="replace") as lines:
             found = habits(worked(lines, now), entries, now)
+        try:
+            with args.log.open(encoding="utf-8", errors="replace") as lines:
+                sizes = sizing.plan(asker(PROMETHEUS), lines, sizing.split(args), now)
+            found += sizing.gauges(sizes)
+            print(sizing.report(sizes))
+        except DayError as exc:
+            print(f"Sizes not worked out: {exc}")  # the rest of the night's figures still count
         textfile.write(args.textfile_dir, "telemetry_day.prom", [*found, textfile.Gauge(
             "platform_telemetry_day_last_success_timestamp_seconds",
             "When the daily summary last found nothing missing.", now.timestamp())])
