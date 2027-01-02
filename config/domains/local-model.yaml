@@ -77,7 +77,7 @@ explains:
       - Have Claude mark written answers yet. That is agreed and not built.
       - Change which model an agent uses. That is a separate change you agree.
       - Match an idea to roadmap items. That job is parked, because this model does it badly.
-    if_it_fails: A change that fails the stored cases can't be merged. A bad score two nights running reaches the daily digest.
+    if_it_fails: A change that fails the stored cases can't be merged. A case that goes wrong two nights running, or stays wrong for seven, reaches the daily digest.
     code: [src/agent_platform/evals, scripts/harness.sh, scripts/ops-eval.sh, scripts/model-trial.sh]
   - id: model-scout
     name: model-scout, which looks for a better model
