@@ -76,5 +76,5 @@ agents:
 
 # Only models whose status is `in use` in the model registry.
 models:
-  qwen3-8b-4bit: {name: Qwen3 8B (local), maker: Alibaba, description: "An open model that runs on the platform's own hardware."}
+  ternary-bonsai-2.5-27b: {name: Bonsai 2.5 27B (local), maker: PrismML, description: "An open model that runs on the platform's own hardware."}
   claude-sonnet-5.5: {name: Claude Sonnet, maker: Anthropic, description: "A hosted model kept for the few judgement calls."}

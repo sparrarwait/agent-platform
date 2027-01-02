@@ -13,7 +13,7 @@ owns:
   parts: []
   agents: []
   roadmap: [quiet-hours, put-off-counts, slowest-jobs, container-memory, model-memory, serverless]
-  decisions: [B31, B85, B106, B107, B108, B120, B134, B230, B433]
+  decisions: [B31, B85, B106, B107, B108, B120, B134, B230, B433, B434]
   left_out:  # decisions no learning page explains, under why not, each with its plain name
     detail:
       B411: Removing the unused setup for data work in containers
@@ -53,6 +53,7 @@ today:
   B410: A data lake is looked at when kept data reaches 10 GB or a third outside source is kept. Not built yet.
   B411: DuckDB runs only in plain jobs on the Mac, and no container memory is held for it.
   B433: Code works out the memory the containers need every night, and you approve any change.
+  B434: The containers' virtual machine has 7 GB, and each limit comes from two weeks of use.
 history:
   B85: Running DuckDB inside containers was never used and has been removed (B411).
 

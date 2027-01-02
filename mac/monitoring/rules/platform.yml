@@ -69,10 +69,10 @@ groups:
         labels:
           credential: anthropic-platform
 
-      # The most the local model may hold (B419): the share of the Mac's 32 GB given to it in
+      # The most the local model may hold (B419, B435): its part of the Mac's 32 GB, from
       # mac/ansible/group_vars/all.yml. A test holds the two together.
       - record: platform:local_model_memory_ceiling_bytes
-        expr: vector(12884901888)  # 0.375 of 32 GiB
+        expr: vector(16106127360)  # 15 GiB
 
       # When to look at the prepaid Claude credit (B143). Anthropic has no way to read the
       # balance, so this is the start of the last month the credit is sure to cover if every

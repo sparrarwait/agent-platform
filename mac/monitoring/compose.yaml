@@ -30,7 +30,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    mem_limit: 1g
+    mem_limit: 320m
     restart: unless-stopped
 
   alertmanager:
@@ -67,7 +67,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    mem_limit: 1g
+    mem_limit: 320m
     restart: unless-stopped
 
   alloy:
@@ -87,7 +87,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    mem_limit: 256m
+    mem_limit: 384m
     restart: unless-stopped
 
   grafana:
@@ -112,7 +112,7 @@ services:
       - "127.0.0.1:3000:3000"
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    mem_limit: 512m
+    mem_limit: 704m
     restart: unless-stopped
 
 secrets:

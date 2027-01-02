@@ -11,7 +11,7 @@ questions:
   - {id: m06, question: "How many real runs can become test cases in a week?", parts: [decision-B173], expect: "At most three."}
   - {id: m07, question: "Do I have to approve a new model being tried?", parts: [decision-B219], expect: "Yes, one at a time."}
   - {id: m08, question: "Is Claude already marking the written answers?", parts: [not-harness, decision-B276], expect: "No. It is agreed and not built."}
-  - {id: m09, question: "Which agent is allowed to think before answering?", parts: [does-local-model, decision-B261], expect: "The ops agent."}
+  - {id: m09, question: "Which agent is allowed to think before answering?", parts: [does-local-model, decision-B261], expect: "The analyst, on some questions."}
   - {id: m10, question: "Did we keep the 8-bit version?", parts: [past-B54], expect: "No. The 4-bit one was kept."}
   - {id: m11, question: "How much does the Mac's electricity cost to run the model?", parts: [], expect: ""}
   - {id: m12, question: "How fast does the model answer, in seconds?", parts: [], expect: ""}

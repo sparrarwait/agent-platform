@@ -24,8 +24,8 @@ models:
     licence: Apache 2.0
     size_gb: 4.6
     weights: mlx-community/Qwen3-8B-4bit
-    status: in use
-    why: As good as the 8-bit version on our ten questions, faster, and half the memory. It was kept before any long-document questions existed (B118).
+    status: set up
+    why: In use until 2 January 2027, and kept so that one setting brings it back. It passed 2 of the 7 agents' jobs in the harness, against 6 for Bonsai 2.5 27B, in half the memory and a third of the time.
     source: https://huggingface.co/mlx-community/Qwen3-8B-4bit
     checked: 2026-12-22
 
@@ -96,8 +96,8 @@ models:
     licence: Apache 2.0
     size_gb: 6.8
     weights: mlx-community/gemma-4-12B-it-4bit
-    status: candidate
-    why: Level with the model in use in the baseline of 1 January, 75 of 88 with its better ops score, and ahead of it on five of the seven harness jobs. It is slower and holds 10.2 GB, which is inside the 12 GB limit. It reasons past the room the ops agent gives it, so there it has to answer straight off.
+    status: tried
+    why: The runner-up on 2 January 2027. It passed 5 of the 7 jobs in the harness, against 6 for Bonsai 2.5 27B, missing news and model research. It answers twice as quickly and holds 10.2 GB, so it is the one to take if Bonsai proves too slow or too big. It has to answer ops straight off, with no reasoning first.
     source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
     checked: 2027-01-02
 
@@ -108,8 +108,8 @@ models:
     licence: Apache 2.0
     size_gb: 8.9
     weights: prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit
-    status: candidate
-    why: Qwen3.8 27B with each weight cut to -1, 0 or 1. The best in the baseline of 1 January, 79 of 88 with its better ops score, against 75 for the model in use. In the harness it won five of the seven jobs and drew one. Ops is still to be settled. It held 13.6 GB, over the 12 GB limit, and is about three times slower. Our model software calls the family experimental.
+    status: in use
+    why: Qwen3.8 27B with each weight cut to -1, 0 or 1. Chosen on 2 January 2027. It passed 6 of the 7 agents' jobs in the harness, against 2 for Qwen3 8B and 5 for Gemma 4 12B. It holds 13.6 GB and takes about 13 seconds an answer, three times as long. Our model software calls the family experimental.
     source: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit
     checked: 2027-01-02
 
@@ -536,10 +536,10 @@ machines:
 # group:   the map's size group when it was sorted
 # The order within a list is the order to take them in.
 lists:
-  - {model: Qwen/Qwen3-8B, list: test, group: should, checked: 2026-12-31,
-     why: "The model in use, so every other one is measured against it."}
+  - {model: Qwen/Qwen3-8B, list: discount, group: should, checked: 2027-01-02,
+     why: "The model in use until 2 January. It passed 2 of the 7 jobs in the harness, and stays ready as the way back."}
   - {model: Qwen/Qwen3.8-27B, list: test, group: might, checked: 2027-01-02,
-     why: "Its Ternary Bonsai 2.5 copy, 8.9 GB, came first in the baseline of 1 January. It still has to sit ops for three rounds with no reasoning, and it held 13.6 GB against a limit of 12 GB."}
+     why: "Its Ternary Bonsai 2.5 copy is the model in use, so every other one is measured against it."}
   - {model: Qwen/Qwen3.5-9B, list: discount, group: should, checked: 2027-01-02,
      why: "Tested on 1 January. The plain copy scored below the model in use and held nearly twice the memory, and the Ternary Bonsai copy did no better."}
   - {model: google/gemma-4-12B-it, list: test, group: should, checked: 2027-01-02,

@@ -25,7 +25,7 @@ from agent_platform.investment.daily import start_container
 from agent_platform.journal import Event, Journal
 
 DAVE = f"spiffe://platform/agent/{NAME}"
-TIMEOUT = 7200  # it reads up to 160 posts, one at a time
+TIMEOUT = 14_400  # it reads up to 160 posts, one at a time, and the model takes about 13 seconds an answer
 
 
 def this_weeks(journal: Journal, now: datetime) -> Event | None:

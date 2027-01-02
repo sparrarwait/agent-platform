@@ -30,7 +30,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    mem_limit: 192m
+    mem_limit: 64m
     pids_limit: 64
     restart: unless-stopped
 
@@ -56,7 +56,7 @@ services:
     read_only: true
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    mem_limit: 128m
+    mem_limit: 64m
     pids_limit: 64
     restart: unless-stopped
 

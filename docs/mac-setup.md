@@ -380,26 +380,17 @@ Secure Enclave still answers the issuer after a restart, before anyone logs in, 
 can read the trust files through Colima's file share, and that Envoy picks up a new
 certificate set within a minute (`docker logs appliance-envoy-1`).
 
-## 15. Compare the 4-bit and 8-bit local models
+## 15. Check the local model
 
-The bootstrap started vllm-metal with the 4-bit model (decisions B52 to B55). The first
-start downloads about 4.6 GB, so give it a few minutes. Check it answers, then score it:
+The bootstrap started vllm-metal with the model chosen in `mac/ansible/group_vars/all.yml`
+(B435). The first start downloads about 9 GB, so give it a while. Check it answers, then score it:
 
 ```sh
 curl -s http://127.0.0.1:8000/v1/models | jq '.data[].root'
-cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.models.compare run --label 4bit --journal /Users/platform/data/journal/journal.db
+cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.models.compare run --label bonsai-27b --journal /Users/platform/data/journal/journal.db
 ```
 
-Switch to the 8-bit model (about 8.7 GB more to download), score it, and compare:
-
-```sh
-cd ~/agent-platform && uv run ansible-playbook -i mac/ansible/inventory.yml mac/ansible/site.yml --ask-become-pass -e local_model_variant=8bit
-cd /opt/agent-platform/lib && sudo -u platform /opt/homebrew/bin/python3.12 -E -s -m agent_platform.models.compare run --label 8bit --journal /Users/platform/data/journal/journal.db
-```
-
-The report prints each variant's pass rate, latency and tokens per second, case by case.
-Paste it to Claude. The winner becomes the default in `mac/ansible/group_vars/all.yml`,
-and the playbook is run once more without `-e` if that is the 4-bit model.
+To go back to the model before it, run the playbook with `-e local_model_variant=qwen3-8b`.
 
 Things to confirm on the day, because they can only be tested on the real Mac: that
 Metal works for a launch daemon with nobody logged in, and that containers in Colima

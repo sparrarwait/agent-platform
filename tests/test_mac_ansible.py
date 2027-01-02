@@ -416,24 +416,19 @@ def test_vllm_serves_the_chosen_variant_on_loopback_as_platform_user():
     assert plist["UserName"] == VARS["platform_user"]
     args = plist["ProgramArguments"]
     assert args[:3] == [f"{VARS['homebrew_prefix']}/bin/vllm", "serve",
-                        VARS["local_model_variants"][VARS["local_model_variant"]]]
+                        VARS["local_model_variants"][VARS["local_model_variant"]]["weights"]]
     assert args[args.index("--host") + 1] == "127.0.0.1"
     assert args[args.index("--port") + 1] == "8000"
     assert args[args.index("--served-model-name") + 1] == "local"
+    assert args[-1] == "--language-model-only", "Bonsai's eyes cost about 1 GB (B435)"
     env = plist["EnvironmentVariables"]
     assert env["HF_HOME"].startswith(f"/Users/{VARS['platform_user']}/data/models/")
     assert env["HF_HUB_DISABLE_TELEMETRY"] == "1" and env["VLLM_NO_USAGE_STATS"] == "1"
 
 
 def test_vllm_memory_share_stays_inside_the_model_budget():
-    share = float(VARS["local_model_gpu_memory_utilization"])
-    assert share * VARS["total_memory_gb"] <= VARS["model_budget_gb"]
-
-
-def test_model_variants_differ_only_in_bit_width():
-    variants = VARS["local_model_variants"]
-    assert set(variants) == {"4bit", "8bit"}
-    assert variants["4bit"].replace("4bit", "8bit") == variants["8bit"]
+    for name, variant in VARS["local_model_variants"].items():
+        assert variant["share"] * VARS["total_memory_gb"] <= VARS["model_budget_gb"], name
 
 
 def test_litellm_routes_to_the_served_model_name():

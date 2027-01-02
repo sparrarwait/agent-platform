@@ -10,15 +10,15 @@ explore:
   headings: [What it is, Would it fit, Where it stands here]
   options:
     - name: Qwen, from Alibaba
-      cells: ["The widest range of open models, from under 1 billion weights to over 2 trillion. Many other makers build theirs on top of a Qwen.", "Up to 9 billion weights fits easily at 4 bits. The 27 billion ones fit only at about 2 bits.", "Qwen3 8B is in use. Qwen3.5 4B and 9B were tried and scored about the same, holding more than twice the memory."]
+      cells: ["The widest range of open models, from under 1 billion weights to over 2 trillion. Many other makers build theirs on top of a Qwen.", "Up to 9 billion weights fits easily at 4 bits. The 27 billion ones fit only at about 2 bits.", "Qwen3 8B was in use until January 2027. Qwen3.5 4B and 9B were tried and scored about the same, holding more than twice the memory."]
     - name: Gemma, from Google
-      cells: ["Five sizes in Gemma 4: E2B, E4B, 12B, 26B and 31B. The E means effective, because part of the model is a lookup table that costs little to use.", "E2B, E4B and 12B fit at 4 bits. 31B fits only at about 2 bits.", "E4B was tried and not chosen. 12B drew level with the model in use in our baseline. It reads and sorts better, and is slower. Its bad ops score in December was mostly our set-up: it ran out of room while reasoning."]
+      cells: ["Five sizes in Gemma 4: E2B, E4B, 12B, 26B and 31B. The E means effective, because part of the model is a lookup table that costs little to use.", "E2B, E4B and 12B fit at 4 bits. 31B fits only at about 2 bits.", "E4B was tried and not chosen. 12B passed five of the seven jobs in our harness, one fewer than Bonsai, and it is twice as quick. Its bad ops score in December was mostly our set-up: it ran out of room while reasoning."]
     - name: Muse Glimmer, from Meta
       cells: ["A 30 billion weight model made for long tasks and tools, meant to run on people's own machines.", "Not at 4 bits. Copies at about 2.5 bits are 10 to 11 GB, which is tight.", "Being watched. Nothing has been downloaded."]
     - name: gpt-oss, from OpenAI
       cells: ["A 21 billion weight model that uses 3.6 billion for each word, so it is quick for its size. It was trained to be stored in 4 bits.", "Not quite. The smallest copies we found are about 10 GB.", "Turned down for its size."]
     - name: Bonsai, from PrismML
-      cells: ["Not a new model. It is Qwen with every weight cut to one of three values and tuned to cope.", "Only just. The 27 billion weight version is an 8.9 GB download, but held 13.6 GB when running, over our 12 GB limit.", "The 27 billion version came first in our baseline, and is about three times slower. No decision yet."]
+      cells: ["Not a new model. It is Qwen with every weight cut to one of three values and tuned to cope.", "Only just. The 27 billion weight version is an 8.9 GB download, but holds 13.6 GB when running.", "The 27 billion version is the model in use. It came first in our baseline, and is about three times slower than the one before."]
     - name: LFM, from Liquid AI
       cells: ["Small, quick models built differently from most. One has 8 billion weights and uses 1.5 billion for each word.", "Yes. That one is about 5 GB at 4 bits.", "Being watched. It has a licence of its own, which needs reading first."]
     - name: Granite, from IBM
@@ -39,7 +39,7 @@ steps:
     text: Billions of weights times bits, divided by eight, gives the size in GB. So 8 billion at 4 bits is about 4 GB, and real files run a little over. Then leave room for the working space each question needs. Gemma 4 12B held about 3 GB more than its download.
   - name: Compare it with the ceiling
     decision: B53
-    text: The model may use 12 GB in all. So a download of up to about 9 GB is a sensible limit, which is an estimate until each model is tried.
+    text: The model may use 15 GB in all. So a download of up to about 9 GB is a sensible limit, which is an estimate until each model is tried.
   - name: Check the software can load it
     decision: B11
     text: Our model software publishes a list of the families it runs, and marks some as experimental. A model that isn't on it may still load, but nobody has promised that.
@@ -62,7 +62,7 @@ fails_note: Each of these looks like good news at first. A surprisingly small fi
 decisions:
   - id: B53
     question: How big a model should the Mac be allowed to run?
-    chose: One at a time, within 12 GB.
+    chose: One at a time, within 15 GB.
     gave_up: Two models side by side, or one large one with the agents squeezed.
     otherwise: A bigger ceiling would open up more models, and leave less for everything else on the Mac.
   - id: B218

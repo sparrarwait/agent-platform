@@ -488,9 +488,10 @@ def test_the_page_can_send_nothing_and_a_name_cannot_break_out_of_it(tmp_path, w
         assert page.count("<script") == 2 and "alert(1)</script>" not in page and "__" not in page.split("<script")[0]
         assert "default-src 'none'" in page and "connect-src" not in page
         data = json.loads(page.partition('id="data">')[2].partition("</script>")[0])
-        assert {m["n"]: m["tried"] for m in data["models"] if m["reg"]} == {"maker/Nova-2-4B": "Tried", "maker/Nova-2-8B": ""}
-        journal.append(compare.ACTOR, compare.KIND, {"model": "prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit"})
-        assert host.tried(journal, ROOT / "config/models.yaml")["ternary-bonsai-2.5-27b"] == "Tried", "a score on the Mac says so first"
+        assert {m["n"]: m["tried"] for m in data["models"] if m["reg"]} == {"maker/Nova-2-4B": "Tried", "maker/Nova-2-8B": "In use"}
+        assert "qwen3-8b-4bit" not in host.tried(journal, ROOT / "config/models.yaml")
+        journal.append(compare.ACTOR, compare.KIND, {"model": "mlx-community/Qwen3-8B-4bit"})
+        assert host.tried(journal, ROOT / "config/models.yaml")["qwen3-8b-4bit"] == "Tried", "a score on the Mac says so first"
 
 
 def test_a_map_with_a_piece_missing_is_not_shown(tmp_path):

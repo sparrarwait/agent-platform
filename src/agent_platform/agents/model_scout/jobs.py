@@ -321,7 +321,7 @@ class Scout:
             return nothing, 0
         rules = self.config.rules
         near = [r for r in rows if r["g"] in (field.MIGHT, field.RESIZE) and (not subject.method or subject.method in r["ms"])][:15]
-        blocks = [Block("This Mac", now, f"In use now: {self.using} The model may use 12 GB in all. A download of up to {rules.fits_gb:g} GB "
+        blocks = [Block("This Mac", now, f"In use now: {self.using} The model may use 15 GB in all. A download of up to {rules.fits_gb:g} GB "
                         f"leaves room to work in, and {rules.tight_gb:g} GB is a tight fit."),
                   Block("Models on the map that this could help", now, "\n".join(
                       f"{r['n'].split('/')[1]}, {r['b']} billion weights: {r['why']}" for r in near) or "None."),
