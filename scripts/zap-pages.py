@@ -55,6 +55,9 @@ ACCEPTED = {
     ("10055-6", HOME_PORT, "Content-Security-Policy", ""):
         "Inline styles on the home and learning pages, which are built from this repository and hold nobody "
         "else's words. Their scripts are allowed one by one.",
+    ("10055-6", APP_PORT, "Content-Security-Policy", ""):
+        "Inline styles on the scouts' two maps, which are sandboxed away from the app and reach nothing. Their "
+        "scripts are allowed one by one, and the app's own pages are tested to take no style on trust.",
     ("6-5", ROADMAP_PORT, "verdict", "change"):
         "ZAP tries the last word of the address, /api/change, as a file name. \"change\" is also a review's verdict.",
     # Plain HTTP on purpose: it never leaves the Mac (B240). ZAP raises this on some machines and not others.

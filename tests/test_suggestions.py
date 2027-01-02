@@ -96,8 +96,10 @@ def test_strangers_words_go_on_the_page_as_text_only():
 def test_a_scouts_map_is_shut_off_from_the_app():
     from agent_platform.pages import server
 
-    assert server.MAP_POLICY.startswith("sandbox allow-scripts") and "allow-same-origin" not in server.MAP_POLICY
-    assert "default-src 'none'" in server.MAP_POLICY and "connect-src" not in server.MAP_POLICY
+    policy = server.map_policy("<script>one()</script>")
+    assert policy.startswith("sandbox allow-scripts") and "allow-same-origin" not in policy
+    assert "default-src 'none'" in policy and "connect-src" not in policy and "frame-ancestors 'self'" in policy
+    assert "script-src 'sha256-" in policy and "script-src 'unsafe-inline'" not in policy
     assert "allow-same-origin" not in (WEB / "maps.html").read_text()
 
 

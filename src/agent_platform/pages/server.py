@@ -63,9 +63,8 @@ CLOSED = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancesto
 PAGE_POLICY = f"{CLOSED}; script-src 'self'; style-src 'self'; connect-src 'self'"
 # A scout's map is a finished page holding strangers' words. "sandbox" without "same origin" makes it a
 # stranger to the app: it can't read it, send it an order or reach anything, and only the app may frame it.
-# Its own policy, written inside it, still allows only its own script.
-MAP_POLICY = ("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline'; "
-              "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+# Only the scripts the page was finished with run, by their fingerprints.
+MAP_SANDBOX = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
 MAPS = {"/field-map.html": "field-map.html", "/model-map.html": "model-map.html"}
 NO_MAP = b"<!doctype html><meta charset=utf-8><p>There is no map yet. Its scout writes one on its monthly run.</p>"
 
@@ -326,6 +325,11 @@ class MailDoor(SignedInDoor):
 CHAT = '<link rel="stylesheet" href="/chat.css">\n<script src="/chat.js" defer></script>\n'
 
 
+def map_policy(page: str) -> str:
+    theirs = policy_for(page).replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+    return f"{MAP_SANDBOX}; {theirs}"
+
+
 def framed(name: str, place: str) -> str:
     """A page of the app: its own words, with the bar of places in it and no sign-in of its own."""
     nav = (WEB / "nav.html").read_text()
@@ -394,7 +398,7 @@ class AppDoor(Door):
             if ask.path in MAPS:
                 found = self.maps / MAPS[ask.path]
                 body = found.read_bytes() if found.exists() else NO_MAP
-                return ask.send(HTTPStatus.OK, body, "text/html; charset=utf-8", MAP_POLICY, framed_by="SAMEORIGIN")
+                return ask.send(HTTPStatus.OK, body, "text/html; charset=utf-8", map_policy(body.decode(errors="replace")), framed_by="SAMEORIGIN")
             read = {"/api/today": self.today.view, "/api/roadmap": self.roadmap.view, "/api/digest": self.digests.view,
                     "/api/mail": lambda: {**self.mail.view(), "asks_password": True}, "/api/loops": self.loops.view,
                     "/api/marks": self.marks.view, "/api/areas": self.areas.view, "/api/chat": self.chat.view}
