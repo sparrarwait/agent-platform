@@ -60,10 +60,10 @@ models:
     licence: Apache 2.0
     size_gb: 6.0
     weights: mlx-community/Qwen3.5-9B-MLX-4bit
-    status: candidate
-    why: Tried on 25 December. 69 of 88 checks, the same as the model in use. It was better on the ops days (11 against 8), worse on the news (4 against 5). It held 15.6 GB against 6.9, and passed no ops day with thinking on. Chris agreed on 26 December to try it again on the big test of ideas (B270).
+    status: tried
+    why: Tested again in the baseline of 1 January and not kept. 70 of 88 with its better ops score, against 75 for the model in use, and it held 12.0 GB against 6.9. In the harness it was no better at the news and little better elsewhere, apart from research (8 of 12 against 2).
     source: https://huggingface.co/mlx-community/Qwen3.5-9B-MLX-4bit
-    checked: 2026-12-26
+    checked: 2027-01-02
 
   - id: gemma-4-e4b
     name: Gemma 4 E4B
@@ -97,9 +97,9 @@ models:
     size_gb: 6.8
     weights: mlx-community/gemma-4-12B-it-4bit
     status: candidate
-    why: Chris agreed to a trial on 26 December (B270). The largest worth trying. Tested on 30 December and not chosen. It reads and sorts better than Qwen3 8B, but got 3 of the ops agent's 16 cases and runs at about half the speed (B377).
+    why: Level with the model in use in the baseline of 1 January, 75 of 88 with its better ops score, and ahead of it on five of the seven harness jobs. It is slower and holds 10.2 GB, which is inside the 12 GB limit. It reasons past the room the ops agent gives it, so there it has to answer straight off.
     source: https://docs.vllm.ai/projects/vllm-metal/en/latest/supported_models/
-    checked: 2026-12-26
+    checked: 2027-01-02
 
   - id: ternary-bonsai-2.5-27b
     name: Ternary Bonsai 2.5 27B
@@ -109,9 +109,9 @@ models:
     size_gb: 8.9
     weights: prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit
     status: candidate
-    why: Qwen3.8 27B with each weight cut to -1, 0 or 1. It loaded on 31 December but had too little memory left to work in, so its tests alone may use up to about 14 GB, above the usual 12 GB limit. Our model software lists the family as experimental. Its maker's scores for version 2 are 98% of the original. Chris agreed it for the baseline on 31 December.
+    why: Qwen3.8 27B with each weight cut to -1, 0 or 1. The best in the baseline of 1 January, 79 of 88 with its better ops score, against 75 for the model in use. In the harness it won five of the seven jobs and drew one. Ops is still to be settled. It held 13.6 GB, over the 12 GB limit, and is about three times slower. Our model software calls the family experimental.
     source: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit
-    checked: 2026-12-31
+    checked: 2027-01-02
 
   - id: ternary-bonsai-2-9b
     name: Ternary Bonsai 2 9B
@@ -120,10 +120,10 @@ models:
     licence: Apache 2.0
     size_gb: 3.6
     weights: prism-ml/Ternary-Bonsai-2-9B-mlx-2bit
-    status: candidate
-    why: Qwen3.5 9B with each weight cut to -1, 0 or 1. Beside the plain 4-bit copy it shows what squeezing that hard costs on our own tests. Chris agreed it for the baseline on 31 December.
+    status: tried
+    why: Tested in the baseline of 1 January and not kept. 67 of 88 with its better ops score, against 70 for the plain 4-bit copy of the same model, so squeezing this hard cost little. It saved little too, as it held 11.5 GB against 12.0.
     source: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-mlx-2bit
-    checked: 2026-12-31
+    checked: 2027-01-02
 
   - id: minicpm5-2b
     name: MiniCPM5 2B, 4-bit
@@ -132,10 +132,10 @@ models:
     licence: Apache 2.0
     size_gb: 1.4
     weights: mlx-community/MiniCPM5-2B-mlx-4Bit
-    status: candidate
-    why: The smallest worth a test. Its maker's scores for using tools beat models twice its size. Our model software doesn't list it by name, but it is built like Llama, which it does. Chris agreed it for the baseline on 31 December.
+    status: tried
+    why: Tested in the baseline of 1 January and not kept. It got all 30 exact instructions right, answered about five times as fast as the model in use and held 3.7 GB, but it scored 62 of 88 and was weak on the agents' own jobs.
     source: https://huggingface.co/mlx-community/MiniCPM5-2B-mlx-4Bit
-    checked: 2026-12-31
+    checked: 2027-01-02
 
   - id: nanbeige4.3-3b
     name: Nanbeige4.3 3B, 4-bit
@@ -144,10 +144,10 @@ models:
     licence: Apache 2.0
     size_gb: 3.2
     weights: barozp/Nanbeige4.3-3B-MLX-4bit
-    status: candidate
-    why: Made for agents, and its maker says it beats models three times its size. Our model software lists only version 4.2, as experimental, so it may not start. Chris agreed it for the baseline on 31 December.
+    status: tried
+    why: Tested in the baseline of 1 January and not kept. 61 of 88, the lowest, and slower than the model in use, though it held 6.0 GB.
     source: https://huggingface.co/barozp/Nanbeige4.3-3B-MLX-4bit
-    checked: 2026-12-31
+    checked: 2027-01-02
 
   - id: muse-glimmer-1.5-30b
     name: Muse Glimmer 1.5 30B
@@ -538,16 +538,16 @@ machines:
 lists:
   - {model: Qwen/Qwen3-8B, list: test, group: should, checked: 2026-12-31,
      why: "The model in use, so every other one is measured against it."}
-  - {model: Qwen/Qwen3.8-27B, list: test, group: might, checked: 2026-12-31,
-     why: "By far the biggest model with a copy that may fit: Ternary Bonsai 2.5 27B, 8.9 GB. Its maker says it keeps nearly all of the original's quality. Nobody has shown that it runs inside our 12 GB."}
-  - {model: Qwen/Qwen3.5-9B, list: test, group: should, checked: 2026-12-31,
-     why: "The next version of the model in use, at 6.0 GB. Its Ternary Bonsai copy is 3.6 GB, so testing both shows what hard squeezing costs. The plain copy was slow here in December."}
-  - {model: google/gemma-4-12B-it, list: test, group: should, checked: 2026-12-31,
-     why: "Read and sorted better than the model in use in December, at about half the speed, and did badly on the ops agent's cases. It needs the same tests under today's 12 GB limit."}
-  - {model: openbmb/MiniCPM5-2B, list: test, group: might, checked: 2026-12-31,
-     why: "The smallest worth a test, at 1.4 GB. Its maker's scores for using tools beat models twice its size. If it is good enough, it frees most of the memory."}
-  - {model: Nanbeige/Nanbeige4.3-3B, list: test, group: might, checked: 2026-12-31,
-     why: "Made for agents, at 3.2 GB, and its maker says it beats models three times its size. Our software lists only the version before it, so it may not load."}
+  - {model: Qwen/Qwen3.8-27B, list: test, group: might, checked: 2027-01-02,
+     why: "Its Ternary Bonsai 2.5 copy, 8.9 GB, came first in the baseline of 1 January. It still has to sit ops for three rounds with no reasoning, and it held 13.6 GB against a limit of 12 GB."}
+  - {model: Qwen/Qwen3.5-9B, list: discount, group: should, checked: 2027-01-02,
+     why: "Tested on 1 January. The plain copy scored below the model in use and held nearly twice the memory, and the Ternary Bonsai copy did no better."}
+  - {model: google/gemma-4-12B-it, list: test, group: should, checked: 2027-01-02,
+     why: "Level with the model in use on 1 January, and better on most of the harness's jobs. It is the one to beat if Bonsai doesn't fit."}
+  - {model: openbmb/MiniCPM5-2B, list: wait, group: might, checked: 2027-01-02,
+     why: "Tested on 1 January. Perfect at exact instructions and very quick, but weak on the agents' own jobs. Worth another look if a job needs only that."}
+  - {model: Nanbeige/Nanbeige4.3-3B, list: discount, group: might, checked: 2027-01-02,
+     why: "Tested on 1 January. The lowest score of the seven, and slower than the model in use."}
   - {model: occ-ai/OCC-4B, list: wait, group: might, checked: 2026-12-31,
      why: "Built on Qwen3.5 4B for agents, at 3.1 GB. Its maker's score for following exact instructions is weak, and our agents depend on that."}
   - {model: openbmb/MiniCPM5-15B-A2.5B, list: wait, group: might, checked: 2026-12-31,
@@ -558,12 +558,12 @@ lists:
      why: "Fits at 5.2 GB, with good maker's scores for following instructions. Our software lists only older Granite models."}
   - {model: thinkingmachines/Inkling-2-Mini, list: wait, group: might, checked: 2026-12-31,
      why: "A strong general model. The copies in the form our software handles best start at 11.6 GB, and its maker warns that it can get stuck in long loops."}
-  - {model: google/gemma-4-31B-it, list: wait, group: might, checked: 2026-12-31,
-     why: "The one copy that may fit, 8.5 GB, is squeezed very hard by plain rounding. Bonsai's result will show whether that size is worth the trouble."}
-  - {model: Qwen/Qwen3.5-4B, list: wait, group: should, checked: 2026-12-31,
-     why: "Tried in December and not kept: it held more memory than the model in use. The 9B from the same family goes first."}
-  - {model: google/gemma-4-E4B-it, list: wait, group: should, checked: 2026-12-31,
-     why: "Tried in December and not chosen: it scored below the model in use. The 12B from the same family goes first."}
+  - {model: google/gemma-4-31B-it, list: wait, group: might, checked: 2027-01-02,
+     why: "The one copy that may fit, 8.5 GB, is squeezed very hard by plain rounding. Bonsai did well at that size, but it was trained for it, so this one's quality is still unknown."}
+  - {model: Qwen/Qwen3.5-4B, list: discount, group: should, checked: 2027-01-02,
+     why: "Tried in December and not kept: it held more memory than the model in use. The 9B from the same family wasn't kept either."}
+  - {model: google/gemma-4-E4B-it, list: wait, group: should, checked: 2027-01-02,
+     why: "Tried in December and not chosen: it scored below the model in use. The 12B from the same family did better."}
   - {model: google/gemma-4-E2B-it, list: wait, group: should, checked: 2026-12-31,
      why: "Smaller than Gemma 4 E4B, which already scored too low here."}
   - {model: Qwen/Qwen3.5-2B, list: wait, group: should, checked: 2026-12-31,

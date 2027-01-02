@@ -236,9 +236,12 @@ def file_job(name: str, path: Path, loop: Loop | None = None,
 # --- the jobs ----------------------------------------------------------------------------------------
 
 
-def jobs(config: Path, prompts: Path) -> list[Job]:
-    """Every job: the agents', which run their own code on a case, then each file of cases."""
+def jobs(config: Path, prompts: Path, plain: bool = False) -> list[Job]:
+    """Every job: the agents', which run their own code on a case, then each file of cases. `plain` lets no agent's
+    model reason first, whatever its limits say."""
     limits = context.load(config / "context.yaml")
+    if plain:
+        limits = replace(limits, agents={name: replace(a, thinking_tokens=0) for name, a in limits.agents.items()})
     budget = registry.load(config / "agents.yaml").agents["ops"].claude_budget_usd_month
     made = readers.setup(config, prompts)
 
@@ -539,6 +542,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--rounds", type=int, default=ROUNDS)
     parser.add_argument("--job", action="append", help="only this job; may be given more than once")
+    parser.add_argument("--plain", action="store_true", help="no reasoning first, whatever the agents' limits say (B426)")
     parser.add_argument("--ask", action="store_true", help=f"write the questions Claude has no reply for to ~/{ASK}")
     parser.add_argument("--check", action="store_true", help="only see that every case can be read, and ask no model")
     args = parser.parse_args(argv)
@@ -549,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
         own, marks = private.load(args.private, args.prompts)
         from agent_platform.evals import one_part  # it builds a `Job`, so it can't be imported above
 
-        every = jobs(args.config, args.prompts) + [private_job(found) for found in own]
+        every = jobs(args.config, args.prompts, args.plain) + [private_job(found) for found in own]
         every += [one_part.job(args.config.resolve().parent, args.prompts, marks, d) for d in ("gateway", "local-model")]
         if len({j.name for j in every}) != len(every):
             raise ops.CaseError("a private job has the name of another job")
