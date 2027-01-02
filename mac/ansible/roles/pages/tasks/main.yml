@@ -48,7 +48,7 @@
     owner: "{{ platform_user }}"
     group: staff
     mode: "0644"
-  loop: [items, epics]
+  loop: [items, epics, areas]
   become: true
 
 - name: Put the learning pages' names and ideas where the roadmap app reads them (B328)

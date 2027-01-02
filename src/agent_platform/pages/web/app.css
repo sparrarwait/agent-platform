@@ -25,6 +25,11 @@ main { padding: calc(18px + env(safe-area-inset-top)) 16px calc(96px + env(safe-
 .list li.stack { display: block; }
 .list li.stack .soft { display: block; text-align: left; margin-top: 2px; }
 .list time { flex: none; width: 48px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.tabs button[aria-pressed="true"] { background: #dfe9ff; color: #083a9c; }
+.list + a { display: inline-block; padding: 12px 0; }
+.list li a { display: inline-block; padding: 8px 0; }
+details summary { min-height: 44px; display: flex; align-items: center; color: var(--blue); }
 @media (min-width: 700px) {
   main { margin-left: 220px; padding: 24px 28px 40px; }
   /* A framed page's body already makes room for the bar, so its words don't move across twice. */

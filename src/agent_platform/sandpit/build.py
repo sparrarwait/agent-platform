@@ -69,6 +69,7 @@ def build_pages(repo: Path, out: Path) -> None:
     (runtime / "site").mkdir(exist_ok=True)
     items, headings = grouping.grouped(repo)
     (runtime / "items.json").write_text(json.dumps(items, ensure_ascii=False))
+    (runtime / "areas.json").write_text(json.dumps(grouping.areas(repo), ensure_ascii=False))
     (runtime / "epics.json").write_text(json.dumps(headings, ensure_ascii=False))
     (runtime / "learning.json").write_text(_page(repo, "agent_platform.learning.build", "--comments"))
     (runtime / "site" / "learning.html").write_text(_page(repo, "agent_platform.learning.build", "--out", "-"))

@@ -30,6 +30,8 @@ APP_ROUTES = (
     ("GET", "/app.css"),
     ("GET", "/nav.css"),
     ("GET", "/api/today"),
+    ("GET", "/areas.js"),
+    ("GET", "/api/areas"),
     # The pages that have addresses of their own on the Mac, inside the app's frame.
     ("GET", "/roadmap"),
     ("GET", "/roadmap.js"),

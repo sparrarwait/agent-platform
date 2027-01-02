@@ -20,7 +20,19 @@
 <ul class="list" id="events"></ul>
 <p class="soft small-only"><a href="/authelia/logout">Sign out</a></p>
 </section>
-<section id="areas" hidden><h1>Areas</h1><p>Not in the app yet. Area pages come in step 5.</p></section>
+<section id="areas" hidden>
+<h1>Areas</h1>
+<p class="soft">The parts of the platform, each from its own context file.</p>
+<p class="soft" id="areas-asof" role="status">Reading from the Mac…</p>
+<div class="cards" id="area-cards"></div>
+</section>
+<section id="area" hidden>
+<p><a href="/#areas">All areas</a></p>
+<h1 id="area-name"></h1>
+<p class="soft" id="area-purpose"></p>
+<div class="tabs" id="area-tabs"></div>
+<div id="area-body"></div>
+</section>
 <section id="learn" hidden>
 <h1>Learn</h1>
 <div class="cards">
@@ -31,5 +43,6 @@
 </section>
 </main>
 <script src="/app.js"></script>
+<script src="/areas.js"></script>
 </body>
 </html>

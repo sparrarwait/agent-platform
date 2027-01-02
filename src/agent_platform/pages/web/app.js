@@ -65,8 +65,11 @@ async function read() {
 }
 
 function show() {
-  const page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "today";
-  for (const name of PAGES) $(name).hidden = name !== page;
+  const asked = location.hash.slice(1);
+  const one = asked.startsWith("area-"); // one area's own page, which areas.js fills
+  const page = one ? "areas" : PAGES.includes(asked) ? asked : "today";
+  for (const name of PAGES) $(name).hidden = one || name !== page;
+  $("area").hidden = !one;
   for (const link of document.querySelectorAll(".app-nav > a")) {
     if (link.dataset.place === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");

@@ -35,6 +35,7 @@ from typing import Any
 from agent_platform.pages import (
     APP_PORT, APP_ROUTES, DIGEST_PORT, DIGEST_ROUTES, HOME_PORT, HOME_ROUTES, MAIL_PORT, MAIL_ROUTES, ROADMAP_PORT, ROADMAP_ROUTES,
 )
+from agent_platform.pages.areas import Areas
 from agent_platform.pages.asks import Asks
 from agent_platform.pages.digest import Digests
 from agent_platform.pages.mail import Mail
@@ -340,9 +341,9 @@ class AppDoor(Door):
     routes = frozenset(APP_ROUTES)
 
     def __init__(self, today: Today, site: Path, roadmap: Roadmap, digests: Digests, mail: Mail, sign_in: SignIn,
-                 loops: Loops, marks: QuestionMarks, **where: Any) -> None:
+                 loops: Loops, marks: QuestionMarks, areas: Areas, **where: Any) -> None:
         self.today, self.roadmap, self.digests, self.mail, self.sign_in = today, roadmap, digests, mail, sign_in
-        self.loops, self.marks = loops, marks
+        self.loops, self.marks, self.areas = loops, marks, areas
         html = "text/html; charset=utf-8"
         home = (WEB / "app.html").read_text().replace("<!--nav-->\n", (WEB / "nav.html").read_text())
         self.pages = {"/": (home.encode(), html, PAGE_POLICY),
@@ -357,7 +358,8 @@ class AppDoor(Door):
         policy = policy_for(learning).replace("script-src ", "script-src 'self' ")
         policy = policy.replace("style-src 'unsafe-inline'", f"style-src 'self' {sheets}; connect-src 'self'")
         self.pages["/learning"] = (learning.encode(), html, policy)
-        for path, name, kind in (("/app.js", "app.js", "javascript"), ("/roadmap.js", "roadmap.js", "javascript"),
+        for path, name, kind in (("/app.js", "app.js", "javascript"), ("/areas.js", "areas.js", "javascript"),
+                                 ("/roadmap.js", "roadmap.js", "javascript"),
                                  ("/digest.js", "digest.js", "javascript"), ("/mail.js", "mail.js", "javascript"),
                                  ("/loops.js", "loops.js", "javascript"), ("/marks.js", "marks.js", "javascript"),
                                  ("/app.css", "app.css", "css"), ("/nav.css", "nav.css", "css"),
@@ -372,7 +374,7 @@ class AppDoor(Door):
                 return ask.send(HTTPStatus.OK, body, kind, policy)
             read = {"/api/today": self.today.view, "/api/roadmap": self.roadmap.view, "/api/digest": self.digests.view,
                     "/api/mail": lambda: {**self.mail.view(), "asks_password": True}, "/api/loops": self.loops.view,
-                    "/api/marks": self.marks.view}
+                    "/api/marks": self.marks.view, "/api/areas": self.areas.view}
             return ask.say(HTTPStatus.OK, read[ask.path]())
         data = order(ask, None)
         if data is None:
@@ -427,7 +429,8 @@ def main() -> None:
     loops = Loops(args.today / "loops.json")
     today = Today(args.today / "status.json", lambda: sum(not d["approved"] for d in mail.view()["drafts"]), loops=loops.card)
     app = AppDoor(today, args.site, roadmap, digests, mail, SignIn(password), loops,
-                  QuestionMarks(args.state / "question-marks.json", learning["questions"]))
+                  QuestionMarks(args.state / "question-marks.json", learning["questions"]),
+                  Areas(args.items.with_name("areas.json"), roadmap))
     for door in (HomeDoor(args.site), app, DigestDoor(digests, SignIn(password)), MailDoor(mail, SignIn(password))):
         threading.Thread(target=door.serve_forever, daemon=True).start()
     print("ready", flush=True)

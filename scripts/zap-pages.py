@@ -38,7 +38,7 @@ from agent_platform.pages import (
     ROADMAP_PORT,
     signin,
 )
-from agent_platform.pages.grouping import grouped
+from agent_platform.pages.grouping import areas, grouped
 
 ROOT = Path(__file__).resolve().parents[1]
 # The one app has no address on the Mac, but its pages are attacked like the others (B247).
@@ -210,6 +210,7 @@ def fill(tmp: Path) -> None:
     shutil.copytree(ROOT / "src/agent_platform/pages", lib / "pages", ignore=shutil.ignore_patterns("__pycache__"))
     (tmp / "runtime/items.json").write_text(json.dumps(ITEMS))
     (tmp / "runtime/epics.json").write_text(json.dumps(EPICS))
+    (tmp / "runtime/areas.json").write_text(json.dumps(areas(ROOT)))
     (tmp / "runtime/learning.json").write_text(json.dumps(learning.comment_on(learning.content())))
     (tmp / "runtime/site/home.html").write_text(home.page(None, as_of=home.last_change(), hosted=True))
     (tmp / "runtime/site/learning.html").write_text(learning.page(learning.content()))
