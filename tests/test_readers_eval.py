@@ -80,6 +80,7 @@ def test_a_nightly_run_scores_each_agent_apart(tmp_path, nightly):
         events = [e.payload for e in journal.events(kind="agent.eval")]
     assert [(e["agent"], e["model"]) for e in events] == [("crazy-dave", "org/weights"), ("news", "org/weights")]
     assert sum(e["total"] for e in events) == len(CASES)
+    assert all(e["passed_with_harness"] == e["passed"] < e["total"] for e in events)  # one canned answer can't be right everywhere
     assert 'platform_agent_eval_cases{agent="news",model="local"} 7' in (tmp_path / "m" / "agent_eval_news.prom").read_text()
     assert (tmp_path / "m" / "agent_eval_crazy_dave.prom").exists()
 
@@ -91,5 +92,5 @@ def test_a_model_that_is_down_is_not_a_low_score(tmp_path, nightly, server):  # 
 
 def test_a_whole_run_fits_in_the_reporting_copy():
     for agent in readers.JOBS:
-        worst = [ops.Result(c.id, c.sha256, ("x" * 300,), "y" * ops.MOST_ANSWER, 99.9) for c in CASES if c.agent == agent]
+        worst = [ops.Result(c.id, c.sha256, ("x" * 300,), "y" * ops.MOST_ANSWER, 99.9, harness=("x" * 300,)) for c in CASES if c.agent == agent]
         assert len(json.dumps(ops.payload(worst, "local", "w", PROMPTS, [], agent))) < MAX_PAYLOAD_BYTES

@@ -529,6 +529,21 @@ tests:
               summary: The ops agent gets answers wrong that it used to get right
               description: 2 test cases that the local model used to pass now go wrong. The reasons are in the journal's newest agent.eval event, or ops.eval for Claude.
 
+  - name: a case that never comes right reaches the digest
+    interval: 1m
+    input_series:
+      - series: 'platform_agent_eval_stuck{agent="news", model="local"}'
+        values: '0 1'
+    alert_rule_test:
+      - {eval_time: 0m, alertname: AgentEvalStuck, exp_alerts: []}
+      - eval_time: 1m
+        alertname: AgentEvalStuck
+        exp_alerts:
+          - exp_labels: {tier: digest, decision: B422, agent: news, model: local}
+            exp_annotations:
+              summary: The news agent has got the same answers wrong for seven tests running
+              description: 1 test cases, listed as stuck in the journal's newest agent.eval event. Ask Claude whether the prompt, the code around the model or the case needs to change.
+
   # --- B295: the infrastructure check, digest only ----------------------------------------
   - name: a finding goes to the digest, and so does three days without a check
     interval: 5m

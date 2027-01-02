@@ -43,6 +43,7 @@ MOST_FILL = 0.8  # of the context budget: B118's warning level
 QUERIES = {label: query for label, query, _ in (*evidence.HEALTH, *evidence.WEEK)}
 MOST_ANSWER = 1000  # characters kept, so a run fits in the reporting copy's 32 KB per event
 HISTORY = 30  # runs looked back on to tell a slip from a case that never passed
+STUCK = 7  # runs in a row that a case must go wrong in, with the harness, to be called stuck
 
 _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
@@ -345,13 +346,23 @@ def slipped(results: Sequence[Result], route: str, earlier: Sequence[dict[str, A
     return found
 
 
+def stuck(results: Sequence[Result], route: str, earlier: Sequence[dict[str, Any]], agent: str, weights: str) -> list[str]:
+    """Cases wrong in each of this model's last STUCK runs, this one included, after the agent's own code has
+    had its say. A case that has never passed can't slip, so without this nobody would hear of it (B422)."""
+    runs = [{(c["id"], c["sha256"]): bool(c.get("with_harness")) for c in run["cases"]}
+            for run in earlier if run.get("agent") == agent and run.get("route") == route
+            and run.get("model") == weights][-(STUCK - 1):]
+    return [r.id for r in results
+            if r.harness and len(runs) == STUCK - 1 and all(run.get((r.id, r.sha256)) for run in runs)]
+
+
 def payload(results: Sequence[Result], route: str, weights: str, prompts: Path, slips: list[str],
-            agent: str = "ops") -> dict[str, Any]:
+            agent: str = "ops", stuck: Sequence[str] = ()) -> dict[str, Any]:
     words = hashlib.sha256()
     for path in sorted((prompts / agent).glob("*.md")):
         words.update(path.name.encode() + b"\0" + path.read_bytes())
     return {"agent": agent, "route": route, "model": weights, "prompts_sha256": words.hexdigest(),
-            "passed": sum(not r.failed for r in results), "total": len(results), "slipped": slips,
+            "passed": sum(not r.failed for r in results), "total": len(results), "slipped": slips, "stuck": list(stuck),
             "passed_with_harness": sum(not r.harness for r in results),
             "wrong_by": {k: n for k in WHY if (n := sum(k in r.why for r in results))},
             "cases": [{"id": r.id, "sha256": r.sha256, "failed": list(r.failed), "why": list(r.why), "with_harness": list(r.harness),
@@ -368,6 +379,8 @@ def gauges(event: dict[str, Any], now: datetime) -> list[textfile.Gauge]:
                        event.get("passed_with_harness", event["passed"]), labels),
         textfile.Gauge("platform_agent_eval_slipped", "Cases that used to pass and failed twice running.",
                        len(event["slipped"]), labels),
+        textfile.Gauge("platform_agent_eval_stuck", f"Cases wrong in each of the last {STUCK} runs, code's help included.",
+                       len(event.get("stuck", ())), labels),
         # Only for a test that runs every night: Claude's age would raise AgentEvalMissed (B174).
         *([textfile.Gauge("platform_agent_eval_last_run_timestamp_seconds", "Last run that was scored.",
                           now.timestamp(), labels)] if event["route"] == "local" else []),
@@ -420,10 +433,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{at} {'wrong' if result.failed else 'right'} {case.id} ({result.seconds:.0f}s){why}", flush=True)
         if args.journal:
             with Journal(args.journal) as journal:
-                slips = slipped(results, "local", [e.payload for e in journal.events(kind=KIND) if e.actor == ACTOR],
-                                weights=weights)
+                earlier = [e.payload for e in journal.events(kind=KIND) if e.actor == ACTOR]
+                slips = slipped(results, "local", earlier, weights=weights)
                 asked = [e.payload for e in journal.events(kind="ops.eval") if e.actor == propose.OPS]
-                event = payload(results, "local", weights, args.prompts, slips)
+                event = payload(results, "local", weights, args.prompts, slips, stuck=stuck(results, "local", earlier, "ops", weights))
                 journal.append(ACTOR, KIND, event)
                 if picked := propose.propose(journal, now):
                     print(f"{at} picked {picked} real runs that would make good test cases (B173)")

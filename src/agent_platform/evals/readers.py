@@ -164,7 +164,9 @@ def run_case(case: Case, backend: Backend, made: Setup, clock: Callable[[], floa
         raise
     except Exception as exc:  # noqa: BLE001 - an agent that crashes fails the case, not the run
         failed = [f"crashed: {type(exc).__name__}: {exc}"]
-    return ops.Result(case.id, case.sha256, tuple(failed), (world.answers or [""])[-1][:ops.MOST_ANSWER], round(clock() - start, 1))
+    # The agent's own code has already read the answer, so what is wrong here is wrong with the harness too.
+    return ops.Result(case.id, case.sha256, tuple(failed), (world.answers or [""])[-1][:ops.MOST_ANSWER],
+                      round(clock() - start, 1), harness=tuple(failed))
 
 
 def without_a_model(case: Case) -> ops.Result:
@@ -207,7 +209,8 @@ def main(argv: list[str] | None = None) -> int:
                 earlier = [e.payload for e in journal.events(kind=ops.KIND) if e.actor == ops.ACTOR]
                 for agent, scored in results.items():
                     slips = ops.slipped(scored, "local", earlier, agent, weights)
-                    event = ops.payload(scored, "local", weights, args.prompts, slips, agent)
+                    event = ops.payload(scored, "local", weights, args.prompts, slips, agent,
+                                        ops.stuck(scored, "local", earlier, agent, weights))
                     journal.append(ops.ACTOR, ops.KIND, event)
                     if args.textfile_dir:
                         textfile.write(args.textfile_dir, f"agent_eval_{agent.replace('-', '_')}.prom", ops.gauges(event, now))
