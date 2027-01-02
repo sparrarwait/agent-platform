@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maps</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/maps.js" defer></script>
+</head>
+<body>
+<main>
+<header><h1>Maps</h1></header>
+<p class="soft">What the AI scout and the model scout have found, as their maps. Each is shut off from the rest of the app, so what you pin or mute here isn’t remembered, and the chat can’t read what is on it.</p>
+<div class="tabs" id="which"><button type="button" data-map="field" aria-pressed="true">AI field</button><button type="button" data-map="model" aria-pressed="false">Local models</button></div>
+<iframe class="map" id="map" title="AI field map" src="/field-map.html" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>
+</main>
+</body>
+</html>
