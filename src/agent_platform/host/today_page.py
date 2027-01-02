@@ -31,6 +31,7 @@ from agent_platform.host import chaos, runs, suggestions
 from agent_platform.journal import Event, Journal
 
 UK = ZoneInfo("Europe/London")
+MOST_MAP = 5_000_000  # bytes
 PROMETHEUS = ("127.0.0.1", 9090)  # published on the Mac only
 AGENT, SYSTEM = "spiffe://platform/agent/", "spiffe://platform/system/"
 FIGURES = {
@@ -127,6 +128,22 @@ def status(switch: Path, journal: Path, now: datetime, fetch: Callable[[str], An
             "events": happened}
 
 
+def copy(made: Path | None, to: Path) -> None:
+    """A scout's finished map, put where the app can read it. Only when it has changed."""
+    try:
+        if made is None or made.stat().st_size > MOST_MAP:
+            return
+        page = made.read_bytes()
+        if to.exists() and to.read_bytes() == page:
+            return
+        handle, temporary = tempfile.mkstemp(dir=to.parent, prefix=".map-")
+        with os.fdopen(handle, "wb") as file:
+            file.write(page)
+        os.replace(temporary, to)
+    except OSError as exc:
+        print(f"couldn't copy a map: {type(exc).__name__}", file=sys.stderr)
+
+
 def scouts(journal: Path, path: Path) -> None:
     """What the scouts suggest (B385). If the journal can't be read, the last file stays."""
     try:
@@ -152,9 +169,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--journal", type=Path, required=True)
     parser.add_argument("--killswitch", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--field-map", type=Path)
+    parser.add_argument("--model-map", type=Path)
     args = parser.parse_args(argv)
     put(status(args.killswitch, args.journal, datetime.now(UTC)), args.out)
     scouts(args.journal, args.out.with_name("suggestions.json"))
+    for made, name in ((args.field_map, "field-map.html"), (args.model_map, "model-map.html")):
+        copy(made, args.out.with_name(name))
     return 0
 
 

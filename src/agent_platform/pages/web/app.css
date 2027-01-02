@@ -39,3 +39,4 @@ details summary { min-height: 44px; display: flex; align-items: center; color: v
 @media (min-width: 900px) {
   .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+iframe.map { display: block; width: 100%; height: calc(100vh - 220px); min-height: 420px; border: 1px solid #d5d8de; border-radius: 14px; background: #fff; }

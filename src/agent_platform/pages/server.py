@@ -61,6 +61,12 @@ SAFE = {
 }
 CLOSED = "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 PAGE_POLICY = f"{CLOSED}; script-src 'self'; style-src 'self'; connect-src 'self'"
+# A scout's map is a finished page holding strangers' words. "sandbox" without "same origin" makes it a
+# stranger to the app: it can't read it, send it an order or reach anything, and only the app may frame it.
+# Only the scripts the page was finished with run, by their fingerprints.
+MAP_SANDBOX = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
+MAPS = {"/field-map.html": "field-map.html", "/model-map.html": "model-map.html"}
+NO_MAP = b"<!doctype html><meta charset=utf-8><p>There is no map yet. Its scout writes one on its monthly run.</p>"
 
 
 class _Scripts(HTMLParser):
@@ -98,9 +104,9 @@ class Handler(BaseHTTPRequestHandler):
         """Nothing: a request line could hold anything, and Envoy counts the requests."""
 
     def send(self, status: int, body: bytes = b"", kind: str = "text/plain; charset=utf-8",
-             policy: str = CLOSED, cookie: str | None = None) -> None:
+             policy: str = CLOSED, cookie: str | None = None, framed_by: str = "DENY") -> None:
         self.send_response(status)
-        for name, value in {**SAFE, "Content-Security-Policy": policy}.items():
+        for name, value in {**SAFE, "Content-Security-Policy": policy, "X-Frame-Options": framed_by}.items():
             self.send_header(name, value)
         if cookie is not None:
             self.send_header("Set-Cookie", cookie)
@@ -319,6 +325,11 @@ class MailDoor(SignedInDoor):
 CHAT = '<link rel="stylesheet" href="/chat.css">\n<script src="/chat.js" defer></script>\n'
 
 
+def map_policy(page: str) -> str:
+    theirs = policy_for(page).replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+    return f"{MAP_SANDBOX}; {theirs}"
+
+
 def framed(name: str, place: str) -> str:
     """A page of the app: its own words, with the bar of places in it and no sign-in of its own."""
     nav = (WEB / "nav.html").read_text()
@@ -348,7 +359,8 @@ class AppDoor(Door):
     routes = frozenset(APP_ROUTES)
 
     def __init__(self, today: Today, site: Path, roadmap: Roadmap, digests: Digests, mail: Mail, sign_in: SignIn,
-                 loops: Loops, marks: QuestionMarks, areas: Areas, chat: Chat, **where: Any) -> None:
+                 loops: Loops, marks: QuestionMarks, areas: Areas, chat: Chat, maps: Path | None = None,
+                 **where: Any) -> None:
         self.today, self.roadmap, self.digests, self.mail, self.sign_in = today, roadmap, digests, mail, sign_in
         self.loops, self.marks, self.areas, self.chat = loops, marks, areas, chat
         html = "text/html; charset=utf-8"
@@ -357,7 +369,9 @@ class AppDoor(Door):
                       "/roadmap": (framed("roadmap.html", "roadmap").encode(), html, PAGE_POLICY),
                       "/digest": (framed("digest.html", "learn").encode(), html, PAGE_POLICY),
                       "/mail": (framed("mail.html", "waiting").encode(), html, PAGE_POLICY),
-                      "/loops": (framed("loops.html", "learn").encode(), html, PAGE_POLICY)}
+                      "/loops": (framed("loops.html", "learn").encode(), html, PAGE_POLICY),
+                      "/maps": (framed("maps.html", "learn").encode(), html, f"{PAGE_POLICY}; frame-src 'self'")}
+        self.maps = maps or today.path.parent
         learning = framed_learning((site / "learning.html").read_text())
         # This address takes orders, so no style is taken on trust: only the page's own block, by its fingerprint.
         sheets = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'"
@@ -370,6 +384,7 @@ class AppDoor(Door):
                                  ("/roadmap.js", "roadmap.js", "javascript"),
                                  ("/digest.js", "digest.js", "javascript"), ("/mail.js", "mail.js", "javascript"),
                                  ("/loops.js", "loops.js", "javascript"), ("/marks.js", "marks.js", "javascript"),
+                                 ("/maps.js", "maps.js", "javascript"),
                                  ("/app.css", "app.css", "css"), ("/nav.css", "nav.css", "css"),
                                  ("/roadmap.css", "roadmap.css", "css"), ("/style.css", "roadmap.css", "css")):
             self.pages[path] = ((WEB / name).read_bytes(), f"text/{kind}; charset=utf-8", PAGE_POLICY)
@@ -380,6 +395,10 @@ class AppDoor(Door):
             if ask.path in self.pages:
                 body, kind, policy = self.pages[ask.path]
                 return ask.send(HTTPStatus.OK, body, kind, policy)
+            if ask.path in MAPS:
+                found = self.maps / MAPS[ask.path]
+                body = found.read_bytes() if found.exists() else NO_MAP
+                return ask.send(HTTPStatus.OK, body, "text/html; charset=utf-8", map_policy(body.decode(errors="replace")), framed_by="SAMEORIGIN")
             read = {"/api/today": self.today.view, "/api/roadmap": self.roadmap.view, "/api/digest": self.digests.view,
                     "/api/mail": lambda: {**self.mail.view(), "asks_password": True}, "/api/loops": self.loops.view,
                     "/api/marks": self.marks.view, "/api/areas": self.areas.view, "/api/chat": self.chat.view}

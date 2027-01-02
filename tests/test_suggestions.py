@@ -91,3 +91,26 @@ def test_the_page_can_say_only_which_and_what(tmp_path, asked):
 def test_strangers_words_go_on_the_page_as_text_only():
     script = (WEB / "areas.js").read_text()
     assert "innerHTML" not in script and "link(one." not in script and "/api/change" not in script
+
+
+def test_a_scouts_map_is_shut_off_from_the_app():
+    from agent_platform.pages import server
+
+    policy = server.map_policy("<script>one()</script>")
+    assert policy.startswith("sandbox allow-scripts") and "allow-same-origin" not in policy
+    assert "default-src 'none'" in policy and "connect-src" not in policy and "frame-ancestors 'self'" in policy
+    assert "script-src 'sha256-" in policy and "script-src 'unsafe-inline'" not in policy
+    assert "allow-same-origin" not in (WEB / "maps.html").read_text()
+
+
+def test_the_job_copies_a_finished_map_and_leaves_the_last_when_there_is_none(tmp_path):
+    from agent_platform.host import today_page
+
+    made, to = tmp_path / "AI field map.html", tmp_path / "field-map.html"
+    today_page.copy(made, to)
+    assert not to.exists()
+    made.write_text("<p>a map</p>")
+    today_page.copy(made, to)
+    made.unlink()
+    today_page.copy(made, to)
+    assert to.read_text() == "<p>a map</p>"

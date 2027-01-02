@@ -23,3 +23,6 @@ digest: The weekly reading digest the news agent writes, with the owner's rating
 loops: >-
   Improvement loops: every measure the platform takes, what is below its bar, and how long each fix took.
   A job on the Mac works it out from the monitoring figures.
+maps: >-
+  Two maps drawn by the scouts on their monthly runs: the people and work in the AI field, and local models
+  sorted by whether they fit the Mac. The chat can't see what is on a map.
