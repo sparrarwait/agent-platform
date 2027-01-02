@@ -106,6 +106,16 @@ def test_measuring_never_changes_how_a_job_ends(log, tmp_path, capsys):
     assert "not measured" in capsys.readouterr().err
 
 
+def test_a_test_run_by_hand_says_that_not_being_measured_is_fine(tmp_path, monkeypatch, capsys):
+    def refuse(*_):
+        raise PermissionError
+
+    monkeypatch.setattr(runs, "append", refuse)
+    assert runs.measured("x", lambda: 0, tmp_path / "jobs.log") == 0
+    said = capsys.readouterr().err
+    assert "by hand, that's fine" in said and "PermissionError" not in said
+
+
 def test_a_line_never_looks_like_an_error_to_the_ops_digest():
     line = runs.line("chaos", "container", NOW, 1, 1, 1, 1)
     words = re.search(r'\(\?i\)\((.+)\)"', evidence.ERRORS)[1]

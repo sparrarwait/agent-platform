@@ -298,6 +298,13 @@
     "AaLIhUf50n1qnogBDxr7": "shell:S5332 scripts/sandpit.sh:132",
     "AaLIrl-enrVe8YlHDSUO": "shell:S5332 scripts/sandpit.sh:132"
    }
+  },
+  {
+   "verdict": "accept",
+   "reason": "Skipping what follows is meant. A step that goes wrong stops the install, and its time must not be kept as how long that step usually takes.",
+   "findings": {
+    "AaLSxVNic0PjbH3PE7jR": "python:S9152 src/agent_platform/host/update.py:342"
+   }
   }
  ]
 }

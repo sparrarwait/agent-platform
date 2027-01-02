@@ -71,5 +71,9 @@ def measured(job: str, main: Callable[[], int | None], log: Path | None = None) 
         try:
             cpu, memory = used()
             append(line(job, "mac", datetime.now(timezone.utc), time.monotonic() - began, cpu, memory, code), log)
+        except PermissionError:
+            # Only the platform's accounts may write the log, so this is usually a test that a person started.
+            print("this run was not measured, as this account can't write the jobs log. If you ran it by hand, that's fine: "
+                  "nothing else is affected", file=sys.stderr)
         except (OSError, ValueError) as exc:
             print(f"this run was not measured: {type(exc).__name__}", file=sys.stderr)
